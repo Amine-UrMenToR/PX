@@ -10,8 +10,14 @@ import MediaPlayer
 /// `onPresses` gets the total, at most 3.
 @MainActor
 final class RemoteControl {
-    /// 1, 2 or 3 presses.
-    var onPresses: ((Int) -> Void)?
+    /// What a single press asked for. The lock screen and AirPods ear detection send "play" or
+    /// "pause" (taking AirPods out pauses, putting them back plays); a ring's or earbud's
+    /// play/pause button usually sends "toggle".
+    enum Kind { case toggle, play, pause }
+
+    /// 1, 2 or 3 presses, and the kind of the last one (what matters for a single press).
+    var onPresses: ((Int, Kind) -> Void)?
+    private var lastKind = Kind.toggle
     private(set) var enabled = false
     private let window: TimeInterval
     private var count = 0
@@ -27,14 +33,14 @@ final class RemoteControl {
         enabled = on
         let center = MPRemoteCommandCenter.shared()
         if on {
-            let weights: [(MPRemoteCommand, Int)] = [
-                (center.togglePlayPauseCommand, 1), (center.playCommand, 1), (center.pauseCommand, 1),
-                (center.nextTrackCommand, 2), (center.previousTrackCommand, 3),
+            let weights: [(MPRemoteCommand, Int, Kind)] = [
+                (center.togglePlayPauseCommand, 1, .toggle), (center.playCommand, 1, .play), (center.pauseCommand, 1, .pause),
+                (center.nextTrackCommand, 2, .toggle), (center.previousTrackCommand, 3, .toggle),
             ]
-            for (command, weight) in weights {
+            for (command, weight, kind) in weights {
                 command.isEnabled = true
                 let target = command.addTarget { [weak self] _ in
-                    Task { @MainActor in self?.press(weight) }
+                    Task { @MainActor in self?.press(weight, kind: kind) }
                     return .success
                 }
                 targets.append((command, target))
@@ -60,7 +66,7 @@ final class RemoteControl {
     }
 
     /// One press worth `weight` presses.
-    func press(_ weight: Int) {
+    func press(_ weight: Int, kind: Kind = .toggle) {
         guard weight > 0 else { return }
         timer?.cancel()
         if absorbing {
@@ -68,6 +74,7 @@ final class RemoteControl {
             settle()
             return
         }
+        lastKind = kind
         count = min(3, count + weight)
         if count >= 3 {
             fire()
@@ -100,7 +107,7 @@ final class RemoteControl {
         let total = count
         count = 0
         timer = nil
-        if total > 0 { onPresses?(total) }
+        if total > 0 { onPresses?(total, lastKind) }
     }
 
     /// What the lock screen and Control Center show. `playing` decides whether the button there

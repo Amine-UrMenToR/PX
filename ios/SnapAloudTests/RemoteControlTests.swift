@@ -8,7 +8,7 @@ final class RemoteControlTests: XCTestCase {
         let remote = RemoteControl(window: window)
         var received: [Int] = []
         let done = expectation(description: "presses counted")
-        remote.onPresses = { count in
+        remote.onPresses = { count, _ in
             received.append(count)
             done.fulfill()
         }
@@ -38,7 +38,7 @@ final class RemoteControlTests: XCTestCase {
         var received: [Int] = []
         let done = expectation(description: "3, then 1 later")
         done.expectedFulfillmentCount = 2
-        remote.onPresses = { count in
+        remote.onPresses = { count, _ in
             received.append(count)
             done.fulfill()
         }
@@ -56,12 +56,28 @@ final class RemoteControlTests: XCTestCase {
         XCTAssertEqual(previous, [3], "AirPods triple squeeze")
     }
 
+    func testASinglePressSaysWhetherItWasPlayPauseOrToggle() async {
+        let remote = RemoteControl(window: 0.05)
+        var kinds: [RemoteControl.Kind] = []
+        let done = expectation(description: "a play, then a pause")
+        done.expectedFulfillmentCount = 2
+        remote.onPresses = { _, kind in
+            kinds.append(kind)
+            done.fulfill()
+        }
+        remote.press(1, kind: .play)          // AirPods put back in
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        remote.press(1, kind: .pause)         // AirPods taken out
+        await fulfillment(of: [done], timeout: 2)
+        XCTAssertEqual(kinds, [.play, .pause])
+    }
+
     func testPressesFarApartAreSeparate() async {
         let remote = RemoteControl(window: 0.1)
         var received: [Int] = []
         let done = expectation(description: "two separate presses")
         done.expectedFulfillmentCount = 2
-        remote.onPresses = { count in
+        remote.onPresses = { count, _ in
             received.append(count)
             done.fulfill()
         }

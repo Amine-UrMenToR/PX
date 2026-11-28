@@ -93,7 +93,7 @@ final class AppModel: ObservableObject {
         glasses.onPhoto = { [weak self] data in self?.handleGlassesPhoto(data) }
         audio.onPrivateOutputChange = { [weak self] isPrivate in self?.privateOutputChanged(isPrivate) }
         speaker.onFinished = { [weak self] in self?.speakerFinished() }
-        remote.onPresses = { [weak self] count in self?.handlePresses(count) }
+        remote.onPresses = { [weak self] count, kind in self?.handlePresses(count, kind: kind) }
         // Turning "Also speak through the iPhone speaker" off takes effect at once, even mid-answer.
         // (@Published sends before the value is stored, hence the hop.)
         settings.$allowSpeaker.removeDuplicates().dropFirst().sink { [weak self] allowed in
@@ -451,13 +451,21 @@ final class AppModel: ObservableObject {
 
     /// Once: pause or resume; with nothing being read, answer the newest photo (or read its answer
     /// again if it was just answered). Twice or three times: the last 2 or 3 photos together.
-    func handlePresses(_ count: Int) {
+    /// A "pause" only pauses and a "play" only plays: AirPods taken out send pause, put back in
+    /// send play, and that play must not pause the reading that resumed as they connected.
+    func handlePresses(_ count: Int, kind: RemoteControl.Kind = .toggle) {
         if count <= 1 {
-            if speaker.isSpeaking || speaker.isPaused {
-                togglePause()
+            switch kind {
+            case .pause:
+                if speaker.isSpeaking && !speaker.isPaused { togglePause() }
                 return
+            case .play:
+                if speaker.isPaused { togglePause(); return }
+                if speaker.isSpeaking { return }
+            case .toggle:
+                if speaker.isSpeaking || speaker.isPaused { togglePause(); return }
             }
-            // still writing the answer, or waiting for headphones: nothing to pause yet
+            // still writing the answer, or waiting for headphones: nothing to start yet
             if job != nil || busy || !pendingSpeech.isEmpty { return }
         }
         Task { await self.answerLatestPhotos(min(max(count, 1), 3), fromButton: true) }
