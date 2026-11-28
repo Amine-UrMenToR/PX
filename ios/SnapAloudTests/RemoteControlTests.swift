@@ -30,7 +30,23 @@ final class RemoteControlTests: XCTestCase {
 
     func testThreeIsTheMostAndComesAtOnce() async {
         let got = await presses([1, 1, 1, 1])
-        XCTAssertEqual(got, [3])
+        XCTAssertEqual(got, [3], "a 4th quick press must not pause the answer it just asked for")
+    }
+
+    func testAPressAfterAPauseCountsAgainAfterThree() async {
+        let remote = RemoteControl(window: 0.1)
+        var received: [Int] = []
+        let done = expectation(description: "3, then 1 later")
+        done.expectedFulfillmentCount = 2
+        remote.onPresses = { count in
+            received.append(count)
+            done.fulfill()
+        }
+        remote.press(3)
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        remote.press(1)
+        await fulfillment(of: [done], timeout: 2)
+        XCTAssertEqual(received, [3, 1])
     }
 
     func testNextTrackCountsTwoAndPreviousThree() async {

@@ -54,6 +54,7 @@ final class RemoteControl {
             timer?.cancel()
             timer = nil
             count = 0
+            absorbing = false
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         }
     }
@@ -61,10 +62,17 @@ final class RemoteControl {
     /// One press worth `weight` presses.
     func press(_ weight: Int) {
         guard weight > 0 else { return }
-        count = min(3, count + weight)
         timer?.cancel()
+        if absorbing {
+            // more presses right after a full count of 3: part of the same gesture, ignored
+            settle()
+            return
+        }
+        count = min(3, count + weight)
         if count >= 3 {
             fire()
+            absorbing = true
+            settle()
             return
         }
         let wait = UInt64(window * 1_000_000_000)
@@ -75,10 +83,22 @@ final class RemoteControl {
         }
     }
 
+    /// After 3 presses, presses keep being ignored until none has come for `window` seconds.
+    private var absorbing = false
+
+    private func settle() {
+        let wait = UInt64(window * 1_000_000_000)
+        timer = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: wait)
+            guard !Task.isCancelled else { return }
+            self?.absorbing = false
+            self?.timer = nil
+        }
+    }
+
     private func fire() {
         let total = count
         count = 0
-        timer?.cancel()
         timer = nil
         if total > 0 { onPresses?(total) }
     }

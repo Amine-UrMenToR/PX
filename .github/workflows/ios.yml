@@ -71,10 +71,14 @@ jobs:
           sys.exit('no iPhone simulator found')
           ")
           echo "Simulator: $UDID"
+          # xcbeautify turns compile errors and failed tests into annotations on the run's page.
+          command -v xcbeautify >/dev/null || brew install xcbeautify
+          set -o pipefail
           xcodebuild test \
             -project ios/SnapAloud.xcodeproj -scheme SnapAloud \
             -destination "id=$UDID" \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            | xcbeautify --renderer github-actions
 
       - name: Build the app (unsigned)
         run: |
