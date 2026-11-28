@@ -1,0 +1,94 @@
+import Foundation
+import JavaScriptCore
+
+/// A piece of the answer ready to be spoken: the Markdown it came from and the words to say.
+struct SpokenPiece: Identifiable, Equatable {
+    let id: Int
+    let markdown: String
+    let text: String
+    let lang: String
+    /// Code in dictation mode: read slowly, with a pause after it for typing.
+    var slow: Bool = false
+}
+
+/// One spoken part of the answer, as the JavaScript engine hands it over.
+typealias SpeechPart = (markdown: String, text: String, slow: Bool)
+
+/// Runs the web app's tested LaTeX-to-speech code (Resources/snapspeech.js) in JavaScriptCore,
+/// so maths is spoken exactly the same way in the iPhone app. Use from the main actor only.
+@MainActor
+final class SpeechBridge {
+    private let context: JSContext
+    private let api: JSValue
+
+    init?(bundle: Bundle = .main) {
+        guard let url = bundle.url(forResource: "snapspeech", withExtension: "js"),
+              let code = try? String(contentsOf: url, encoding: .utf8),
+              let context = JSContext() else { return nil }
+        context.exceptionHandler = { _, exception in
+            NSLog("SnapSpeech JS error: %@", exception?.toString() ?? "unknown")
+        }
+        context.evaluateScript(code)
+        guard let api = context.objectForKeyedSubscript("SnapSpeech"), !api.isUndefined, !api.isNull else { return nil }
+        self.context = context
+        self.api = api
+    }
+
+    func toSpeakable(_ text: String, lang: String) -> String {
+        api.invokeMethod("toSpeakable", withArguments: [text, lang])?.toString() ?? text
+    }
+
+    func detectLang(_ text: String, fallback: String) -> String {
+        api.invokeMethod("detectLang", withArguments: [text, fallback])?.toString() ?? fallback
+    }
+
+    func buildPrompt(mode: String, lang: String, uiLang: String, question: String = "") -> (system: String, user: String) {
+        let options: [String: Any] = ["mode": mode, "lang": lang, "uiLang": uiLang, "question": question]
+        let value = api.invokeMethod("buildPrompt", withArguments: [options])
+        let system = value?.objectForKeyedSubscript("system")?.toString() ?? ""
+        let user = value?.objectForKeyedSubscript("user")?.toString() ?? ""
+        return (system, user)
+    }
+
+    /// A splitter for an answer that is still arriving.
+    func makeStream(fixedLang: String, fallbackLang: String, dictation: Bool = false) -> SpeechStream? {
+        guard let value = api.invokeMethod("createStream", withArguments: [fixedLang, fallbackLang, dictation]),
+              !value.isUndefined, !value.isNull else { return nil }
+        return SpeechStream(value: value)
+    }
+
+    /// Spoken pieces of a complete answer (for replays and the voice test).
+    func pieces(of markdown: String, lang: String, dictation: Bool = false) -> [SpeechPart] {
+        SpeechStream.decode(api.invokeMethod("speakPieces", withArguments: [markdown, lang, dictation]))
+    }
+}
+
+@MainActor
+final class SpeechStream {
+    private let value: JSValue
+
+    init(value: JSValue) {
+        self.value = value
+    }
+
+    func push(_ delta: String) -> [SpeechPart] {
+        Self.decode(value.invokeMethod("push", withArguments: [delta]))
+    }
+
+    func finish() -> [SpeechPart] {
+        Self.decode(value.invokeMethod("finish", withArguments: []))
+    }
+
+    var language: String {
+        value.invokeMethod("language", withArguments: [])?.toString() ?? "en"
+    }
+
+    static func decode(_ result: JSValue?) -> [SpeechPart] {
+        guard let items = result?.toArray() else { return [] }
+        return items.compactMap { item -> SpeechPart? in
+            guard let dict = item as? [String: Any],
+                  let text = dict["text"] as? String, !text.isEmpty else { return nil }
+            return (markdown: dict["md"] as? String ?? text, text: text, slow: (dict["slow"] as? Bool) ?? false)
+        }
+    }
+}

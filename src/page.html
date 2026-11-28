@@ -1,0 +1,199 @@
+<div class="app">
+  <header class="bar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="12.5" cy="16" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+        <circle cx="12.5" cy="16" r="3.2" fill="currentColor"/>
+        <path class="brand-wave" d="M24.2 11a7.5 7.5 0 0 1 0 10M27.8 8a12 12 0 0 1 0 16" fill="none" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+      <h1 class="brand-name" data-i18n="appName">Snap Aloud</h1>
+    </div>
+    <div class="bar-actions">
+      <button class="engine-chip" id="engineChip" type="button"><span class="dot" aria-hidden="true"></span><span id="engineLabel">…</span></button>
+      <button class="icon-btn" id="settingsBtn" type="button" data-i18n-aria="settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="notice" id="notice" role="status" hidden>
+      <p id="noticeText"></p>
+      <button class="btn small primary" id="noticeBtn" type="button" hidden></button>
+    </div>
+
+    <article class="card" id="card" aria-labelledby="cardEyebrow">
+      <div class="card-head">
+        <button class="thumb" id="thumb" type="button" data-i18n-aria="showPhoto" aria-label="Show the photo"><img id="thumbImg" alt=""></button>
+        <div class="card-meta">
+          <p class="eyebrow" id="cardEyebrow">Example</p>
+          <p class="status" id="status" aria-live="polite"></p>
+        </div>
+        <div class="bars" id="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </div>
+
+      <div class="view-switch" role="tablist">
+        <button role="tab" type="button" id="tabAnswer" aria-selected="true" aria-controls="answer" data-i18n="viewAnswer">Answer</button>
+        <button role="tab" type="button" id="tabSpoken" aria-selected="false" aria-controls="spoken" data-i18n="viewSpoken">What is read</button>
+      </div>
+
+      <div class="answer" id="answer" role="tabpanel" aria-labelledby="tabAnswer"></div>
+      <ol class="spoken" id="spoken" role="tabpanel" aria-labelledby="tabSpoken" hidden></ol>
+
+      <div class="error" id="error" role="alert" hidden>
+        <p id="errorText"></p>
+        <button class="btn small" id="retryBtn" type="button" data-i18n="retry">Try again</button>
+      </div>
+
+      <div class="listen-gate" id="listenGate" hidden>
+        <button class="btn primary" id="listenBtn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" class="fill"/></svg>
+          <span data-i18n="tapToListen">Tap to listen</span>
+        </button>
+        <p data-i18n="listenHint">Your phone needs one tap before it can read aloud.</p>
+      </div>
+
+      <p class="note" id="note" hidden></p>
+
+      <footer class="transport">
+        <button class="round-btn primary" id="playBtn" type="button" aria-label="Play" data-state="idle">
+          <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" class="fill"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" class="fill"/></svg>
+        </button>
+        <button class="round-btn" id="stopBtn" type="button" data-i18n-aria="stop" aria-label="Stop reading">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="1.6" class="fill"/></svg>
+        </button>
+        <button class="round-btn" id="replayBtn" type="button" data-i18n-aria="replay" aria-label="Read again">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg>
+        </button>
+        <button class="rate-btn" id="rateBtn" type="button" data-i18n-aria="rate" aria-label="Reading speed">1×</button>
+        <span class="grow"></span>
+        <button class="round-btn" id="copyBtn" type="button" data-i18n-aria="copy" aria-label="Copy answer">
+          <svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>
+          <svg class="i-done" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </button>
+      </footer>
+    </article>
+  </main>
+
+  <div class="dock">
+    <div class="dock-inner">
+      <div class="modes" id="modes" role="radiogroup" aria-label="What to do with the photo">
+        <button type="button" role="radio" data-mode="auto" aria-checked="true">Auto</button>
+        <button type="button" role="radio" data-mode="read" aria-checked="false">Read</button>
+        <button type="button" role="radio" data-mode="solve" aria-checked="false">Solve</button>
+        <button type="button" role="radio" data-mode="explain" aria-checked="false">Explain</button>
+        <button type="button" role="radio" data-mode="describe" aria-checked="false">Describe</button>
+        <button type="button" role="radio" data-mode="ask" aria-checked="false">Ask…</button>
+      </div>
+      <label class="ask" id="askRow" hidden>
+        <span class="visually-hidden" data-i18n="askLabel">Your question</span>
+        <input id="question" type="text" autocomplete="off" enterkeyhint="done" maxlength="600" data-i18n-placeholder="askPlaceholder" placeholder="Type your question, then take the photo">
+      </label>
+      <div class="shutter-row">
+        <button class="side-btn" id="libraryBtn" type="button" data-i18n-aria="choosePhoto" aria-label="Choose a photo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="M20.5 15.5l-4.8-4.8L7 19"/></svg>
+        </button>
+        <button class="shutter" id="shutterBtn" type="button">
+          <span class="shutter-dot" aria-hidden="true"></span>
+          <span data-i18n="takePhoto">Take a photo</span>
+        </button>
+        <button class="side-btn" id="cancelBtn" type="button" data-i18n-aria="cancelRequest" aria-label="Cancel" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </div>
+    </div>
+    <input class="file-input" type="file" id="cameraInput" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+    <input class="file-input" type="file" id="libraryInput" accept="image/*" tabindex="-1" aria-hidden="true">
+  </div>
+
+  <dialog class="sheet" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form method="dialog" class="sheet-body">
+      <header class="sheet-head">
+        <h2 id="settingsTitle" data-i18n="settings">Settings</h2>
+        <button class="icon-btn" type="button" id="settingsClose" data-i18n-aria="close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </header>
+
+      <section class="field">
+        <h3 data-i18n="language">Language</h3>
+        <div class="segmented">
+          <label><input type="radio" name="lang" value="auto"><span data-i18n="langAuto">Auto</span></label>
+          <label><input type="radio" name="lang" value="fr"><span>Français</span></label>
+          <label><input type="radio" name="lang" value="en"><span>English</span></label>
+        </div>
+        <p class="hint" data-i18n="langAutoHint"></p>
+      </section>
+
+      <section class="field">
+        <h3 data-i18n="model">Model</h3>
+        <div class="segmented">
+          <label><input type="radio" name="tier" value="fast"><span data-i18n="fast">Fast</span></label>
+          <label><input type="radio" name="tier" value="smart"><span data-i18n="smart">Smart</span></label>
+        </div>
+        <p class="hint" id="tierHint"></p>
+      </section>
+
+      <section class="field" id="keyField">
+        <h3 data-i18n="keyTitle">Gemini API key</h3>
+        <p class="hint"><span data-i18n="keyHelp"></span> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a> <span data-i18n="keyHelp2"></span></p>
+        <div class="key-row">
+          <input id="keyInput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" data-i18n-placeholder="keyPlaceholder" placeholder="Paste your key">
+          <button class="btn small" id="keyShowBtn" type="button">Show</button>
+        </div>
+        <div class="key-actions">
+          <button class="btn small primary" id="keySaveBtn" type="button" data-i18n="keySave">Save</button>
+          <button class="btn small" id="keyTestBtn" type="button" data-i18n="keyTest">Check key</button>
+          <button class="btn small ghost" id="keyRemoveBtn" type="button" data-i18n="keyRemove">Remove</button>
+        </div>
+        <p class="hint key-status" id="keyStatus" aria-live="polite"></p>
+      </section>
+
+      <section class="field" id="claudeField" hidden>
+        <h3 data-i18n="engine">AI</h3>
+        <p class="hint" data-i18n="claudeNote"></p>
+      </section>
+
+      <section class="field">
+        <h3 data-i18n="voice">Voice</h3>
+        <p class="hint" id="noVoice" data-i18n="noVoice" hidden></p>
+        <label class="check" id="claudeVoiceRow" hidden>
+          <input type="checkbox" id="claudeVoiceInput">
+          <span><span data-i18n="claudeVoice"></span><small data-i18n="claudeVoiceHint"></small></span>
+        </label>
+        <div class="voice-row" id="voiceFrRow">
+          <label for="voiceFr" data-i18n="voiceFr">French voice</label>
+          <select id="voiceFr"></select>
+          <button class="btn small" type="button" id="testFr" data-i18n="testVoice">Test</button>
+        </div>
+        <div class="voice-row" id="voiceEnRow">
+          <label for="voiceEn" data-i18n="voiceEn">English voice</label>
+          <select id="voiceEn"></select>
+          <button class="btn small" type="button" id="testEn" data-i18n="testVoice">Test</button>
+        </div>
+        <label class="range">
+          <span data-i18n="speed">Speed</span>
+          <input id="rateInput" type="range" min="0.7" max="1.5" step="0.1">
+          <output id="rateOut" for="rateInput">1×</output>
+        </label>
+        <label class="check"><input type="checkbox" id="autoReadInput"><span><span data-i18n="autoRead">Read answers aloud automatically</span><small data-i18n="autoReadHint"></small></span></label>
+        <label class="check"><input type="checkbox" id="dictationInput"><span><span data-i18n="dictation">Code dictation: slow, line by line</span><small data-i18n="dictationHint"></small></span></label>
+        <h3 data-i18n="repeat">Read again at the end</h3>
+        <div class="segmented">
+          <label><input type="radio" name="repeat" value="off"><span data-i18n="repeatOff">No</span></label>
+          <label><input type="radio" name="repeat" value="once"><span data-i18n="repeatOnce">Once</span></label>
+          <label><input type="radio" name="repeat" value="loop"><span data-i18n="repeatLoop">Loop</span></label>
+        </div>
+        <p class="hint" data-i18n="repeatHint"></p>
+        <p class="hint" id="voiceTip" data-i18n="voiceTip" hidden></p>
+      </section>
+
+      <p class="privacy" id="privacy"></p>
+    </form>
+  </dialog>
+
+  <dialog class="lightbox" id="photoDialog" data-i18n-aria="showPhoto" aria-label="Photo">
+    <img id="photoFull" alt="">
+  </dialog>
+</div>

@@ -1,0 +1,74 @@
+// The iPhone app runs ios/SnapAloud/Resources/snapspeech.js inside JavaScriptCore, which has
+// no DOM and no network. Load it the same way here (a bare VM context) and check it works.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const code = readFileSync(new URL('../ios/SnapAloud/Resources/snapspeech.js', import.meta.url), 'utf8');
+
+function load() {
+  const ctx = vm.createContext({});
+  vm.runInContext(code, ctx);
+  return ctx.SnapSpeech;
+}
+
+test('the bundle runs with no DOM and exposes SnapSpeech', () => {
+  const S = load();
+  assert.equal(S.version, 1);
+  for (const fn of ['toSpeakable', 'latexToSpeech', 'detectLang', 'buildPrompt', 'speakPieces', 'createStream']) {
+    assert.equal(typeof S[fn], 'function', fn);
+  }
+});
+
+test('maths is read the same as in the web app', () => {
+  const S = load();
+  assert.equal(S.latexToSpeech('\\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}', 'fr'),
+    'moins B plus ou moins la racine carrée de B au carré moins 4 A C, le tout sur 2 A');
+  assert.equal(S.toSpeakable('So $x^2 = 4$.', 'en'), 'So X squared equals 4.');
+});
+
+test('speakPieces splits a whole answer into spoken sentences', () => {
+  const S = load();
+  const pieces = S.speakPieces('On factorise : $(x-1)(x-3) = 0$. Donc $x = 1$ ou $x = 3$.', 'fr');
+  assert.deepEqual(Array.from(pieces, (p) => p.text), [   // Array.from: the VM has its own Array
+    'On factorise: entre parenthèses X moins 1, fois entre parenthèses X moins 3, égale 0.',
+    'Donc X égale 1 ou X égale 3.',
+  ]);
+});
+
+test('createStream holds pieces until it knows the language, then speaks them in order', () => {
+  const S = load();
+  const stream = S.createStream('auto', 'en');
+  const text = "L'équation est $x^2 = 9$. On en déduit que les solutions sont $x = 3$ et $x = -3$. C'est tout pour cette photo.";
+  const out = [];
+  for (let i = 0; i < text.length; i += 9) out.push(...stream.push(text.slice(i, i + 9)));
+  out.push(...stream.finish());
+  assert.equal(stream.language(), 'fr');
+  assert.deepEqual(out.map((p) => p.text), [
+    "L'équation est X au carré égale 9.",
+    'On en déduit que les solutions sont X égale 3 et X égale moins 3.',
+    "C'est tout pour cette photo.",
+  ]);
+});
+
+test('the prompt builder is available to the app', () => {
+  const S = load();
+  const p = S.buildPrompt({ mode: 'solve', lang: 'fr', uiLang: 'fr', question: '' });
+  assert.match(p.system, /LaTeX/);
+  assert.match(p.user, /Solve/);
+});
+
+test('an answer that starts with code is still read with the French voice', () => {
+  const S = load();
+  const stream = S.createStream('auto', 'en');            // an iPhone set to English
+  const text = '```bash\nls -la\n```\nCette commande affiche tous les fichiers du dossier, même les fichiers cachés.';
+  const out = [];
+  for (let i = 0; i < text.length; i += 7) out.push(...stream.push(text.slice(i, i + 7)));
+  out.push(...stream.finish());
+  assert.equal(stream.language(), 'fr');
+  assert.deepEqual(out.map((p) => p.text), [
+    'L S tiret L A.',
+    'Cette commande affiche tous les fichiers du dossier, même les fichiers cachés.',
+  ]);
+});

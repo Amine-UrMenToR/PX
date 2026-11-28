@@ -1,0 +1,5 @@
+/* Siri and Shortcuts phrases in French. Keys are the English phrases in SnapAloudIntents.swift. */
+"Answer my latest photo with ${applicationName}" = "Réponds à ma dernière photo avec ${applicationName}";
+"Read my last photo with ${applicationName}" = "Lis ma dernière photo avec ${applicationName}";
+"Start listening with ${applicationName}" = "Démarre l'écoute avec ${applicationName}";
+"Stop listening with ${applicationName}" = "Arrête l'écoute avec ${applicationName}";

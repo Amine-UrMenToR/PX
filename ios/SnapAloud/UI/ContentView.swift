@@ -1,0 +1,283 @@
+import SwiftUI
+import PhotosUI
+
+struct ContentView: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var showSettings = false
+    @State private var showCamera = false
+    @State private var pickerItem: PhotosPickerItem?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if model.apiKey.isEmpty {
+                        Notice(text: L10n.t("noKey"), button: L10n.t("openSettings")) { showSettings = true }
+                    }
+                    if model.photosDenied {
+                        Notice(text: L10n.t("needPhotos"), button: L10n.t("openIOSSettings")) {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        }
+                    }
+                    GlassesCard(glasses: model.glasses)
+                    ListeningCard()
+                    AnswerCard()
+                    if !model.history.isEmpty { HistoryList() }
+                }
+                .padding(16)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle(L10n.t("appName"))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel(L10n.t("settings"))
+                }
+            }
+            .safeAreaInset(edge: .bottom) { actionBar }
+            .sheet(isPresented: $showSettings) {
+                SettingsView(settings: model.settings).environmentObject(model)
+            }
+            .fullScreenCover(isPresented: $showCamera) {
+                CameraPicker(onPhoto: { data in model.answer(imageData: data) }, onDone: { showCamera = false })
+                    .ignoresSafeArea()
+            }
+            .onChange(of: pickerItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self) { model.answer(imageData: data) }
+                    pickerItem = nil
+                }
+            }
+        }
+    }
+
+    private var actionBar: some View {
+        HStack(spacing: 10) {
+            PhotosPicker(selection: $pickerItem, matching: .images) {
+                Image(systemName: "photo.on.rectangle")
+                    .font(.title3)
+                    .frame(width: 52, height: 52)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            }
+            .accessibilityLabel(L10n.t("choosePhoto"))
+            Button {
+                showCamera = true
+            } label: {
+                Label(L10n.t("takePhoto"), systemImage: "camera.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
+            Button {
+                Task { await model.answerLatestPhoto() }
+            } label: {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.title3)
+                    .frame(width: 52, height: 52)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            }
+            .accessibilityLabel(L10n.t("latestPhoto"))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+}
+
+private struct Notice: View {
+    let text: String
+    let button: String
+    let action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(text)
+            Button(button, action: action).buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+private struct GlassesCard: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var glasses: GlassesLink
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label(L10n.t("glassesTitle"), systemImage: "eyeglasses").font(.headline)
+                Spacer()
+                if glasses.phase == .ready {
+                    Text(L10n.t("glassesReadyShort"))
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color.green.opacity(0.18), in: Capsule())
+                }
+            }
+            switch glasses.phase {
+            case .unavailable:
+                Text(L10n.t("glassesUnavailable")).font(.subheadline).foregroundStyle(.secondary)
+            case .notRegistered, .registering:
+                Text(L10n.t("glassesSetupHint")).font(.subheadline).foregroundStyle(.secondary)
+                Button(L10n.t("glassesConnect")) { Task { await glasses.register() } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(glasses.phase == .registering)
+            case .idle, .connecting, .ready:
+                Toggle(L10n.t("glassesMode"), isOn: Binding(
+                    get: { glasses.enabled },
+                    set: { on in Task { await model.setGlassesMode(on) } }
+                ))
+                Text(statusText).font(.subheadline).foregroundStyle(.secondary)
+                if glasses.phase == .ready {
+                    Button(L10n.t("glassesCapture")) { glasses.capture() }
+                        .buttonStyle(.bordered)
+                }
+            }
+            if !glasses.message.isEmpty {
+                Text(glasses.message).font(.footnote).foregroundStyle(.orange)
+            }
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private var statusText: String {
+        switch glasses.phase {
+        case .ready:
+            return L10n.t("glassesReady", ["name": glasses.deviceName.isEmpty ? L10n.t("glassesTitle") : glasses.deviceName])
+        case .connecting:
+            return L10n.t("glassesConnecting")
+        default:
+            return L10n.t("glassesOffHint")
+        }
+    }
+}
+
+private struct ListeningCard: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: Binding(
+                get: { model.settings.listening },
+                set: { on in Task { await model.setListening(on) } }
+            )) {
+                Label(L10n.t("listening"), systemImage: model.settings.listening ? "ear.fill" : "ear")
+                    .font(.headline)
+            }
+            Text(model.settings.listening ? L10n.t("listeningOn") : L10n.t("listeningOff"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if !model.audio.routeName.isEmpty {
+                Label(L10n.t("audioTo", ["route": model.audio.routeName]),
+                      systemImage: model.audio.isBluetooth ? "eyeglasses" : (model.audio.isPrivateOutput ? "headphones" : "speaker.slash"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if !model.audio.isPrivateOutput && !model.settings.allowSpeaker {
+                Text(L10n.t("speakerBlocked"))
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+private struct AnswerCard: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                Group {
+                    if let image = model.photo {
+                        Image(uiImage: image).resizable().scaledToFill()
+                    } else {
+                        Image(systemName: "photo").font(.title2).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: 64, height: 64)
+                .background(Color(.tertiarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.status).font(.subheadline).foregroundStyle(.secondary)
+                    if model.busy { ProgressView().controlSize(.small) }
+                }
+                Spacer(minLength: 0)
+            }
+            if !model.errorText.isEmpty {
+                Text(model.errorText)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            }
+            ForEach(model.pieces) { piece in
+                Text(piece.text)
+                    .font(.system(.body, design: .serif))
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(model.speaker.currentId == piece.id ? Color.yellow.opacity(0.35) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 8))
+            }
+            if !model.note.isEmpty {
+                Text(model.note).font(.footnote).foregroundStyle(.secondary)
+            }
+            if !model.pieces.isEmpty {
+                HStack(spacing: 12) {
+                    Button { model.togglePause() } label: {
+                        Image(systemName: model.speaker.isSpeaking && !model.speaker.isPaused ? "pause.fill" : "play.fill")
+                    }
+                    .disabled(!model.speaker.isSpeaking)
+                    .accessibilityLabel(model.speaker.isPaused ? L10n.t("play") : L10n.t("pause"))
+                    Button { model.stopAll() } label: { Image(systemName: "stop.fill") }
+                        .accessibilityLabel(L10n.t("stop"))
+                    Button { model.replay() } label: { Image(systemName: "arrow.counterclockwise") }
+                        .accessibilityLabel(L10n.t("replay"))
+                    Spacer()
+                }
+                .buttonStyle(.bordered)
+                .font(.title3)
+            }
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+private struct HistoryList: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.t("history")).font(.headline)
+            ForEach(model.history) { entry in
+                Button { model.replay(entry.pieces) } label: {
+                    HStack(spacing: 12) {
+                        if let image = entry.thumbnail {
+                            Image(uiImage: image).resizable().scaledToFill()
+                                .frame(width: 44, height: 44)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.pieces.first?.text ?? "").lineLimit(2).font(.subheadline)
+                            Text(entry.date, style: .time).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "play.circle").foregroundStyle(.tint)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+}

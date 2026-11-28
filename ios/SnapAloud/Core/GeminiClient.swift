@@ -1,0 +1,352 @@
+import Foundation
+
+/// Google Gemini API (v1beta, streamGenerateContent?alt=sse), the same requests as the web app.
+/// Free tier, Nov 2026: 3.5 Flash-Lite ≈ 500 requests/day, 3.8 Flash ≈ 20/day.
+/// 3.8 Flash rejects thinkingLevel "minimal"; temperature/top_p/top_k are deprecated on Gemini 3.
+struct GeminiTier: Equatable {
+    let model: String
+    let thinkingLevel: String?
+
+    static let fast = GeminiTier(model: "gemini-3.5-flash-lite", thinkingLevel: "low")
+    static let smart = GeminiTier(model: "gemini-3.8-flash", thinkingLevel: "medium")
+    /// Only used if a model above stops existing: these aliases follow Google's newest release.
+    static let lastResort = [
+        GeminiTier(model: "gemini-flash-lite-latest", thinkingLevel: nil),
+        GeminiTier(model: "gemini-flash-latest", thinkingLevel: nil),
+    ]
+}
+
+enum GeminiErrorKind: String {
+    case network, keyInvalid, keyPermission, verify, location, payment, modelMissing, quotaDaily, rate,
+         overloaded, server, badRequest, blocked, empty, unknown
+}
+
+struct GeminiError: Error, LocalizedError {
+    let kind: GeminiErrorKind
+    let message: String
+    var partial: String = ""
+    /// Google's suggested wait ("retryDelay": "7s"), when it sends one.
+    var retryAfter: TimeInterval? = nil
+    var errorDescription: String? { message }
+}
+
+/// The result of checking a key: it works, or it works but today's free requests are used up.
+enum KeyCheck: Equatable {
+    case ok, quota
+}
+
+struct GeminiResult {
+    let text: String
+    let finishReason: String?
+    let model: String
+    let fellBack: Bool
+}
+
+/// JSON text of a value, or "" — never raises (JSONSerialization throws an Objective-C exception,
+/// not a Swift error, when given something that isn't valid JSON).
+func jsonString(_ value: Any?) -> String {
+    guard let value = value, JSONSerialization.isValidJSONObject(value),
+          let data = try? JSONSerialization.data(withJSONObject: value) else { return "" }
+    return String(data: data, encoding: .utf8) ?? ""
+}
+
+/// Main-actor isolated so the streaming callback runs on the main thread, in order, next to the UI
+/// and the JavaScriptCore speech engine. The network waits themselves happen off the main thread.
+@MainActor
+final class GeminiClient {
+    static let base = "https://generativelanguage.googleapis.com/v1beta"
+    private let session: URLSession
+
+    init(session: URLSession = .shared) {
+        self.session = session
+    }
+
+    // MARK: request and response shapes
+
+    /// No maxOutputTokens: thinking tokens count inside that limit, so a cap could leave a hard
+    /// problem with no answer at all. The default is the model's own limit.
+    static func requestBody(system: String, prompt: String, imageBase64: String, mimeType: String = "image/jpeg",
+                            thinkingLevel: String?, lean: Bool) -> [String: Any] {
+        var imagePart: [String: Any] = ["inlineData": ["mimeType": mimeType, "data": imageBase64]]
+        if !lean { imagePart["mediaResolution"] = ["level": "MEDIA_RESOLUTION_HIGH"] }
+        var body: [String: Any] = [
+            "systemInstruction": ["parts": [["text": system]]],
+            "contents": [["role": "user", "parts": [imagePart, ["text": prompt]]]],
+        ]
+        if !lean, let level = thinkingLevel { body["generationConfig"] = ["thinkingConfig": ["thinkingLevel": level]] }
+        return body
+    }
+
+    /// A pasted key without invisible characters or quotes. Throws keyInvalid if it still holds
+    /// something a key can't contain (otherwise the request fails and looks like "no connection").
+    static func cleanKey(_ raw: String) throws -> String {
+        let invisible: Set<Character> = ["\u{200B}", "\u{200C}", "\u{200D}", "\u{2060}", "\u{FEFF}", "\u{00A0}"]
+        let quotes = CharacterSet(charactersIn: "\"'“”‘’«» ").union(.whitespacesAndNewlines)
+        let key = String(raw.filter { !invisible.contains($0) }).trimmingCharacters(in: quotes)
+        if key.unicodeScalars.contains(where: { $0.value < 0x21 || $0.value > 0x7E }) {
+            throw GeminiError(kind: .keyInvalid, message: "The key contains characters a key cannot have.")
+        }
+        return key
+    }
+
+    /// "7s" / "1.5s" in a RetryInfo detail → seconds.
+    static func retryDelay(_ details: [[String: Any]]) -> TimeInterval? {
+        for d in details {
+            if let v = d["retryDelay"] as? String, v.hasSuffix("s"), let s = Double(v.dropLast()) { return s }
+        }
+        return nil
+    }
+
+    /// Text, finish reason and block reason in one streamed `data:` line.
+    static func readEvent(_ line: String) -> (text: String, finishReason: String?, blockReason: String?, error: [String: Any]?)? {
+        guard line.hasPrefix("data:") else { return nil }
+        let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+        guard !payload.isEmpty, payload != "[DONE]",
+              let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else { return nil }
+        if let error = json["error"] as? [String: Any] { return ("", nil, nil, error) }
+        var text = ""
+        var finish: String?
+        if let candidates = json["candidates"] as? [[String: Any]], let first = candidates.first {
+            finish = first["finishReason"] as? String
+            if let content = first["content"] as? [String: Any], let parts = content["parts"] as? [[String: Any]] {
+                for part in parts where (part["thought"] as? Bool) != true {
+                    if let t = part["text"] as? String { text += t }
+                }
+            }
+        }
+        let block = (json["promptFeedback"] as? [String: Any])?["blockReason"] as? String
+        return (text, finish, block, nil)
+    }
+
+    /// Sorts an HTTP error from Google into something the app can act on.
+    static func classify(status: Int, body: String) -> GeminiError {
+        var message = body.isEmpty ? "HTTP \(status)" : String(body.prefix(400))
+        var code = ""
+        var reasons = ""
+        var retryAfter: TimeInterval?
+        if let data = body.data(using: .utf8),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let error = json["error"] as? [String: Any] {
+            message = String(((error["message"] as? String) ?? message).prefix(400))
+            code = (error["status"] as? String) ?? ((error["code"] as? String) ?? "")
+            if let details = error["details"] as? [[String: Any]] {
+                reasons = details.map { d -> String in
+                    let reason = d["reason"] as? String ?? ""
+                    return reason + " " + jsonString(d["violations"] ?? d["metadata"])
+                }.joined(separator: " ")
+                retryAfter = retryDelay(details)
+            }
+        }
+        let hay = "\(message) \(code) \(reasons)"
+        func has(_ pattern: String, in text: String? = nil) -> Bool {
+            (text ?? hay).range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+        func make(_ kind: GeminiErrorKind) -> GeminiError { GeminiError(kind: kind, message: message, retryAfter: retryAfter) }
+
+        if has("API[_ ]key[_ ]not[_ ]valid|API_KEY_INVALID|api key expired|API_KEY_EXPIRED") { return make(.keyInvalid) }
+        if has("location is not supported|unsupported.*(region|location)|not available in your (country|region)") { return make(.location) }
+        if status == 401 || has("authentication", in: code) { return make(.keyInvalid) }
+        if status == 402 || has("payment_required|credit balance|prepay") { return make(.payment) }
+        if status == 403 || has("PERMISSION_DENIED", in: code) {
+            // A new key in the same project won't fix this: the project itself must be verified.
+            if has("FREE_TIER_VERIFICATION_REQUIRED|must be verified|verify (your|the) project") { return make(.verify) }
+            return make(.keyPermission)
+        }
+        if status == 404 || has("model_not_found|NOT_FOUND", in: code) { return make(.modelMissing) }
+        if status == 429 || has("RESOURCE_EXHAUSTED|quota_exceeded|rate_limit_exceeded|too_many_requests", in: code) {
+            return has("per ?day|PerDay|daily|quota_exceeded|limit: 0\\b") ? make(.quotaDaily) : make(.rate)
+        }
+        if status == 503 || has("UNAVAILABLE|service_unavailable|overloaded") { return make(.overloaded) }
+        if status >= 500 { return make(.server) }
+        if status == 400 && has("FAILED_PRECONDITION", in: code) && has("billing", in: message) { return make(.payment) }
+        if status == 400 { return make(.badRequest) }
+        return make(.unknown)
+    }
+
+    // MARK: one request
+
+    func streamOnce(apiKey: String, tier: GeminiTier, lean: Bool, system: String, prompt: String,
+                    imageBase64: String, onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
+        if apiKey.unicodeScalars.contains(where: { $0.value < 0x21 || $0.value > 0x7E }) {
+            throw GeminiError(kind: .keyInvalid, message: "invalid characters in key")
+        }
+        guard let url = URL(string: "\(Self.base)/models/\(tier.model):streamGenerateContent?alt=sse") else {
+            throw GeminiError(kind: .unknown, message: "bad URL")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+        request.httpBody = try JSONSerialization.data(withJSONObject: Self.requestBody(
+            system: system, prompt: prompt, imageBase64: imageBase64, thinkingLevel: tier.thinkingLevel, lean: lean))
+
+        let bytes: URLSession.AsyncBytes
+        let response: URLResponse
+        do {
+            (bytes, response) = try await session.bytes(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw GeminiError(kind: .network, message: error.localizedDescription)
+        }
+
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status != 200 {
+            var body = ""
+            do {
+                for try await line in bytes.lines {
+                    body += line + "\n"
+                    if body.count > 20_000 { break }
+                }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch let error as URLError where error.code == .cancelled {
+                throw CancellationError()
+            } catch {
+                // the error body was cut short: classify by the status code alone
+            }
+            try Task.checkCancellation()
+            throw Self.classify(status: status, body: body)
+        }
+
+        var text = ""
+        var finish: String?
+        var block: String?
+        do {
+            for try await line in bytes.lines {
+                try Task.checkCancellation()
+                guard let event = Self.readEvent(line) else { continue }
+                if let error = event.error {
+                    let status = (error["code"] as? Int) ?? 500
+                    let body = jsonString(["error": error])
+                    var e = Self.classify(status: status, body: body)
+                    e.partial = text
+                    throw e
+                }
+                if !event.text.isEmpty {
+                    text += event.text
+                    onText(text, event.text)
+                }
+                if let f = event.finishReason { finish = f }
+                if let b = event.blockReason { block = b }
+            }
+        } catch let error as GeminiError {
+            throw error
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw GeminiError(kind: .network, message: error.localizedDescription, partial: text)
+        }
+
+        if text.isEmpty {
+            if let b = block { throw GeminiError(kind: .blocked, message: b) }
+            if finish == "MAX_TOKENS" { throw GeminiError(kind: .empty, message: "MAX_TOKENS") }   // all spent thinking
+            if let f = finish, f != "STOP" { throw GeminiError(kind: .blocked, message: f) }
+            throw GeminiError(kind: .empty, message: "empty")
+        }
+        return GeminiResult(text: text, finishReason: finish, model: tier.model, fellBack: false)
+    }
+
+    // MARK: with fallbacks
+
+    /// Smart → Fast when Smart's quota is used up or it is overloaded; one quick retry on overload;
+    /// a stripped-down request if Google rejects an optional field; "-latest" aliases if a model is
+    /// gone. Never retries once text has started arriving (it would repeat words already spoken).
+    func ask(apiKey: String, tier: ModelTier, system: String, prompt: String, imageBase64: String,
+             onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
+        let first: GeminiTier = tier == .smart ? .smart : .fast
+        let other: GeminiTier = tier == .smart ? .fast : .smart
+        var plan: [(GeminiTier, Bool)] = [(first, false)]
+        var tried = Set<String>()
+        var retried = Set<String>()
+        var started = false
+        var fellBack = false
+        var lastError: Error = GeminiError(kind: .unknown, message: "no model answered")
+        var i = 0
+        while i < plan.count && i < 8 {
+            let (step, lean) = plan[i]
+            i += 1
+            let key = "\(step.model)|\(lean)"
+            if tried.contains(key) { continue }
+            tried.insert(key)
+            do {
+                let result = try await streamOnce(apiKey: apiKey, tier: step, lean: lean, system: system, prompt: prompt,
+                                                  imageBase64: imageBase64) { full, delta in
+                    started = true
+                    onText(full, delta)
+                }
+                return GeminiResult(text: result.text, finishReason: result.finishReason, model: result.model,
+                                    fellBack: fellBack || step.model != first.model)
+            } catch let error as GeminiError {
+                lastError = error
+                if started { throw error }
+                let retryable = error.kind == .overloaded || error.kind == .server
+                    || (error.kind == .rate && step.model == first.model)
+                switch error.kind {
+                case .badRequest where !lean:
+                    plan.insert((step, true), at: i)
+                case _ where retryable:
+                    // A short wait often clears these; only then try the other model (whose free
+                    // quota is separate, and for Smart much smaller).
+                    if !retried.contains(step.model) {
+                        retried.insert(step.model)
+                        let wait = min(max(error.retryAfter ?? 1.5, 0.5), 8)
+                        try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                        tried.remove(key)
+                        plan.insert((step, lean), at: i)
+                    } else if step.model == first.model {
+                        plan.append((other, lean))
+                        fellBack = true
+                    }
+                case .quotaDaily, .rate:
+                    if step.model != first.model { throw error }
+                    plan.append((other, lean))
+                    fellBack = true
+                case .modelMissing:
+                    if step.model == first.model { plan.append((other, lean)) }
+                    for alias in GeminiTier.lastResort { plan.append((alias, true)) }
+                    fellBack = true
+                default:
+                    throw error
+                }
+            }
+        }
+        throw lastError
+    }
+
+    /// Checks a key with a tiny real request (models.get only proves the key exists, not that its
+    /// project may generate). Costs one Fast request. A used-up daily quota still means "it works".
+    func checkKey(_ apiKey: String) async throws -> KeyCheck {
+        if apiKey.isEmpty || apiKey.unicodeScalars.contains(where: { $0.value < 0x21 || $0.value > 0x7E }) {
+            throw GeminiError(kind: .keyInvalid, message: "invalid key")
+        }
+        guard let url = URL(string: "\(Self.base)/models/\(GeminiTier.fast.model):generateContent") else { return .ok }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+        let payload: [String: Any] = [
+            "contents": [["role": "user", "parts": [["text": "Reply with the single word OK."]]]],
+            "generationConfig": ["maxOutputTokens": 64],
+        ]
+        request.httpBody = Data(jsonString(payload).utf8)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw GeminiError(kind: .network, message: error.localizedDescription)
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 200 { return .ok }
+        let error = Self.classify(status: status, body: String(data: data, encoding: .utf8) ?? "")
+        if error.kind == .quotaDaily || error.kind == .rate { return .quota }
+        throw error
+    }
+}

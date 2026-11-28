@@ -1,0 +1,78 @@
+import Foundation
+import Combine
+
+enum AnswerLanguage: String, CaseIterable, Identifiable { case auto, fr, en; var id: String { rawValue } }
+enum ModelTier: String, CaseIterable, Identifiable { case fast, smart; var id: String { rawValue } }
+enum AnswerMode: String, CaseIterable, Identifiable { case auto, read, solve, explain, describe; var id: String { rawValue } }
+/// Read the whole answer again when it ends: never, once, or until stopped.
+enum RepeatMode: String, CaseIterable, Identifiable {
+    case off, once, loop
+    var id: String { rawValue }
+    var count: Int {
+        switch self {
+        case .off: return 0
+        case .once: return 1
+        case .loop: return Int.max
+        }
+    }
+}
+
+/// User preferences, saved in UserDefaults as they change.
+@MainActor
+final class Settings: ObservableObject {
+    private let defaults: UserDefaults
+
+    @Published var lang: AnswerLanguage { didSet { defaults.set(lang.rawValue, forKey: "lang"); L10n.language = L10n.uiLanguage(for: lang) } }
+    @Published var tier: ModelTier { didSet { defaults.set(tier.rawValue, forKey: "tier") } }
+    @Published var mode: AnswerMode { didSet { defaults.set(mode.rawValue, forKey: "mode") } }
+    @Published var rate: Double { didSet { defaults.set(rate, forKey: "rate") } }
+    @Published var voiceFr: String { didSet { defaults.set(voiceFr, forKey: "voiceFr") } }
+    @Published var voiceEn: String { didSet { defaults.set(voiceEn, forKey: "voiceEn") } }
+    @Published var useGlasses: Bool { didSet { defaults.set(useGlasses, forKey: "useGlasses") } }
+    @Published var useCameras: Bool { didSet { defaults.set(useCameras, forKey: "useCameras") } }
+    @Published var useIPhone: Bool { didSet { defaults.set(useIPhone, forKey: "useIPhone") } }
+    @Published var useUnknown: Bool { didSet { defaults.set(useUnknown, forKey: "useUnknown") } }
+    @Published var recentOnly: Bool { didSet { defaults.set(recentOnly, forKey: "recentOnly") } }
+    @Published var interrupt: Bool { didSet { defaults.set(interrupt, forKey: "interrupt") } }
+    @Published var listening: Bool { didSet { defaults.set(listening, forKey: "listening") } }
+    /// Off: answers are spoken only through headphones, earbuds, glasses or other Bluetooth/wired audio.
+    @Published var allowSpeaker: Bool { didSet { defaults.set(allowSpeaker, forKey: "allowSpeaker") } }
+    /// Glasses mode (photos straight from Ray-Ban Meta glasses) was on when the app last ran.
+    @Published var glassesMode: Bool { didSet { defaults.set(glassesMode, forKey: "glassesMode") } }
+    /// Code dictation: code read slowly, line by line, with "new line", indents and blank lines.
+    @Published var dictation: Bool { didSet { defaults.set(dictation, forKey: "dictation") } }
+    @Published var repeatMode: RepeatMode { didSet { defaults.set(repeatMode.rawValue, forKey: "repeatMode") } }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        func bool(_ key: String, _ fallback: Bool) -> Bool { defaults.object(forKey: key) == nil ? fallback : defaults.bool(forKey: key) }
+        lang = AnswerLanguage(rawValue: defaults.string(forKey: "lang") ?? "") ?? .auto
+        tier = ModelTier(rawValue: defaults.string(forKey: "tier") ?? "") ?? .fast
+        mode = AnswerMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .auto
+        let savedRate = defaults.double(forKey: "rate")
+        rate = savedRate == 0 ? 1.0 : savedRate
+        voiceFr = defaults.string(forKey: "voiceFr") ?? ""
+        voiceEn = defaults.string(forKey: "voiceEn") ?? ""
+        useGlasses = bool("useGlasses", true)
+        useCameras = bool("useCameras", true)
+        useIPhone = bool("useIPhone", false)
+        useUnknown = bool("useUnknown", true)
+        recentOnly = bool("recentOnly", true)
+        interrupt = bool("interrupt", true)
+        listening = bool("listening", false)
+        allowSpeaker = bool("allowSpeaker", false)
+        glassesMode = bool("glassesMode", false)
+        dictation = bool("dictation", false)
+        repeatMode = RepeatMode(rawValue: defaults.string(forKey: "repeatMode") ?? "") ?? .once
+        L10n.language = L10n.uiLanguage(for: lang)
+    }
+
+    func allows(_ source: PhotoSource) -> Bool {
+        switch source {
+        case .glasses: return useGlasses
+        case .camera: return useCameras
+        case .iphone: return useIPhone
+        case .unknown: return useUnknown
+        }
+    }
+}

@@ -1,0 +1,89 @@
+// What the AI is asked. The answer is shown on screen AND read aloud, so it must be written
+// for the ear, with every bit of maths in LaTeX (which the app turns into spoken words).
+
+const MODE_TASKS = {
+  auto: 'Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, ' +
+    'solve or answer it with the key steps. If it mainly shows text (a page, a letter, a sign), read that text out ' +
+    'faithfully. Otherwise, describe what matters in the photo in a few sentences.',
+  read: 'Transcribe all the text in the photo exactly, in natural reading order, so it can be read aloud. ' +
+    'Do not summarize, translate or comment. If a part cannot be read, write the word "illegible" in its place. ' +
+    'Code, a terminal or a config file goes in a fenced code block that names its language, exactly as shown.',
+  solve: 'Solve the exercise or problem in the photo. Explain the steps briefly, then give the final answer clearly ' +
+    'in its own sentence. If there are several questions, answer each one in order.',
+  explain: 'Explain what the photo shows in simple terms, the way a patient teacher would: what it is, what it means, ' +
+    'and anything important to notice.',
+  describe: 'Describe the photo for someone who cannot see it: the main subject first, then useful details ' +
+    '(people, objects, colours, setting), and read out any visible text.',
+};
+
+const LANG_NAME = { fr: 'French', en: 'English' };
+
+export function languageRule(mode, lang, uiLang) {
+  if (mode === 'read') {
+    return 'Keep the text in its original language. Do not translate it.';
+  }
+  if (lang === 'fr' || lang === 'en') return `Write your answer in ${LANG_NAME[lang]}.`;
+  return `Write your answer in the language of the text in the photo if it is French or English. ` +
+    `Code, commands and terminal output are not a language: if the photo shows only those (with their comments), ` +
+    `or has no text, or its text is in another language, write in ${LANG_NAME[uiLang] || 'English'}.`;
+}
+
+const STYLE = [
+  'Your answer is shown on a phone screen and read aloud by a speech engine, so write for the ear:',
+  '- Start with the answer itself. No greeting, no "In this image", no offer of further help at the end.',
+  '- Use short sentences and plain paragraphs. Use a numbered list only for steps.',
+  '- No tables, no emoji, no headings, no decorative bold.',
+  '- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. ' +
+    'Use $...$ inside sentences and $$...$$ on its own line for key results. Never use Unicode maths symbols ' +
+    'or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in code blocks.',
+  '- Put every command, piece of code, file name, path and URL in backticks: `ls -la`, `/etc/hosts`, `main.py`. ' +
+    'Code of more than one line goes in a fenced code block that names its language (```bash, ```python). ' +
+    'When you explain code or a terminal, say in sentences what it does; repeat code only where it helps.',
+  '- Keep it as short as the task allows.',
+  '- If the photo is blurry or unreadable, say so in one sentence and ask for a clearer photo.',
+].join('\n');
+
+// Programming exercises: the listener may know nothing about programming and must still be able
+// to type the answer and get a program that works.
+const PROGRAMS = [
+  'If the photo asks to write a program, an algorithm or a function, the listener may be a complete beginner who ' +
+    'will type your answer exactly as heard, so it must be impossible to get wrong:',
+  '- For each exercise, in order, start a new paragraph with its name (Exercice 1, Exercise 1…), say in one or two ' +
+    'simple sentences what the program does, then give one complete program in a fenced code block that names the ' +
+    'language the exercise asks for (```c for C).',
+  '- The program must compile and run exactly as written: every #include or import, the main function, every ' +
+    'declaration, return 0 in C. Never leave anything out, never write "..." or "rest of the code", never say ' +
+    '"same as before": repeat what is needed so each program stands alone.',
+  '- Beginner style only: the basic instructions a first course teaches (in C: printf, scanf, if, else, for, while, ' +
+    'arrays, simple functions), standard library only (no conio.h, getch, system("pause") or fflush(stdin)), one ' +
+    'instruction per line, 4 spaces of indentation, simple variable names without accents, a short comment before ' +
+    'each important step, and the messages the program prints written in the language of your answer.',
+  '- Check the program line by line before answering: types, semicolons, braces, the & in scanf, the format codes ' +
+    '(%d for int, %f for float, %lf for double in scanf), division between integers, edge cases (0, 1, negatives).',
+  '- After the code, give one example run in a sentence: what to type and what the program then shows.',
+].join('\n');
+
+/**
+ * Returns {system, user}. `question` is the person's optional question; it takes priority over
+ * the mode's default task.
+ */
+export function buildPrompt({ mode = 'auto', question = '', lang = 'auto', uiLang = 'en' } = {}) {
+  const task = MODE_TASKS[mode] || MODE_TASKS.auto;
+  const q = String(question || '').trim().slice(0, 600);
+  const system = [
+    'You are the voice of a camera app. The person took the attached photo and will listen to your answer.',
+    STYLE,
+    // (not when transcribing or describing: then the code is read as it is, not solved)
+    mode === 'read' || mode === 'describe' ? '' : PROGRAMS,
+    languageRule(mode, lang, uiLang),
+  ].filter(Boolean).join('\n\n');
+  const user = q
+    ? `${task}\n\nThe person asks: "${q.replace(/"/g, '”')}"\nAnswer that question about the photo.`
+    : task;
+  return { system, user };
+}
+
+/** Claude's sample() has no system prompt: everything goes in one message. */
+export function singleMessage({ system, user }) {
+  return `${system}\n\nTask: ${user}`;
+}

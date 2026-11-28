@@ -1,0 +1,48 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { STRINGS, translate, uiLanguage } from '../src/js/i18n.js';
+import { buildPrompt, languageRule } from '../src/js/prompt.js';
+
+function keys(obj, prefix = '') {
+  return Object.entries(obj).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}`]));
+}
+
+test('every English interface string has a French translation and vice versa', () => {
+  const en = keys(STRINGS.en).sort();
+  const fr = keys(STRINGS.fr).sort();
+  assert.deepEqual(fr, en);
+  for (const k of en) {
+    const vars = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join();
+    assert.equal(vars(translate('fr', k)), vars(translate('en', k)), `placeholders differ for ${k}`);
+  }
+});
+
+test('interface language follows the setting, then the device', () => {
+  assert.equal(uiLanguage('fr', 'en-US'), 'fr');
+  assert.equal(uiLanguage('en', 'fr-FR'), 'en');
+  assert.equal(uiLanguage('auto', 'fr-CA'), 'fr');
+  assert.equal(uiLanguage('auto', 'de-DE'), 'en');
+});
+
+test('prompts ask for spoken-friendly answers with LaTeX maths', () => {
+  const { system, user } = buildPrompt({ mode: 'solve', lang: 'fr', uiLang: 'fr', question: '' });
+  assert.match(system, /LaTeX/);
+  assert.match(system, /in French/);
+  assert.match(user, /Solve/);
+  const q = buildPrompt({ mode: 'auto', lang: 'auto', uiLang: 'en', question: 'What is "x"?' });
+  assert.match(q.user, /The person asks: "What is ”x”\?"/);
+  assert.match(q.system, /French or English/);
+  assert.match(languageRule('read', 'fr', 'fr'), /original language/);
+});
+
+test('programming exercises get complete beginner programs; transcribing does not solve', () => {
+  const solve = buildPrompt({ mode: 'solve', lang: 'fr', uiLang: 'fr' }).system;
+  assert.match(solve, /complete beginner/);
+  assert.match(solve, /compile and run exactly as written/);
+  assert.match(solve, /never write "\.\.\."/);
+  assert.match(solve, /no conio\.h/);
+  assert.match(solve, /example run/);
+  assert.match(buildPrompt({ mode: 'auto', lang: 'auto', uiLang: 'fr' }).system, /complete beginner/);
+  assert.doesNotMatch(buildPrompt({ mode: 'read', lang: 'auto', uiLang: 'fr' }).system, /complete beginner/);
+  assert.match(buildPrompt({ mode: 'read', lang: 'auto', uiLang: 'fr' }).user, /fenced code block/);
+});

@@ -1,0 +1,9 @@
+/* French titles of the Siri and Shortcuts actions (SnapAloudIntents.swift). */
+"Answer my latest photo" = "Répondre à ma dernière photo";
+"Sends your most recent photo to the AI and reads the answer aloud." = "Envoie votre photo la plus récente à l'IA et lit la réponse à voix haute.";
+"Start listening for new photos" = "Écouter les nouvelles photos";
+"New photos from your glasses and cameras are answered aloud automatically." = "Les nouvelles photos de vos lunettes et appareils reçoivent automatiquement une réponse lue à voix haute.";
+"Stop listening for new photos" = "Arrêter d'écouter les nouvelles photos";
+"Latest photo" = "Dernière photo";
+"Start listening" = "Démarrer l'écoute";
+"Stop listening" = "Arrêter l'écoute";

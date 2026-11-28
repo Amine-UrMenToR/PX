@@ -1,0 +1,165 @@
+# Snap Aloud
+
+Take a photo with your iPhone. An AI looks at it and answers, and the answer is read aloud.
+Maths is read the way a teacher says it, in French or English:
+
+| On screen | Read aloud (English) | Read aloud (French) |
+|---|---|---|
+| $x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}$ | x equals negative b plus or minus the square root of b squared minus 4 a c, all over 2 a | x égale moins b plus ou moins la racine carrée de b au carré moins 4 a c, le tout sur 2 a |
+| $(x-2)(x-3)=0$ | the quantity x minus 2, times the quantity x minus 3, equals 0 | entre parenthèses x moins 2, fois entre parenthèses x moins 3, égale 0 |
+| $x \in \,]0 ; 1[$ | x is in the open interval from 0 to 1 | x appartient à l'intervalle ouvert de 0 à 1 |
+| $F'(x) = f(x)$ | capital F prime of x equals f of x | grand F prime de x égale f de x |
+| $X \sim \mathcal{B}(n, p)$ | X follows the binomial distribution with parameters n and p | X suit la loi binomiale de paramètres n et p |
+| $v = 72\,\mathrm{km/h}$ | v equals 72 kilometers per hour | v égale 72 kilomètres par heure |
+
+Code, Linux commands, file paths and URLs are read so you could type them back, in French or English:
+
+| On screen | Read aloud (English) | Read aloud (French) |
+|---|---|---|
+| `ls -la /etc` | L S dash L A slash E T C | L S tiret L A slash E T C |
+| `sudo systemctl restart nginx` | sudo system C T L restart engine X | sudo system C T L restart engine X |
+| `def add(a, b):` | def add open paren A comma B close paren colon | def add parenthèse ouvrante A virgule B parenthèse fermante deux-points |
+| `self.get_value()` | self dot get underscore value parens | self point get tiret bas value parenthèses |
+
+This works for Linux commands, C, HTML, CSS, JavaScript, Python, SQL and assembly (x86, MIPS, ARM). It also covers computer-architecture notation: $(1011)_2$ → "1 0 1 1 en base 2", 16 Go → "16 gigaoctets", 3,2 GHz, 100 Mbit/s. In an answer about logic gates, $\overline{A \cdot B}$ is read "non entre parenthèses A et B".
+
+- Between the lines of a code block, the voice says « à la ligne » / "new line".
+- **Code dictation** (Settings): for typing code while you listen, even with no programming knowledge. Code is read slowly with a pause after each line, and the voice says:
+  - the indentation (« 4 espaces ») and blank lines
+  - capitals (« Code en minuscules, sauf si je dis majuscule »)
+  - names said in several pieces (`printf` → « print F, en un seul mot »)
+  - where each string starts and ends (« ouvrez les guillemets … fermez les guillemets »)
+  - comment signs (« slash étoile … étoile slash »)
+- **Programming exercises:** for a sheet like "Écrire un programme en C qui…", the AI gives, for each exercise, a short explanation, then a complete program that compiles as written (nothing left out, beginner instructions only), then an example run to check against.
+- **Read again at the end** (Settings): when the answer ends, the voice says « Je relis » and reads it all again. Choose *Une fois* (the default), *En boucle* (until ■) or *Non*.
+
+The voice follows the language of the answer itself, not your phone's. If you always want French, set Settings › Language to *Français*.
+
+There are two ways to use it. They are the same app.
+
+## 1. On claude.ai: nothing to set up
+
+Open **https://claude.ai/artifact/AiP7VQTFKDTxwhUa5DnvRe** on your iPhone while signed in to claude.ai.
+It asks Claude using your own Claude account, so there is no key and no website to host.
+The first photo asks you to allow the page to use Claude and to send it images.
+
+- On a computer in Chrome or Edge, it can read with the Claude voice. On iPhone it uses the iPhone's voice.
+- Each photo counts towards your normal Claude usage limits.
+
+## 2. As an iPhone app with Gemini: free key, about 5 minutes
+
+The `dist` folder is a complete web app you can put on your Home Screen. It asks Google Gemini, using a free key.
+
+**Get a free Gemini key** (no credit card):
+
+1. Go to https://aistudio.google.com/apikey and sign in with a Google account.
+2. Click **Create API key**, then copy it.
+3. In the app, open **Settings** (the sliders icon), paste the key, and tap **Save**. Tap **Check key** to make sure it works: it sends one tiny request, and keeps the key if it works. "Works, but today's free requests are used up" also means the key is fine.
+
+Free limits as of November 2026: about **500 photos a day** with *Fast* (Gemini 3.5 Flash-Lite), and about **20 a day** with *Smart* (Gemini 3.8 Flash).
+When *Smart* runs out, the app answers with *Fast* and says which model answered. Limits reset at midnight Pacific time.
+
+**Put it online** (free, keeps working):
+
+1. Go to https://app.netlify.com/drop.
+2. Drag the **`dist`** folder from this project onto the page.
+3. Sign up (free) when asked, so the site is kept. You get an address like `https://something.netlify.app`.
+4. Open that address in **Safari** on your iPhone, tap **Share › Add to Home Screen**.
+5. Open it from the Home Screen icon and paste your key in Settings. The Home Screen app keeps its own storage, separate from Safari, so the key goes in there.
+
+To update the site later, drag the new `dist` folder onto your site's **Deploys** page on Netlify.
+
+**Just to try it on your Wi-Fi** (no hosting): run `npm run serve` on the PC and open the `http://192.168.…:5173` address it prints on your iPhone.
+If Windows asks about the firewall, allow Node.js on private networks.
+
+## 3. The iPhone app: automatic and hands-free, with glasses or a camera
+
+The `ios/` folder is a real iPhone app (Swift). It does what a web page can't:
+
+- **Glasses mode (Ray-Ban Meta, Oakley Meta):** press the capture button on your glasses, and the photo goes straight to the app. Meta's developer kit delivers it instantly. The answer plays in the glasses' speakers.
+  - Keep the app open: its screen stays on while Glasses mode runs, which is how Meta's kit works most reliably.
+  - Folding the glasses or taking them off pauses it. It reconnects when you put them back on.
+- **Listening mode, for other cameras:** each new photo that lands in your iPhone's Photos is answered automatically. That covers GoPro, DJI, Insta360 and any camera whose app saves to Photos.
+  - Settings › *Photos to answer automatically* chooses which sources count. The app tells them apart by the camera make stored in each photo.
+  - Ray-Ban photos only reach Photos when the glasses are folded or in their case, so use Glasses mode for them.
+- **Headphones only:** answers are spoken only through Bluetooth (glasses, earbuds, speaker, car), CarPlay or wired earphones. Never through the iPhone's loudspeaker, and not through AirPlay speakers or a TV either.
+  - If nothing is connected, the answer shows on screen and is read once headphones connect, within 5 minutes. The app stays awake for those 5 minutes so it notices them, even when Siri started it.
+  - If they disconnect mid-answer, reading stops at once, and ▶ won't resume it on the loudspeaker.
+  - A Settings switch allows the iPhone speaker if you ever want it. Turning it back off stops any reading through the speaker immediately.
+- **A new photo while an answer is being read:** by default it interrupts. With *A new photo interrupts the current answer* off, its answer is read after the current one. A photo from a source you turned off (for example the iPhone camera) never interrupts anything.
+- **Siri, the Action Button or Back Tap:** "Answer my latest photo with Snap Aloud", "Start listening with Snap Aloud". In French: « Lis ma dernière photo avec Snap Aloud ».
+- **Same maths reading:** maths is read exactly like the web app, using the same code inside the app.
+
+### Building it without a Mac
+
+GitHub's free cloud Macs build it, using `.github/workflows/ios.yml`:
+
+1. Create a free account at https://github.com and an empty **public** repository, for example `snap-aloud`. Public repositories get the cloud Mac for free; private ones only get about 190 minutes a month. Your Gemini key is never in the code.
+2. Push this project to it. Each push builds the app, runs its tests on an iPhone simulator, and produces **SnapAloud.ipa** under the run's **Artifacts** (Actions tab).
+
+### Installing it with your free Apple ID (Windows)
+
+1. Install **iTunes and iCloud from apple.com**, not the Microsoft Store versions. If you have the Store versions, uninstall them first.
+2. Install **Sideloadly** (https://sideloadly.io).
+3. Connect the iPhone with a cable and tap **Trust** on the phone.
+4. Drag `SnapAloud.ipa` into Sideloadly, enter your Apple ID, and click **Start**.
+5. On the iPhone:
+   1. Settings › Privacy & Security › **Developer Mode**: turn it on and restart.
+   2. Settings › General › **VPN & Device Management**: tap your Apple ID and choose **Trust**.
+6. Open Snap Aloud, then:
+   1. Settings: add your free Gemini key.
+   2. Glasses card: tap **Connect my glasses** (see below).
+   3. Turn on **Glasses mode** and/or **Listening**.
+
+With a free Apple ID the app stops opening after **7 days**. Reinstall it the same way; your key and settings stay. Sideloadly can also re-sign it automatically every few days while your PC is on.
+
+### Connecting the glasses (once)
+
+1. In the **Meta AI** app, pair your glasses as usual.
+2. Turn on **Developer Mode** for them: Settings › App Info › tap the app version 5 times › Developer Mode › Enable. After a glasses firmware update, turn it on again.
+3. In Snap Aloud, tap **Connect my glasses**. The Meta AI app opens and asks you to allow Snap Aloud. Accept, and it returns to Snap Aloud.
+4. Turn on **Glasses mode** and allow the camera when Meta AI asks. Then press the capture button on the glasses.
+
+Meta's kit allows one such app per pair of glasses at a time. Meta's documents disagree on whether its photo feature fully works with a free Apple ID. If Glasses mode can't get photos, tell me what the app shows. The fallback is a paid Apple Developer account ($99/year).
+
+## Using it
+
+- **Take a photo** opens the camera. The picture icon on its left lets you choose an existing photo.
+- The chips choose what to do: **Auto** (it decides), **Read** (reads the text exactly), **Solve**, **Explain**, **Describe**, or **Ask…** (type your own question first).
+- On a computer, reading starts after the first sentence arrives. On a phone, tap ▶ to start it (see *Headphones* below). ▶ pauses and resumes, ■ stops, ↺ reads again, and **1×** changes the speed.
+- **What is read** shows exactly what the voice says, with the current sentence highlighted.
+- **Settings**: language (Auto, Français, English), Fast or Smart, voices, speed, automatic reading.
+
+### iPhone tips
+
+- **Headphones:** a web page can't tell whether headphones are connected, so on a phone the web versions (sections 1 and 2) never start reading by themselves. Connect your earbuds or glasses, then tap ▶. You can turn on *Read answers aloud automatically* in Settings if you always wear headphones. The iPhone app (section 3) checks this itself and only ever speaks through headphones.
+- **Silent switch:** the app asks iOS to play like a media app, so you should hear it even in silent mode. If you hear nothing, check the volume and the silent switch.
+- **"Tap to listen":** iPhones only allow a web page to speak after a tap. If that button appears, tap it once.
+- **A nicer voice:** Settings › Accessibility › Spoken Content › Voices (in French: Réglages › Accessibilité › Contenu énoncé › Voix). Download an "Enhanced" or "Premium" French and English voice, then pick it in the app's Settings.
+
+## Privacy
+
+There is no server. The photo goes straight from your phone to Gemini (Google) or to Claude (Anthropic).
+The Gemini key stays on your phone. Google may use free-tier requests to improve its products. See Google's terms.
+
+## For developers
+
+```bash
+npm install
+npm run build     # dist/index.html (web app) and artifact/snap-aloud.html (claude.ai page)
+npm test          # unit tests: spoken maths, sentence splitting, Gemini client, translations
+npm run e2e       # end-to-end in Chrome at iPhone size, Gemini and Claude simulated
+npm run serve     # serve dist/ on your local network
+node tools/icons.mjs   # redraw the app icons (needs Chrome or Edge)
+```
+
+| File | What it does |
+|---|---|
+| `src/js/speechmath.js`, `speech-locales.js` | LaTeX and Markdown to spoken English or French |
+| `src/js/chunker.js` | Splits the streaming answer into sentences so reading starts early |
+| `src/js/voice.js` | Reading aloud: the device's voices, or the Claude voice on claude.ai |
+| `src/js/gemini.js` | Gemini API: streaming, error handling, Smart → Fast fallback |
+| `src/js/claude.js` | Claude through claude.ai (no key) |
+| `src/js/markdown.js` | Safe rendering of the answer with KaTeX |
+| `src/js/main.js` | The screen: camera, settings, states |
+| `tools/build.mjs` | Builds both single-file pages |

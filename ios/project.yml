@@ -1,0 +1,98 @@
+# XcodeGen project definition. The Xcode project is generated from this file in the cloud
+# build (GitHub Actions on a Mac), so nothing here needs a Mac to edit.
+name: SnapAloud
+options:
+  bundleIdPrefix: app.snapaloud
+  deploymentTarget:
+    iOS: "17.2"            # Meta's glasses SDK needs iOS 17.2+
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  # Meta Wearables Device Access Toolkit: binary frameworks published on version tags.
+  MetaWearablesDAT:
+    url: https://github.com/meta/meta-wearables-dat-ios
+    exactVersion: 1.0.1
+targets:
+  SnapAloud:
+    type: application
+    platform: iOS
+    sources:
+      - path: SnapAloud
+        excludes:
+          - "Resources/**"
+      - path: SnapAloud/Resources
+        buildPhase: resources
+    dependencies:
+      - package: MetaWearablesDAT
+        product: MWDATCore
+      - package: MetaWearablesDAT
+        product: MWDATCamera
+    info:
+      path: SnapAloud/Info.plist
+      properties:
+        CFBundleDisplayName: Snap Aloud
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, fr]
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # The Meta AI app returns here after registering the glasses.
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
+            CFBundleURLSchemes: [snapaloud]
+        # Glasses SDK settings. MetaAppID "0" = Developer Mode: no Meta review, no attestation.
+        MWDAT:
+          AppLinkURLScheme: "snapaloud://"
+          MetaAppID: "0"
+          ClientToken: "0"
+          TeamID: $(DEVELOPMENT_TEAM)
+          Analytics:
+            OptOut: true
+          CrashReporting:
+            OptOut: true
+        # audio: keeps "Listening" alive and speaks in the background.
+        # bluetooth/external-accessory: the glasses link (as in Meta's sample apps).
+        UIBackgroundModes: [audio, bluetooth-central, bluetooth-peripheral, external-accessory]
+        UISupportedExternalAccessoryProtocols: [com.meta.ar.wearable]
+        NSBluetoothAlwaysUsageDescription: "Snap Aloud connects to your Meta glasses over Bluetooth to receive the photos you take with them. / Snap Aloud se connecte à vos lunettes Meta en Bluetooth pour recevoir les photos que vous prenez avec."
+        NSPhotoLibraryUsageDescription: "Snap Aloud reads the new photos from your glasses and cameras so it can answer them aloud. / Snap Aloud lit les nouvelles photos de vos lunettes et appareils pour y répondre à voix haute."
+        NSCameraUsageDescription: "Take a photo to get a spoken answer. / Prenez une photo pour obtenir une réponse lue à voix haute."
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.snapaloud.ios
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        SUPPORTS_MACCATALYST: NO
+  SnapAloudTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [SnapAloudTests]
+    dependencies:
+      - target: SnapAloud
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.snapaloud.ios.tests
+schemes:
+  SnapAloud:
+    build:
+      targets:
+        SnapAloud: all
+        SnapAloudTests: [test]
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - SnapAloudTests
