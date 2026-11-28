@@ -71,15 +71,27 @@ struct ContentView: View {
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.capsule)
             .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
-            Button {
-                Task { await model.answerLatestPhoto() }
+            // Tap: the newest photo. Touch and hold: the last 2 or 3 photos together.
+            Menu {
+                Button { Task { await model.answerLatestPhotos(1) } } label: {
+                    Label(L10n.t("latestPhoto"), systemImage: "photo")
+                }
+                Button { Task { await model.answerLatestPhotos(2) } } label: {
+                    Label(L10n.t("lastTwo"), systemImage: "photo.stack")
+                }
+                Button { Task { await model.answerLatestPhotos(3) } } label: {
+                    Label(L10n.t("lastThree"), systemImage: "photo.stack.fill")
+                }
             } label: {
                 Image(systemName: "clock.arrow.circlepath")
                     .font(.title3)
                     .frame(width: 52, height: 52)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            } primaryAction: {
+                Task { await model.answerLatestPhoto() }
             }
             .accessibilityLabel(L10n.t("latestPhoto"))
+            .accessibilityHint(L10n.t("latestPhotoHint"))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -184,6 +196,11 @@ private struct ListeningCard: View {
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
+            if model.settings.remoteButtons {
+                Label(L10n.t("buttonsShort"), systemImage: "hand.tap")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
@@ -206,11 +223,30 @@ private struct AnswerCard: View {
                 .frame(width: 64, height: 64)
                 .background(Color(.tertiarySystemGroupedBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(alignment: .bottomTrailing) {
+                    if model.photoCount > 1 && model.photo != nil { PhotoCountBadge(count: model.photoCount) }
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.status).font(.subheadline).foregroundStyle(.secondary)
                     if model.busy { ProgressView().controlSize(.small) }
                 }
                 Spacer(minLength: 0)
+            }
+            if model.waitingPhotos > 0 {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(model.waitingPhotos == 1 ? L10n.t("waitingOne") : L10n.t("waitingMany", ["n": "\(model.waitingPhotos)"]))
+                        .font(.footnote)
+                    HStack(spacing: 8) {
+                        Button(L10n.t("answerNewest")) { Task { await model.answerLatestPhotos(1) } }
+                        Button(L10n.t("lastTwo")) { Task { await model.answerLatestPhotos(2) } }
+                        Button(L10n.t("lastThree")) { Task { await model.answerLatestPhotos(3) } }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
             }
             if !model.errorText.isEmpty {
                 Text(model.errorText)
@@ -252,6 +288,20 @@ private struct AnswerCard: View {
     }
 }
 
+/// "×3" on a thumbnail: the answer is about the last 3 photos.
+private struct PhotoCountBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text("×\(count)")
+            .font(.caption2.weight(.bold))
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(.ultraThinMaterial, in: Capsule())
+            .padding(3)
+            .accessibilityLabel(L10n.t("photosCount", ["n": "\(count)"]))
+    }
+}
+
 private struct HistoryList: View {
     @EnvironmentObject private var model: AppModel
 
@@ -265,6 +315,9 @@ private struct HistoryList: View {
                             Image(uiImage: image).resizable().scaledToFill()
                                 .frame(width: 44, height: 44)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .overlay(alignment: .bottomTrailing) {
+                                    if entry.photoCount > 1 { PhotoCountBadge(count: entry.photoCount) }
+                                }
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.pieces.first?.text ?? "").lineLimit(2).font(.subheadline)

@@ -17,6 +17,13 @@ enum RepeatMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// What a new photo does while an answer is being written or read: nothing (it waits, and a
+/// button press can still send it), stop the answer for it, or get its answer after this one.
+enum WhileBusy: String, CaseIterable, Identifiable {
+    case ignore, interrupt, queue
+    var id: String { rawValue }
+}
+
 /// User preferences, saved in UserDefaults as they change.
 @MainActor
 final class Settings: ObservableObject {
@@ -33,7 +40,9 @@ final class Settings: ObservableObject {
     @Published var useIPhone: Bool { didSet { defaults.set(useIPhone, forKey: "useIPhone") } }
     @Published var useUnknown: Bool { didSet { defaults.set(useUnknown, forKey: "useUnknown") } }
     @Published var recentOnly: Bool { didSet { defaults.set(recentOnly, forKey: "recentOnly") } }
-    @Published var interrupt: Bool { didSet { defaults.set(interrupt, forKey: "interrupt") } }
+    @Published var whileBusy: WhileBusy { didSet { defaults.set(whileBusy.rawValue, forKey: "whileBusy") } }
+    /// Presses on earbuds, a Bluetooth ring or remote, the glasses or the lock screen control the app.
+    @Published var remoteButtons: Bool { didSet { defaults.set(remoteButtons, forKey: "remoteButtons") } }
     @Published var listening: Bool { didSet { defaults.set(listening, forKey: "listening") } }
     /// Off: answers are spoken only through headphones, earbuds, glasses or other Bluetooth/wired audio.
     @Published var allowSpeaker: Bool { didSet { defaults.set(allowSpeaker, forKey: "allowSpeaker") } }
@@ -58,8 +67,10 @@ final class Settings: ObservableObject {
         useIPhone = bool("useIPhone", false)
         useUnknown = bool("useUnknown", true)
         recentOnly = bool("recentOnly", true)
-        interrupt = bool("interrupt", true)
-        listening = bool("listening", false)
+        whileBusy = WhileBusy(rawValue: defaults.string(forKey: "whileBusy") ?? "") ?? .ignore
+        remoteButtons = bool("remoteButtons", true)
+        // On from the first launch: open the app and new photos are answered.
+        listening = bool("listening", true)
         allowSpeaker = bool("allowSpeaker", false)
         glassesMode = bool("glassesMode", false)
         dictation = bool("dictation", false)

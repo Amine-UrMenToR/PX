@@ -6,9 +6,20 @@ struct HistoryEntry: Identifiable {
     let id = UUID()
     let date: Date
     let thumbnail: UIImage?
+    let photoCount: Int
     let markdown: String
     let pieces: [SpokenPiece]
     let model: String
+}
+
+/// A photo that can be answered: a library photo (its bytes loaded when needed), or bytes that
+/// never went through the library (from the glasses, the in-app camera or the picker).
+struct PhotoItem {
+    /// The library identifier, or a new UUID for a photo that isn't in the library.
+    let key: String
+    let date: Date
+    var data: Data?
+    let asset: PHAsset?
 }
 
 /// Everything the app does: watch for new photos, ask Gemini, read the answer aloud.
@@ -20,21 +31,20 @@ final class AppModel: ObservableObject {
     let speaker = Speaker()
     let audio = AudioSessionManager.shared
     let glasses = GlassesLink()
+    let remote = RemoteControl()
     private let gemini = GeminiClient()
     private let watcher = PhotoWatcher()
     let bridge: SpeechBridge?
-
-    /// Something to answer: a photo from the library, or bytes straight from the glasses.
-    private enum Work {
-        case asset(PHAsset)
-        case data(Data, PhotoSource)
-    }
 
     @Published private(set) var apiKey: String
     @Published var status: String = ""
     @Published var answerMarkdown: String = ""
     @Published var pieces: [SpokenPiece] = []
     @Published var photo: UIImage?
+    /// How many photos the current answer is about.
+    @Published var photoCount = 1
+    /// New photos that arrived during the current answer and weren't sent (Settings › while busy).
+    @Published var waitingPhotos = 0
     @Published var note: String = ""
     @Published var errorText: String = ""
     @Published var busy = false
@@ -43,7 +53,13 @@ final class AppModel: ObservableObject {
 
     private var job: Task<Void, Never>?
     private var jobID = UUID()
-    private var queue: [Work] = []
+    /// Answers still to give, in order (Settings › "Read it after this one").
+    private var queue: [[PhotoItem]] = []
+    /// The last photos that aren't in the library (glasses, in-app camera, picker), oldest first:
+    /// "the last 2 or 3 photos" includes them along with the library's newest.
+    private var recent: [PhotoItem] = []
+    /// The photos of the current (or last) answer.
+    private var answeredKeys: [String] = []
     private var nextPieceID = 0
     private var bag = Set<AnyCancellable>()
     /// Answer pieces waiting for headphones: spoken automatically if they connect within 5 minutes.
@@ -56,7 +72,10 @@ final class AppModel: ObservableObject {
     /// "Read again at the end": repeats still to do, what to repeat (nil = the current answer).
     private var repeatsLeft = 0
     private var repeatList: [SpokenPiece]?
+    /// The short pause before a repeat (nil when none is pending).
     private var repeatTask: Task<Void, Never>?
+    /// What the lock screen shows, to update it only when it changes.
+    private var nowPlayingShown = ""
 
     private init() {
         apiKey = Keychain.get("gemini") ?? ""
@@ -66,18 +85,27 @@ final class AppModel: ObservableObject {
         speaker.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         audio.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         glasses.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        // The lock screen follows the state (after the change: objectWillChange fires before it).
+        objectWillChange.sink { [weak self] _ in
+            Task { @MainActor in self?.refreshNowPlaying() }
+        }.store(in: &bag)
         watcher.onNewPhotos = { [weak self] assets in self?.handleNewPhotos(assets) }
         glasses.onPhoto = { [weak self] data in self?.handleGlassesPhoto(data) }
         audio.onPrivateOutputChange = { [weak self] isPrivate in self?.privateOutputChanged(isPrivate) }
         speaker.onFinished = { [weak self] in self?.speakerFinished() }
+        remote.onPresses = { [weak self] count in self?.handlePresses(count) }
         // Turning "Also speak through the iPhone speaker" off takes effect at once, even mid-answer.
         // (@Published sends before the value is stored, hence the hop.)
         settings.$allowSpeaker.removeDuplicates().dropFirst().sink { [weak self] allowed in
             guard !allowed else { return }
             Task { @MainActor in self?.speakerNoLongerAllowed() }
         }.store(in: &bag)
+        settings.$remoteButtons.removeDuplicates().dropFirst().sink { [weak self] on in
+            Task { @MainActor in self?.applyButtons(on) }
+        }.store(in: &bag)
         status = L10n.t("idle")
         applyVoiceSettings()
+        applyButtons(settings.remoteButtons)
         if settings.listening {
             Task { await self.setListening(true) }
         }
@@ -99,12 +127,9 @@ final class AppModel: ObservableObject {
     }
 
     private func handleGlassesPhoto(_ data: Data) {
-        if settings.interrupt {
-            run { [weak self] in await self?.answer(imageData: data, automatic: true, knownSource: .glasses) }
-        } else {
-            queue.append(.data(data, .glasses))
-            startNextQueued()
-        }
+        let item = PhotoItem(key: UUID().uuidString, date: Date(), data: data, asset: nil)
+        remember(item)
+        autoAnswer([item])
     }
 
     // MARK: settings
@@ -112,6 +137,13 @@ final class AppModel: ObservableObject {
     func applyVoiceSettings() {
         speaker.rate = settings.rate
         speaker.preferredVoices = ["fr": settings.voiceFr, "en": settings.voiceEn]
+    }
+
+    private func applyButtons(_ on: Bool) {
+        audio.setExclusive(on)
+        remote.setEnabled(on)
+        nowPlayingShown = ""
+        refreshNowPlaying()
     }
 
     /// Saves a pasted key, cleaned of invisible characters and quotes. Returns why it can't be a key, or nil.
@@ -169,48 +201,61 @@ final class AppModel: ObservableObject {
         fresh.sort { ($0.creationDate ?? now) < ($1.creationDate ?? now) }
         if fresh.count > 3, let newest = fresh.last { fresh = [newest] }     // a bulk import: only the newest
         guard let newest = fresh.last else { return }
-        let candidates = settings.interrupt ? [newest] : fresh
+        let candidates = settings.whileBusy == .queue ? fresh : [newest]
         // Find out where each photo came from BEFORE touching the answer in progress: a photo that
         // won't be answered (an iPhone shot, or a glasses photo Glasses mode already answered when
         // Meta AI imports it) must not interrupt anything.
         Task { [weak self] in
-            var works: [Work] = []
+            var items: [PhotoItem] = []
             var skipped: PhotoSource?
             for asset in candidates {
                 guard let data = await PhotoLoader.data(for: asset) else { continue }
                 let source = PhotoLoader.source(of: data)
                 guard let self else { return }
                 if self.settings.allows(source) && !(source == .glasses && self.settings.glassesMode) {
-                    works.append(.data(data, source))
+                    items.append(PhotoItem(key: asset.localIdentifier, date: asset.creationDate ?? now, data: data, asset: asset))
                 } else {
                     skipped = source
                 }
             }
             guard let self, self.settings.listening else { return }
-            if works.isEmpty {
-                if let skipped, self.job == nil, !self.busy { self.status = L10n.t("skipped", ["source": skipped.label]) }
+            if items.isEmpty {
+                if let skipped, !self.isOccupied { self.status = L10n.t("skipped", ["source": skipped.label]) }
                 return
             }
-            if self.settings.interrupt, case .data(let data, let source)? = works.last {
-                self.run { [weak self] in await self?.answer(imageData: data, automatic: true, knownSource: source) }
-            } else {
-                self.queue.append(contentsOf: works)
-                self.startNextQueued()
-            }
+            self.autoAnswer(items)
+        }
+    }
+
+    /// An answer is being written, read, about to be repeated, or waits for headphones.
+    var isOccupied: Bool {
+        job != nil || busy || speaker.isSpeaking || speaker.isPaused || !pendingSpeech.isEmpty || repeatTask != nil
+    }
+
+    /// New photos to answer on their own (already filtered by source), the newest last.
+    private func autoAnswer(_ items: [PhotoItem]) {
+        guard let newest = items.last else { return }
+        switch settings.whileBusy {
+        case .ignore where isOccupied:
+            // Not sent: the answer in progress goes on. A button press can still send it.
+            waitingPhotos += items.count
+        case .ignore, .interrupt:
+            run { [weak self] in await self?.answer(photos: [newest], automatic: true) }
+        case .queue:
+            queue.append(contentsOf: items.map { [$0] })
+            startNextQueued()
         }
     }
 
     private func startNextQueued() {
         guard job == nil, !queue.isEmpty else { return }
         let next = queue.removeFirst()
-        run(interrupt: false) { [weak self] in
-            switch next {
-            case .asset(let asset):
-                await self?.process(asset: asset, automatic: true)
-            case .data(let data, let source):
-                await self?.answer(imageData: data, automatic: true, knownSource: source)
-            }
-        }
+        run(interrupt: false) { [weak self] in await self?.answer(photos: next, automatic: true) }
+    }
+
+    private func remember(_ item: PhotoItem) {
+        recent.append(item)
+        if recent.count > 3 { recent.removeFirst(recent.count - 3) }
     }
 
     // MARK: answering
@@ -241,49 +286,89 @@ final class AppModel: ObservableObject {
 
     /// From Siri, the Action Button or the in-app button. Waits until the answer is written.
     func answerLatestPhoto() async {
-        if !PhotoWatcher.hasFullAccess {
-            guard await PhotoWatcher.requestAccess() else { photosDenied = true; return }
+        await answerLatestPhotos(1)
+    }
+
+    /// Answers the `count` newest photos together, oldest first (in-app menu, Siri, the buttons).
+    /// After a button press, photos that were just answered are read again rather than sent again.
+    func answerLatestPhotos(_ count: Int, fromButton: Bool = false) async {
+        let photos = await latestPhotos(count)
+        guard !photos.isEmpty else {
+            if !photosDenied { status = L10n.t("noPhotos") }
+            return
         }
-        guard let asset = PhotoLoader.latestAsset() else { return }
-        run { [weak self] in await self?.process(asset: asset, automatic: false) }
+        if fromButton && photos.map(\.key) == answeredKeys && !pieces.isEmpty && !busy {
+            replay()
+            return
+        }
+        let cue: String? = fromButton
+            ? (photos.count == 1 ? L10n.t("cueOne") : L10n.t("cueMany", ["n": "\(photos.count)"]))
+            : nil
+        run { [weak self] in await self?.answer(photos: photos, automatic: false, cue: cue) }
         await job?.value
+    }
+
+    /// The `count` newest photos, oldest first: the library's newest, plus photos that never went
+    /// through the library (glasses, in-app camera).
+    private func latestPhotos(_ count: Int) async -> [PhotoItem] {
+        var candidates = recent
+        if !PhotoWatcher.hasFullAccess {
+            photosDenied = !(await PhotoWatcher.requestAccess())
+        }
+        if PhotoWatcher.hasFullAccess {
+            for asset in PhotoLoader.latestAssets(count + 3) where !candidates.contains(where: { $0.key == asset.localIdentifier }) {
+                candidates.append(PhotoItem(key: asset.localIdentifier, date: asset.creationDate ?? .distantPast, data: nil, asset: asset))
+            }
+        }
+        candidates.sort { $0.date > $1.date }
+        var picked: [PhotoItem] = []
+        for candidate in candidates {
+            if picked.count >= count { break }
+            var item = candidate
+            if item.data == nil, let asset = item.asset {
+                guard let data = await PhotoLoader.data(for: asset) else { continue }
+                // Meta AI imported a photo that Glasses mode already delivered straight from the glasses.
+                if settings.glassesMode && PhotoLoader.source(of: data) == .glasses
+                    && recent.contains(where: { $0.asset == nil && abs($0.date.timeIntervalSince(candidate.date)) < 300 }) {
+                    continue
+                }
+                item.data = data
+            }
+            picked.append(item)
+        }
+        return picked.reversed()
     }
 
     /// A photo chosen in the picker or taken with the in-app camera.
     func answer(imageData: Data) {
-        run { [weak self] in await self?.answer(imageData: imageData, automatic: false) }
+        let item = PhotoItem(key: UUID().uuidString, date: Date(), data: imageData, asset: nil)
+        remember(item)
+        run { [weak self] in await self?.answer(photos: [item], automatic: false) }
     }
 
-    private func process(asset: PHAsset, automatic: Bool) async {
-        status = L10n.t("preparing")
-        guard let data = await PhotoLoader.data(for: asset) else {
-            if !Task.isCancelled { fail(L10n.t("errPhoto")) }    // a replaced job must not write over the new one
-            return
-        }
-        if Task.isCancelled { return }
-        await answer(imageData: data, automatic: automatic)
-    }
-
-    private func answer(imageData: Data, automatic: Bool, knownSource: PhotoSource? = nil) async {
+    private func answer(photos items: [PhotoItem], automatic: Bool, cue: String? = nil) async {
         guard let bridge else { fail(L10n.t("errSpeechEngine")); return }
         guard !apiKey.isEmpty else { fail(L10n.t("noKey")); return }
-        status = L10n.t("preparing")
-        let prepared = await Task.detached(priority: .userInitiated) { PhotoLoader.prepare(imageData: imageData) }.value
+        status = items.count > 1 ? L10n.t("preparingMany", ["n": "\(items.count)"]) : L10n.t("preparing")
+        if let cue { sayCue(cue) }
+        let datas = items.compactMap(\.data)
+        let prepared = await Task.detached(priority: .userInitiated) {
+            datas.compactMap { PhotoLoader.prepare(imageData: $0) }
+        }.value
         if Task.isCancelled { return }
-        guard let photo = prepared else { fail(L10n.t("errPhoto")); return }
-        if automatic && knownSource == nil && !settings.allows(photo.source) {
-            status = L10n.t("skipped", ["source": photo.source.label])
-            return
-        }
+        guard !prepared.isEmpty else { fail(L10n.t("errPhoto")); return }
 
         // A fresh answer (speech still waiting from a previous one stays queued before it)
-        self.photo = photo.thumbnail
+        photo = prepared.last?.thumbnail
+        photoCount = prepared.count
+        waitingPhotos = 0
+        answeredKeys = items.map(\.key)
         answerMarkdown = ""
         pieces = []
         note = ""
         errorText = ""
         busy = true
-        repeatTask?.cancel()
+        dropRepeatTimer()
         repeatsLeft = settings.repeatMode.count
         repeatList = nil
         defer {
@@ -294,7 +379,8 @@ final class AppModel: ObservableObject {
 
         let uiLang = L10n.language
         let fixed = settings.lang == .auto ? "auto" : settings.lang.rawValue
-        let prompt = bridge.buildPrompt(mode: settings.mode.rawValue, lang: settings.lang.rawValue, uiLang: uiLang)
+        let prompt = bridge.buildPrompt(mode: settings.mode.rawValue, lang: settings.lang.rawValue, uiLang: uiLang,
+                                        photos: prepared.count)
         guard let stream = bridge.makeStream(fixedLang: fixed, fallbackLang: uiLang, dictation: settings.dictation) else {
             fail(L10n.t("errSpeechEngine"))
             return
@@ -309,8 +395,8 @@ final class AppModel: ObservableObject {
         }
         var firstText = true
         do {
-            let result = try await gemini.ask(apiKey: apiKey, tier: settings.tier, system: prompt.system,
-                                              prompt: prompt.user, imageBase64: photo.jpeg.base64EncodedString()) { [weak self] full, delta in
+            let result = try await gemini.ask(apiKey: apiKey, tier: settings.tier, system: prompt.system, prompt: prompt.user,
+                                              imagesBase64: prepared.map { $0.jpeg.base64EncodedString() }) { [weak self] full, delta in
                 guard let self else { return }
                 if firstText {
                     firstText = false
@@ -333,7 +419,7 @@ final class AppModel: ObservableObject {
                 "s": seconds.formatted(.number.precision(.fractionLength(1)).locale(locale)),
                 "model": Self.prettyModel(result.model),
             ])
-            history.insert(HistoryEntry(date: Date(), thumbnail: photo.thumbnail, markdown: answerMarkdown,
+            history.insert(HistoryEntry(date: Date(), thumbnail: photo, photoCount: prepared.count, markdown: answerMarkdown,
                                         pieces: pieces, model: result.model), at: 0)
             if history.count > 20 { history.removeLast() }
         } catch is CancellationError {
@@ -341,6 +427,7 @@ final class AppModel: ObservableObject {
         } catch {
             ticker.cancel()
             if Task.isCancelled { return }
+            answeredKeys = []                // a press on the buttons asks again instead of re-reading
             for piece in stream.finish() { say(piece, lang: stream.language) }
             fail(message(for: error))
         }
@@ -351,6 +438,43 @@ final class AppModel: ObservableObject {
         let spoken = SpokenPiece(id: nextPieceID, markdown: piece.markdown, text: piece.text, lang: lang, slow: piece.slow)
         pieces.append(spoken)
         speak([spoken])
+    }
+
+    /// A word to confirm a button press ("Last 2 photos") while the answer is on its way.
+    private func sayCue(_ text: String) {
+        guard canSpeak else { return }
+        nextPieceID += 1
+        speaker.speak(SpokenPiece(id: nextPieceID, markdown: "", text: text, lang: L10n.language))
+    }
+
+    // MARK: earbud, ring and lock-screen buttons
+
+    /// Once: pause or resume; with nothing being read, answer the newest photo (or read its answer
+    /// again if it was just answered). Twice or three times: the last 2 or 3 photos together.
+    func handlePresses(_ count: Int) {
+        if count <= 1 {
+            if speaker.isSpeaking || speaker.isPaused {
+                togglePause()
+                return
+            }
+            // still writing the answer, or waiting for headphones: nothing to pause yet
+            if job != nil || busy || !pendingSpeech.isEmpty { return }
+        }
+        Task { await self.answerLatestPhotos(min(max(count, 1), 3), fromButton: true) }
+    }
+
+    private func refreshNowPlaying() {
+        guard remote.enabled else { return }
+        let playing = speaker.isSpeaking && !speaker.isPaused
+        let detail: String
+        if speaker.isPaused { detail = L10n.t("npPaused") }
+        else if speaker.isSpeaking { detail = L10n.t("npReading") }
+        else if busy || job != nil { detail = L10n.t("npThinking") }
+        else { detail = L10n.t("npIdle") }
+        let shown = "\(playing)|\(detail)"
+        guard shown != nowPlayingShown else { return }
+        nowPlayingShown = shown
+        remote.showNowPlaying(title: L10n.t("appName"), detail: detail, playing: playing)
     }
 
     // MARK: speaking only through headphones, earbuds or glasses
@@ -465,7 +589,7 @@ final class AppModel: ObservableObject {
         speaking = []
         pendingSpeech = []
         pendingSince = nil
-        repeatTask?.cancel()
+        dropRepeatTimer()
         repeatsLeft = settings.repeatMode.count
         repeatList = list
         speak(list ?? pieces)
@@ -483,7 +607,9 @@ final class AppModel: ObservableObject {
         repeatTask?.cancel()
         repeatTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            guard let self, !Task.isCancelled, !self.busy, !self.speaker.isSpeaking, !self.speaker.isPaused, self.canSpeak else { return }
+            guard let self, !Task.isCancelled else { return }
+            self.repeatTask = nil
+            guard !self.busy, !self.speaker.isSpeaking, !self.speaker.isPaused, self.canSpeak else { return }
             let lang = list.first?.lang ?? L10n.language
             self.nextPieceID += 1
             let cue = SpokenPiece(id: self.nextPieceID, markdown: "", text: lang == "fr" ? "Je relis." : "Reading it again.", lang: lang)
@@ -491,9 +617,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func cancelRepeat() {
+    private func dropRepeatTimer() {
         repeatTask?.cancel()
         repeatTask = nil
+    }
+
+    private func cancelRepeat() {
+        dropRepeatTimer()
         repeatsLeft = 0
     }
 

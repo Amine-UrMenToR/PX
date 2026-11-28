@@ -3,9 +3,13 @@ import Combine
 import UIKit
 
 /// Owns the audio session. While "Listening" is on, a loop of silence keeps the app running in
-/// the background (UIBackgroundModes = audio) so a new photo is answered right away; this mixes
-/// with other audio and is never heard. Speech ducks other audio while it plays. Audio follows
-/// the current route, so it plays in Bluetooth glasses or headphones when they are connected.
+/// the background (UIBackgroundModes = audio) so a new photo is answered right away; it is never
+/// heard. Audio follows the current route, so it plays in Bluetooth glasses or headphones when
+/// they are connected.
+///
+/// While the earbud/ring buttons are on (`exclusive`), the session doesn't mix with other apps:
+/// iOS sends button presses only to an app playing audio that way, so other apps' music pauses.
+/// With the buttons off, the silent loop mixes with other audio and speech only ducks it.
 @MainActor
 final class AudioSessionManager: ObservableObject {
     static let shared = AudioSessionManager()
@@ -18,6 +22,8 @@ final class AudioSessionManager: ObservableObject {
     private var keepAlive: AVAudioPlayer?
     private(set) var listening = false
     private var speaking = false
+    /// Don't mix with other apps' audio, so button presses come to this app.
+    private(set) var exclusive = true
     private var observers: [NSObjectProtocol] = []
     /// The state last reported through onPrivateOutputChange. Kept apart from isPrivateOutput,
     /// which other code refreshes at any moment: comparing against that cached value could hide
@@ -74,13 +80,20 @@ final class AudioSessionManager: ObservableObject {
         }
     }
 
+    func setExclusive(_ on: Bool) {
+        guard on != exclusive else { return }
+        exclusive = on
+        if speaking { configure(forSpeech: true) } else if listening { configure(forSpeech: false) }
+    }
+
     private func configure(forSpeech: Bool) {
         let session = AVAudioSession.sharedInstance()
         do {
             if forSpeech {
-                try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+                try session.setCategory(.playback, mode: .spokenAudio,
+                                        options: exclusive ? [] : [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
             } else {
-                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                try session.setCategory(.playback, mode: .default, options: exclusive ? [] : [.mixWithOthers])
             }
             try session.setActive(true)
         } catch {

@@ -86,8 +86,26 @@ The `ios/` folder is a real iPhone app (Swift). It does what a web page can't:
   - If nothing is connected, the answer shows on screen and is read once headphones connect, within 5 minutes. The app stays awake for those 5 minutes so it notices them, even when Siri started it.
   - If they disconnect mid-answer, reading stops at once, and ▶ won't resume it on the loudspeaker.
   - A Settings switch allows the iPhone speaker if you ever want it. Turning it back off stops any reading through the speaker immediately.
-- **A new photo while an answer is being read:** by default it interrupts. With *A new photo interrupts the current answer* off, its answer is read after the current one. A photo from a source you turned off (for example the iPhone camera) never interrupts anything.
-- **Siri, the Action Button or Back Tap:** "Answer my latest photo with Snap Aloud", "Start listening with Snap Aloud". In French: « Lis ma dernière photo avec Snap Aloud ».
+- **Listening is on from the first launch:** open the app, allow access to your photos, and each new photo is answered.
+- **A new photo while an answer is being read:** by default it waits. The answer goes on, and the new photo is not sent to Gemini. The screen shows that it came in, and one press on your earbuds or ring answers it once the reading ends. Settings › *A new photo during an answer* can make it interrupt the answer, or be answered after it instead.
+- **The last 2 or 3 photos together**, in one question, for example the two pages of an exercise sheet. Gemini gets them in the order you took them and answers them as one. Ways to send them:
+  - press your earbuds or ring twice or three times;
+  - touch and hold the clock button at the bottom of the screen;
+  - ask Siri.
+- **Earbud, ring and lock-screen buttons** (Settings › *Control with buttons*, on by default):
+
+  | Presses | While an answer is read | When nothing is read |
+  |---|---|---|
+  | 1 | pause / resume | answer the newest photo (or read its answer again) |
+  | 2 | answer the last 2 photos together | same |
+  | 3 | answer the last 3 photos together | same |
+
+  - **AirPods:** squeeze or tap once, twice or three times. iOS turns 2 and 3 squeezes into "next" and "previous", which the app counts as 2 and 3.
+  - **Bluetooth ring or remote:** put it in its **music mode**. Its play/pause button counts presses; "next" counts 2 and "previous" 3.
+  - **Lock screen:** the buttons there work too.
+  - **Confirmation:** the voice says « Les 2 dernières photos » / "Last 2 photos" so you know the press was understood.
+  - **Catch:** for the presses to reach Snap Aloud, iOS needs it to be the app playing audio, so music from other apps pauses while Listening or Glasses mode is on. Turn the setting off to keep your music, but then the buttons won't reach the app.
+- **Siri, the Action Button or Back Tap:** "Answer my latest photo with Snap Aloud", "Answer my last two photos with Snap Aloud", "Answer my last three photos with Snap Aloud", "Start listening with Snap Aloud". In French: « Lis ma dernière photo avec Snap Aloud », « Réponds à mes deux dernières photos avec Snap Aloud ».
 - **Same maths reading:** maths is read exactly like the web app, using the same code inside the app.
 
 ### Building it without a Mac
@@ -109,7 +127,7 @@ GitHub's free cloud Macs build it, using `.github/workflows/ios.yml`:
 6. Open Snap Aloud, then:
    1. Settings: add your free Gemini key.
    2. Glasses card: tap **Connect my glasses** (see below).
-   3. Turn on **Glasses mode** and/or **Listening**.
+   3. Allow access to **all photos** when asked: Listening is on from the start. With Ray-Ban Meta glasses, also turn on **Glasses mode**.
 
 With a free Apple ID the app stops opening after **7 days**. Reinstall it the same way; your key and settings stay. Sideloadly can also re-sign it automatically every few days while your PC is on.
 

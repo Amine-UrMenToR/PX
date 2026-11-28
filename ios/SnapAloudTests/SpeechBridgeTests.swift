@@ -46,4 +46,12 @@ final class SpeechBridgeTests: XCTestCase {
         XCTAssertTrue(prompt.system.contains("original language"))
         XCTAssertTrue(prompt.user.hasPrefix("Transcribe all the text"))
     }
+
+    func testSeveralPhotosAreAnsweredTogether() throws {
+        let bridge = try XCTUnwrap(SpeechBridge())
+        let prompt = bridge.buildPrompt(mode: "solve", lang: "fr", uiLang: "fr", photos: 3)
+        XCTAssertTrue(prompt.system.contains("3 attached photos"))
+        XCTAssertTrue(prompt.user.contains("There are 3 photos, in the order they were taken"))
+        XCTAssertFalse(bridge.buildPrompt(mode: "solve", lang: "fr", uiLang: "fr").user.contains("There are"))
+    }
 }

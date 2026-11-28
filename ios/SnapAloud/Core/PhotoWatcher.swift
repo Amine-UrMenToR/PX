@@ -86,12 +86,13 @@ enum PhotoLoader {
         }
     }
 
-    /// The newest photo in the library, if any.
-    static func latestAsset() -> PHAsset? {
+    /// The newest photos in the library, newest first.
+    static func latestAssets(_ count: Int) -> [PHAsset] {
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        options.fetchLimit = 1
-        return PHAsset.fetchAssets(with: .image, options: options).firstObject
+        options.fetchLimit = max(1, count)
+        let result = PHAsset.fetchAssets(with: .image, options: options)
+        return (0..<result.count).map { result.object(at: $0) }
     }
 }
 

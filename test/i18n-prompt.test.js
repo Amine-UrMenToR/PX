@@ -35,6 +35,18 @@ test('prompts ask for spoken-friendly answers with LaTeX maths', () => {
   assert.match(languageRule('read', 'fr', 'fr'), /original language/);
 });
 
+test('several photos sent together are answered as one document, in order', () => {
+  const one = buildPrompt({ mode: 'solve', lang: 'fr', uiLang: 'fr' });
+  assert.doesNotMatch(one.user, /photos/);
+  assert.match(one.system, /the attached photo /);
+  const three = buildPrompt({ mode: 'solve', lang: 'fr', uiLang: 'fr', photos: 3 });
+  assert.match(three.system, /the 3 attached photos/);
+  assert.match(three.user, /There are 3 photos, in the order they were taken/);
+  assert.match(three.user, /answer them together, in order/);
+  assert.match(buildPrompt({ mode: 'auto', question: 'Exercice 2 ?', photos: 2 }).user, /The person asks: "Exercice 2 \?"[\s\S]*There are 2 photos/);
+  assert.equal(buildPrompt({ photos: 'x' }).user, buildPrompt({}).user, 'a bad count means one photo');
+});
+
 test('programming exercises get complete beginner programs; transcribing does not solve', () => {
   const solve = buildPrompt({ mode: 'solve', lang: 'fr', uiLang: 'fr' }).system;
   assert.match(solve, /complete beginner/);

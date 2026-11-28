@@ -51,7 +51,7 @@ final class GeminiClientTests: XCTestCase {
     }
 
     func testRequestBodyFollowsTheDocumentedShape() throws {
-        let body = GeminiClient.requestBody(system: "SYS", prompt: "P", imageBase64: "AAA", thinkingLevel: "low", lean: false)
+        let body = GeminiClient.requestBody(system: "SYS", prompt: "P", imagesBase64: ["AAA"], thinkingLevel: "low", lean: false)
         let contents = try XCTUnwrap(body["contents"] as? [[String: Any]])
         let parts = try XCTUnwrap(contents.first?["parts"] as? [[String: Any]])
         let inline = try XCTUnwrap(parts.first?["inlineData"] as? [String: String])
@@ -62,8 +62,18 @@ final class GeminiClientTests: XCTestCase {
         XCTAssertNotNil(config["thinkingConfig"])
         XCTAssertNil(config["temperature"], "temperature is deprecated on Gemini 3")
         XCTAssertNil(config["maxOutputTokens"], "thinking counts inside that cap: a hard problem could end with no answer")
-        let lean = GeminiClient.requestBody(system: "S", prompt: "P", imageBase64: "A", thinkingLevel: "low", lean: true)
+        let lean = GeminiClient.requestBody(system: "S", prompt: "P", imagesBase64: ["A"], thinkingLevel: "low", lean: true)
         XCTAssertNil(lean["generationConfig"], "the stripped-down retry sends only the required fields")
+    }
+
+    func testSeveralPhotosGoInOneRequestOldestFirstThenTheTask() throws {
+        let body = GeminiClient.requestBody(system: "S", prompt: "TASK", imagesBase64: ["ONE", "TWO", "THREE"], thinkingLevel: nil, lean: false)
+        let contents = try XCTUnwrap(body["contents"] as? [[String: Any]])
+        let parts = try XCTUnwrap(contents.first?["parts"] as? [[String: Any]])
+        XCTAssertEqual(parts.count, 4)
+        let images = parts.prefix(3).compactMap { ($0["inlineData"] as? [String: String])?["data"] }
+        XCTAssertEqual(images, ["ONE", "TWO", "THREE"])
+        XCTAssertEqual(parts.last?["text"] as? String, "TASK")
     }
 
     func testModelNamesAreShownNicely() {

@@ -73,11 +73,23 @@ struct SettingsView: View {
                     Toggle(L10n.t("srcIPhone"), isOn: $settings.useIPhone)
                     Toggle(L10n.t("srcUnknown"), isOn: $settings.useUnknown)
                     Toggle(L10n.t("recentOnly"), isOn: $settings.recentOnly)
-                    Toggle(L10n.t("interrupt"), isOn: $settings.interrupt)
+                    Picker(L10n.t("whileBusy"), selection: $settings.whileBusy) {
+                        Text(L10n.t("whileBusyIgnore")).tag(WhileBusy.ignore)
+                        Text(L10n.t("whileBusyInterrupt")).tag(WhileBusy.interrupt)
+                        Text(L10n.t("whileBusyQueue")).tag(WhileBusy.queue)
+                    }
                 } header: {
                     Text(L10n.t("sectionSources"))
                 } footer: {
-                    Text(L10n.t("sourcesHint"))
+                    Text(L10n.t("whileBusyHint") + "\n\n" + L10n.t("sourcesHint"))
+                }
+
+                Section {
+                    Toggle(L10n.t("remoteButtons"), isOn: $settings.remoteButtons)
+                } header: {
+                    Text(L10n.t("sectionButtons"))
+                } footer: {
+                    Text(L10n.t("remoteButtonsHint"))
                 }
 
                 Section {

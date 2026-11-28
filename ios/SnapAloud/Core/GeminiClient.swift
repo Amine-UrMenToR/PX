@@ -63,15 +63,20 @@ final class GeminiClient {
 
     // MARK: request and response shapes
 
-    /// No maxOutputTokens: thinking tokens count inside that limit, so a cap could leave a hard
-    /// problem with no answer at all. The default is the model's own limit.
-    static func requestBody(system: String, prompt: String, imageBase64: String, mimeType: String = "image/jpeg",
+    /// The photos first (oldest first), then the task. No maxOutputTokens: thinking tokens count
+    /// inside that limit, so a cap could leave a hard problem with no answer at all. The default is
+    /// the model's own limit.
+    static func requestBody(system: String, prompt: String, imagesBase64: [String], mimeType: String = "image/jpeg",
                             thinkingLevel: String?, lean: Bool) -> [String: Any] {
-        var imagePart: [String: Any] = ["inlineData": ["mimeType": mimeType, "data": imageBase64]]
-        if !lean { imagePart["mediaResolution"] = ["level": "MEDIA_RESOLUTION_HIGH"] }
+        var parts: [[String: Any]] = imagesBase64.map { image in
+            var part: [String: Any] = ["inlineData": ["mimeType": mimeType, "data": image]]
+            if !lean { part["mediaResolution"] = ["level": "MEDIA_RESOLUTION_HIGH"] }
+            return part
+        }
+        parts.append(["text": prompt])
         var body: [String: Any] = [
             "systemInstruction": ["parts": [["text": system]]],
-            "contents": [["role": "user", "parts": [imagePart, ["text": prompt]]]],
+            "contents": [["role": "user", "parts": parts]],
         ]
         if !lean, let level = thinkingLevel { body["generationConfig"] = ["thinkingConfig": ["thinkingLevel": level]] }
         return body
@@ -166,7 +171,7 @@ final class GeminiClient {
     // MARK: one request
 
     func streamOnce(apiKey: String, tier: GeminiTier, lean: Bool, system: String, prompt: String,
-                    imageBase64: String, onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
+                    imagesBase64: [String], onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
         if apiKey.unicodeScalars.contains(where: { $0.value < 0x21 || $0.value > 0x7E }) {
             throw GeminiError(kind: .keyInvalid, message: "invalid characters in key")
         }
@@ -179,7 +184,7 @@ final class GeminiClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
         request.httpBody = try JSONSerialization.data(withJSONObject: Self.requestBody(
-            system: system, prompt: prompt, imageBase64: imageBase64, thinkingLevel: tier.thinkingLevel, lean: lean))
+            system: system, prompt: prompt, imagesBase64: imagesBase64, thinkingLevel: tier.thinkingLevel, lean: lean))
 
         let bytes: URLSession.AsyncBytes
         let response: URLResponse
@@ -257,7 +262,7 @@ final class GeminiClient {
     /// Smart → Fast when Smart's quota is used up or it is overloaded; one quick retry on overload;
     /// a stripped-down request if Google rejects an optional field; "-latest" aliases if a model is
     /// gone. Never retries once text has started arriving (it would repeat words already spoken).
-    func ask(apiKey: String, tier: ModelTier, system: String, prompt: String, imageBase64: String,
+    func ask(apiKey: String, tier: ModelTier, system: String, prompt: String, imagesBase64: [String],
              onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
         let first: GeminiTier = tier == .smart ? .smart : .fast
         let other: GeminiTier = tier == .smart ? .fast : .smart
@@ -276,7 +281,7 @@ final class GeminiClient {
             tried.insert(key)
             do {
                 let result = try await streamOnce(apiKey: apiKey, tier: step, lean: lean, system: system, prompt: prompt,
-                                                  imageBase64: imageBase64) { full, delta in
+                                                  imagesBase64: imagesBase64) { full, delta in
                     started = true
                     onText(full, delta)
                 }

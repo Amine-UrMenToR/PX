@@ -4078,20 +4078,24 @@ ${keep(said)}
     "- Check the program line by line before answering: types, semicolons, braces, the & in scanf, the format codes (%d for int, %f for float, %lf for double in scanf), division between integers, edge cases (0, 1, negatives).",
     "- After the code, give one example run in a sentence: what to type and what the program then shows."
   ].join("\n");
-  function buildPrompt({ mode = "auto", question = "", lang = "auto", uiLang = "en" } = {}) {
+  function buildPrompt({ mode = "auto", question = "", lang = "auto", uiLang = "en", photos = 1 } = {}) {
     const task = MODE_TASKS[mode] || MODE_TASKS.auto;
     const q = String(question || "").trim().slice(0, 600);
+    const n = Math.max(1, Math.min(10, Math.floor(Number(photos) || 1)));
     const system = [
-      "You are the voice of a camera app. The person took the attached photo and will listen to your answer.",
+      n > 1 ? `You are the voice of a camera app. The person took the ${n} attached photos and will listen to your answer.` : "You are the voice of a camera app. The person took the attached photo and will listen to your answer.",
       STYLE,
       // (not when transcribing or describing: then the code is read as it is, not solved)
       mode === "read" || mode === "describe" ? "" : PROGRAMS,
       languageRule(mode, lang, uiLang)
     ].filter(Boolean).join("\n\n");
-    const user = q ? `${task}
+    const together = n > 1 ? `
+
+There are ${n} photos, in the order they were taken. They belong together (for example the pages of one exercise sheet, or one page photographed in parts): treat them as one document and answer them together, in order. Do not repeat what appears on more than one photo.` : "";
+    const user = (q ? `${task}
 
 The person asks: "${q.replace(/"/g, "”")}"
-Answer that question about the photo.` : task;
+Answer that question about the photo.` : task) + together;
     return { system, user };
   }
 

@@ -1,0 +1,75 @@
+import XCTest
+@testable import SnapAloud
+
+/// Presses on earbuds or a ring: counted, then handed over once they stop.
+@MainActor
+final class RemoteControlTests: XCTestCase {
+    private func presses(_ weights: [Int], window: TimeInterval = 0.15) async -> [Int] {
+        let remote = RemoteControl(window: window)
+        var received: [Int] = []
+        let done = expectation(description: "presses counted")
+        remote.onPresses = { count in
+            received.append(count)
+            done.fulfill()
+        }
+        for weight in weights { remote.press(weight) }
+        await fulfillment(of: [done], timeout: 2)
+        try? await Task.sleep(nanoseconds: UInt64(window * 3 * 1_000_000_000))   // nothing else arrives
+        return received
+    }
+
+    func testOnePressIsOne() async {
+        let got = await presses([1])
+        XCTAssertEqual(got, [1])
+    }
+
+    func testQuickPressesAddUp() async {
+        let got = await presses([1, 1])
+        XCTAssertEqual(got, [2])
+    }
+
+    func testThreeIsTheMostAndComesAtOnce() async {
+        let got = await presses([1, 1, 1, 1])
+        XCTAssertEqual(got, [3])
+    }
+
+    func testNextTrackCountsTwoAndPreviousThree() async {
+        let next = await presses([2])
+        XCTAssertEqual(next, [2], "AirPods double squeeze")
+        let previous = await presses([3])
+        XCTAssertEqual(previous, [3], "AirPods triple squeeze")
+    }
+
+    func testPressesFarApartAreSeparate() async {
+        let remote = RemoteControl(window: 0.1)
+        var received: [Int] = []
+        let done = expectation(description: "two separate presses")
+        done.expectedFulfillmentCount = 2
+        remote.onPresses = { count in
+            received.append(count)
+            done.fulfill()
+        }
+        remote.press(1)
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        remote.press(1)
+        await fulfillment(of: [done], timeout: 2)
+        XCTAssertEqual(received, [1, 1])
+    }
+}
+
+@MainActor
+final class SettingsDefaultsTests: XCTestCase {
+    func testFirstLaunchDefaults() throws {
+        let suite = "SnapAloudTests.defaults"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        let settings = Settings(defaults: defaults)
+        XCTAssertEqual(settings.whileBusy, .ignore, "a new photo doesn't cut the answer being read")
+        XCTAssertTrue(settings.remoteButtons)
+        XCTAssertTrue(settings.listening, "open the app and new photos are answered")
+        XCTAssertFalse(settings.allowSpeaker, "never out loud unless asked")
+        settings.whileBusy = .queue
+        XCTAssertEqual(Settings(defaults: defaults).whileBusy, .queue, "the choice is kept")
+        defaults.removePersistentDomain(forName: suite)
+    }
+}

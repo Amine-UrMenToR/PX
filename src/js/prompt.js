@@ -65,21 +65,30 @@ const PROGRAMS = [
 
 /**
  * Returns {system, user}. `question` is the person's optional question; it takes priority over
- * the mode's default task.
+ * the mode's default task. `photos` is how many photos are attached (the iPhone app can send the
+ * last 2 or 3 together).
  */
-export function buildPrompt({ mode = 'auto', question = '', lang = 'auto', uiLang = 'en' } = {}) {
+export function buildPrompt({ mode = 'auto', question = '', lang = 'auto', uiLang = 'en', photos = 1 } = {}) {
   const task = MODE_TASKS[mode] || MODE_TASKS.auto;
   const q = String(question || '').trim().slice(0, 600);
+  const n = Math.max(1, Math.min(10, Math.floor(Number(photos) || 1)));
   const system = [
-    'You are the voice of a camera app. The person took the attached photo and will listen to your answer.',
+    n > 1
+      ? `You are the voice of a camera app. The person took the ${n} attached photos and will listen to your answer.`
+      : 'You are the voice of a camera app. The person took the attached photo and will listen to your answer.',
     STYLE,
     // (not when transcribing or describing: then the code is read as it is, not solved)
     mode === 'read' || mode === 'describe' ? '' : PROGRAMS,
     languageRule(mode, lang, uiLang),
   ].filter(Boolean).join('\n\n');
-  const user = q
+  const together = n > 1
+    ? `\n\nThere are ${n} photos, in the order they were taken. They belong together (for example the pages of ` +
+      'one exercise sheet, or one page photographed in parts): treat them as one document and answer them together, ' +
+      'in order. Do not repeat what appears on more than one photo.'
+    : '';
+  const user = (q
     ? `${task}\n\nThe person asks: "${q.replace(/"/g, '”')}"\nAnswer that question about the photo.`
-    : task;
+    : task) + together;
   return { system, user };
 }
 

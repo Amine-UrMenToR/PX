@@ -42,8 +42,9 @@ final class SpeechBridge {
         api.invokeMethod("detectLang", withArguments: [text, fallback])?.toString() ?? fallback
     }
 
-    func buildPrompt(mode: String, lang: String, uiLang: String, question: String = "") -> (system: String, user: String) {
-        let options: [String: Any] = ["mode": mode, "lang": lang, "uiLang": uiLang, "question": question]
+    /// `photos`: how many photos go with the question (the last 2 or 3 can be sent together).
+    func buildPrompt(mode: String, lang: String, uiLang: String, question: String = "", photos: Int = 1) -> (system: String, user: String) {
+        let options: [String: Any] = ["mode": mode, "lang": lang, "uiLang": uiLang, "question": question, "photos": photos]
         let value = api.invokeMethod("buildPrompt", withArguments: [options])
         let system = value?.objectForKeyedSubscript("system")?.toString() ?? ""
         let user = value?.objectForKeyedSubscript("user")?.toString() ?? ""
