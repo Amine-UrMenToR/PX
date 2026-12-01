@@ -17,6 +17,19 @@ enum RepeatMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// How fast the listener writes during dictation: scales the pause after each group.
+enum WritingPace: String, CaseIterable, Identifiable {
+    case slow, normal, fast
+    var id: String { rawValue }
+    var factor: Double {
+        switch self {
+        case .slow: return 1.5
+        case .normal: return 1
+        case .fast: return 0.6
+        }
+    }
+}
+
 /// What a new photo does while an answer is being written or read: nothing (it waits, and a
 /// button press can still send it), stop the answer for it, or get its answer after this one.
 enum WhileBusy: String, CaseIterable, Identifiable {
@@ -48,8 +61,10 @@ final class Settings: ObservableObject {
     @Published var allowSpeaker: Bool { didSet { defaults.set(allowSpeaker, forKey: "allowSpeaker") } }
     /// Glasses mode (photos straight from Ray-Ban Meta glasses) was on when the app last ran.
     @Published var glassesMode: Bool { didSet { defaults.set(glassesMode, forKey: "glassesMode") } }
-    /// Code dictation: code read slowly, line by line, with "new line", indents and blank lines.
+    /// Dictation: the whole answer read slowly in short groups, with time to write each one down
+    /// (code line by line, with "new line", indents and blank lines).
     @Published var dictation: Bool { didSet { defaults.set(dictation, forKey: "dictation") } }
+    @Published var writingPace: WritingPace { didSet { defaults.set(writingPace.rawValue, forKey: "writingPace") } }
     @Published var repeatMode: RepeatMode { didSet { defaults.set(repeatMode.rawValue, forKey: "repeatMode") } }
 
     init(defaults: UserDefaults = .standard) {
@@ -74,6 +89,7 @@ final class Settings: ObservableObject {
         allowSpeaker = bool("allowSpeaker", false)
         glassesMode = bool("glassesMode", false)
         dictation = bool("dictation", false)
+        writingPace = WritingPace(rawValue: defaults.string(forKey: "writingPace") ?? "") ?? .normal
         repeatMode = RepeatMode(rawValue: defaults.string(forKey: "repeatMode") ?? "") ?? .once
         L10n.language = L10n.uiLanguage(for: lang)
     }

@@ -30,9 +30,13 @@ export function silentWav() {
   return silentUrl;
 }
 
-// Code dictation: code is read at this share of the chosen speed, with this pause (ms) after each line.
+// Dictation: read at this share of the chosen speed, then a pause to write the group down — the
+// item's own `pause` (seconds, from spokenParts), never under DICTATION_PAUSE ms nor over 30 s.
 export const DICTATION_RATE = 0.6;
 export const DICTATION_PAUSE = 900;
+export const writingDelayMs = (item) => (item && item.slow ? Math.min(30000, Math.max(DICTATION_PAUSE, (item.pause || 0) * 1000)) : 0);
+// The second reading checks what was written: the normal pace, no writing pauses.
+const atNormalPace = (items) => items.map((x) => ({ ...x, slow: false, pause: 0 }));
 
 const norm = (lang) => String(lang || '').toLowerCase().replace('_', '-');
 
@@ -158,14 +162,14 @@ export class DeviceReader extends Emitter {
 
   push(item) {
     this.items.push(item);
-    if (this.state === 'playing' && !this.current) this.next();
+    if (this.state === 'playing' && !this.current && !this.writing) this.next();
     else if (this.state === 'idle' && this.autoplay && !this.halted && this.index < this.items.length) this.play();
   }
 
   /** No more items will arrive for this answer. */
   end() {
     this.ended = true;
-    if (this.state === 'playing' && !this.current && this.index >= this.items.length) this.finish();
+    if (this.state === 'playing' && !this.current && !this.writing && this.index >= this.items.length) this.finish();
   }
 
   /** Load a complete answer without reading it (used for the example). */
@@ -205,7 +209,7 @@ export class DeviceReader extends Emitter {
 
   /** Reads the whole answer again, after a short spoken cue ("Je relis."). */
   repeat(cue) {
-    const base = this.items.filter((x) => !x.cue);
+    const base = atNormalPace(this.items.filter((x) => !x.cue));
     if (!base.length) return;
     this.items = cue ? [{ ...cue, cue: true }, ...base] : base;
     this.ended = true;
@@ -259,6 +263,8 @@ export class DeviceReader extends Emitter {
   drop() {
     clearTimeout(this.timers.start);
     clearTimeout(this.timers.stall);
+    clearTimeout(this.timers.write);
+    this.writing = false;
     const wasSpeaking = !!this.current;
     this.current = null;
     this.speakingId = null;
@@ -306,7 +312,9 @@ export class DeviceReader extends Emitter {
       this.current = null;
       this.speakingId = null;
       this.index++;
-      setTimeout(() => this.next(), item.slow ? DICTATION_PAUSE : 0);   // time to type the line
+      // time to write it down: nothing else starts meanwhile, not even a sentence that just arrived
+      this.writing = true;
+      this.timers.write = setTimeout(() => { this.writing = false; this.next(); }, writingDelayMs(item));
     };
     u.onerror = (e) => {
       if (this.current !== u) return;
@@ -490,7 +498,7 @@ export class ClaudeReader extends Emitter {
 
   /** Reads the whole answer again, after a short spoken cue ("Je relis."). */
   repeat(cue) {
-    const base = this.items.filter((x) => !x.cue);
+    const base = atNormalPace(this.items.filter((x) => !x.cue));
     if (!base.length) return;
     this.items = cue ? [{ ...cue, cue: true }, ...base] : base;
     this.ended = true;

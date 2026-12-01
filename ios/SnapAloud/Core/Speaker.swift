@@ -10,10 +10,16 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
     /// Multiplies the normal speaking rate (0.7 … 1.5).
     var rate: Double = 1
+    /// Multiplies the dictation pauses (time to write): slower or faster writers.
+    var writingFactor: Double = 1
     /// Preferred voice identifiers per language ("fr", "en"); empty = best available.
     var preferredVoices: [String: String] = [:]
     /// Called when everything handed to the speaker has been spoken (never after stop()).
     var onFinished: (() -> Void)?
+    /// Asked as each sentence starts: may it be heard where audio goes now? If not, `onBlocked`
+    /// is called at once (it stops the speaker) — a second guard behind the route-change handler.
+    var mayPlay: (() -> Bool)?
+    var onBlocked: (() -> Void)?
 
     private let synthesizer = AVSpeechSynthesizer()
     private var ids: [ObjectIdentifier: Int] = [:]
@@ -28,11 +34,11 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         let utterance = AVSpeechUtterance(string: piece.text)
         utterance.voice = Self.bestVoice(for: piece.lang, preferred: preferredVoices[piece.lang])
         let base = Double(AVSpeechUtteranceDefaultSpeechRate)
-        // Code dictation: 60 % of the chosen speed, then almost a second to type the line.
+        // Dictation: 60 % of the chosen speed, then the time to write the group down.
         let speed = rate * (piece.slow ? 0.6 : 1)
         let rateValue = min(max(base * speed, Double(AVSpeechUtteranceMinimumSpeechRate)), Double(AVSpeechUtteranceMaximumSpeechRate))
         utterance.rate = Float(rateValue)
-        utterance.postUtteranceDelay = piece.slow ? 0.9 : 0.08
+        utterance.postUtteranceDelay = piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor) : 0.08
         ids[ObjectIdentifier(utterance)] = piece.id
         pending += 1
         if !isSpeaking { AudioSessionManager.shared.beginSpeech() }
@@ -64,6 +70,12 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         isPaused = false
         currentId = nil
         AudioSessionManager.shared.endSpeech()
+    }
+
+    /// Seconds of silence after a dictation piece: its writing time scaled by the writing pace,
+    /// never under 0.9 s (time to start typing a code line) nor over 30 s.
+    nonisolated static func writingDelay(pause: Double, factor: Double) -> TimeInterval {
+        min(30, max(0.9, pause * factor))
     }
 
     // MARK: voices
@@ -100,7 +112,17 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
         let key = ObjectIdentifier(utterance)
-        Task { @MainActor in self.currentId = self.ids[key] }
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { self.started(key) }
+        } else {
+            Task { @MainActor in self.started(key) }
+        }
+    }
+
+    private func started(_ key: ObjectIdentifier) {
+        guard ids[key] != nil else { return }
+        currentId = ids[key]
+        if let mayPlay, !mayPlay() { onBlocked?() }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {

@@ -8,13 +8,13 @@ import { SpeechChunker } from './chunker.js';
 import { detectLang, detectLangSure } from './lang-detect.js';
 import { buildPrompt } from './prompt.js';
 
-/** Splits a complete answer into spoken pieces: [{md, text, slow}] */
+/** Splits a complete answer into spoken pieces: [{md, text, slow, pause}] (pause: seconds to write, in dictation) */
 function speakPieces(markdown, lang, dictation = false) {
   const chunker = new SpeechChunker();
   const pieces = chunker.push(String(markdown || '')).concat(chunker.flush());
   const out = [];
   for (const md of pieces) {
-    for (const { text, slow } of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown) })) out.push({ md, text, slow });
+    for (const { text, slow, pause } of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown) })) out.push({ md, text, slow, pause });
   }
   return out;
 }
@@ -35,7 +35,7 @@ function createStream(fixedLang, fallbackLang, dictation = false) {
   const convert = (pieces) => {
     const out = [];
     for (const md of pieces) {
-      for (const { text, slow } of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen) })) out.push({ md, text, slow });
+      for (const { text, slow, pause } of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen) })) out.push({ md, text, slow, pause });
     }
     return out;
   };

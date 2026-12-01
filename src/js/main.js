@@ -145,8 +145,8 @@ function toItems(md, lang, prefix) {
   const pieces = chunker.push(md).concat(chunker.flush());
   const items = [];
   for (const p of pieces) {
-    for (const { text, slow } of spokenParts(p, lang, { dictation: S.settings.dictation, logic: isLogicTopic(md) })) {
-      items.push({ id: `${prefix}${items.length + 1}`, md: p, text, lang, slow });
+    for (const { text, slow, pause } of spokenParts(p, lang, { dictation: S.settings.dictation, logic: isLogicTopic(md) })) {
+      items.push({ id: `${prefix}${items.length + 1}`, md: p, text, lang, slow, pause });
     }
   }
   return items;
@@ -379,8 +379,8 @@ async function ask() {
       }
     }
     for (const md of pieces) {
-      for (const { text, slow } of spokenParts(md, lang, { dictation: S.settings.dictation, logic: isLogicTopic(S.text) })) {
-        const item = { id: `c${++count}`, md, text, lang, slow };
+      for (const { text, slow, pause } of spokenParts(md, lang, { dictation: S.settings.dictation, logic: isLogicTopic(S.text) })) {
+        const item = { id: `c${++count}`, md, text, lang, slow, pause };
         addSpoken(item);
         reader.push(item);
       }

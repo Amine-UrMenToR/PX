@@ -30,6 +30,7 @@ const en = {
     crossProduct: 'cross', yields: 'gives',
     openParen: 'open parenthesis', closeParen: 'close parenthesis',
     openBracket: 'open bracket', closeBracket: 'close bracket',
+    cartesian: 'cross',
   },
   t: {
     of: '{f} of {x}',
@@ -81,6 +82,9 @@ const en = {
     inBase: 'in base {b}',
     concentration: 'the concentration of {x}',
     squaredInExp: '{b} squared', cubedInExp: '{b} cubed',
+    // \mathcal{C}: a script capital, not the letter C; 𝒫(E): the set of all subsets of E
+    script: 'script {x}', powerSet: 'the power set of {x}',
+    complementOf: 'the complement of {x}', restrictedTo: '{x}, restricted to {a}',
   },
   // symbol: [after a number, after "per", feminine in French]
   units: {
@@ -167,6 +171,7 @@ const fr = {
     crossProduct: 'vectoriel', yields: 'donne',
     openParen: 'ouvrez la parenthèse', closeParen: 'fermez la parenthèse',
     openBracket: 'ouvrez le crochet', closeBracket: 'fermez le crochet',
+    cartesian: 'croix',
   },
   t: {
     of: '{f} de {x}',
@@ -218,6 +223,8 @@ const fr = {
     inBase: 'en base {b}',
     concentration: 'la concentration en {x}',
     squaredInExp: '{b} carré', cubedInExp: '{b} cube',
+    script: '{x} rond', powerSet: "l'ensemble des parties de {x}",
+    complementOf: 'le complémentaire de {x}', restrictedTo: '{x}, restreint à {a}',
     // only French: "la somme pour k allant de 0 à n de"
     opVarFromTo: '{op} pour {v} allant de {a} à {b} de',
   },

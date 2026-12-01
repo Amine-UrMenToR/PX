@@ -35,6 +35,21 @@ test('prompts ask for spoken-friendly answers with LaTeX maths', () => {
   assert.match(languageRule('read', 'fr', 'fr'), /original language/);
 });
 
+test('proofs and solutions: the idea first, one step per line with its reason, course notation', () => {
+  const solve = buildPrompt({ mode: 'solve', lang: 'fr', uiLang: 'fr' }).system;
+  assert.match(solve, /one step per line/);
+  assert.match(solve, /justification in words in brackets/);
+  assert.match(solve, /what is being shown and the idea of the proof/);
+  assert.match(solve, /\\neg \(also for a negation written ~\)/);
+  assert.match(solve, /\\mathcal\{C\} for a script capital/);
+  assert.match(buildPrompt({ mode: 'auto' }).user, /solution, a proof or lecture notes, read them step by step/);
+  // transcribing keeps the text as it is, with the same notation, and adds no explanations
+  const read = buildPrompt({ mode: 'read' }).system;
+  assert.match(read, /goes in LaTeX exactly as written/);
+  assert.doesNotMatch(read, /add one short sentence/);
+  assert.doesNotMatch(buildPrompt({ mode: 'describe' }).system, /one step per line/);
+});
+
 test('several photos sent together are answered as one document, in order', () => {
   const one = buildPrompt({ mode: 'solve', lang: 'fr', uiLang: 'fr' });
   assert.doesNotMatch(one.user, /photos/);

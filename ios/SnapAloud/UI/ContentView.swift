@@ -185,6 +185,18 @@ private struct ListeningCard: View {
             Text(model.settings.listening ? L10n.t("listeningOn") : L10n.t("listeningOff"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            // Photos taken with the iPhone's own Camera app (off until chosen: personal photos
+            // would go to Gemini too). The "Take a photo" button below always works.
+            Toggle(isOn: Binding(
+                get: { model.settings.useIPhone },
+                set: { model.settings.useIPhone = $0 }
+            )) {
+                Label(L10n.t("srcIPhoneMain"), systemImage: "iphone.rear.camera")
+                    .font(.subheadline)
+            }
+            if model.settings.useIPhone && model.settings.listening {
+                Text(L10n.t("srcIPhoneOnHint")).font(.footnote).foregroundStyle(.secondary)
+            }
             if !model.audio.routeName.isEmpty {
                 Label(L10n.t("audioTo", ["route": model.audio.routeName]),
                       systemImage: model.audio.isBluetooth ? "eyeglasses" : (model.audio.isPrivateOutput ? "headphones" : "speaker.slash"))

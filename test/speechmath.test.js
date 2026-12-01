@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { latexToSpeech, toSpeakable, frenchIntervals, contractFrench } from '../src/js/speechmath.js';
+import { latexToSpeech, toSpeakable, frenchIntervals, contractFrench, spokenParts, dictationGroups, writingPause } from '../src/js/speechmath.js';
 
 const EN = [
   ['x^2 - 5x + 6 = 0', 'X squared minus 5 X plus 6 equals 0'],
@@ -210,6 +210,79 @@ test('units are said in words, in the right number', () => {
     'The car travels 1 kilometer in 2 minutes at 9.81 meters per second squared.');
   assert.equal(toSpeakable('La concentration vaut 2 x 10^-3 mol/L.', 'fr'), 'La concentration vaut 2 fois 10 puissance moins 3 moles par litre.');
   assert.equal(toSpeakable('In the 1990s, 2g networks and point A.', 'en'), 'In the 1990s, 2g networks and point A.');
+});
+
+// Set theory and measure theory, as in a quiz solution and lecture notes (Quiz 1, Lectures 19-22).
+const QUIZ = [
+  [String.raw`A \setminus B \subseteq C \iff \forall x\,[x \in A \setminus B \Rightarrow x \in C]`,
+    'A privé de B est inclus dans C si et seulement si pour tout X, X appartient à A privé de B implique X appartient à C',
+    'A minus B is a subset of C if and only if for all X, X is in A minus B implies X is in C'],
+  [String.raw`\iff \forall x\,[\neg(x \in A \wedge x \notin B) \vee x \in C]`,
+    "si et seulement si pour tout X, non entre parenthèses X appartient à A et X n'appartient pas à B, ou X appartient à C",
+    'if and only if for all X, not the quantity X is in A and X is not in B, or X is in C'],
+  [String.raw`\mathcal{L}^*(A) = \inf \mathcal{V}(A)`,
+    'L rond étoile de A égale la borne inférieure de V rond de A',
+    'script L star of A equals the infimum of script V of A'],
+  [String.raw`\sum_{i \in \mathbb{N}} \frac{\varepsilon}{2^i} = \varepsilon`,
+    'la somme sur I appartenant à N de epsilon sur 2 puissance I égale epsilon',
+    'the sum over I in N of epsilon over 2 to the power of I equals epsilon'],
+  [String.raw`A \subseteq \bigcup_{i \in \mathbb{N}} B_i`,
+    "A est inclus dans l'union sur I appartenant à N de B indice I",
+    'A is a subset of the union over I in N of B sub I'],
+  [String.raw`(a_1, b_1) \times \cdots \times (a_n, b_n)`,
+    "l'intervalle ouvert de A indice 1 à B indice 1, croix et ainsi de suite croix l'intervalle ouvert de A indice N à B indice N",
+    'the open interval from A sub 1 to B sub 1, cross and so on cross the open interval from A sub N to B sub N'],
+  [String.raw`\sigma(\mathcal{C}) = \mathcal{B}(\overline{\mathbb{R}})`,
+    'sigma de C rond égale B rond de R barre',
+    'sigma of script C equals script B of R bar'],
+  [String.raw`\mathcal{P}(\mathbb{R}^n)`, "l'ensemble des parties de R puissance N", 'the power set of R to the power of N'],
+  [String.raw`f^+(x) = 0`, 'F plus de X égale 0', 'F plus of X equals 0'],
+  [String.raw`A^c \cap B`, 'le complémentaire de A inter B', 'the complement of A intersection B'],
+  [String.raw`\lambda = \mathcal{L}^*|_{\mathcal{M}}`, 'lambda égale L rond étoile, restreint à M rond', 'lambda equals script L star, restricted to script M'],
+  [String.raw`[-\infty, b) = \bigcup_{k \in \mathbb{N}} [-\infty, b - 1/k]`,
+    "l'intervalle de moins l'infini, inclus, à B, exclu, égale l'union sur K appartenant à N de l'intervalle fermé de moins l'infini à B moins 1 sur K",
+    'the interval from negative infinity, included, to B, excluded, equals the union over K in N of the closed interval from negative infinity to B minus 1 over K'],
+];
+
+test('set theory and measure theory: quiz solutions and lecture notes', () => {
+  for (const [tex, fr, en] of QUIZ) {
+    assert.equal(latexToSpeech(tex, 'fr'), fr, tex);
+    assert.equal(latexToSpeech(tex, 'en'), en, tex);
+  }
+  // a probability law still reads as one, a σ-algebra or the parts of a set do not
+  assert.equal(latexToSpeech(String.raw`X \sim \mathcal{B}(n, p)`, 'fr'), 'X suit la loi binomiale de paramètres N et P');
+  assert.equal(toSpeakable(String.raw`Si $\mathcal{C} = \emptyset$, il n'y a pas de tel ensemble.`, 'fr'),
+    "Si C rond égale l'ensemble vide, il n'y a pas de tel ensemble.");
+});
+
+test('dictation: brackets in formulas are said where they open and close', () => {
+  assert.equal(toSpeakable(String.raw`$\forall x\,[\neg(x \in A \wedge x \notin B) \vee x \in C]$`, 'fr', { dictation: true }),
+    "pour tout X, ouvrez le crochet non ouvrez la parenthèse X appartient à A et X n'appartient pas à B fermez la parenthèse, ou X appartient à C fermez le crochet.");
+  assert.equal(toSpeakable(String.raw`$\forall x\,[x \in A \Rightarrow x \in B \cup C]$`, 'en', { dictation: true }),
+    'for all X, open bracket X is in A implies X is in B union C close bracket.');
+  // outside dictation the reading stays short
+  assert.equal(toSpeakable(String.raw`$\forall x\,[x \in A \Rightarrow x \in B]$`, 'fr'), 'pour tout X, X appartient à A implique X appartient à B.');
+});
+
+test('dictation: a proof is read in short groups, cut at its logical steps, each with time to write', () => {
+  const parts = spokenParts(String.raw`$\iff \forall x\,[\neg(x \in A \wedge x \notin B) \vee x \in C]$ (loi conditionnelle)`, 'fr', { dictation: true });
+  assert.deepEqual(parts.map((p) => p.text), [
+    'si et seulement si pour tout X,',
+    'ouvrez le crochet non',
+    'ouvrez la parenthèse X appartient à A',
+    "et X n'appartient pas à B fermez la parenthèse,",
+    'ou X appartient à C fermez le crochet (loi conditionnelle).',
+  ]);
+  assert.ok(parts.every((p) => p.slow && p.pause >= 1.5 && p.pause <= 20));
+  // never cut inside "fermez le crochet" or after "de"
+  for (const g of dictationGroups('A privé de B est inclus dans C si et seulement si pour tout X, ouvrez le crochet X appartient à A privé de B implique X appartient à C fermez le crochet.', 'fr')) {
+    assert.ok(g.split(' ').length <= 10, g);
+    assert.doesNotMatch(g, /(?:^le crochet|\bfermez$|\bde$)/, g);
+  }
+  // a plain sentence takes longer to write than a formula of the same spoken length
+  assert.ok(writingPause('there is no set to take the intersection') > writingPause('X appartient à A privé de B implique', { mathShare: 1 }));
+  assert.equal(writingPause('un', { mathShare: 1 }), 1.5, 'a short pause still leaves time');
+  assert.equal(writingPause(Array(40).fill('mot').join(' ')), 20, 'and never more than 20 s');
 });
 
 test('French intervals: a long, unclosed bracket costs no time', () => {

@@ -7,12 +7,18 @@ struct SpokenPiece: Identifiable, Equatable {
     let markdown: String
     let text: String
     let lang: String
-    /// Code in dictation mode: read slowly, with a pause after it for typing.
+    /// Dictation: read slowly, then `pause` seconds of silence to write it down.
     var slow: Bool = false
+    var pause: Double = 0
+
+    /// The same words at the normal pace, without the writing pause (the second reading, to check).
+    var atNormalPace: SpokenPiece {
+        SpokenPiece(id: id, markdown: markdown, text: text, lang: lang, slow: false, pause: 0)
+    }
 }
 
 /// One spoken part of the answer, as the JavaScript engine hands it over.
-typealias SpeechPart = (markdown: String, text: String, slow: Bool)
+typealias SpeechPart = (markdown: String, text: String, slow: Bool, pause: Double)
 
 /// Runs the web app's tested LaTeX-to-speech code (Resources/snapspeech.js) in JavaScriptCore,
 /// so maths is spoken exactly the same way in the iPhone app. Use from the main actor only.
@@ -89,7 +95,8 @@ final class SpeechStream {
         return items.compactMap { item -> SpeechPart? in
             guard let dict = item as? [String: Any],
                   let text = dict["text"] as? String, !text.isEmpty else { return nil }
-            return (markdown: dict["md"] as? String ?? text, text: text, slow: (dict["slow"] as? Bool) ?? false)
+            return (markdown: dict["md"] as? String ?? text, text: text, slow: (dict["slow"] as? Bool) ?? false,
+                    pause: (dict["pause"] as? NSNumber)?.doubleValue ?? 0)
         }
     }
 }

@@ -101,6 +101,13 @@ struct SettingsView: View {
                     }
                     Toggle(L10n.t("allowSpeaker"), isOn: $settings.allowSpeaker)
                     Toggle(L10n.t("dictation"), isOn: $settings.dictation)
+                    if settings.dictation {
+                        Picker(L10n.t("writingPace"), selection: $settings.writingPace) {
+                            Text(L10n.t("paceSlow")).tag(WritingPace.slow)
+                            Text(L10n.t("paceNormal")).tag(WritingPace.normal)
+                            Text(L10n.t("paceFast")).tag(WritingPace.fast)
+                        }
+                    }
                     Picker(L10n.t("repeat"), selection: $settings.repeatMode) {
                         Text(L10n.t("repeatOff")).tag(RepeatMode.off)
                         Text(L10n.t("repeatOnce")).tag(RepeatMode.once)
@@ -130,6 +137,7 @@ struct SettingsView: View {
             .onAppear { keyDraft = model.apiKey }
             .onDisappear { if keyDraft != model.apiKey { model.saveKey(keyDraft) } }   // swiped down
             .onChange(of: settings.rate) { _, _ in model.applyVoiceSettings() }
+            .onChange(of: settings.writingPace) { _, _ in model.applyVoiceSettings() }
             .onChange(of: settings.voiceFr) { _, _ in model.applyVoiceSettings() }
             .onChange(of: settings.voiceEn) { _, _ in model.applyVoiceSettings() }
         }

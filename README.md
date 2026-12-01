@@ -24,12 +24,27 @@ Code, Linux commands, file paths and URLs are read so you could type them back, 
 This works for Linux commands, C, HTML, CSS, JavaScript, Python, SQL and assembly (x86, MIPS, ARM). It also covers computer-architecture notation: $(1011)_2$ → "1 0 1 1 en base 2", 16 Go → "16 gigaoctets", 3,2 GHz, 100 Mbit/s. In an answer about logic gates, $\overline{A \cdot B}$ is read "non entre parenthèses A et B".
 
 - Between the lines of a code block, the voice says « à la ligne » / "new line".
-- **Code dictation** (Settings): for typing code while you listen, even with no programming knowledge. Code is read slowly with a pause after each line, and the voice says:
-  - the indentation (« 4 espaces ») and blank lines
-  - capitals (« Code en minuscules, sauf si je dis majuscule »)
-  - names said in several pieces (`printf` → « print F, en un seul mot »)
-  - where each string starts and ends (« ouvrez les guillemets … fermez les guillemets »)
-  - comment signs (« slash étoile … étoile slash »)
+- **Dictation** (Settings), for copying the answer by hand or typing code while you listen:
+  - Everything is read slowly, in short groups cut at the logical steps (« si et seulement si », « implique »).
+  - After each group there's a pause long enough to write it. A formula needs less time than a sentence of the same length.
+  - On iPhone, *Time to write* gives more or less time.
+  - Brackets are said where they open and close (« ouvrez le crochet … fermez la parenthèse »).
+  - One press on your earbuds pauses if you need more time.
+  - With *Read again at the end*, the answer is then read again at the normal pace, to check what you wrote.
+  - In code, the voice also says:
+    - the indentation (« 4 espaces ») and blank lines
+    - capitals (« Code en minuscules, sauf si je dis majuscule »)
+    - names said in several pieces (`printf` → « print F, en un seul mot »)
+    - where each string starts and ends (« ouvrez les guillemets … fermez les guillemets »)
+    - comment signs (« slash étoile … étoile slash »)
+- **Proofs, solutions and lecture notes:** the AI states the idea of a proof first, then gives one step per line with its reason (« définition de l'inclusion »), in standard notation. Set theory and measure theory read correctly:
+  - $\forall x\,[x \in A \setminus B \Rightarrow x \in C]$ → « pour tout x, x appartient à A privé de B implique x appartient à C »
+  - $\mathcal{C}$ → « C rond »
+  - $\mathcal{L}^*(A)$ → « L rond étoile de A »
+  - $\mathcal{P}(E)$ → « l'ensemble des parties de E »
+  - $A^c$ → « le complémentaire de A »
+  - $\sum_{i \in \mathbb{N}}$ → « la somme sur i appartenant à N »
+  - $(a_1, b_1) \times (a_2, b_2)$ → « l'intervalle ouvert … croix … »
 - **Programming exercises:** for a sheet like "Écrire un programme en C qui…", the AI gives, for each exercise, a short explanation, then a complete program that compiles as written (nothing left out, beginner instructions only), then an example run to check against.
 - **Read again at the end** (Settings): when the answer ends, the voice says « Je relis » and reads it all again. Choose *Une fois* (the default), *En boucle* (until ■) or *Non*.
 
@@ -84,7 +99,10 @@ The `ios/` folder is a real iPhone app (Swift). It does what a web page can't:
   - Ray-Ban photos only reach Photos when the glasses are folded or in their case, so use Glasses mode for them.
 - **Headphones only:** answers are spoken only through Bluetooth (glasses, earbuds, speaker, car), CarPlay or wired earphones. Never through the iPhone's loudspeaker, and not through AirPlay speakers or a TV either.
   - If nothing is connected, the answer shows on screen and is read once headphones connect, within 5 minutes. The app stays awake for those 5 minutes so it notices them, even when Siri started it.
-  - If they disconnect mid-answer, reading stops at once, and ▶ won't resume it on the loudspeaker.
+  - If they disconnect mid-answer, reading stops as soon as iOS reports it, which can take a fraction of a second, so the end of a word may still be heard. Every sentence also checks again as it starts. The rest waits for your headphones, and ▶ won't resume it on the loudspeaker.
+- **Taking photos with the iPhone:**
+  - The **Take a photo** button always sends the photo straight to Gemini.
+  - To also answer photos taken with the iPhone's own Camera app, turn on *Also answer photos from the Camera app* on the main screen. It's off at first, so your personal photos aren't sent to Google by accident.
   - A Settings switch allows the iPhone speaker if you ever want it. Turning it back off stops any reading through the speaker immediately.
 - **Listening is on from the first launch:** open the app, allow access to your photos, and each new photo is answered.
 - **A new photo while an answer is being read:** by default it waits. The answer goes on, and the new photo is not sent to Gemini. The screen shows that it came in, and one press on your earbuds or ring answers it once the reading ends. Settings › *A new photo during an answer* can make it interrupt the answer, or be answered after it instead.

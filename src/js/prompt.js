@@ -3,8 +3,9 @@
 
 const MODE_TASKS = {
   auto: 'Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, ' +
-    'solve or answer it with the key steps. If it mainly shows text (a page, a letter, a sign), read that text out ' +
-    'faithfully. Otherwise, describe what matters in the photo in a few sentences.',
+    'solve or answer it with the key steps. If it shows a solution, a proof or lecture notes, read them step by step ' +
+    'and explain each step in plain words. If it mainly shows other text (a page, a letter, a sign), read that text ' +
+    'out faithfully. Otherwise, describe what matters in the photo in a few sentences.',
   read: 'Transcribe all the text in the photo exactly, in natural reading order, so it can be read aloud. ' +
     'Do not summarize, translate or comment. If a part cannot be read, write the word "illegible" in its place. ' +
     'Code, a terminal or a config file goes in a fenced code block that names its language, exactly as shown.',
@@ -63,6 +64,23 @@ const PROGRAMS = [
   '- After the code, give one example run in a sentence: what to type and what the program then shows.',
 ].join('\n');
 
+// Proofs, worked solutions and lecture notes: the listener may copy them by hand while listening,
+// so every step stands on its own line with its reason, and the notation is the course's own
+// (the speech engine reads \setminus, \neg, \mathcal{C}… correctly; a "~" or "C" it cannot).
+const NOTATION = 'Write the notation as a mathematics course does, in LaTeX: \\forall, \\exists, \\in, \\notin, ' +
+  '\\subseteq, \\cup, \\cap, \\setminus, \\neg (also for a negation written ~), \\wedge, \\vee, \\Rightarrow, \\iff, ' +
+  '\\mathcal{C} for a script capital, \\mathbb{R} for the real numbers.';
+const PROOFS = [
+  'For a proof, a worked solution or lecture notes in mathematics, make every step easy to follow and to copy by hand:',
+  '- First say in one or two plain sentences what is being shown and the idea of the proof.',
+  '- Then one step per line, in order: the formula in LaTeX, then its justification in words in brackets, ' +
+    'for example "(definition of subset)". A chain of equivalences or equalities gets one link per line.',
+  '- After a step that is not obvious, add one short sentence saying what it does, in simple words.',
+  `- ${NOTATION}`,
+].join('\n');
+const TRANSCRIBE_MATHS = 'Mathematics, even handwritten, goes in LaTeX exactly as written. ' + NOTATION +
+  ' A chain of steps keeps one step per line, with its justification after it in brackets.';
+
 /**
  * Returns {system, user}. `question` is the person's optional question; it takes priority over
  * the mode's default task. `photos` is how many photos are attached (the iPhone app can send the
@@ -79,6 +97,7 @@ export function buildPrompt({ mode = 'auto', question = '', lang = 'auto', uiLan
     STYLE,
     // (not when transcribing or describing: then the code is read as it is, not solved)
     mode === 'read' || mode === 'describe' ? '' : PROGRAMS,
+    mode === 'read' ? TRANSCRIBE_MATHS : mode === 'describe' ? '' : PROOFS,
     languageRule(mode, lang, uiLang),
   ].filter(Boolean).join('\n\n');
   const together = n > 1

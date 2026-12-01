@@ -640,12 +640,36 @@ class Speaker {
    * quantified: the formula follows "pour tout" / "for all" in the prose, so its first "∈"
    * reads "appartenant à" / "in" rather than a full clause.
    */
-  constructor(L, { caseSet = new Set(), quantified = false, logic = false } = {}) {
+  constructor(L, { caseSet = new Set(), quantified = false, logic = false, literal = false } = {}) {
     this.L = L;
     this.caseSet = caseSet;
     this.pendingQuant = quantified;
     // Boolean algebra (logic gates, truth tables): A·B is "A et B", A + B "A ou B", Ā "non A"
     this.logic = logic;
+    // Dictation: someone writes while listening, so brackets are said where they open and close
+    this.literal = literal;
+  }
+
+  /** Brackets around a sub-expression: "the quantity x + 1," — or, in dictation, both ends said. */
+  wrapGroup(open, x, tplKey = 'paren') {
+    if (!this.literal) return this.tpl(tplKey, { x });
+    const [o, c] = open === '[' ? ['openBracket', 'closeBracket'] : ['openParen', 'closeParen'];
+    return `${this.w(o)} ${x} ${this.w(c)},`;
+  }
+
+  /** \mathcal{C}, \mathscr{C}: a script capital. */
+  isScriptLetter(x) {
+    const core = x && x.t === 'script' ? x.base : x;
+    return !!core && core.t === 'font' && (core.k === 'mathcal' || core.k === 'mathscr');
+  }
+
+  /** Something that is a set rather than a number: ℝ, 𝒞, an interval, (a, b) next to a ×. */
+  isSetLike(x) {
+    if (!x) return false;
+    if (x.t === 'interval') return true;
+    if (x.t === 'script') return this.isSetLike(x.base);
+    if (x.t === 'font') return ['mathbb', 'Bbb', 'mathds', 'mathcal', 'mathscr'].includes(x.k);
+    return x.t === 'group' && (x.open === '(' || x.open === '[' || x.open === ']') && splitTop(x.body, ',;').length === 2;
   }
 
   w(k) { return this.L.w[k] ?? ENGLISH.w[k] ?? k; }
@@ -705,8 +729,10 @@ class Speaker {
     if (n.t === 'script' && n.base) {
       const b = this.funcBase(n.base);
       if (!b || n.base.t === 'script') return null;
-      if (n.sup && !isNegOne(n.sup)) return null;      // x^2(x+1) is a product, not a call
-      return { letter: b.letter, primes: n.primes, inverse: !!n.sup };
+      // ℒ*(A), f⁺(x), f⁻(x): a decorated name is still a function
+      const marked = !!n.sup && n.sup.length === 1 && n.sup[0].t === 'sym' && ['star', 'times', 'ast', 'plus', 'minus'].includes(n.sup[0].k);
+      if (n.sup && !isNegOne(n.sup) && !marked) return null;      // x^2(x+1) is a product, not a call
+      return { letter: b.letter, primes: n.primes, inverse: !!n.sup && !marked, marked };
     }
     return null;
   }
@@ -714,7 +740,8 @@ class Speaker {
   isCall(n, group) {
     const info = this.funcBase(n);
     if (!info) return false;
-    if (info.primes || info.inverse || FUNC_LETTERS.has(info.letter)) return true;
+    if (info.primes || info.inverse || info.marked || FUNC_LETTERS.has(info.letter)) return true;
+    if (this.isScriptLetter(n)) return true;                            // 𝒱(A), 𝒫(ℝⁿ), ℒ(⋃ Aᵢ)
     return this.isSimpleContent(group.body) && group.body.length > 0;   // y(x), u(t), v(0)
   }
 
@@ -853,7 +880,12 @@ class Speaker {
   isLawArgs(body) {
     const parts = splitTop(body, ',;');
     if (!parts.length || parts.length > 2 || parts.some((p) => !p.length)) return false;
-    return !parts.some((p) => p.length === 1 && p[0].t === 'id' && /^[A-Z]$/.test(p[0].v));
+    // parameters are numbers and small letters (n, p, μ, σ²): a capital, ℝ, 𝒞 or ℝ̄ makes it a set,
+    // as in 𝒫(E), 𝒫(ℝⁿ) or ℬ(ℝ̄)
+    const setLike = (x) => !!x && ((x.t === 'id' && /^[A-Z]$/.test(x.v)) || x.t === 'accent' ||
+      (x.t === 'font' && ['mathbb', 'Bbb', 'mathds', 'mathcal', 'mathscr'].includes(x.k)) ||
+      (x.t === 'script' && setLike(x.base)));
+    return !parts.some((p) => p.some(setLike));
   }
 
   /** 20 °C: a degree sign (alone or as an exponent) right before the C. */
@@ -947,8 +979,17 @@ class Speaker {
     const list = this.restructure(nodes || []);
     const parts = [];
     let quant = false;                       // after ∀ / ∃, until the next comma
+    const isQuant = (x) => !!x && x.t === 'sym' && (x.k === 'forall' || x.k === 'exists' || x.k === 'nexists');
     for (let i = 0; i < list.length; i++) {
       const n = list[i], prev = list[i - 1];
+      // ∀x [ … ], ∃x ( … ): the brackets hold the statement — "pour tout x, …", not "x fois …"
+      if (n.t === 'group' && (n.open === '[' || n.open === '(') && prev && isQuant(list[i - 2]) &&
+          (prev.t === 'id' || prev.t === 'greek' || prev.t === 'script')) {
+        const body = this.seq(n.body);
+        parts.push(',', this.literal ? this.wrapGroup(n.open, body) : body);
+        quant = false;
+        continue;
+      }
       if (prev) { const j = this.joiner(prev, n); if (j) parts.push(j); }
       if (n.t === 'sym' && (n.k === 'forall' || n.k === 'exists' || n.k === 'nexists')) quant = true;
       else if (n.t === 'punct') quant = false;
@@ -1049,6 +1090,8 @@ class Speaker {
     if (k === 'mid') return this.w(ctx.inSet ? 'mid' : ctx.inProb ? 'given' : 'divides');
     if (k === 'colon') return ctx.inSet ? this.w('mid') : ',';
     if (k === 'transposeMark') return this.w('transpose');
+    // (a₁, b₁) × ⋯ × (aₙ, bₙ), ℝ × ℝ: a Cartesian product of sets — "croix", not "fois"
+    if (k === 'times' && (this.isSetLike(ctx.prev) || this.isSetLike(ctx.next))) return this.w('cartesian');
     return this.w(k);
   }
 
@@ -1057,6 +1100,8 @@ class Speaker {
     const wordFont = n.k === 'mathrm' || n.k === 'mathit' || n.k === 'mathsf' || n.k === 'mathtt';
     // ℝ, ℕ … are not "grand R" even when a lower-case r appears elsewhere
     if (['mathbb', 'Bbb', 'mathds'].includes(n.k) && b.length === 1 && b[0].t === 'id') return b[0].v;
+    // 𝒞 is "C rond" / "script C": "pour tout C appartenant à C" would be meaningless
+    if ((n.k === 'mathcal' || n.k === 'mathscr') && b.length === 1 && b[0].t === 'id') return this.tpl('script', { x: b[0].v.toUpperCase() });
     if (n.k === 'mathrm') {
       const afterNumber = endsNumber(ctx.prev);
       const unit = this.unitWords(this.uprightText(b), { force: afterNumber, count: afterNumber && ctx.prev.t === 'num' ? ctx.prev.v : null });
@@ -1221,6 +1266,8 @@ class Speaker {
     if (base && (base.t === 'bar' || (base.t === 'group' && base.close === '|' && base.open !== '|'))) {
       const x = base.t === 'group' ? this.seq(base.body) : '';                          // f(x) |_{x=0}
       if (n.sub && n.sup) return this.tpl('evalFromTo', { x, a: this.seq(n.sub), b: this.seq(n.sup) });
+      // ℒ*|_ℳ: no "=" under the bar, so it restricts a function to a set
+      if (n.sub && !n.sub.some((y) => y.t === 'sym' && y.k === 'equals')) return this.tpl('restrictedTo', { x, a: this.seq(n.sub) });
       if (n.sub) return this.tpl('evalAt', { x, a: this.seq(n.sub) });
     }
     let b = '';
@@ -1274,6 +1321,11 @@ class Speaker {
 
   sup(b, sup, base, ctx = {}) {
     const one = sup.length === 1 ? sup[0] : null;
+    // Aᶜ, 𝒞ᶜ, (A ∪ B)ᶜ: the complement of a set
+    const setBase = !!base && ((base.t === 'id' && /^[A-Z]$/.test(base.v)) || this.isScriptLetter(base) || base.t === 'group');
+    if (one && setBase && ((one.t === 'id' && one.v === 'c') || (one.t === 'sym' && one.k === 'complement'))) {
+      return this.tpl('complementOf', { x: b });
+    }
     if (one && one.t === 'sym') {
       if (one.k === 'circ' || one.k === 'degrees') return `${b} ${this.w('degrees')}`;
       if (one.k === 'transposeMark') return `${b} ${this.w('transpose')}`;
@@ -1343,7 +1395,8 @@ class Speaker {
 
     const parts = splitTop(body, ',;');
     const mixed = (open === '[') !== (close === ']');
-    const near = (x) => !!x && x.t === 'sym' && INTERVAL_NEIGHBOURS.has(x.k);
+    // next to ∈, ∪, ⊆ … or to a × (a product of intervals, an open box): (a, b) is an interval
+    const near = (x) => !!x && x.t === 'sym' && (INTERVAL_NEIGHBOURS.has(x.k) || x.k === 'times');
     const closedPair = open === '[' && close === ']';
     if (!ctx.force && parts.length === 2 && parts[0].length && parts[1].length && (mixed || closedPair || near(ctx.prev) || near(ctx.next))) {
       const key = open === '[' ? (close === ']' ? 'intervalClosed' : 'intervalRightOpen') : (close === ']' ? 'intervalLeftOpen' : 'intervalOpen');
@@ -1358,7 +1411,7 @@ class Speaker {
       }
       return inner();
     }
-    return this.tpl('paren', { x: inner() });                                           // the quantity x + 1,
+    return this.wrapGroup(open, inner());                                              // the quantity x + 1,
   }
 
   // the argument of f(…) or \sin(…): brackets are only spoken when leaving them out would mislead
@@ -1370,18 +1423,22 @@ class Speaker {
     const inner = this.seq(g.body, ctx);
     // P(X > 2): an event, read plainly — "P of X greater than 2"
     if (!this.hasLooseOperator(g.body) || prob) return inner;
-    return this.tpl('argParen', { x: inner });
+    return this.wrapGroup('(', inner, 'argParen');
   }
 
   apply(n) {
     const info = this.funcBase(n.f);
+    const f = n.f;
     // A(1, 2) is a point with coordinates, f(1, 2) is a function call
-    if (info && !info.primes && !info.inverse && /^[A-Z]$/.test(info.letter) && !FUNC_LETTERS.has(info.letter) &&
-        splitTop(n.arg.body, ',;').length >= 2) {
+    if (info && !info.primes && !info.inverse && !info.marked && !this.isScriptLetter(f) && /^[A-Z]$/.test(info.letter) &&
+        !FUNC_LETTERS.has(info.letter) && splitTop(n.arg.body, ',;').length >= 2) {
       return this.tpl('point', { p: this.node(n.f), x: this.seq(n.arg.body) });
     }
+    // 𝒫(E): the set of all subsets of E
+    if (f.t === 'font' && this.isScriptLetter(f) && f.body.length === 1 && f.body[0].v === 'P') {
+      return this.tpl('powerSet', { x: this.groupArg(n.arg) });
+    }
     // P_A(B): the probability of B given A — "P de B sachant A"
-    const f = n.f;
     if (f.t === 'script' && f.sub && f.sub.length && !(f.sup && f.sup.length) && !f.primes && this.bareLetter(f.base) === 'P') {
       return `${this.tpl('of', { f: this.node(f.base), x: this.groupArg(n.arg, true) })} ${this.w('given')} ${this.seq(f.sub)},`;
     }
@@ -1447,7 +1504,8 @@ class Speaker {
       }
       return this.tpl('opFromTo', { op, a: this.seq(sub), b: this.seq(sup) });
     }
-    if (sub && sub.length) return this.tpl('opOver', { op, a: this.seq(sub) });
+    // Σ_{i ∈ ℕ}, ⋃_{k ≥ 1}: the index ranges over the set — "i appartenant à N", "i in N"
+    if (sub && sub.length) return this.tpl('opOver', { op, a: this.seq(sub, { inSetHead: true }) });
     return this.tpl('opOf', { op });
   }
 
@@ -1492,7 +1550,7 @@ class Speaker {
 const INTERVAL_MAX = 120;
 
 function matchInterval(src, from, open) {
-  let depth = 0, semi = -1, lastComma = -1;
+  let depth = 0, paren = 0, semi = -1, lastComma = -1;
   const limit = Math.min(src.length, from + INTERVAL_MAX);
   for (let j = from; j < limit; j++) {
     const c = src[j];
@@ -1500,6 +1558,11 @@ function matchInterval(src, from, open) {
     if (c === '}') { if (depth === 0) return null; depth--; continue; }
     if (depth > 0) continue;
     if (c === '$' || c === '&') return null;
+    // [a, b) is the English half-open interval, and "=" never sits inside an endpoint: in
+    // [-∞, b) = ⋃ [-∞, b - 1/k] the first "[" must not reach the second one
+    if (c === '(') { paren++; continue; }
+    if (c === ')') { if (paren === 0) return null; paren--; continue; }
+    if (c === '=') return null;
     if (c === ';') { if (semi < 0) semi = j; continue; }
     if (c === ',') { lastComma = j; continue; }
     let closeChar = null, closeLen = 0;
@@ -1571,7 +1634,7 @@ export function latexToSpeech(tex, lang = 'en', opts = {}) {
     const caseSet = opts.caseSet || caseLetters([src]);
     // logic reading only for formulas that look Boolean, inside an answer about logic
     const logic = !!opts.logic && /\\(?:overline|bar|oplus|cdot|land|lor|neg|lnot)\b/.test(src);
-    const said = tidy(new Speaker(L, { caseSet, quantified: opts.quantified || false, logic }).seq(nodes));
+    const said = tidy(new Speaker(L, { caseSet, quantified: opts.quantified || false, logic, literal: !!opts.literal }).seq(nodes));
     return L.code === 'fr' ? contractFrench(said) : said;
   } catch {
     return tidy(src.replace(/\\[a-zA-Z]+/g, ' ').replace(/[\\{}^_$&~]/g, ' '));
@@ -1777,7 +1840,7 @@ function replacePlainSymbols(line, sp, lang) {
 
 // Prose that quantifies the formula right after it: "Pour tout $x \in \mathbb{R}$" → "x appartenant à R".
 // "avec $C \in \mathbb{R}$", "for $x \in [0, 1]$": the formula is a phrase, not a sentence.
-const QUANT_PROSE = /(?:^|[^A-Za-zÀ-ÿ])(?:pour tout(?:es?)?|pour|avec|quel(?:le)?s? que soi(?:en)?t|soi(?:en)?t|il existe(?: une?)?(?: unique)?|for (?:all|every|any|each)|for|with|there exists?(?: an?)?(?: unique)?|let)\s*$/i;
+const QUANT_PROSE = /(?:^|[^A-Za-zÀ-ÿ])(?:pour tout(?:es?)?|pour une?|pour|avec|for some|quel(?:le)?s? que soi(?:en)?t|soi(?:en)?t|il existe(?: une?)?(?: unique)?|for (?:all|every|any|each)|for|with|there exists?(?: an?)?(?: unique)?|let)\s*$/i;
 
 // "les vecteurs $\vec u$ et $\vec v$" would say "vecteurs vecteur U et vecteur V";
 // "L'angle $\widehat{BAC}$" would say "L'angle l'angle B A C".
@@ -1853,7 +1916,7 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
   text = replaceMath(text, (tex, display, before) => {
     const q = QUANT_PROSE.exec(before.replace(/[*_\s]+$/, ' '));
     const quantified = q ? (/\blet\s*$/i.test(q[0]) ? 'let' : true) : false;
-    let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input) });
+    let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input), literal: dictation });
     if (!said) return ' ';
     // "la norme de $\|\vec u\|$" → "de" + "la norme…" is fine, but "de" + "le module" must become "du module"
     if (L.code === 'fr' && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before) && /^(?:les?|vecteur|une?)\b/.test(said)) said = JOIN + said;
@@ -1921,14 +1984,110 @@ export function splitSpoken(text, max = 300) {
   return out;
 }
 
+// Where a long dictation group may be cut, best first: before a new logical step, before "et" /
+// "égale", before a verb like "appartient à". Also right after a bracket is closed.
+const CUT_BEFORE = {
+  fr: [
+    ['si et seulement si', 'implique', 'équivaut à', 'donc', 'car', 'tels que', 'tel que', 'telle que', 'pour tout',
+      'il existe', 'alors', 'ouvrez', '('],
+    ['et', 'ou', 'égale', 'où'],
+    ['est inclus dans', 'appartient à', "n'appartient pas à", 'est'],
+  ],
+  en: [
+    ['if and only if', 'implies', 'is equivalent to', 'so', 'since', 'such that', 'for all', 'for every',
+      'there exists', 'then', 'open', '('],
+    ['and', 'or', 'equals', 'where'],
+    ['is a subset of', 'is in', 'is not in', 'is'],
+  ],
+};
+const CUT_AFTER = ['fermez la parenthèse', 'fermez le crochet', 'close parenthesis', 'close bracket'];
+// A group never ends on these: "de | A", "fermez | le crochet" would be cut mid-phrase.
+const NO_END = new Set(['de', 'du', 'des', 'à', 'au', 'aux', 'le', 'la', 'les', "l'", 'un', 'une', 'en', 'sur', 'dans',
+  'ouvrez', 'fermez', 'the', 'of', 'to', 'a', 'an', 'in', 'by', 'from', 'open', 'close', 'over']);
+
+function cutLong(words, lang, max) {
+  if (words.length <= max) return [words];
+  const tiers = CUT_BEFORE[lang === 'fr' ? 'fr' : 'en'];
+  const lower = words.map((w) => w.toLowerCase().replace(/[,;:.]+$/, ''));
+  const phraseAt = (i, phrase) => phrase.split(' ').every((x, k) => (x === '(' ? lower[i + k]?.startsWith('(') : lower[i + k] === x));
+  const closesBefore = (i) => CUT_AFTER.some((p) => { const n = p.split(' ').length; return i - n >= 0 && phraseAt(i - n, p); });
+  const middle = words.length / 2;
+  const nearest = (ok) => {
+    let best = -1;
+    for (let i = 3; i <= words.length - 3; i++) {
+      if (ok(i) && (best < 0 || Math.abs(i - middle) < Math.abs(best - middle))) best = i;
+    }
+    return best;
+  };
+  let at = -1;
+  for (const [t, list] of tiers.entries()) {
+    at = nearest((i) => list.some((p) => phraseAt(i, p)) || (t === 0 && closesBefore(i)));
+    if (at > 0) break;
+  }
+  if (at < 0) at = nearest((i) => !NO_END.has(lower[i - 1]));
+  if (at < 0) at = Math.ceil(middle);
+  return [...cutLong(words.slice(0, at), lang, max), ...cutLong(words.slice(at), lang, max)];
+}
+
 /**
- * One Markdown piece of an answer as spoken parts: [{text, slow}]. With `dictation`, a piece
- * holding code (a block or `inline` code) is read slowly, one line or sentence per part, so
- * the reader can pause between them while the listener types.
+ * Spoken text cut into dictation groups of at most `max` words: at commas, semicolons and colons
+ * first, then before a connector ("implique", "et", "such that"), the way a teacher dictates.
+ */
+export function dictationGroups(text, lang = 'en', max = 10) {
+  const out = [];
+  for (const sentence of splitSpoken(text, 1)) {
+    let cur = [];
+    const flush = () => { if (cur.length) out.push(cur.join(' ')); cur = []; };
+    for (const clause of sentence.match(/[^,;:]+[,;:]?/g) || [sentence]) {
+      const words = clause.trim().split(/\s+/).filter(Boolean);
+      if (!words.length) continue;
+      if (cur.length && cur.length + words.length > max) flush();
+      if (words.length > max) {
+        for (const piece of cutLong(words, lang, max)) out.push(piece.join(' '));
+        continue;
+      }
+      cur.push(...words);
+    }
+    flush();
+  }
+  return out;
+}
+
+/**
+ * Seconds of silence after a dictation group, to write it down by hand (or type a code line) at
+ * an ordinary pace, while the listener has already started writing during the slow reading.
+ * A plain word takes about 2 s more to write than to hear; a formula has about two spoken words
+ * per written symbol ("est inclus dans" is ⊆), so far less per spoken word. `mathShare` (0 to 1)
+ * is how much of the piece is formulas. One press on the earbuds pauses for more time.
+ */
+export function writingPause(text, { code = false, mathShare = 0 } = {}) {
+  const words = String(text || '').split(/\s+/).filter(Boolean).length;
+  if (code) return Math.min(10, Math.max(1.5, Math.round(words * 5) / 10));
+  const perWord = 2 - 1.5 * Math.min(1, Math.max(0, mathShare));
+  return Math.min(20, Math.max(1.5, Math.round(words * perWord * 10) / 10));
+}
+
+/** How much of a Markdown piece is formulas: the share of its characters inside $…$. */
+function mathShareOf(md) {
+  const s = String(md || '');
+  if (!s.trim()) return 0;
+  const math = (s.match(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g) || []).join('').length;
+  return math / s.trim().length;
+}
+
+/**
+ * One Markdown piece of an answer as spoken parts: [{text, slow, pause}]. With `dictation`, the
+ * listener writes while listening: everything is read slowly, a code block one line per part,
+ * other text in short groups, each followed by `pause` seconds to write it down.
  */
 export function spokenParts(md, lang, { dictation = false, logic = false } = {}) {
-  const slow = !!dictation && String(md || '').includes('`');
-  return splitSpoken(toSpeakable(md, lang, { dictation, logic }), slow ? 1 : 300).map((text) => ({ text, slow }));
+  const said = toSpeakable(md, lang, { dictation, logic });
+  if (!dictation) return splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
+  if (/^\s*```/.test(String(md || ''))) {
+    return splitSpoken(said, 1).map((text) => ({ text, slow: true, pause: writingPause(text, { code: true }) }));
+  }
+  const mathShare = mathShareOf(md);
+  return dictationGroups(said, lang).map((text) => ({ text, slow: true, pause: writingPause(text, { mathShare }) }));
 }
 
 /** True when the text still contains something a speech engine would read badly. */

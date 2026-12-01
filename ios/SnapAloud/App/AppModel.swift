@@ -93,6 +93,10 @@ final class AppModel: ObservableObject {
         glasses.onPhoto = { [weak self] data in self?.handleGlassesPhoto(data) }
         audio.onPrivateOutputChange = { [weak self] isPrivate in self?.privateOutputChanged(isPrivate) }
         speaker.onFinished = { [weak self] in self?.speakerFinished() }
+        // Second guard: a sentence that starts while only the iPhone speaker is there is stopped
+        // at once, and the rest waits for headphones.
+        speaker.mayPlay = { [weak self] in self?.canSpeak ?? false }
+        speaker.onBlocked = { [weak self] in self?.holdBackCurrentSpeech() }
         remote.onPresses = { [weak self] count, kind in self?.handlePresses(count, kind: kind) }
         // Turning "Also speak through the iPhone speaker" off takes effect at once, even mid-answer.
         // (@Published sends before the value is stored, hence the hop.)
@@ -136,6 +140,7 @@ final class AppModel: ObservableObject {
 
     func applyVoiceSettings() {
         speaker.rate = settings.rate
+        speaker.writingFactor = settings.writingPace.factor
         speaker.preferredVoices = ["fr": settings.voiceFr, "en": settings.voiceEn]
     }
 
@@ -435,7 +440,7 @@ final class AppModel: ObservableObject {
 
     private func say(_ piece: SpeechPart, lang: String) {
         nextPieceID += 1
-        let spoken = SpokenPiece(id: nextPieceID, markdown: piece.markdown, text: piece.text, lang: lang, slow: piece.slow)
+        let spoken = SpokenPiece(id: nextPieceID, markdown: piece.markdown, text: piece.text, lang: lang, slow: piece.slow, pause: piece.pause)
         pieces.append(spoken)
         speak([spoken])
     }
@@ -621,7 +626,8 @@ final class AppModel: ObservableObject {
             let lang = list.first?.lang ?? L10n.language
             self.nextPieceID += 1
             let cue = SpokenPiece(id: self.nextPieceID, markdown: "", text: lang == "fr" ? "Je relis." : "Reading it again.", lang: lang)
-            self.speak([cue] + list)
+            // Like a dictation: written down slowly the first time, read again at the normal pace to check.
+            self.speak([cue] + list.map(\.atNormalPace))
         }
     }
 

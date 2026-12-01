@@ -77,11 +77,13 @@ test('dictation: indentation and blank lines are said, code is read slowly line 
   assert.equal(codeToSpeech('\tx = 1', 'en', { language: 'python', dictation: true }), 'Code in lower case unless I say capital. 1 tab, X equals 1.');
   const parts = spokenParts('```bash\nls\ncd /tmp\n```', 'fr', { dictation: true });
   assert.deepEqual(parts, [
-    { text: 'Code en minuscules, sauf si je dis majuscule.', slow: true },
-    { text: 'L S, à la ligne.', slow: true },
-    { text: 'C D slash T M P.', slow: true },
+    { text: 'Code en minuscules, sauf si je dis majuscule.', slow: true, pause: 4 },
+    { text: 'L S, à la ligne.', slow: true, pause: 2.5 },
+    { text: 'C D slash T M P.', slow: true, pause: 3 },
   ]);
-  assert.deepEqual(spokenParts('Bonjour.', 'fr', { dictation: true }), [{ text: 'Bonjour.', slow: false }]);
+  // in dictation the prose is read slowly too, with time to write it
+  assert.deepEqual(spokenParts('Bonjour.', 'fr', { dictation: true }), [{ text: 'Bonjour.', slow: true, pause: 2 }]);
+  assert.deepEqual(spokenParts('Bonjour.', 'fr'), [{ text: 'Bonjour.', slow: false, pause: 0 }]);
 });
 
 test('dictation: a beginner can type a C program exactly as heard', () => {

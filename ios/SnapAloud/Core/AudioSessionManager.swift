@@ -32,8 +32,14 @@ final class AudioSessionManager: ObservableObject {
 
     private init() {
         let center = NotificationCenter.default
+        // Handled right here, on the main queue, not one turn later: when headphones disconnect,
+        // speech must stop before the iPhone speaker plays any more of it.
         observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.routeMayHaveChanged() }
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self?.routeMayHaveChanged() }
+            } else {
+                Task { @MainActor in self?.routeMayHaveChanged() }
+            }
         })
         // Back from the background (or from Siri): the route may have changed while suspended.
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
