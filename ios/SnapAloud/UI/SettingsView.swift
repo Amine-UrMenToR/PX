@@ -122,8 +122,10 @@ struct SettingsView: View {
                 } header: {
                     Text(L10n.t("sectionVoice"))
                 } footer: {
-                    Text(L10n.t("allowSpeakerHint") + "\n\n" + L10n.t("dictationHint") + "\n\n" + L10n.t("codeVoiceHint") + "\n\n"
-                         + L10n.t("repeatHint") + "\n\n" + L10n.t("voiceTip"))
+                    // (one joined list: a chain of + is too slow for the compiler to type-check)
+                    Text(["allowSpeakerHint", "dictationHint", "codeVoiceHint", "repeatHint", "voiceTip"]
+                        .map { L10n.t($0) }
+                        .joined(separator: "\n\n"))
                 }
 
                 Section {

@@ -48,7 +48,9 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             utterance.voice = partVoice
             utterance.rate = Float(rateValue)
             let last = k == parts.count - 1
-            utterance.postUtteranceDelay = !last ? 0 : piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor) : 0.08
+            var delay: TimeInterval = 0
+            if last { delay = piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor) : 0.08 }
+            utterance.postUtteranceDelay = delay
             ids[ObjectIdentifier(utterance)] = piece.id
             pending += 1
             // (isPaused stays as it is: a paused synthesizer only queues this utterance)
