@@ -41,9 +41,7 @@ final class SpeechBridgeTests: XCTestCase {
 
     func testCodeWordsAreSaidByAnEnglishVoiceInAFrenchAnswer() throws {
         let bridge = try XCTUnwrap(SpeechBridge())
-        let code = "```javascript
-liste.appendChild(item); // ajoute un élément
-```"
+        let code = "```javascript\nliste.appendChild(item); // ajoute un élément\n```"
         let mixed = try XCTUnwrap(bridge.pieces(of: code, lang: "fr", codeVoice: "mixed").first)
         XCTAssertEqual(mixed.segments, [
             VoiceSegment(text: "liste point", lang: "fr"),
