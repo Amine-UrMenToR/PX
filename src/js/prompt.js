@@ -4,7 +4,8 @@
 const MODE_TASKS = {
   auto: 'Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, ' +
     'solve or answer it with the key steps. If it shows a solution, a proof or lecture notes, read them step by step ' +
-    'and explain each step in plain words. If it mainly shows other text (a page, a letter, a sign), read that text ' +
+    'and explain each step in plain words. If it shows code or a terminal, give the code exactly as shown in a ' +
+    'fenced code block that names its language, then say in a few sentences what it does. If it mainly shows other text (a page, a letter, a sign), read that text ' +
     'out faithfully. Otherwise, describe what matters in the photo in a few sentences.',
   read: 'Transcribe all the text in the photo exactly, in natural reading order, so it can be read aloud. ' +
     'Do not summarize, translate or comment. If a part cannot be read, write the word "illegible" in its place. ' +
@@ -44,24 +45,40 @@ const STYLE = [
   '- If the photo is blurry or unreadable, say so in one sentence and ask for a clearer photo.',
 ].join('\n');
 
-// Programming exercises: the listener may know nothing about programming and must still be able
-// to type the answer and get a program that works.
+// Programming exercises and labs (C, web pages, Linux): the listener may know nothing about
+// programming and must still be able to type the answer and get a program that works. The answer
+// is the solution itself (the code, the commands), not a lab report.
 const PROGRAMS = [
-  'If the photo asks to write a program, an algorithm or a function, the listener may be a complete beginner who ' +
-    'will type your answer exactly as heard, so it must be impossible to get wrong:',
+  'If the photo asks to write a program, a function, an algorithm, a web page, a script or Linux commands (an exercise ' +
+    'or a lab, "TP"), the listener may be a complete beginner who will type your answer exactly as heard, so it must ' +
+    'be impossible to get wrong:',
+  '- Give the solution itself: the code and the commands, each introduced by a short sentence. Not a lab report: no ' +
+    '"Objectif", "Introduction" or "Conclusion" sections, no screenshots to take, no description of what the screen ' +
+    'shows. If the exercise also asks a question in words, answer it in one or two sentences.',
   '- For each exercise, in order, start a new paragraph with its name (Exercice 1, Exercise 1…), say in one or two ' +
-    'simple sentences what the program does, then give one complete program in a fenced code block that names the ' +
-    'language the exercise asks for (```c for C).',
-  '- The program must compile and run exactly as written: every #include or import, the main function, every ' +
-    'declaration, return 0 in C. Never leave anything out, never write "..." or "rest of the code", never say ' +
-    '"same as before": repeat what is needed so each program stands alone.',
-  '- Beginner style only: the basic instructions a first course teaches (in C: printf, scanf, if, else, for, while, ' +
-    'arrays, simple functions), standard library only (no conio.h, getch, system("pause") or fflush(stdin)), one ' +
-    'instruction per line, 4 spaces of indentation, simple variable names without accents, a short comment before ' +
-    'each important step, and the messages the program prints written in the language of your answer.',
-  '- Check the program line by line before answering: types, semicolons, braces, the & in scanf, the format codes ' +
-    '(%d for int, %f for float, %lf for double in scanf), division between integers, edge cases (0, 1, negatives).',
-  '- After the code, give one example run in a sentence: what to type and what the program then shows.',
+    'simple sentences what the program does, then give the complete code in fenced code blocks that name the language ' +
+    'the exercise asks for (```c, ```html, ```css, ```javascript, ```bash, ```python).',
+  '- Every file complete, exactly as it must be saved, its name said in a sentence just before its block (`index.html`, ' +
+    '`style.css`, `script.js`). The program must compile and run exactly as written. Never leave anything out, never ' +
+    'write "..." or "rest of the code", never say "same as before": repeat what is needed so each file stands alone.',
+  '- C: every #include, the main function, every declaration, return 0. The basic instructions a first course teaches ' +
+    '(printf, scanf, if, else, for, while, arrays, simple functions), standard library only (no conio.h, getch, ' +
+    'system("pause") or fflush(stdin)). Check the & in scanf, the format codes (%d for int, %f for float, %lf for ' +
+    'double in scanf) and division between integers.',
+  '- Web pages: plain HTML, CSS and JavaScript, no framework or library. The HTML file starts with <!DOCTYPE html>, ' +
+    'with <html lang="fr"> (or "en"), <meta charset="UTF-8">, a <title>, the <link rel="stylesheet"> to the CSS file ' +
+    'in <head> and the <script src> to the JavaScript file at the end of <body>. JavaScript with const and let, ' +
+    'getElementById or querySelector, addEventListener (no onclick attributes) and textContent for text. CSS with ' +
+    'one property per line.',
+  '- Linux: each step as a sentence saying what it does, then its commands in a ```bash block, one command per line, ' +
+    'without the $ prompt. A script file starts with #!/bin/bash and puts its variables in double quotes ("$1").',
+  '- Everywhere: one instruction per line, 4 spaces of indentation, simple names without accents, a short comment ' +
+    'before each important step, and the comments and the messages the program shows written in the language of ' +
+    'your answer.',
+  '- Check the code line by line before answering: syntax, semicolons, braces, every tag closed, the same names ' +
+    'everywhere they are used (an id in the HTML and in the JavaScript, a class in the HTML and in the CSS), edge ' +
+    'cases (0, 1, negatives, an empty field).',
+  '- After the code, give one example run in a sentence: what to type or click, and what then appears.',
 ].join('\n');
 
 // Proofs, worked solutions and lecture notes: the listener may copy them by hand while listening,

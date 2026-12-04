@@ -72,3 +72,25 @@ test('an answer that starts with code is still read with the French voice', () =
     'Cette commande affiche tous les fichiers du dossier, même les fichiers cachés.',
   ]);
 });
+
+test('the iPhone app gets the voices of code words: segments the Swift Speaker reads in turn', () => {
+  const S = load();
+  const code = '```javascript\nliste.appendChild(item); // ajoute un élément\n```';
+  const [mixed] = S.speakPieces(code, 'fr', false, 'mixed');
+  assert.deepEqual(JSON.parse(JSON.stringify(mixed.segments)), [   // the same strings as SpeechBridgeTests.swift
+    { text: 'liste point', lang: 'fr' }, { text: 'append Child', lang: 'en' }, { text: 'parenthèse ouvrante', lang: 'fr' },
+    { text: 'item', lang: 'en' }, { text: 'parenthèse fermante point-virgule commentaire: ajoute un élément.', lang: 'fr' },
+  ]);
+  const [one] = S.speakPieces(code, 'fr', false, 'answer');
+  assert.equal(one.text, mixed.text);
+  assert.equal(one.segments, undefined);
+  assert.equal(S.speakPieces(code, 'fr', false, 'nonsense')[0].segments, undefined, 'an unknown setting reads with one voice');
+  const stream = S.createStream('fr', 'fr', true, 'english');
+  const out = [...stream.push(code), ...stream.finish()];
+  assert.ok(out.every((p) => p.slow));
+  assert.deepEqual(JSON.parse(JSON.stringify(out.map((p) => p.segments))), [
+    [{ text: 'Code in lower case unless I say capital.', lang: 'en' }],
+    [{ text: 'liste dot append Child, one word, with a capital C, open paren item close paren semicolon double slash,', lang: 'en' },
+      { text: 'ajoute un élément.', lang: 'fr' }],
+  ]);
+});

@@ -108,6 +108,12 @@ struct SettingsView: View {
                             Text(L10n.t("paceFast")).tag(WritingPace.fast)
                         }
                     }
+                    Picker(L10n.t("codeVoice"), selection: $settings.codeVoice) {
+                        Text(L10n.t("codeVoiceMixed")).tag(CodeVoice.mixed)
+                        Text(L10n.t("codeVoiceAnswer")).tag(CodeVoice.answer)
+                        Text(L10n.t("codeVoiceEnglish")).tag(CodeVoice.english)
+                    }
+                    Button(L10n.t("codeSample")) { model.testCodeVoice() }
                     Picker(L10n.t("repeat"), selection: $settings.repeatMode) {
                         Text(L10n.t("repeatOff")).tag(RepeatMode.off)
                         Text(L10n.t("repeatOnce")).tag(RepeatMode.once)
@@ -116,7 +122,8 @@ struct SettingsView: View {
                 } header: {
                     Text(L10n.t("sectionVoice"))
                 } footer: {
-                    Text(L10n.t("allowSpeakerHint") + "\n\n" + L10n.t("dictationHint") + "\n\n" + L10n.t("repeatHint") + "\n\n" + L10n.t("voiceTip"))
+                    Text(L10n.t("allowSpeakerHint") + "\n\n" + L10n.t("dictationHint") + "\n\n" + L10n.t("codeVoiceHint") + "\n\n"
+                         + L10n.t("repeatHint") + "\n\n" + L10n.t("voiceTip"))
                 }
 
                 Section {

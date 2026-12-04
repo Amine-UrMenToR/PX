@@ -8,7 +8,7 @@
 // the text-to-speech engine. Pure functions, no DOM.
 
 import { getLocale, ENGLISH } from './speech-locales.js';
-import { codeToSpeech, CODE_IN_PROSE } from './codespeech.js';
+import { codeToSpeech, CODE_IN_PROSE, stripVoices, voiceSegments } from './codespeech.js';
 
 /* ───────────────────────────── vocabulary tables ───────────────────────────── */
 
@@ -1890,12 +1890,14 @@ const JOIN = '';
  * LaTeX and math symbols are said in words (in `lang` when we know its vocabulary),
  * emoji are dropped. Text that is already plain speech passes through unchanged.
  */
-export function toSpeakable(input, lang = 'en', { dictation = false, logic = false } = {}) {
+export function toSpeakable(input, lang = 'en', { dictation = false, logic = false, codeVoice = 'answer' } = {}) {
   if (input == null) return '';
   const L = getLocale(lang);
   const sp = new Speaker(L);
   const stash = [];
   const keep = (s) => { stash.push(s); return PH_OPEN + String.fromCharCode(PH_BASE + stash.length - 1) + PH_CLOSE; };
+  // codeVoice 'mixed' / 'english': code words carry VOICE marks (see codespeech.js)
+  const voices = codeVoice;
 
   let text = String(input).replace(/\r\n?/g, '\n');
   // Code is read the way a developer dictates it (codespeech.js): blocks line by line, inline
@@ -1903,10 +1905,10 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
   text = text.replace(/```([^\n`]*)\n?([\s\S]*?)(?:```|$)/g, (_, info, body) => {
     let language = info.trim();
     if (!body.trim() || /\s/.test(language)) { body = language + (body ? `\n${body}` : ''); language = ''; }
-    const said = codeToSpeech(body, lang, { language, dictation });
+    const said = codeToSpeech(body, lang, { language, dictation, voices });
     return said ? `\n${keep(said)}\n` : '\n';
   });
-  text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation })));
+  text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation, voices })));
 
   // F and f in different formulas of one answer are still told apart ("grand F").
   const fragments = [];
@@ -1931,7 +1933,7 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
     line = line.replace(CODE_IN_PROSE, (_, pre, code) => {
       const trail = /[.,;:!?]+$/.exec(code);
       const core = trail ? code.slice(0, -trail[0].length) : code;
-      return `${pre}${keep(codeToSpeech(core, lang, { inline: true, dictation }))}${trail ? trail[0] : ''}`;
+      return `${pre}${keep(codeToSpeech(core, lang, { inline: true, dictation, voices }))}${trail ? trail[0] : ''}`;
     });
     line = convertBareLatex(line, lang, caseSet);
     line = replacePlainSymbols(line, sp, lang);
@@ -1969,7 +1971,9 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
 export function splitSpoken(text, max = 300) {
   const s = String(text || '').trim();
   if (!s) return [];
-  if (s.length <= max) return [s];
+  // the voice marks of code (codespeech VOICE) are not heard: they do not count
+  const len = (x) => stripVoices(x).length;
+  if (len(s) <= max) return [s];
   const parts = [];
   const re = /[.!?]\s+/g;
   let start = 0, m;
@@ -1978,7 +1982,7 @@ export function splitSpoken(text, max = 300) {
   const out = [];
   let cur = '';
   for (const p of parts) {
-    if (cur && cur.length + 1 + p.length > max) { out.push(cur); cur = p; } else cur = cur ? `${cur} ${p}` : p;
+    if (cur && len(cur) + 1 + len(p) > max) { out.push(cur); cur = p; } else cur = cur ? `${cur} ${p}` : p;
   }
   if (cur) out.push(cur);
   return out;
@@ -2008,7 +2012,7 @@ const NO_END = new Set(['de', 'du', 'des', 'à', 'au', 'aux', 'le', 'la', 'les',
 function cutLong(words, lang, max) {
   if (words.length <= max) return [words];
   const tiers = CUT_BEFORE[lang === 'fr' ? 'fr' : 'en'];
-  const lower = words.map((w) => w.toLowerCase().replace(/[,;:.]+$/, ''));
+  const lower = words.map((w) => stripVoices(w).toLowerCase().replace(/[,;:.]+$/, ''));
   const phraseAt = (i, phrase) => phrase.split(' ').every((x, k) => (x === '(' ? lower[i + k]?.startsWith('(') : lower[i + k] === x));
   const closesBefore = (i) => CUT_AFTER.some((p) => { const n = p.split(' ').length; return i - n >= 0 && phraseAt(i - n, p); });
   const middle = words.length / 2;
@@ -2076,18 +2080,28 @@ function mathShareOf(md) {
 }
 
 /**
- * One Markdown piece of an answer as spoken parts: [{text, slow, pause}]. With `dictation`, the
- * listener writes while listening: everything is read slowly, a code block one line per part,
- * other text in short groups, each followed by `pause` seconds to write it down.
+ * One Markdown piece of an answer as spoken parts: [{text, slow, pause, segments?}]. With
+ * `dictation`, the listener writes while listening: everything is read slowly, a code block one
+ * line per part, other text in short groups, each followed by `pause` seconds to write it down.
+ * With `codeVoice` 'mixed' or 'english', a part whose code is said partly by another voice has
+ * `segments` [{text, lang}], read one after the other with no pause between them.
  */
-export function spokenParts(md, lang, { dictation = false, logic = false } = {}) {
-  const said = toSpeakable(md, lang, { dictation, logic });
-  if (!dictation) return splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
-  if (/^\s*```/.test(String(md || ''))) {
-    return splitSpoken(said, 1).map((text) => ({ text, slow: true, pause: writingPause(text, { code: true }) }));
+export function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = 'answer' } = {}) {
+  const said = toSpeakable(md, lang, { dictation, logic, codeVoice });
+  const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+  let parts;
+  if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
+  else if (/^\s*```/.test(String(md || ''))) {
+    parts = splitSpoken(said, 1).map((text) => ({ text, slow: true, pause: writingPause(stripVoices(text), { code: true }) }));
+  } else {
+    const mathShare = mathShareOf(md);
+    parts = dictationGroups(said, lang).map((text) => ({ text, slow: true, pause: writingPause(stripVoices(text), { mathShare }) }));
   }
-  const mathShare = mathShareOf(md);
-  return dictationGroups(said, lang).map((text) => ({ text, slow: true, pause: writingPause(text, { mathShare }) }));
+  if (!/[]/.test(said)) return parts;
+  const voiced = voiceSegments(parts.map((p) => p.text), base);
+  return parts.map((p, k) => (voiced[k].segments
+    ? { ...p, text: voiced[k].text, segments: voiced[k].segments }
+    : { ...p, text: voiced[k].text }));
 }
 
 /** True when the text still contains something a speech engine would read badly. */

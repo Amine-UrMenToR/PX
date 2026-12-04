@@ -386,7 +386,8 @@ final class AppModel: ObservableObject {
         let fixed = settings.lang == .auto ? "auto" : settings.lang.rawValue
         let prompt = bridge.buildPrompt(mode: settings.mode.rawValue, lang: settings.lang.rawValue, uiLang: uiLang,
                                         photos: prepared.count)
-        guard let stream = bridge.makeStream(fixedLang: fixed, fallbackLang: uiLang, dictation: settings.dictation) else {
+        guard let stream = bridge.makeStream(fixedLang: fixed, fallbackLang: uiLang, dictation: settings.dictation,
+                                             codeVoice: settings.codeVoice.rawValue) else {
             fail(L10n.t("errSpeechEngine"))
             return
         }
@@ -440,7 +441,8 @@ final class AppModel: ObservableObject {
 
     private func say(_ piece: SpeechPart, lang: String) {
         nextPieceID += 1
-        let spoken = SpokenPiece(id: nextPieceID, markdown: piece.markdown, text: piece.text, lang: lang, slow: piece.slow, pause: piece.pause)
+        let spoken = SpokenPiece(id: nextPieceID, markdown: piece.markdown, text: piece.text, lang: lang, slow: piece.slow,
+                                 pause: piece.pause, segments: piece.segments)
         pieces.append(spoken)
         speak([spoken])
     }
@@ -654,6 +656,21 @@ final class AppModel: ObservableObject {
         nextPieceID += 1
         let piece = SpokenPiece(id: nextPieceID, markdown: sentence, text: bridge.toSpeakable(sentence, lang: lang), lang: lang)
         if canSpeak { speaker.speak(piece) } else { note = L10n.t("needHeadphones") }
+    }
+
+    /// Reads a line of code the way "Voice for code" is set (the sample in Settings), in the app's language.
+    func testCodeVoice() {
+        guard let bridge else { return }
+        let lang = L10n.language == "fr" ? "fr" : "en"
+        let sample = "```javascript\ndocument.getElementById(\"titre\").style.color = \"red\"; // le titre en rouge\n```"
+        cancelRepeat()
+        speaker.stop()
+        speaking = []
+        guard canSpeak else { note = L10n.t("needHeadphones"); return }
+        for part in bridge.pieces(of: sample, lang: lang, codeVoice: settings.codeVoice.rawValue) {
+            nextPieceID += 1
+            speaker.speak(SpokenPiece(id: nextPieceID, markdown: part.markdown, text: part.text, lang: lang, segments: part.segments))
+        }
     }
 
     // MARK: messages

@@ -179,6 +179,14 @@
         </label>
         <label class="check"><input type="checkbox" id="autoReadInput"><span><span data-i18n="autoRead">Read answers aloud automatically</span><small data-i18n="autoReadHint"></small></span></label>
         <label class="check"><input type="checkbox" id="dictationInput"><span><span data-i18n="dictation">Code dictation: slow, line by line</span><small data-i18n="dictationHint"></small></span></label>
+        <h3 data-i18n="codeVoice">Voice for code</h3>
+        <div class="segmented">
+          <label><input type="radio" name="codeVoice" value="mixed"><span data-i18n="codeVoiceMixed">Mixed</span></label>
+          <label><input type="radio" name="codeVoice" value="answer"><span data-i18n="codeVoiceAnswer">One voice</span></label>
+          <label><input type="radio" name="codeVoice" value="english"><span data-i18n="codeVoiceEnglish">English</span></label>
+        </div>
+        <p class="hint" data-i18n="codeVoiceHint"></p>
+        <button class="btn small" type="button" id="codeSampleBtn" data-i18n="codeSample">Hear a sample</button>
         <h3 data-i18n="repeat">Read again at the end</h3>
         <div class="segmented">
           <label><input type="radio" name="repeat" value="off"><span data-i18n="repeatOff">No</span></label>

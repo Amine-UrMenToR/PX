@@ -17,6 +17,7 @@ export const DEFAULTS = Object.freeze({
   rate: 1,
   autoRead: !IS_PHONE,
   dictation: false,    // code read slowly, line by line, with indents: for typing it while listening
+  codeVoice: 'mixed',  // mixed | answer | english: the voice of code words (an English voice for 'getElementById')
   repeat: 'once',      // off | once | loop: read the whole answer again when it ends
   voiceFr: '',
   voiceEn: '',

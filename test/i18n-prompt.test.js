@@ -69,6 +69,13 @@ test('programming exercises get complete beginner programs; transcribing does no
   assert.match(solve, /never write "\.\.\."/);
   assert.match(solve, /no conio\.h/);
   assert.match(solve, /example run/);
+  // labs: the solution, not a report; web pages and Linux as a course expects them
+  assert.match(solve, /Not a lab report/);
+  assert.match(solve, /<!DOCTYPE html>/);
+  assert.match(solve, /addEventListener/);
+  assert.match(solve, /#!\/bin\/bash/);
+  assert.match(solve, /without the \$ prompt/);
+  assert.match(buildPrompt({ mode: 'auto' }).user, /If it shows code or a terminal, give the code exactly as shown/);
   assert.match(buildPrompt({ mode: 'auto', lang: 'auto', uiLang: 'fr' }).system, /complete beginner/);
   assert.doesNotMatch(buildPrompt({ mode: 'read', lang: 'auto', uiLang: 'fr' }).system, /complete beginner/);
   assert.match(buildPrompt({ mode: 'read', lang: 'auto', uiLang: 'fr' }).user, /fenced code block/);

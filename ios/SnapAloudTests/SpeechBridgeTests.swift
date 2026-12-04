@@ -39,6 +39,28 @@ final class SpeechBridgeTests: XCTestCase {
         XCTAssertEqual(stream.language, "en")
     }
 
+    func testCodeWordsAreSaidByAnEnglishVoiceInAFrenchAnswer() throws {
+        let bridge = try XCTUnwrap(SpeechBridge())
+        let code = "```javascript
+liste.appendChild(item); // ajoute un élément
+```"
+        let mixed = try XCTUnwrap(bridge.pieces(of: code, lang: "fr", codeVoice: "mixed").first)
+        XCTAssertEqual(mixed.segments, [
+            VoiceSegment(text: "liste point", lang: "fr"),
+            VoiceSegment(text: "append Child", lang: "en"),
+            VoiceSegment(text: "parenthèse ouvrante", lang: "fr"),
+            VoiceSegment(text: "item", lang: "en"),
+            VoiceSegment(text: "parenthèse fermante point-virgule commentaire: ajoute un élément.", lang: "fr"),
+        ])
+        XCTAssertEqual(mixed.text, "liste point append Child parenthèse ouvrante item parenthèse fermante point-virgule commentaire: ajoute un élément.")
+        let one = try XCTUnwrap(bridge.pieces(of: code, lang: "fr", codeVoice: "answer").first)
+        XCTAssertEqual(one.text, mixed.text, "the voices change, never the words")
+        XCTAssertTrue(one.segments.isEmpty)
+        let stream = try XCTUnwrap(bridge.makeStream(fixedLang: "fr", fallbackLang: "fr", codeVoice: "english"))
+        let english = stream.push(code) + stream.finish()
+        XCTAssertEqual(english.first?.segments.last, VoiceSegment(text: "ajoute un élément.", lang: "fr"), "a French comment stays French")
+    }
+
     func testPromptAsksForLaTeXAndKeepsTheOriginalLanguageWhenReading() throws {
         let bridge = try XCTUnwrap(SpeechBridge())
         let prompt = bridge.buildPrompt(mode: "read", lang: "auto", uiLang: "fr")

@@ -20,10 +20,16 @@ Code, Linux commands, file paths and URLs are read so you could type them back, 
 | `sudo systemctl restart nginx` | sudo system C T L restart engine X | sudo system C T L restart engine X |
 | `def add(a, b):` | def add open paren A comma B close paren colon | def add parenthèse ouvrante A virgule B parenthèse fermante deux-points |
 | `self.get_value()` | self dot get underscore value parens | self point get tiret bas value parenthèses |
+| `chmod 755 script.sh` | C H mod 7 5 5 script dot S H | C H mod 7 5 5 script point S H |
+| `<h1 class="titre">Bonjour</h1>` | tag H 1, class equals in quotes titre, Bonjour, end tag H 1 | balise H 1, class égal entre guillemets titre, Bonjour, fin de balise H 1 |
+| `if (n !== 0) {` | if open paren N strictly not equal to 0 close paren open brace | if parenthèse ouvrante N strictement différent de 0 parenthèse fermante accolade ouvrante |
 
 This works for Linux commands, C, HTML, CSS, JavaScript, Python, SQL and assembly (x86, MIPS, ARM). It also covers computer-architecture notation: $(1011)_2$ → "1 0 1 1 en base 2", 16 Go → "16 gigaoctets", 3,2 GHz, 100 Mbit/s. In an answer about logic gates, $\overline{A \cdot B}$ is read "non entre parenthèses A et B".
 
-- Between the lines of a code block, the voice says « à la ligne » / "new line".
+- Between the lines of a code block, the voice says « retour à la ligne » / "new line". Every sign of the code is said by its name.
+- **Linux:** permissions digit by digit (`chmod 755` → « 7 5 5 », `-rw-r--r--` sign by sign), redirections (`2>/dev/null`), pipes, `$?`, `$#`, `$1`, `$(whoami)`, `if [ -f … ]; then … fi`, cron lines, `awk` and `sed` scripts.
+- **Web pages:** HTML tags and attributes, the page's own text in its language, `<script>` and `<style>` inside a page, CSS units (« 1 pixel », « 2 pixels », « 1 F R »), `::before`, `!important`, `--variables`, and JavaScript (`===`, `=>`, `${…}`, `i--`).
+- **Voice for code** (Settings): in a French answer, code is full of English words. *Mixed* (the default) has them said by an English voice (`getElementById`, `color`, `echo`), and the signs, French comments and French messages by the French voice. *One voice* reads everything in the answer's language. *English* reads the code entirely in English, and French comments and messages in French. *Hear a sample* plays a line of code with the setting you chose. On iPhone, an English voice of the same gender as the French one is preferred, unless you picked one in Settings.
 - **Dictation** (Settings), for copying the answer by hand or typing code while you listen:
   - Everything is read slowly, in short groups cut at the logical steps (« si et seulement si », « implique »).
   - After each group there's a pause long enough to write it. A formula needs less time than a sentence of the same length.
@@ -32,11 +38,13 @@ This works for Linux commands, C, HTML, CSS, JavaScript, Python, SQL and assembl
   - One press on your earbuds pauses if you need more time.
   - With *Read again at the end*, the answer is then read again at the normal pace, to check what you wrote.
   - In code, the voice also says:
-    - the indentation (« 4 espaces ») and blank lines
-    - capitals (« Code en minuscules, sauf si je dis majuscule »)
+    - the indentation (« indentation de 4 espaces ») and blank lines
+    - capitals (« Code en minuscules, sauf si je dis majuscule »), after the name: `getElementById` → « get Element By I D, en un seul mot, avec E, B et I en majuscules »
     - names said in several pieces (`printf` → « print F, en un seul mot »)
     - where each string starts and ends (« ouvrez les guillemets … fermez les guillemets »)
-    - comment signs (« slash étoile … étoile slash »)
+    - each sign of an operator as it is typed (`!==` → « point d'exclamation double égal », `=>` → « égal supérieur »)
+    - every chevron of HTML (`<p>` → « chevron ouvrant P chevron fermant »)
+    - comment signs (« slash étoile … étoile slash », `<!--` → « chevron ouvrant point d'exclamation tiret tiret »)
 - **Proofs, solutions and lecture notes:** the AI states the idea of a proof first, then gives one step per line with its reason (« définition de l'inclusion »), in standard notation. Set theory and measure theory read correctly:
   - $\forall x\,[x \in A \setminus B \Rightarrow x \in C]$ → « pour tout x, x appartient à A privé de B implique x appartient à C »
   - $\mathcal{C}$ → « C rond »
@@ -45,7 +53,7 @@ This works for Linux commands, C, HTML, CSS, JavaScript, Python, SQL and assembl
   - $A^c$ → « le complémentaire de A »
   - $\sum_{i \in \mathbb{N}}$ → « la somme sur i appartenant à N »
   - $(a_1, b_1) \times (a_2, b_2)$ → « l'intervalle ouvert … croix … »
-- **Programming exercises:** for a sheet like "Écrire un programme en C qui…", the AI gives, for each exercise, a short explanation, then a complete program that compiles as written (nothing left out, beginner instructions only), then an example run to check against.
+- **Programming exercises and labs (TP):** for a sheet like "Écrire un programme en C qui…", "Créer une page HTML…" or a Linux lab, the AI gives the solution itself, not a lab report: for each exercise a short explanation, then every file complete as it must be saved, its name said first (`index.html`, `style.css`, `script.js`), or the commands one per line with a sentence for each step, then an example run to check against. Plain HTML, CSS and JavaScript; C with beginner instructions only; nothing left out.
 - **Read again at the end** (Settings): when the answer ends, the voice says « Je relis » and reads it all again. Choose *Une fois* (the default), *En boucle* (until ■) or *Non*.
 
 The voice follows the language of the answer itself, not your phone's. If you always want French, set Settings › Language to *Français*.

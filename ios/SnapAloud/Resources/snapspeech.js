@@ -680,26 +680,31 @@
   var ENGLISH = en;
 
   // src/js/codespeech.js
+  var VOICE = { en: "", fr: "" };
+  var VOICE_ANY = /[\uE00E\uE00F]/g;
+  var stripVoices = (s) => String(s || "").replace(VOICE_ANY, "");
   var WORDS = {
     fr: {
       open: { "(": "parenthèse ouvrante", "[": "crochet ouvrant", "{": "accolade ouvrante" },
       close: { ")": "parenthèse fermante", "]": "crochet fermant", "}": "accolade fermante" },
       pair: { "()": "parenthèses", "[]": "crochets", "{}": "accolades" },
+      pairLit: { "()": "parenthèse ouvrante parenthèse fermante", "[]": "crochet ouvrant crochet fermant", "{}": "accolade ouvrante accolade fermante" },
       ops: {
         "===": "triple égal",
-        "!==": "strictement différent",
+        "!==": "strictement différent de",
         "**=": "puissance égal",
         "...": "trois points",
         "==": "double égal",
-        "!=": "différent",
-        "<=": "inférieur ou égal",
-        ">=": "supérieur ou égal",
-        "=>": "grosse flèche",
+        "!=": "différent de",
+        "<=": "inférieur ou égal à",
+        ">=": "supérieur ou égal à",
+        "=>": "flèche",
         "->": "flèche",
         "::": "double deux-points",
         "&&": "double et commercial",
-        "||": "double pipe",
+        "||": "double barre verticale",
         "++": "plus plus",
+        "--": "moins moins",
         "+=": "plus égal",
         "-=": "moins égal",
         "*=": "fois égal",
@@ -714,12 +719,16 @@
         "??": "double point d'interrogation",
         "?.": "point d'interrogation point"
       },
+      // dictation: the signs as they are typed
+      lit: { "!==": "point d'exclamation double égal", "!=": "point d'exclamation égal", "=>": "égal supérieur", "->": "tiret supérieur" },
+      // a comparison in a program: i < 10
+      cmp: { "<": "inférieur à", ">": "supérieur à" },
       sym: {
         "=": "égal",
         "+": "plus",
         "<": "inférieur",
         ">": "supérieur",
-        "|": "pipe",
+        "|": "barre verticale",
         "&": "et commercial",
         "!": "point d'exclamation",
         "?": "point d'interrogation",
@@ -737,10 +746,49 @@
         "/": "slash",
         '"': "guillemet",
         "'": "apostrophe",
+        "-": "tiret",
+        "*": "étoile",
+        "%": "pourcent",
+        "_": "tiret bas",
         "€": "euros",
-        "£": "livres"
+        "£": "livres",
+        "×": "signe multiplié",
+        "÷": "signe divisé",
+        "→": "flèche",
+        "←": "flèche vers la gauche",
+        "↑": "flèche vers le haut",
+        "↓": "flèche vers le bas",
+        "…": "points de suspension",
+        "«": "guillemet ouvrant",
+        "»": "guillemet fermant",
+        "°": "degré",
+        "©": "copyright",
+        "®": "marque déposée",
+        "™": "trademark",
+        "•": "puce",
+        "–": "tiret",
+        "—": "tiret",
+        "’": "apostrophe",
+        "‘": "apostrophe",
+        "“": "guillemet",
+        "”": "guillemet",
+        "·": "point médian",
+        "✓": "coche",
+        "✔": "coche",
+        "✗": "croix",
+        "✘": "croix",
+        "§": "paragraphe",
+        "²": "exposant 2",
+        "³": "exposant 3",
+        "±": "plus ou moins",
+        "≠": "différent de",
+        "≤": "inférieur ou égal à",
+        "≥": "supérieur ou égal à",
+        "¿": "point d'interrogation inversé",
+        "¡": "point d'exclamation inversé"
       },
-      // a unit stuck to a number in code: 10px, 0.3s, 90deg
+      shellPipe: "pipe",
+      // a unit stuck to a number in code: 10px, 0.3s, 90deg (units1: one of them, 1px)
       units: {
         px: "pixels",
         pt: "points",
@@ -748,15 +796,35 @@
         ms: "millisecondes",
         deg: "degrés",
         rad: "radians",
-        fr: "fractions",
+        turn: "tours",
+        fr: "F R",
         "%": "pour cent",
         em: "E M",
         rem: "rem",
         vh: "V H",
         vw: "V W",
+        vmin: "V min",
+        vmax: "V max",
+        ch: "C H",
         hz: "hertz",
-        khz: "kilohertz"
+        khz: "kilohertz",
+        cm: "centimètres",
+        mm: "millimètres",
+        dpi: "D P I",
+        dppx: "D P P X"
       },
+      units1: {
+        px: "pixel",
+        pt: "point",
+        s: "seconde",
+        ms: "milliseconde",
+        deg: "degré",
+        rad: "radian",
+        turn: "tour",
+        cm: "centimètre",
+        mm: "millimètre"
+      },
+      singular: (v) => Math.abs(v) < 2,
       minus: "moins",
       dash: "tiret",
       star: "étoile",
@@ -777,22 +845,29 @@
       doc: "docstring",
       shebang: "shebang",
       more: "et {n} lignes de plus",
-      newLine: "à la ligne",
+      newLine: "retour à la ligne",
       blank: "ligne vide",
+      indent: "indentation de",
+      indentElided: "indentation d'",
       spaces: "{n} espaces",
-      spaces1: "1 espace",
+      spaces1: "un espace",
       tabs: "{n} tabulations",
-      tabs1: "1 tabulation",
+      tabs1: "une tabulation",
       // dictation: everything a beginner needs to type the code exactly
       capital: "majuscule",
       allCaps: "en majuscules",
       oneWord: "en un seul mot",
+      and: "et",
+      capsOne: "avec {x} en majuscule",
+      capsMany: "avec {x} en majuscules",
       codeIntro: "Code en minuscules, sauf si je dis majuscule.",
       quoteOpen: { '"': "ouvrez les guillemets", "'": "apostrophe", "`": "accent grave" },
       quoteClose: { '"': "fermez les guillemets", "'": "apostrophe", "`": "accent grave" },
       chevronOpen: "chevron ouvrant",
       chevronClose: "chevron fermant",
       triple: "trois guillemets",
+      lt: "chevron ouvrant",
+      gt: "chevron fermant",
       marks: {
         "/*": "slash étoile",
         "*/": "étoile slash",
@@ -801,33 +876,57 @@
         "--": "tiret tiret",
         ";": "point-virgule",
         "@": "arobase",
-        "<!--": "inférieur point d'exclamation tiret tiret",
-        "-->": "tiret tiret supérieur"
+        "<!--": "chevron ouvrant point d'exclamation tiret tiret",
+        "-->": "tiret tiret chevron fermant",
+        "#!": "dièse point d'exclamation"
       },
-      tagOpen: "balise {x}",
-      tagClose: "fin de balise {x}",
+      tag: "balise",
+      endTag: "fin de balise",
       tagSelf: "fin de balise",
-      link: "le lien"
+      link: "le lien",
+      entities: {
+        nbsp: "espace insécable",
+        lt: "signe inférieur",
+        gt: "signe supérieur",
+        amp: "et commercial",
+        quot: "guillemet",
+        apos: "apostrophe",
+        copy: "copyright",
+        reg: "marque déposée",
+        euro: "euros",
+        times: "signe multiplié",
+        hellip: "points de suspension",
+        laquo: "guillemet ouvrant",
+        raquo: "guillemet fermant",
+        eacute: "é",
+        egrave: "è",
+        ecirc: "ê",
+        agrave: "à",
+        ccedil: "ç",
+        deg: "degré"
+      }
     },
     en: {
       open: { "(": "open paren", "[": "open bracket", "{": "open brace" },
       close: { ")": "close paren", "]": "close bracket", "}": "close brace" },
       pair: { "()": "parens", "[]": "brackets", "{}": "braces" },
+      pairLit: { "()": "open paren close paren", "[]": "open bracket close bracket", "{}": "open brace close brace" },
       ops: {
         "===": "triple equals",
-        "!==": "not double equals",
+        "!==": "strictly not equal to",
         "**=": "power equals",
         "...": "dot dot dot",
         "==": "double equals",
         "!=": "not equals",
-        "<=": "less than or equal",
-        ">=": "greater than or equal",
-        "=>": "fat arrow",
+        "<=": "less than or equal to",
+        ">=": "greater than or equal to",
+        "=>": "arrow",
         "->": "arrow",
         "::": "double colon",
         "&&": "double ampersand",
         "||": "double pipe",
         "++": "plus plus",
+        "--": "minus minus",
         "+=": "plus equals",
         "-=": "minus equals",
         "*=": "times equals",
@@ -842,6 +941,8 @@
         "??": "double question mark",
         "?.": "question mark dot"
       },
+      lit: { "!==": "exclamation mark double equals", "!=": "exclamation mark equals", "=>": "equals greater than", "->": "dash greater than" },
+      cmp: { "<": "less than", ">": "greater than" },
       sym: {
         "=": "equals",
         "+": "plus",
@@ -865,9 +966,48 @@
         "/": "slash",
         '"': "quote",
         "'": "apostrophe",
+        "-": "dash",
+        "*": "star",
+        "%": "percent",
+        "_": "underscore",
         "€": "euros",
-        "£": "pounds"
+        "£": "pounds",
+        "×": "multiplication sign",
+        "÷": "division sign",
+        "→": "arrow",
+        "←": "left arrow",
+        "↑": "up arrow",
+        "↓": "down arrow",
+        "…": "ellipsis",
+        "«": "open guillemet",
+        "»": "close guillemet",
+        "°": "degree",
+        "©": "copyright",
+        "®": "registered",
+        "™": "trademark",
+        "•": "bullet",
+        "–": "dash",
+        "—": "dash",
+        "’": "apostrophe",
+        "‘": "apostrophe",
+        "“": "quote",
+        "”": "quote",
+        "·": "middle dot",
+        "✓": "check mark",
+        "✔": "check mark",
+        "✗": "cross",
+        "✘": "cross",
+        "§": "section sign",
+        "²": "superscript 2",
+        "³": "superscript 3",
+        "±": "plus or minus",
+        "≠": "not equal to",
+        "≤": "less than or equal to",
+        "≥": "greater than or equal to",
+        "¿": "inverted question mark",
+        "¡": "inverted exclamation mark"
       },
+      shellPipe: "pipe",
       units: {
         px: "pixels",
         pt: "points",
@@ -875,15 +1015,35 @@
         ms: "milliseconds",
         deg: "degrees",
         rad: "radians",
-        fr: "fractions",
+        turn: "turns",
+        fr: "F R",
         "%": "percent",
         em: "E M",
         rem: "rem",
         vh: "V H",
         vw: "V W",
+        vmin: "V min",
+        vmax: "V max",
+        ch: "C H",
         hz: "hertz",
-        khz: "kilohertz"
+        khz: "kilohertz",
+        cm: "centimeters",
+        mm: "millimeters",
+        dpi: "D P I",
+        dppx: "D P P X"
       },
+      units1: {
+        px: "pixel",
+        pt: "point",
+        s: "second",
+        ms: "millisecond",
+        deg: "degree",
+        rad: "radian",
+        turn: "turn",
+        cm: "centimeter",
+        mm: "millimeter"
+      },
+      singular: (v) => v === 1,
       minus: "minus",
       dash: "dash",
       star: "star",
@@ -906,6 +1066,8 @@
       more: "and {n} more lines",
       newLine: "new line",
       blank: "blank line",
+      indent: "indent",
+      indentElided: "",
       spaces: "{n} spaces",
       spaces1: "1 space",
       tabs: "{n} tabs",
@@ -913,12 +1075,17 @@
       capital: "capital",
       allCaps: "all caps",
       oneWord: "one word",
+      and: "and",
+      capsOne: "with a capital {x}",
+      capsMany: "with capitals {x}",
       codeIntro: "Code in lower case unless I say capital.",
       quoteOpen: { '"': "open quote", "'": "single quote", "`": "backtick" },
       quoteClose: { '"': "close quote", "'": "single quote", "`": "backtick" },
       chevronOpen: "less than",
       chevronClose: "greater than",
       triple: "triple quote",
+      lt: "open angle bracket",
+      gt: "close angle bracket",
       marks: {
         "/*": "slash star",
         "*/": "star slash",
@@ -927,13 +1094,35 @@
         "--": "dash dash",
         ";": "semicolon",
         "@": "at",
-        "<!--": "less than exclamation mark dash dash",
-        "-->": "dash dash greater than"
+        "<!--": "open angle bracket exclamation mark dash dash",
+        "-->": "dash dash close angle bracket",
+        "#!": "hash exclamation mark"
       },
-      tagOpen: "tag {x}",
-      tagClose: "end tag {x}",
+      tag: "tag",
+      endTag: "end tag",
       tagSelf: "end of tag",
-      link: "the link"
+      link: "the link",
+      entities: {
+        nbsp: "non-breaking space",
+        lt: "less-than sign",
+        gt: "greater-than sign",
+        amp: "ampersand",
+        quot: "quote",
+        apos: "apostrophe",
+        copy: "copyright",
+        reg: "registered",
+        euro: "euros",
+        times: "multiplication sign",
+        hellip: "ellipsis",
+        laquo: "open guillemet",
+        raquo: "close guillemet",
+        eacute: "é",
+        egrave: "è",
+        ecirc: "ê",
+        agrave: "à",
+        ccedil: "ç",
+        deg: "degree"
+      }
     }
   };
   var PRON = {
@@ -964,6 +1153,7 @@
     userdel: "user del",
     usermod: "user mod",
     groupadd: "group add",
+    groupdel: "group del",
     passwd: "pass W D",
     uname: "U name",
     whoami: "who am I",
@@ -1069,9 +1259,106 @@
     sshd: "S S H D",
     crontab: "cron tab",
     bashrc: "bash R C",
-    zshrc: "Z S H R C"
+    zshrc: "Z S H R C",
+    // the web: tags, attributes, CSS functions and DOM names a voice would otherwise mangle
+    li: "L I",
+    ul: "U L",
+    ol: "O L",
+    img: "I M G",
+    href: "H ref",
+    em: "E M",
+    tbody: "T body",
+    thead: "T head",
+    tfoot: "T foot",
+    iframe: "I frame",
+    textarea: "text area",
+    fieldset: "field set",
+    optgroup: "opt group",
+    figcaption: "fig caption",
+    colspan: "col span",
+    rowspan: "row span",
+    charset: "char set",
+    viewport: "view port",
+    stylesheet: "style sheet",
+    maxlength: "max length",
+    minlength: "min length",
+    usemap: "use map",
+    enctype: "enc type",
+    datetime: "date time",
+    frameborder: "frame border",
+    tabindex: "tab index",
+    srcset: "src set",
+    noscript: "no script",
+    blockquote: "block quote",
+    rgba: "R G B A",
+    hsla: "H S L A",
+    nowrap: "no wrap",
+    webkit: "webkit",
+    minmax: "min max",
+    calc: "calc",
+    onclick: "on click",
+    ondblclick: "on double click",
+    onload: "on load",
+    onchange: "on change",
+    oninput: "on input",
+    onsubmit: "on submit",
+    onfocus: "on focus",
+    onblur: "on blur",
+    onmouseover: "on mouse over",
+    onmouseout: "on mouse out",
+    onmouseenter: "on mouse enter",
+    onmouseleave: "on mouse leave",
+    onkeyup: "on key up",
+    onkeydown: "on key down",
+    onkeypress: "on key press",
+    onreset: "on reset",
+    onselect: "on select",
+    onresize: "on resize",
+    onscroll: "on scroll",
+    nan: "N a N",
+    isnan: "is N a N",
+    typeof: "type of",
+    instanceof: "instance of",
+    elif: "el if",
+    fi: "F I",
+    esac: "E S A C",
+    du: "D U",
+    env: "E N V",
+    umask: "U mask",
+    mkdirp: "make dir P",
+    tty: "T T Y",
+    pid: "P I D",
+    ppid: "P P I D",
+    uid: "U I D",
+    gid: "G I D",
+    apt: "apt",
+    dnf: "D N F",
+    ssh: "S S H",
+    scp: "S C P",
+    cron: "cron",
+    chroot: "C H root",
+    lsblk: "L S B L K"
   };
-  var SHELL_COMMANDS = new Set("ls cd pwd mkdir rmdir rm cp mv touch cat less more head tail grep egrep find locate sed awk sort uniq wc chmod chown chgrp sudo su apt apt-get apt-cache dpkg dnf yum pacman zypper snap flatpak brew pip pip3 pipx npm npx yarn pnpm git ssh scp sftp rsync curl wget tar zip unzip gzip gunzip ps top htop kill killall pkill df du free mount umount systemctl service journalctl ip ifconfig ping traceroute netstat ss nano vim vi nvim emacs echo printf export source alias history man which whereis whoami uname hostname date crontab useradd usermod userdel passwd groups ln docker podman kubectl make cmake gcc g++ clang python python3 node deno bun java javac go cargo rustc nc nmap tee xargs env exit clear reboot shutdown lsblk lsusb lspci fdisk mkfs dd bash sh zsh fish chsh tmux screen code open start dir cls type copy del diff patch file stat watch time sleep nohup jobs bg fg sysctl iptables ufw firewall-cmd openssl gpg base64 md5sum sha256sum".split(" "));
+  var EN_WORDS = new Set(
+    // HTML
+    "html head body title meta link script style div span header footer nav main section article aside figure caption form input button label select option textarea fieldset legend table row col colgroup image video audio source track picture canvas embed object area map strong small mark code pre quote cite abbr address time sub sup details summary dialog template slot base center font frame doctype href src alt class name type value placeholder required disabled checked selected readonly autofocus autocomplete action method target rel charset content lang dir width height span border cols rows max min step pattern multiple accept for poster controls autoplay loop muted preload use shape coords date datetime hidden draggable download media sizes set async defer role aria tab index view port sheet length enc color colour background size position repeat attachment clip origin radius collapse spacing margin padding top right bottom left family weight variant line letter word text align decoration indent shadow overflow wrap white space vertical display flex direction grow shrink basis justify items self order gap grid template columns areas auto column start end fit sizing opacity visibility cursor outline list z float clear transition transform animation duration delay timing function iteration count fill mode keyframes filter blur quotes counter increment reset layout empty cells none block inline relative absolute fixed sticky static middle baseline stretch between around evenly reverse bold bolder lighter normal italic oblique underline overline through solid dashed dotted double groove ridge inset outset visible scroll inherit initial unset transparent black white red green blue yellow orange purple pink gray grey brown cyan magenta lime navy teal silver gold maroon olive aqua fuchsia light dark sky steel coral salmon tomato violet indigo crimson khaki beige ivory lavender linear radial gradient to ease in out infinite alternate forwards backwards both pointer default uppercase lowercase capitalize disc circle square decimal sans serif monospace cursive fantasy arial helvetica verdana georgia times roman courier segoe hover focus active visited first last child nth odd even not of before after marker selection root important screen print all and only orientation landscape portrait import url var rgb hsl cover contain no box scale rotate translate skew deg webkit moz let const return if else while do switch case break continue new this true false null undefined try catch finally throw extends super export from await yield delete void get document window console log error warn info alert prompt confirm parse int float number string boolean array math random floor ceil round sqrt pow abs fixed push pop shift unshift slice splice join split filter reduce each find includes sort concat keys values entries trim upper lower replace starts ends with char at substring substr element elements by tag query selector add event listener remove append child children create inner outer attribute toggle contains parent node next previous sibling click dbl change submit load key up down press mouse over enter leave move resize prevent stop propagation local session storage item json stringify interval request fetch then response promise resolve reject is finite location reload navigator user agent history back forward target current class name list prototype call apply bind args arguments callback handler is has can should will did on off my your our new old main app data info items user users names full age email mail password pass login logout sign register counter total sum average result results message msg errors success status btn field fields output update edit save submit cancel ok yes show hide open close render print read write file files path folder lists cell cells menu links page pages home about contact container wrapper card subtitle description price quantity amount product products cart customer client hello world test check valid invalid tmp temp foo bar baz icon logo photo picture enabled prev score level player game timer clock day month year hour minute second week today now name first second third one two three four five six seven eight nine ten zero hundred thousand table header footer content sidebar side device alpha dashboard front leading offset property pseudo theme mini multi semi sections classes params param props mode modes gold golden antique slate medium pale deep dim hot mint misty old rosy royal saddle sandy sea spring forest ghost lawn lemon chiffon honey dew indian floral corn flower silk cadet chartreuse chocolate azure bisque blanched almond burly wood fire brick gainsboro lace olive drab orchid papaya whip peach puff peru plum powder rebecca sienna snow tan thistle turquoise wheat smoke aquamarine moccasin navajo linen cream rose aliceblue antiquewhite blanchedalmond blueviolet burlywood cadetblue cornflowerblue cornsilk darkblue darkcyan darkgoldenrod darkgray darkgrey darkgreen darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkturquoise darkviolet deeppink deepskyblue dimgray dodgerblue firebrick floralwhite forestgreen ghostwhite goldenrod greenyellow honeydew hotpink indianred lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgrey lightgreen lightpink lightsalmon lightseagreen lightskyblue lightslategray lightsteelblue lightyellow limegreen mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose navajowhite oldlace olivedrab orangered palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff powderblue rebeccapurple rosybrown royalblue saddlebrown sandybrown seagreen seashell skyblue slateblue slategray springgreen steelblue whitesmoke yellowgreen currentcolor install upgrade purge cache search grep echo cat touch tail less more uniq cut paste diff stat kill free tar zip unzip gzip curl ping traceroute service journal group groups help alias source which whereis hostname sleep watch exit reboot shutdown halt nano vim emacs bash shell boot dev lib mnt opt proc run srv sys tmp usr null zero home bin mount sort head find make dir own mod done jobs job man python node java awk sed syslog hosts host conf config read archive exists exist backup script logs".split(/\s+/).filter(Boolean)
+  );
+  var FR_HINTS = new Set("le la les des du de un une est et pour dans avec sur par que qui ne pas au aux ce cette ces son ses nous vous il elle ils elles sont entre si sinon alors mais ou donc car tout tous toute toutes plus très bien aussi comme quand chaque votre vos notre nos leur leurs mon ma mes ton ta tes ici voici bonjour merci oui non nom prénom".split(" "));
+  var EN_HINTS = new Set("the is are and of to with for this that your you it be from by an not or as at all can will has have was were does my our their its hello world please".split(" "));
+  function proseLang(text, fallback) {
+    const s = String(text || "");
+    if (/[àâçéèêëîïôûùüÿœæ]/i.test(s)) return "fr";
+    const words = s.toLowerCase().match(new RegExp("\\p{L}+", "gu")) || [];
+    let fr2 = 0, en2 = 0;
+    for (const w of words) {
+      if (FR_HINTS.has(w)) fr2++;
+      if (EN_HINTS.has(w)) en2++;
+    }
+    if (fr2 !== en2) return fr2 > en2 ? "fr" : "en";
+    if (words.length && words.every((w) => EN_WORDS.has(w))) return "en";
+    return fallback;
+  }
+  var SHELL_COMMANDS = new Set("ls cd pwd mkdir rmdir rm cp mv touch cat less more head tail grep egrep find locate sed awk sort uniq wc chmod chown chgrp sudo su apt apt-get apt-cache dpkg dnf yum pacman zypper snap flatpak brew pip pip3 pipx npm npx yarn pnpm git ssh scp sftp rsync curl wget tar zip unzip gzip gunzip ps top htop kill killall pkill df du free mount umount systemctl service journalctl ip ifconfig ping traceroute netstat ss nano vim vi nvim emacs echo printf export source alias history man which whereis whoami uname hostname date crontab useradd usermod userdel passwd groups ln docker podman kubectl make cmake gcc g++ clang python python3 node deno bun java javac go cargo rustc nc nmap tee xargs env exit clear reboot shutdown lsblk lsusb lspci fdisk mkfs dd bash sh zsh fish chsh tmux screen code open start dir cls type copy del diff patch file stat watch time sleep nohup jobs bg fg sysctl iptables ufw firewall-cmd openssl gpg base64 md5sum sha256sum cut tr umask groupadd chroot".split(" "));
   var SHELL_LANGS = /* @__PURE__ */ new Set([
     "bash",
     "sh",
@@ -1194,7 +1481,6 @@
     "dart",
     "json5",
     "jsonc",
-    "css",
     "scss",
     "less",
     "sass",
@@ -1228,6 +1514,7 @@
   var VOWEL = /[aeiouyàâäéèêëîïôöùûüœ]/i;
   var SHORT_WORDS = new Set("by and or not as on in is set asc top all add end for if key max min sum avg row use new get put let var try out off due day may can has but own one two six ten yes no ok go do to of at up who why how".split(" "));
   var OP_LIST = Object.keys(WORDS.en.ops).sort((a, b) => b.length - a.length);
+  var has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   function context(language, code) {
     const lang = String(language || "").toLowerCase().replace(/^\{?\.?/, "").replace(/[}\s].*$/, "");
     const firstLine = String(code || "").split("\n").map((l) => stripPrompt(l).text).find((l) => l.trim()) || "";
@@ -1243,7 +1530,7 @@
       hash: HASH_COMMENTS.has(lang) || !lang && shell,
       slash: SLASH_COMMENTS.has(lang) || !lang && /^\s*\/\//.test(firstLine),
       dash: DASH_COMMENTS.has(lang),
-      asm: Object.prototype.hasOwnProperty.call(ASM_COMMENTS, lang) ? ASM_COMMENTS[lang] : null
+      asm: has(ASM_COMMENTS, lang) ? ASM_COMMENTS[lang] : null
     };
   }
   function stripPrompt(line) {
@@ -1251,11 +1538,12 @@
     return m ? { text: line.slice(m[0].length), prompt: true } : { text: line, prompt: false };
   }
   var spell = (w) => w.toUpperCase().split("").join(" ");
+  var isSpelled = (w) => !VOWEL.test(w) && w.length <= 5 || w === w.toUpperCase() && /[A-Z]/.test(w) && w.length <= 3 && !SHORT_WORDS.has(w.toLowerCase());
   function wordPart(w) {
     if (!w) return "";
     if (/^\d+$/.test(w)) return w;
     const low = w.toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(PRON, low)) return PRON[low];
+    if (has(PRON, low)) return PRON[low];
     if (w.length === 1) return w.toUpperCase();
     if (!VOWEL.test(w) && w.length <= 5) return spell(w);
     if (w === w.toUpperCase() && /[A-Z]/.test(w) && w.length <= 3 && !SHORT_WORDS.has(low)) return spell(w);
@@ -1263,77 +1551,208 @@
     return w;
   }
   var spellCase = (w, L, mark) => w.split("").map((ch) => mark && /[A-Z]/.test(ch) ? `${L.capital} ${ch}` : ch.toUpperCase()).join(" ");
-  function identifier(word, L, mark = false) {
-    const plain = identifierWords(word, L, false);
-    if (!mark) return plain;
-    const said = identifierWords(word, L, true);
-    const pieces = plain.split(" ");
-    const oneWord = !word.includes("_") && pieces.length > 1 && pieces.some((p) => p.length > 1);
-    return oneWord ? `${said}, ${L.oneWord},` : said;
+  function rawParts(word) {
+    return word.split(/_+/).filter(Boolean).flatMap((p) => p.replace(/([a-z\u00E0-\u00FF])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").replace(/([A-Za-z])(\d)/g, "$1 $2").replace(/(\d)([A-Za-z])/g, "$1 $2").split(" ").filter(Boolean));
   }
-  function identifierWords(word, L, mark) {
+  var pronIsWord = (said) => /(?:^|\s)[a-z]{2,}(?:\s|$)/.test(said);
+  function nameKind(word) {
     const low = word.toLowerCase();
-    const allCaps = mark && word.length >= 2 && /[A-Z]/.test(word) && word === word.toUpperCase();
-    const caps = (s) => allCaps ? `${L.allCaps} ${s}` : s;
-    if (Object.prototype.hasOwnProperty.call(PRON, low) && (word === low || word === word.toUpperCase())) return caps(PRON[low]);
-    return caps(word.split(/(_+)/).filter(Boolean).map((p) => {
-      if (p[0] === "_") return p.length === 1 ? L.under : p.length === 2 ? L.dunder : Array(p.length).fill(L.under).join(" ");
-      return p.replace(/([a-z\u00E0-\u00FF])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").replace(/([A-Za-z])(\d)/g, "$1 $2").replace(/(\d)([A-Za-z])/g, "$1 $2").split(" ").map((part) => {
-        const said = wordPart(part);
-        if (!mark || allCaps || !/^[A-Z]/.test(part)) return said;
-        return part.length > 1 && part === part.toUpperCase() ? `${L.allCaps} ${said}` : `${L.capital} ${said}`;
-      }).join(" ");
-    }).join(" "));
+    if (has(PRON, low)) return pronIsWord(PRON[low]) ? "en" : "letters";
+    let words = 0;
+    for (const p of rawParts(word)) {
+      const l = p.toLowerCase();
+      if (/^\d+$/.test(p) || p.length === 1) continue;
+      if (has(PRON, l)) {
+        if (pronIsWord(PRON[l])) words++;
+        continue;
+      }
+      if (isSpelled(p)) continue;
+      if (EN_WORDS.has(l)) {
+        words++;
+        continue;
+      }
+      return "other";
+    }
+    return words ? "en" : "letters";
+  }
+  var PRON_ANY_CASE = /* @__PURE__ */ new Set(["nan", "isnan"]);
+  function identifier(word) {
+    const low = word.toLowerCase();
+    if (has(PRON, low) && (word === low || word === word.toUpperCase() || PRON_ANY_CASE.has(low))) return PRON[low];
+    return word.split(/(_+)/).filter(Boolean).map((p) => {
+      if (p[0] === "_") return p.length === 1 ? "" : p.length === 2 ? "" : Array(p.length).fill("").join(" ");
+      return rawParts(p).map(wordPart).join(" ");
+    }).join(" ");
+  }
+  var nameWords = (word, L) => identifier(word).replace(/\u0001/g, L.under).replace(/\u0002/g, L.dunder);
+  var list = (items, L) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${L.and} ${items[items.length - 1]}`;
+  function nameTokens(word, L, ctx) {
+    const lang = ctx.prose && !isCodeLike(word) ? ctx.prose : langOfName(word, ctx);
+    const name = nameWords(word, L);
+    if (!ctx.dictation) return [{ s: name, lang }];
+    const tokens = [];
+    const allCaps = word.length >= 2 && /[A-Z]/.test(word) && word === word.toUpperCase();
+    let hint = "";
+    if (allCaps) tokens.push({ s: L.allCaps, lang: null });
+    else {
+      const caps = [];
+      let letters = 0;
+      for (const p of word.split(/_+/).filter(Boolean).flatMap(rawParts)) {
+        if (!/^[A-Z]/.test(p)) continue;
+        if (p.length > 1 && p === p.toUpperCase()) {
+          caps.push(wordPart(p));
+          letters += 2;
+        } else {
+          caps.push(p[0]);
+          letters++;
+        }
+      }
+      if (letters === 1 && /^[A-Z]/.test(word)) tokens.push({ s: L.capital, lang: null });
+      else if (caps.length) hint = (letters === 1 ? L.capsOne : L.capsMany).replace("{x}", list(caps, L));
+    }
+    const pieces = name.split(" ").filter((p) => new RegExp("\\p{L}", "u").test(p));
+    const oneWord = !word.includes("_") && pieces.length > 1 && pieces.some((p) => p.length > 1);
+    const after = [oneWord ? L.oneWord : "", hint].filter(Boolean).join(", ");
+    if (after) tokens.push({ s: `${name},`, lang }, { s: `${after},`, lang: null });
+    else tokens.push({ s: name, lang });
+    return tokens;
+  }
+  var isCodeLike = (w) => /[\d_]/.test(w) || new RegExp("\\p{Ll}\\p{Lu}", "u").test(w) || w.length >= 2 && new RegExp("\\p{Lu}", "u").test(w) && w === w.toUpperCase();
+  function langOfName(word, ctx) {
+    const kind = nameKind(word);
+    if (kind === "en") return "en";
+    if (kind === "letters") return null;
+    return ctx.textLang || null;
   }
   function number(text, L) {
     if (/^0[xbo][0-9a-f]+$/i.test(text)) return `0 ${spell(text.slice(1))}`;
     return text.split(".").join(` ${L.point} `);
   }
-  function url(text, L, ctx) {
+  function url(text, L, ctx, out) {
     const rest = text.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
-    return speakLine(rest, L, { ...ctx, shell: true, inUrl: true });
+    return speakLine(rest, L, { ...ctx, shell: true, inUrl: true }, out);
   }
   var isWordChar = (c) => !!c && /[\p{L}\p{N}_]/u.test(c);
-  function speakLine(line, L, ctx) {
-    const out = [];
+  var proseCtx = (ctx, lang) => ({
+    ...ctx,
+    program: false,
+    shell: false,
+    markup: false,
+    hash: false,
+    slash: false,
+    dash: false,
+    asm: null,
+    inUrl: false,
+    prose: lang,
+    textLang: lang,
+    state: { doc: null }
+  });
+  function proseNatural(text, L, ctx) {
+    const plain = { ...ctx, voice: null, prose: null };
+    return String(text).replace(/&(#?\w+);/g, (_, e) => ` ${L.entities[e.toLowerCase()] || ""} `).replace(/<(\/?)([a-z][a-z0-9]*)\s*\/?>/gi, (_, end, name) => ` ${end ? L.endTag : L.tag} ${nameWords(name, L)} `).replace(CODE_IN_PROSE, (_, pre, code) => `${pre}${render(speakLine(code, L, { ...plain, program: false, markup: false }, []), plain)}`).replace(/\s+/g, " ").trim();
+  }
+  function speakLine(line, L, ctx, out = []) {
     const n = line.length;
+    const st = ctx.state || (ctx.state = {});
     let i = 0;
     let spaced = true;
     let prev = "";
-    let inTag = false;
-    const say = (s, kind = "op") => {
-      if (s) out.push(s);
+    let prevWord = "";
+    const say = (s, kind = "op", lang = null) => {
+      if (s) out.push({ s, lang });
       prev = kind;
       spaced = false;
     };
+    const sayName = (w) => {
+      for (const t of nameTokens(w, L, ctx)) out.push(t);
+      prev = "word";
+      spaced = false;
+      prevWord = w.toLowerCase();
+    };
     const spaceAfter = (j) => j >= n || /\s/.test(line[j]);
+    const proseOf = (text) => {
+      const lang = proseLang(text, ctx.base);
+      if (ctx.dictation) speakLine(text, L, proseCtx(ctx, lang), out);
+      else say(proseNatural(text, WORDS[lang], ctx), "word", lang);
+    };
     while (i < n) {
       const c = line[i];
       const rest = line.slice(i);
+      if (st.block) {
+        const end = rest.indexOf(st.block);
+        const body = (end < 0 ? rest : rest.slice(0, end)).replace(ctx.dictation ? /^$/ : /^\s*\*+\s?/, "").trim();
+        if (body) proseOf(body);
+        if (end < 0) break;
+        if (ctx.dictation) {
+          say(",");
+          say(L.marks[st.block]);
+        }
+        i += end + st.block.length;
+        st.block = null;
+        spaced = true;
+        continue;
+      }
+      if (st.embedded && !new RegExp(`^<\\/${st.embedded}\\b`, "i").test(rest)) {
+        const close = rest.search(new RegExp(`<\\/${st.embedded}\\b`, "i"));
+        const code = close < 0 ? rest : rest.slice(0, close);
+        if (code.trim()) {
+          const inner = st.inner || (st.inner = { ...context(st.embedded === "script" ? "javascript" : "css", ""), state: {} });
+          speakLine(code, L, { ...ctx, ...inner, prose: null, state: inner.state }, out);
+        }
+        i += code.length;
+        spaced = true;
+        if (close < 0) break;
+        continue;
+      }
       if (/\s/.test(c)) {
         spaced = true;
         i++;
+        continue;
+      }
+      if (ctx.markup && !st.inTag && c !== "<") {
+        const end = rest.indexOf("<");
+        const text = (end < 0 ? rest : rest.slice(0, end)).trim();
+        if (text) {
+          say(",", "op");
+          proseOf(text);
+          say(",", "op");
+          prev = "word";
+        }
+        i += end < 0 ? rest.length : end;
         continue;
       }
       let m = null;
       if (ctx.asm && rest.startsWith(ctx.asm) && (spaced || i === 0) || ctx.hash && c === "#" && spaced && line[i + 1] !== "!" && !ctx.inUrl || ctx.slash && rest.startsWith("//") && (spaced || i === 0) || ctx.dash && rest.startsWith("--") && spaced) {
         const mark = (/^(?:\/\/|--|#|;|@)/.exec(rest) || [""])[0];
         const text = rest.replace(/^(?:#+|\/\/+|--+|;+|@+)\s*/, "").trim();
-        if (ctx.dictation) say([L.marks[mark], text].filter(Boolean).join(", "));
-        else if (text) say(`${L.comment}: ${text}`);
+        if (ctx.dictation) {
+          say(`${L.marks[mark] || ""},`);
+          if (text) speakLine(text, L, proseCtx(ctx, proseLang(text, ctx.base)), out);
+        } else if (text) {
+          const lang = proseLang(text, ctx.base);
+          say(`${L.comment}:`);
+          say(proseNatural(text, WORDS[lang], ctx), "word", lang);
+        }
         break;
       }
       if (rest.startsWith("/*") || rest.startsWith("<!--")) {
         const html = rest.startsWith("<!--");
         const end = html ? rest.indexOf("-->", 4) : rest.indexOf("*/", 2);
         const body = rest.slice(html ? 4 : 2, end < 0 ? void 0 : end).replace(/^\s*\*+\s?/gm, "").trim();
-        if (ctx.dictation) say([L.marks[html ? "<!--" : "/*"], body, end < 0 ? "" : L.marks[html ? "-->" : "*/"]].filter(Boolean).join(", "));
-        else if (body) say(`${L.comment}: ${body}`);
-        i = end < 0 ? n : i + end + (html ? 3 : 2);
+        if (ctx.dictation) say(`${L.marks[html ? "<!--" : "/*"]},`);
+        else if (body) say(`${L.comment}:`);
+        if (body) proseOf(body);
+        if (ctx.dictation && end >= 0) say(`, ${L.marks[html ? "-->" : "*/"]}`);
+        if (end < 0) {
+          st.block = html ? "-->" : "*/";
+          break;
+        }
+        i += end + (html ? 3 : 2);
+        spaced = true;
         continue;
       }
       if (i === 0 && rest.startsWith("#!")) {
-        say(L.shebang);
+        say(ctx.dictation ? L.marks["#!"] : L.shebang);
         i += 2;
         spaced = true;
         continue;
@@ -1342,66 +1761,104 @@
         const fence = rest.slice(0, 3);
         const end = rest.indexOf(fence, 3);
         const body = rest.slice(3, end < 0 ? void 0 : end).trim();
-        if (end < 0) ctx.state.doc = fence;
-        if (ctx.dictation) say([L.triple, body, end < 0 ? "" : L.triple].filter(Boolean).join(", "));
-        else say(body ? `${L.doc}: ${body}` : L.doc);
+        if (end < 0) st.doc = fence;
+        if (ctx.dictation) say([L.triple, body, end < 0 ? "" : L.triple].filter(Boolean).join(", "), "word", body ? proseLang(body, ctx.base) : null);
+        else say(body ? `${L.doc}: ${body}` : L.doc, "word", body ? proseLang(body, ctx.base) : null);
         i = end < 0 ? n : i + end + 3;
         continue;
       }
       if (m = /^[a-z][a-z0-9+.-]*:\/\/[^\s'"<>()`]+/i.exec(rest)) {
-        say(url(m[0], L, ctx), "word");
+        url(m[0], L, ctx, out);
+        prev = "word";
+        spaced = false;
         i += m[0].length;
         continue;
       }
-      if (m = /^\$\{(\w+)\}/.exec(rest)) {
-        say(`${L.sym.$} ${identifier(m[1], L, ctx.dictation)}`, "word");
+      if (!ctx.dictation && (m = /^\$\{(\w+)\}/.exec(rest))) {
+        say(L.sym.$);
+        sayName(m[1]);
         i += m[0].length;
+        continue;
+      }
+      if (c === "'" && isWordChar(line[i - 1]) && (isWordChar(line[i + 1]) || ctx.prose)) {
+        say(L.sym["'"]);
+        i++;
         continue;
       }
       if (c === '"' || c === "'" || c === "`") {
         let j = i + 1;
         while (j < n && line[j] !== c) j += line[j] === "\\" ? 2 : 1;
-        const body = line.slice(i + 1, Math.min(j, n));
         if (c === "'" && isWordChar(line[i - 1]) && j >= n) {
           say(L.sym["'"]);
           i++;
           continue;
         }
-        say(stringLiteral(body, c, L, ctx), "word");
+        stringLiteral(line.slice(i + 1, Math.min(j, n)), c, L, ctx, out);
+        prev = "word";
+        spaced = false;
         i = Math.min(j + 1, n);
         continue;
       }
-      if (m = /^<!doctype\s+([\w-]+)\s*>/i.exec(rest)) {
-        say(`doctype ${identifier(m[1], L)}`, "word");
+      if (m = /^<!(doctype)\s+([\w-]+)\s*>/i.exec(rest)) {
+        if (ctx.dictation) {
+          say(`${L.lt} ${L.sym["!"]}`);
+          sayName(m[1]);
+          sayName(m[2]);
+          say(L.gt);
+        } else {
+          say("doctype", "word", "en");
+          sayName(m[2]);
+        }
         i += m[0].length;
         continue;
       }
       if (c === "<" && (m = /^<([\w./+-]+\.h(?:pp)?)>/.exec(rest))) {
-        say(`${L.chevronOpen} ${speakLine(m[1], L, { ...ctx, program: false })} ${L.chevronClose}`, "word");
+        say(L.chevronOpen);
+        speakLine(m[1], L, { ...ctx, program: false }, out);
+        say(L.chevronClose, "word");
         i += m[0].length;
         continue;
       }
       if (c === "<" && (m = /^<(\/?)([A-Za-z][\w:-]*)/.exec(rest)) && (ctx.markup || !ctx.program && /^<\/?[a-z][a-z0-9-]*(\s[^<>]*)?\/?>/.test(rest))) {
-        say((m[1] ? L.tagClose : L.tagOpen).replace("{x}", identifier(m[2], L)));
-        inTag = !m[1];
+        const closing = !!m[1];
+        if (ctx.dictation) say(closing ? `${L.lt} ${L.sym["/"]}` : L.lt);
+        else say(closing ? L.endTag : L.tag);
+        sayName(m[2]);
         i += m[0].length;
-        if (m[1]) {
+        if (!closing && /^\s+[^\s/>]/.test(line.slice(i))) say(",");
+        if (closing) {
           const close = line.indexOf(">", i);
+          if (ctx.dictation) say(`${L.gt},`);
           i = close < 0 ? n : close + 1;
-          inTag = false;
+          st.inTag = false;
+          if (st.embedded && st.embedded === m[2].toLowerCase()) {
+            st.embedded = null;
+            st.inner = null;
+          }
+        } else {
+          st.inTag = true;
+          st.opening = m[2].toLowerCase();
         }
         continue;
       }
-      if (inTag && rest.startsWith("/>")) {
-        say(L.tagSelf);
-        inTag = false;
+      if (st.inTag && rest.startsWith("/>")) {
+        say(ctx.dictation ? `${L.sym["/"]} ${L.gt},` : `${L.tagSelf},`);
+        st.inTag = false;
         i += 2;
+        spaced = true;
         continue;
       }
-      if (inTag && c === ">") {
-        inTag = false;
+      if (st.inTag && c === ">") {
+        if (ctx.dictation) say(`${L.gt},`);
+        st.inTag = false;
+        if (ctx.markup && (st.opening === "script" || st.opening === "style")) st.embedded = st.opening;
         i++;
         spaced = true;
+        continue;
+      }
+      if (c === "&" && !ctx.dictation && (m = /^&(#?\w+);/.exec(rest)) && L.entities[m[1].toLowerCase()]) {
+        say(L.entities[m[1].toLowerCase()], "word");
+        i += m[0].length;
         continue;
       }
       if (c === "#" && (m = /^#([0-9a-f]{3,8})(?![\w-])/i.exec(rest)) && [3, 4, 6, 8].includes(m[1].length)) {
@@ -1410,31 +1867,44 @@
         continue;
       }
       if ((m = /^(?:0x[0-9a-f]+|0b[01]+|0o[0-7]+|\d+(?:\.\d+)*)/i.exec(rest)) && !isWordChar(line[i - 1])) {
-        say(number(m[0], L), "num");
+        const modes = ctx.shell && /^[0-7]{3,4}$/.test(m[0]) && (prevWord === "chmod" || prevWord === "umask");
+        say(modes ? m[0].split("").join(" ") : number(m[0], L), "num", ctx.prose || null);
         i += m[0].length;
         const unit = /^[a-z%]+(?![\w-])/i.exec(line.slice(i));
-        const word = unit && L.units[unit[0].toLowerCase()];
+        const key = unit && unit[0].toLowerCase();
+        const word = key && has(L.units, key) && (L.singular(parseFloat(m[0])) && has(L.units1, key) ? L.units1[key] : L.units[key]);
         if (word) {
           say(word, "word");
           i += unit[0].length;
         }
         continue;
       }
-      if (c === "-" && spaced && (ctx.shell || prev === "word") && !ctx.program && !ctx.asm && (m = /^(--?)([A-Za-z][\w-]*|\d+(?![\w.]))/.exec(rest))) {
+      if (c === "-" && spaced && (ctx.shell || prev === "word") && !ctx.program && !ctx.asm && !ctx.prose && (m = /^(--?)([A-Za-z][\w-]*|\d+(?![\w.]))/.exec(rest))) {
         const dashes = m[1].length === 2 ? `${L.dash} ${L.dash}` : L.dash;
-        const name = m[1].length === 2 || m[2].length >= 4 && VOWEL.test(m[2]) ? m[2].split("-").map((p) => identifier(p, L)).join(` ${L.dash} `) : spellCase(m[2].replace(/-/g, ""), L, ctx.dictation);
-        say(`${dashes} ${name}`, "word");
+        say(dashes);
+        const parts = m[2].split("-");
+        parts.forEach((p, k) => {
+          if (k) say(L.dash);
+          if (!p) return;
+          if (m[1].length === 2 || p.length >= 4 && VOWEL.test(p)) sayName(p);
+          else say(spellCase(p, L, ctx.dictation), "word");
+        });
+        prev = "word";
         i += m[0].length;
         continue;
       }
       if (m = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(rest)) {
         const asmSpell = ctx.asm && (REGISTER.test(m[0]) || ASM_SPELL.has(m[0].toLowerCase()));
-        say(asmSpell ? spell(m[0]) : identifier(m[0], L, ctx.dictation), "word");
+        if (asmSpell) say(spell(m[0]), "word");
+        else if (ctx.prose && !isCodeLike(m[0])) {
+          if (ctx.dictation && new RegExp("^\\p{Lu}", "u").test(m[0])) say(L.capital);
+          say(!VOWEL.test(m[0]) && m[0].length <= 5 ? spell(m[0]) : m[0], "word", ctx.prose);
+        } else sayName(m[0]);
         i += m[0].length;
         continue;
       }
       if ((c === "(" || c === "[" || c === "{") && L.pair[c + line[i + 1]]) {
-        say(L.pair[c + line[i + 1]], "close");
+        say((ctx.dictation ? L.pairLit : L.pair)[c + line[i + 1]], "close");
         i += 2;
         continue;
       }
@@ -1448,11 +1918,16 @@
         i++;
         continue;
       }
-      if (c === "\\" && line.slice(i + 1).trim() === "") break;
+      if (c === "\\" && line.slice(i + 1).trim() === "" && !ctx.prose) break;
       const before = spaced;
       const operand = prev === "word" || prev === "num" || prev === "close";
-      if (c === "-" && !rest.startsWith("->") && !rest.startsWith("-=") && !rest.startsWith("--")) {
-        const hyphen = !before && operand && isWordChar(line[i + 1]) && !ctx.program;
+      if (rest.startsWith("--")) {
+        say(ctx.program ? L.ops["--"] : `${L.dash} ${L.dash}`);
+        i += 2;
+        continue;
+      }
+      if (c === "-" && !rest.startsWith("->") && !rest.startsWith("-=")) {
+        const hyphen = ctx.prose || ctx.shell && !ctx.program || !before && operand && isWordChar(line[i + 1]) && !ctx.program;
         say(hyphen ? L.dash : operand ? L.minus : L.unaryMinus);
         i++;
         continue;
@@ -1479,8 +1954,18 @@
       }
       const op = OP_LIST.find((o) => rest.startsWith(o));
       if (op) {
-        say(L.ops[op]);
+        say(ctx.dictation && L.lit[op] || L.ops[op]);
         i += op.length;
+        continue;
+      }
+      if ((c === "<" || c === ">") && ctx.program && before && spaceAfter(i + 1) && operand) {
+        say(L.cmp[c]);
+        i++;
+        continue;
+      }
+      if (c === "|" && ctx.shell) {
+        say(L.shellPipe);
+        i++;
         continue;
       }
       if (L.sym[c]) {
@@ -1488,34 +1973,78 @@
         i++;
         continue;
       }
+      if (ctx.onDrop && !/[\p{Extended_Pictographic}\u200d\ufe0f]/u.test(c)) ctx.onDrop(c);
       i++;
     }
-    return out.join(" ").replace(/\s+/g, " ").trim();
+    return out;
   }
-  function stringLiteral(body, quote, L, ctx) {
-    if (ctx.dictation) {
-      const inside = body ? speakLine(body, L, { ...ctx, program: false, hash: false, slash: false, dash: false, asm: null, state: {} }) : "";
-      return [L.quoteOpen[quote], inside, `${L.quoteClose[quote]},`].filter(Boolean).join(" ");
-    }
-    if (!body) return L.empty;
-    const intro = quote === '"' ? L.quoted : quote === "'" ? L.single : L.backtick;
-    const tail = /(?:\\[ntr0])+$/.exec(body);
+  function stringLiteral(body, quote, L, ctx, out) {
+    const inner = { ...ctx, program: false, hash: false, slash: false, dash: false, asm: null, markup: false, state: {} };
+    const tail = ctx.dictation ? null : /(?:\\[ntr0])+$/.exec(body);
     const core = tail ? body.slice(0, -tail[0].length) : body;
-    const escapes = tail ? " " + tail[0].match(/\\./g).map((e) => `${L.sym["\\"]} ${e[1].toUpperCase()}`).join(" ") : "";
-    const plain = /^[\p{L}\p{N}\s,.!?'’-]*$/u.test(core) && new RegExp("\\p{L}{2,}", "u").test(core) && (/\s/.test(core.trim()) || new RegExp("^\\p{Ll}+$", "u").test(core));
-    const said = !core ? "" : plain ? core.trim() : speakLine(core, L, { ...ctx, program: false, hash: false, slash: false, dash: false, state: {} });
-    return `${intro} ${said}${escapes},`.replace(/\s+,/, ",");
+    const plain = /^[\p{L}\p{N}\s,.!?'’:;-]*$/u.test(core) && new RegExp("\\p{L}{2,}", "u").test(core) && /\s/.test(core.trim());
+    const sentence = plain || new RegExp("\\p{L}{2,}\\S*\\s+\\S*\\p{L}{2,}", "u").test(core) && !/[=<>{}()[\];]/.test(core);
+    const lang = proseLang(core, ctx.base);
+    if (ctx.dictation) {
+      out.push({ s: L.quoteOpen[quote], lang: null });
+      if (body) speakLine(body, L, sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, out);
+      out.push({ s: `${L.quoteClose[quote]},`, lang: null });
+      return;
+    }
+    if (!body) {
+      out.push({ s: L.empty, lang: null });
+      return;
+    }
+    out.push({ s: quote === '"' ? L.quoted : quote === "'" ? L.single : L.backtick, lang: null });
+    if (core) {
+      if (plain) out.push({ s: core.trim(), lang });
+      else speakLine(core, L, sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, out);
+    }
+    if (tail) out.push({ s: tail[0].match(/\\./g).map((e) => `${L.sym["\\"]} ${e[1].toUpperCase()}`).join(" "), lang: null });
+    out.push({ s: ",", lang: null });
   }
-  var MAX_LINES = 80;
+  function render(tokens, ctx) {
+    const v = ctx && ctx.voice;
+    const marking = !!v && v.mode !== "answer";
+    let out = "";
+    let cur = marking ? v.base : null;
+    for (const { s, lang } of tokens) {
+      if (!s) continue;
+      if (marking && /[\p{L}\p{N}]/u.test(s)) {
+        const want = lang || v.code;
+        if (want !== cur) {
+          out += ` ${VOICE[want]}${s}`;
+          cur = want;
+          continue;
+        }
+      }
+      out += ` ${s}`;
+    }
+    out = out.replace(/\s+/g, " ").replace(/\s+([,.;:])(?=\s|$)/g, "$1").replace(/,(?:\s*,)+/g, ",").trim();
+    if (marking && cur !== v.base) out = out.replace(/([,.;:!?]*)$/, `${VOICE[v.base]}$1`);
+    return out;
+  }
   function indentation(ws, L) {
     const tabs = (ws.match(/\t/g) || []).length;
     const spaces = ws.length - tabs;
-    const say = (k, count) => count === 1 ? L[k + "1"] : L[k].replace("{n}", String(count));
-    return [tabs ? say("tabs", tabs) : "", spaces ? say("spaces", spaces) : ""].filter(Boolean).join(" ");
+    const count = (k, n) => n === 1 ? L[k + "1"] : L[k].replace("{n}", String(n));
+    const what = [tabs ? count("tabs", tabs) : "", spaces ? count("spaces", spaces) : ""].filter(Boolean).join(` ${L.and} `);
+    if (!what) return "";
+    return L.indentElided && /^une?\b/.test(what) ? `${L.indentElided}${what}` : `${L.indent} ${what}`;
   }
-  function codeToSpeech(code, lang = "en", { language = "", inline = false, dictation = false } = {}) {
-    const L = WORDS[String(lang).toLowerCase().startsWith("fr") ? "fr" : "en"];
-    const ctx = { ...context(language, code), state: { doc: null }, dictation: !!dictation };
+  var MAX_LINES = 400;
+  function codeToSpeech(code, lang = "en", { language = "", inline = false, dictation = false, voices = "answer", onDrop = null } = {}) {
+    const base = String(lang).toLowerCase().startsWith("fr") ? "fr" : "en";
+    const mode = voices === "mixed" || voices === "english" ? voices : "answer";
+    const L = WORDS[mode === "english" ? "en" : base];
+    const ctx = {
+      ...context(language, code),
+      state: { doc: null },
+      dictation: !!dictation,
+      base,
+      onDrop,
+      voice: { mode, base, code: mode === "english" ? "en" : base }
+    };
     const lines = String(code || "").replace(/\r\n?/g, "\n").split("\n");
     const said = [];
     let count = 0;
@@ -1528,36 +2057,81 @@
       }
       count++;
       if (count > MAX_LINES) continue;
-      if (blank && dictation && !inline) said.push(L.blank);
+      if (blank && dictation && !inline) said.push([{ s: L.blank, lang: null }]);
       blank = false;
+      const toks = [];
       const indent = dictation && !inline ? indentation(/^[ \t]*/.exec(text)[0], L) : "";
-      let prefix = "";
+      if (indent) toks.push({ s: `${indent},`, lang: null });
       if (ctx.state.doc) {
         const end = text.indexOf(ctx.state.doc);
-        prefix = (end < 0 ? text : text.slice(0, end)).trim();
+        const prefix = (end < 0 ? text : text.slice(0, end)).trim();
+        if (prefix) toks.push({ s: prefix, lang: proseLang(prefix, base) });
         if (end < 0) {
-          if (prefix) said.push([indent && `${indent},`, prefix].filter(Boolean).join(" "));
+          if (prefix) said.push(toks);
           continue;
         }
         ctx.state.doc = null;
         text = text.slice(end + 3);
-        if (dictation) prefix = [prefix, L.triple].filter(Boolean).join(", ");
+        if (dictation) toks.push({ s: `, ${L.triple}`, lang: null });
       }
-      const s = [prefix, speakLine(text, L, ctx)].filter(Boolean).join(" ");
-      if (s) said.push([indent && `${indent},`, s].filter(Boolean).join(" "));
+      speakLine(text, L, ctx, toks);
+      if (toks.some((t) => /[\p{L}\p{N}]/u.test(t.s))) said.push(toks);
     }
-    if (count > MAX_LINES) said.push(L.more.replace("{n}", String(count - MAX_LINES)));
-    if (inline) return said.join(", ").replace(/,$/, "");
-    const body = said.map((s, k) => {
-      const line = s.replace(/,?\s*[.!?]?$/, "");
-      return k < said.length - 1 && s !== L.blank ? `${line}, ${L.newLine}.` : `${line}.`;
+    if (count > MAX_LINES) said.push([{ s: L.more.replace("{n}", String(count - MAX_LINES)), lang: null }]);
+    if (inline) return render(said.flatMap((toks, k) => k ? [{ s: ",", lang: null }, ...toks] : toks), ctx).replace(/,$/, "");
+    const body = said.map((toks, k) => {
+      const isBlank = toks.length === 1 && toks[0].s === L.blank;
+      const last = [...toks].reverse().find((t) => /[\p{L}\p{N}]/u.test(t.s));
+      toks = toks.slice(0, toks.lastIndexOf(last) + 1);
+      if (last) toks[toks.length - 1] = { ...last, s: last.s.replace(/[\s,.;:!?]+$/, "") };
+      const end = k < said.length - 1 && !isBlank ? [{ s: ",", lang: null }, { s: `${L.newLine}.`, lang: null }] : [{ s: ".", lang: null }];
+      return render([...toks, ...end], ctx).replace(/[,;:]\s*\./g, ".").replace(/([.!?])\s*\./g, "$1");
     }).join(" ");
-    return dictation && body ? `${L.codeIntro} ${body}` : body;
+    return dictation && body ? `${render([{ s: L.codeIntro, lang: null }], ctx)} ${body}` : body;
   }
   var CODE_IN_PROSE = new RegExp(
-    `(^|[\\s(«"'])([a-z][a-z0-9+.-]*:\\/\\/[^\\s<>()"'\`]+[^\\s<>()"'\`.,;:!?]|(?:~|\\.{1,2})?\\/[\\w.@%+~-]*(?:\\/[\\w.@%+~-]*)*|[A-Za-z]:\\\\[^\\s<>"]+|[\\w-]+\\.(?:py|js|mjs|ts|tsx|jsx|sh|bash|txt|json|ya?ml|toml|conf|cfg|ini|md|html?|css|scss|c|cpp|h|hpp|java|kt|rs|go|rb|php|sql|log|csv|xml|zip|gz|tgz|tar|deb|rpm|exe|bat|ps1|env|lock|ipynb))(?=$|[\\s),.;:!?»"'])`,
+    `(^|[\\s(«"'])([a-z][a-z0-9+.-]*:\\/\\/[^\\s<>()"'\`]+[^\\s<>()"'\`.,;:!?]|(?:~|\\.{1,2})?\\/[\\w.@%+~-]*(?:\\/[\\w.@%+~-]*)*|[A-Za-z]:\\\\[^\\s<>"]+|[\\w-]+\\.(?:py|js|mjs|ts|tsx|jsx|sh|bash|txt|json|ya?ml|toml|conf|cfg|ini|md|html?|css|scss|c|cpp|h|hpp|java|kt|rs|go|rb|php|sql|log|csv|xml|zip|gz|tgz|tar|deb|rpm|exe|bat|ps1|env|lock|ipynb|png|jpe?g|gif|svg|webp|mp3|mp4|pdf))(?=$|[\\s),.;:!?»"'])`,
     "giu"
   );
+  function voiceSegments(texts, base) {
+    let cur = base;
+    return texts.map((raw) => {
+      const segs = [];
+      let lang = cur;
+      let buf = "";
+      const push = () => {
+        const t = buf.replace(/\s+/g, " ");
+        buf = "";
+        if (!t.trim()) return;
+        if (!/[\p{L}\p{N}]/u.test(t) && segs.length) {
+          segs[segs.length - 1].text += t;
+          return;
+        }
+        const last = segs[segs.length - 1];
+        if (last && last.lang === lang) last.text += t;
+        else segs.push({ text: t, lang });
+      };
+      for (const ch of String(raw || "")) {
+        if (ch === VOICE.en || ch === VOICE.fr) {
+          push();
+          lang = ch === VOICE.en ? "en" : "fr";
+        } else buf += ch;
+      }
+      push();
+      cur = lang;
+      for (const s of segs) s.text = s.text.trim();
+      for (let k = 1; k < segs.length; k++) {
+        const lead = /^[,.;:!?]+\s*/.exec(segs[k].text);
+        if (lead) {
+          segs[k - 1].text += lead[0].trim();
+          segs[k].text = segs[k].text.slice(lead[0].length);
+        }
+      }
+      const kept = segs.filter((s) => s.text);
+      const text = stripVoices(raw).replace(/\s+/g, " ").trim();
+      return { text, segments: kept.some((s) => s.lang !== base) ? kept : null };
+    });
+  }
 
   // src/js/speechmath.js
   var GREEK = /* @__PURE__ */ new Set([
@@ -2941,13 +3515,13 @@
       return "";
     }
     seq(nodes, ctx = {}) {
-      const list = this.restructure(nodes || []);
+      const list2 = this.restructure(nodes || []);
       const parts = [];
       let quant = false;
       const isQuant = (x) => !!x && x.t === "sym" && (x.k === "forall" || x.k === "exists" || x.k === "nexists");
-      for (let i = 0; i < list.length; i++) {
-        const n = list[i], prev = list[i - 1];
-        if (n.t === "group" && (n.open === "[" || n.open === "(") && prev && isQuant(list[i - 2]) && (prev.t === "id" || prev.t === "greek" || prev.t === "script")) {
+      for (let i = 0; i < list2.length; i++) {
+        const n = list2[i], prev = list2[i - 1];
+        if (n.t === "group" && (n.open === "[" || n.open === "(") && prev && isQuant(list2[i - 2]) && (prev.t === "id" || prev.t === "greek" || prev.t === "script")) {
           const body = this.seq(n.body);
           parts.push(",", this.literal ? this.wrapGroup(n.open, body) : body);
           quant = false;
@@ -2959,7 +3533,7 @@
         }
         if (n.t === "sym" && (n.k === "forall" || n.k === "exists" || n.k === "nexists")) quant = true;
         else if (n.t === "punct") quant = false;
-        let local = { ...ctx, prev, next: list[i + 1] };
+        let local = { ...ctx, prev, next: list2[i + 1] };
         const qualifies = n.t === "sym" && (n.k === "in" || n.k === "notin" || ADJ_RELATIONS.has(n.k)) || n.t === "law" && !n.bare;
         if (qualifies && (quant || this.pendingQuant)) {
           local = { ...local, inSetHead: !quant && this.pendingQuant === "let" ? "let" : true };
@@ -2973,7 +3547,7 @@
           continue;
         }
         if (n.t === "greek" && n.k === "mu" && !n.up && endsNumber(prev)) {
-          const unit = this.bareLetter(list[i + 1]);
+          const unit = this.bareLetter(list2[i + 1]);
           const said = unit && this.unitWords("µ" + unit, { count: prev.t === "num" ? prev.v : null });
           if (said) {
             parts.push(said);
@@ -3131,12 +3705,12 @@
       const parts = [];
       let per = false;
       for (const raw of s.split(/(?=[./])/)) {
-        let piece = raw;
-        if (piece[0] === "/") {
+        let piece2 = raw;
+        if (piece2[0] === "/") {
           per = true;
-          piece = piece.slice(1);
-        } else if (piece[0] === ".") piece = piece.slice(1);
-        const m = /^([A-Za-zµ°Ω]+)(?:\^(-?\d+))?$/.exec(piece);
+          piece2 = piece2.slice(1);
+        } else if (piece2[0] === ".") piece2 = piece2.slice(1);
+        const m = /^([A-Za-zµ°Ω]+)(?:\^(-?\d+))?$/.exec(piece2);
         if (!m) return null;
         const name = units[m[1]];
         if (!name) return null;
@@ -3806,7 +4380,7 @@
     return s;
   }
   var JOIN = "";
-  function toSpeakable(input, lang = "en", { dictation = false, logic = false } = {}) {
+  function toSpeakable(input, lang = "en", { dictation = false, logic = false, codeVoice = "answer" } = {}) {
     if (input == null) return "";
     const L = getLocale(lang);
     const sp = new Speaker(L);
@@ -3815,6 +4389,7 @@
       stash.push(s);
       return PH_OPEN + String.fromCharCode(PH_BASE + stash.length - 1) + PH_CLOSE;
     };
+    const voices = codeVoice;
     let text = String(input).replace(/\r\n?/g, "\n");
     text = text.replace(/```([^\n`]*)\n?([\s\S]*?)(?:```|$)/g, (_, info, body) => {
       let language = info.trim();
@@ -3823,12 +4398,12 @@
 ${body}` : "");
         language = "";
       }
-      const said = codeToSpeech(body, lang, { language, dictation });
+      const said = codeToSpeech(body, lang, { language, dictation, voices });
       return said ? `
 ${keep(said)}
 ` : "\n";
     });
-    text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation })));
+    text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation, voices })));
     const fragments = [];
     replaceMath(text, (tex) => {
       fragments.push(tex);
@@ -3852,7 +4427,7 @@ ${keep(said)}
       line = line.replace(CODE_IN_PROSE, (_, pre, code) => {
         const trail = /[.,;:!?]+$/.exec(code);
         const core = trail ? code.slice(0, -trail[0].length) : code;
-        return `${pre}${keep(codeToSpeech(core, lang, { inline: true, dictation }))}${trail ? trail[0] : ""}`;
+        return `${pre}${keep(codeToSpeech(core, lang, { inline: true, dictation, voices }))}${trail ? trail[0] : ""}`;
       });
       line = convertBareLatex(line, lang, caseSet);
       line = replacePlainSymbols(line, sp, lang);
@@ -3876,7 +4451,8 @@ ${keep(said)}
   function splitSpoken(text, max = 300) {
     const s = String(text || "").trim();
     if (!s) return [];
-    if (s.length <= max) return [s];
+    const len = (x) => stripVoices(x).length;
+    if (len(s) <= max) return [s];
     const parts = [];
     const re = /[.!?]\s+/g;
     let start = 0, m;
@@ -3888,7 +4464,7 @@ ${keep(said)}
     const out = [];
     let cur = "";
     for (const p of parts) {
-      if (cur && cur.length + 1 + p.length > max) {
+      if (cur && len(cur) + 1 + len(p) > max) {
         out.push(cur);
         cur = p;
       } else cur = cur ? `${cur} ${p}` : p;
@@ -3969,7 +4545,7 @@ ${keep(said)}
   function cutLong(words, lang, max) {
     if (words.length <= max) return [words];
     const tiers = CUT_BEFORE[lang === "fr" ? "fr" : "en"];
-    const lower = words.map((w) => w.toLowerCase().replace(/[,;:.]+$/, ""));
+    const lower = words.map((w) => stripVoices(w).toLowerCase().replace(/[,;:.]+$/, ""));
     const phraseAt = (i, phrase) => phrase.split(" ").every((x, k) => x === "(" ? lower[i + k]?.startsWith("(") : lower[i + k] === x);
     const closesBefore = (i) => CUT_AFTER.some((p) => {
       const n = p.split(" ").length;
@@ -3984,8 +4560,8 @@ ${keep(said)}
       return best;
     };
     let at = -1;
-    for (const [t, list] of tiers.entries()) {
-      at = nearest((i) => list.some((p) => phraseAt(i, p)) || t === 0 && closesBefore(i));
+    for (const [t, list2] of tiers.entries()) {
+      at = nearest((i) => list2.some((p) => phraseAt(i, p)) || t === 0 && closesBefore(i));
       if (at > 0) break;
     }
     if (at < 0) at = nearest((i) => !NO_END.has(lower[i - 1]));
@@ -4005,7 +4581,7 @@ ${keep(said)}
         if (!words.length) continue;
         if (cur.length && cur.length + words.length > max) flush();
         if (words.length > max) {
-          for (const piece of cutLong(words, lang, max)) out.push(piece.join(" "));
+          for (const piece2 of cutLong(words, lang, max)) out.push(piece2.join(" "));
           continue;
         }
         cur.push(...words);
@@ -4026,14 +4602,20 @@ ${keep(said)}
     const math = (s.match(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g) || []).join("").length;
     return math / s.trim().length;
   }
-  function spokenParts(md, lang, { dictation = false, logic = false } = {}) {
-    const said = toSpeakable(md, lang, { dictation, logic });
-    if (!dictation) return splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
-    if (/^\s*```/.test(String(md || ""))) {
-      return splitSpoken(said, 1).map((text) => ({ text, slow: true, pause: writingPause(text, { code: true }) }));
+  function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = "answer" } = {}) {
+    const said = toSpeakable(md, lang, { dictation, logic, codeVoice });
+    const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en";
+    let parts;
+    if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
+    else if (/^\s*```/.test(String(md || ""))) {
+      parts = splitSpoken(said, 1).map((text) => ({ text, slow: true, pause: writingPause(stripVoices(text), { code: true }) }));
+    } else {
+      const mathShare = mathShareOf(md);
+      parts = dictationGroups(said, lang).map((text) => ({ text, slow: true, pause: writingPause(stripVoices(text), { mathShare }) }));
     }
-    const mathShare = mathShareOf(md);
-    return dictationGroups(said, lang).map((text) => ({ text, slow: true, pause: writingPause(text, { mathShare }) }));
+    if (!/[]/.test(said)) return parts;
+    const voiced = voiceSegments(parts.map((p) => p.text), base);
+    return parts.map((p, k) => voiced[k].segments ? { ...p, text: voiced[k].text, segments: voiced[k].segments } : { ...p, text: voiced[k].text });
   }
 
   // src/js/chunker.js
@@ -4194,9 +4776,9 @@ ${keep(said)}
       for (let guard = 0; guard < 5e3; guard++) {
         const cut = findCut(this.buffer, final, this.options);
         if (cut <= 0) break;
-        const piece = this.buffer.slice(0, cut).trim();
+        const piece2 = this.buffer.slice(0, cut).trim();
         this.buffer = this.buffer.slice(cut);
-        if (piece) out.push(piece);
+        if (piece2) out.push(piece2);
       }
       if (final) {
         if (this.buffer.trim()) out.push(this.buffer.trim());
@@ -4209,7 +4791,7 @@ ${keep(said)}
   // src/js/lang-detect.js
   var FR_WORDS = new Set("le la les un une des du de et est sont pour dans avec sur pas que qui ce cette ces au aux il elle nous vous ils elles ne mais ou donc si son sa ses leur leurs été être avoir fait comme aussi très tout tous toute toutes alors ainsi entre sans sous chez où quand voici voilà égale vaut donne soit puis ensuite enfin réponse solution calcul calculer nombre peut faut y par vers selon chaque car puisque lorsque fonction fonctions équation équations droite courbe suite suites dérivée intégrale limite limites réel réels entier entiers vecteur vecteurs milieu longueur masse vitesse quantité matière valeur valeurs vérifie mesure commande commandes fichier fichiers dossier dossiers répertoire ligne lignes tapez exécutez ouvrez affiche permet erreur".split(" "));
   var FR_PHRASES = /\bon (?:a|peut|obtient|trouve|cherche|calcule|divise|pose|note|sait|remarque|utilise|en déduit|factorise|résout)\b/g;
-  var EN_WORDS = new Set("the and is are was were be been of to in that it for with this these those at by from but not then so we you they he she his her their our your its which what when where who how there here can will would should could has have had do does did equals gives answer solution step first next finally let find function functions equation equations derivative therefore because since each every value values solve using real integer integers number numbers line curve limit sum area length speed mass command commands file files folder directory run open error shows prints".split(" "));
+  var EN_WORDS2 = new Set("the and is are was were be been of to in that it for with this these those at by from but not then so we you they he she his her their our your its which what when where who how there here can will would should could has have had do does did equals gives answer solution step first next finally let find function functions equation equations derivative therefore because since each every value values solve using real integer integers number numbers line curve limit sum area length speed mass command commands file files folder directory run open error shows prints".split(" "));
   function detectLang(text, fallback = "en") {
     const { fr: fr2, en: en2 } = scores(text);
     if (en2 === 0 && fr2 >= 1) return "fr";
@@ -4235,14 +4817,14 @@ ${keep(said)}
     if (phrases) fr2 += phrases.length * 2;
     for (const w of plain.match(/[a-zàâäçéèêëîïôöùûüÿœ]+/g) || []) {
       if (FR_WORDS.has(w)) fr2++;
-      if (EN_WORDS.has(w)) en2++;
+      if (EN_WORDS2.has(w)) en2++;
     }
     return { fr: fr2, en: en2 };
   }
 
   // src/js/prompt.js
   var MODE_TASKS = {
-    auto: "Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, solve or answer it with the key steps. If it shows a solution, a proof or lecture notes, read them step by step and explain each step in plain words. If it mainly shows other text (a page, a letter, a sign), read that text out faithfully. Otherwise, describe what matters in the photo in a few sentences.",
+    auto: "Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, solve or answer it with the key steps. If it shows a solution, a proof or lecture notes, read them step by step and explain each step in plain words. If it shows code or a terminal, give the code exactly as shown in a fenced code block that names its language, then say in a few sentences what it does. If it mainly shows other text (a page, a letter, a sign), read that text out faithfully. Otherwise, describe what matters in the photo in a few sentences.",
     read: 'Transcribe all the text in the photo exactly, in natural reading order, so it can be read aloud. Do not summarize, translate or comment. If a part cannot be read, write the word "illegible" in its place. Code, a terminal or a config file goes in a fenced code block that names its language, exactly as shown.',
     solve: "Solve the exercise or problem in the photo. Explain the steps briefly, then give the final answer clearly in its own sentence. If there are several questions, answer each one in order.",
     explain: "Explain what the photo shows in simple terms, the way a patient teacher would: what it is, what it means, and anything important to notice.",
@@ -4267,12 +4849,16 @@ ${keep(said)}
     "- If the photo is blurry or unreadable, say so in one sentence and ask for a clearer photo."
   ].join("\n");
   var PROGRAMS = [
-    "If the photo asks to write a program, an algorithm or a function, the listener may be a complete beginner who will type your answer exactly as heard, so it must be impossible to get wrong:",
-    "- For each exercise, in order, start a new paragraph with its name (Exercice 1, Exercise 1…), say in one or two simple sentences what the program does, then give one complete program in a fenced code block that names the language the exercise asks for (```c for C).",
-    '- The program must compile and run exactly as written: every #include or import, the main function, every declaration, return 0 in C. Never leave anything out, never write "..." or "rest of the code", never say "same as before": repeat what is needed so each program stands alone.',
-    '- Beginner style only: the basic instructions a first course teaches (in C: printf, scanf, if, else, for, while, arrays, simple functions), standard library only (no conio.h, getch, system("pause") or fflush(stdin)), one instruction per line, 4 spaces of indentation, simple variable names without accents, a short comment before each important step, and the messages the program prints written in the language of your answer.',
-    "- Check the program line by line before answering: types, semicolons, braces, the & in scanf, the format codes (%d for int, %f for float, %lf for double in scanf), division between integers, edge cases (0, 1, negatives).",
-    "- After the code, give one example run in a sentence: what to type and what the program then shows."
+    'If the photo asks to write a program, a function, an algorithm, a web page, a script or Linux commands (an exercise or a lab, "TP"), the listener may be a complete beginner who will type your answer exactly as heard, so it must be impossible to get wrong:',
+    '- Give the solution itself: the code and the commands, each introduced by a short sentence. Not a lab report: no "Objectif", "Introduction" or "Conclusion" sections, no screenshots to take, no description of what the screen shows. If the exercise also asks a question in words, answer it in one or two sentences.',
+    "- For each exercise, in order, start a new paragraph with its name (Exercice 1, Exercise 1…), say in one or two simple sentences what the program does, then give the complete code in fenced code blocks that name the language the exercise asks for (```c, ```html, ```css, ```javascript, ```bash, ```python).",
+    '- Every file complete, exactly as it must be saved, its name said in a sentence just before its block (`index.html`, `style.css`, `script.js`). The program must compile and run exactly as written. Never leave anything out, never write "..." or "rest of the code", never say "same as before": repeat what is needed so each file stands alone.',
+    '- C: every #include, the main function, every declaration, return 0. The basic instructions a first course teaches (printf, scanf, if, else, for, while, arrays, simple functions), standard library only (no conio.h, getch, system("pause") or fflush(stdin)). Check the & in scanf, the format codes (%d for int, %f for float, %lf for double in scanf) and division between integers.',
+    '- Web pages: plain HTML, CSS and JavaScript, no framework or library. The HTML file starts with <!DOCTYPE html>, with <html lang="fr"> (or "en"), <meta charset="UTF-8">, a <title>, the <link rel="stylesheet"> to the CSS file in <head> and the <script src> to the JavaScript file at the end of <body>. JavaScript with const and let, getElementById or querySelector, addEventListener (no onclick attributes) and textContent for text. CSS with one property per line.',
+    '- Linux: each step as a sentence saying what it does, then its commands in a ```bash block, one command per line, without the $ prompt. A script file starts with #!/bin/bash and puts its variables in double quotes ("$1").',
+    "- Everywhere: one instruction per line, 4 spaces of indentation, simple names without accents, a short comment before each important step, and the comments and the messages the program shows written in the language of your answer.",
+    "- Check the code line by line before answering: syntax, semicolons, braces, every tag closed, the same names everywhere they are used (an id in the HTML and in the JavaScript, a class in the HTML and in the CSS), edge cases (0, 1, negatives, an empty field).",
+    "- After the code, give one example run in a sentence: what to type or click, and what then appears."
   ].join("\n");
   var NOTATION = "Write the notation as a mathematics course does, in LaTeX: \\forall, \\exists, \\in, \\notin, \\subseteq, \\cup, \\cap, \\setminus, \\neg (also for a negation written ~), \\wedge, \\vee, \\Rightarrow, \\iff, \\mathcal{C} for a script capital, \\mathbb{R} for the real numbers.";
   var PROOFS = [
@@ -4306,17 +4892,23 @@ Answer that question about the photo.` : task) + together;
   }
 
   // src/js/native-bridge.js
-  function speakPieces(markdown, lang, dictation = false) {
+  var VOICES = /* @__PURE__ */ new Set(["answer", "mixed", "english"]);
+  function piece(md, { text, slow, pause, segments }) {
+    return segments ? { md, text, slow, pause, segments } : { md, text, slow, pause };
+  }
+  function speakPieces(markdown, lang, dictation = false, codeVoice = "answer") {
+    const voices = VOICES.has(codeVoice) ? codeVoice : "answer";
     const chunker = new SpeechChunker();
     const pieces = chunker.push(String(markdown || "")).concat(chunker.flush());
     const out = [];
     for (const md of pieces) {
-      for (const { text, slow, pause } of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown) })) out.push({ md, text, slow, pause });
+      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), codeVoice: voices })) out.push(piece(md, p));
     }
     return out;
   }
-  function createStream(fixedLang, fallbackLang, dictation = false) {
+  function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = "answer") {
     const chunker = new SpeechChunker();
+    const voices = VOICES.has(codeVoice) ? codeVoice : "answer";
     let lang = fixedLang === "fr" || fixedLang === "en" ? fixedLang : null;
     let sure = !!lang;
     let switched = false;
@@ -4326,7 +4918,7 @@ Answer that question about the photo.` : task) + together;
     const convert = (pieces) => {
       const out = [];
       for (const md of pieces) {
-        for (const { text, slow, pause } of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen) })) out.push({ md, text, slow, pause });
+        for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), codeVoice: voices })) out.push(piece(md, p));
       }
       return out;
     };

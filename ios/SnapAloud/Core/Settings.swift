@@ -30,6 +30,14 @@ enum WritingPace: String, CaseIterable, Identifiable {
     }
 }
 
+/// Who says the words of code: in a French answer, "getElementById" or "echo" by an English voice
+/// and the signs by the French one (mixed), all by the answer's voice, or the code all in English
+/// (French comments and messages stay in French).
+enum CodeVoice: String, CaseIterable, Identifiable {
+    case mixed, answer, english
+    var id: String { rawValue }
+}
+
 /// What a new photo does while an answer is being written or read: nothing (it waits, and a
 /// button press can still send it), stop the answer for it, or get its answer after this one.
 enum WhileBusy: String, CaseIterable, Identifiable {
@@ -62,10 +70,11 @@ final class Settings: ObservableObject {
     /// Glasses mode (photos straight from Ray-Ban Meta glasses) was on when the app last ran.
     @Published var glassesMode: Bool { didSet { defaults.set(glassesMode, forKey: "glassesMode") } }
     /// Dictation: the whole answer read slowly in short groups, with time to write each one down
-    /// (code line by line, with "new line", indents and blank lines).
+    /// (code line by line, with every sign, "new line", indentation and blank lines).
     @Published var dictation: Bool { didSet { defaults.set(dictation, forKey: "dictation") } }
     @Published var writingPace: WritingPace { didSet { defaults.set(writingPace.rawValue, forKey: "writingPace") } }
     @Published var repeatMode: RepeatMode { didSet { defaults.set(repeatMode.rawValue, forKey: "repeatMode") } }
+    @Published var codeVoice: CodeVoice { didSet { defaults.set(codeVoice.rawValue, forKey: "codeVoice") } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -91,6 +100,7 @@ final class Settings: ObservableObject {
         dictation = bool("dictation", false)
         writingPace = WritingPace(rawValue: defaults.string(forKey: "writingPace") ?? "") ?? .normal
         repeatMode = RepeatMode(rawValue: defaults.string(forKey: "repeatMode") ?? "") ?? .once
+        codeVoice = CodeVoice(rawValue: defaults.string(forKey: "codeVoice") ?? "") ?? .mixed
         L10n.language = L10n.uiLanguage(for: lang)
     }
 

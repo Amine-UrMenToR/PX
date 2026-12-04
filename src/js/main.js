@@ -139,14 +139,20 @@ function addSpoken(item) {
   $('spoken').append(li);
 }
 
+/** How an answer is read: dictation, logic words, the voice of code words. */
+function spokenOptions(md) {
+  const codeVoice = ['mixed', 'answer', 'english'].includes(S.settings.codeVoice) ? S.settings.codeVoice : 'mixed';
+  return { dictation: S.settings.dictation, logic: isLogicTopic(md), codeVoice };
+}
+
 /** Splits a complete Markdown answer into spoken pieces. */
 function toItems(md, lang, prefix) {
   const chunker = new SpeechChunker();
   const pieces = chunker.push(md).concat(chunker.flush());
   const items = [];
   for (const p of pieces) {
-    for (const { text, slow, pause } of spokenParts(p, lang, { dictation: S.settings.dictation, logic: isLogicTopic(md) })) {
-      items.push({ id: `${prefix}${items.length + 1}`, md: p, text, lang, slow, pause });
+    for (const { text, slow, pause, segments } of spokenParts(p, lang, spokenOptions(md))) {
+      items.push({ id: `${prefix}${items.length + 1}`, md: p, text, lang, slow, pause, ...(segments ? { segments } : {}) });
     }
   }
   return items;
@@ -379,8 +385,8 @@ async function ask() {
       }
     }
     for (const md of pieces) {
-      for (const { text, slow, pause } of spokenParts(md, lang, { dictation: S.settings.dictation, logic: isLogicTopic(S.text) })) {
-        const item = { id: `c${++count}`, md, text, lang, slow, pause };
+      for (const { text, slow, pause, segments } of spokenParts(md, lang, spokenOptions(S.text))) {
+        const item = { id: `c${++count}`, md, text, lang, slow, pause, ...(segments ? { segments } : {}) };
         addSpoken(item);
         reader.push(item);
       }
@@ -539,6 +545,7 @@ function openSettings(focusKey = false) {
   const d = $('settingsDialog');
   for (const r of d.querySelectorAll('input[name="lang"]')) r.checked = r.value === S.settings.lang;
   for (const r of d.querySelectorAll('input[name="repeat"]')) r.checked = r.value === S.settings.repeat;
+  for (const r of d.querySelectorAll('input[name="codeVoice"]')) r.checked = r.value === (S.settings.codeVoice || 'mixed');
   for (const r of d.querySelectorAll('input[name="tier"]')) r.checked = r.value === S.settings.tier;
   $('tierHint').textContent = S.engine === 'claude'
     ? t(S.settings.tier === 'smart' ? 'smartHintClaude' : 'fastHintClaude')
@@ -573,6 +580,7 @@ function wireSettings() {
     else if (el.id === 'autoReadInput') { S.settings.autoRead = el.checked; save(); chooseReader(); }
     else if (el.id === 'dictationInput') { S.settings.dictation = el.checked; save(); }
     else if (el.name === 'repeat') { S.settings.repeat = el.value; save(); S.repeatsLeft = repeatCount(); }
+    else if (el.name === 'codeVoice') { S.settings.codeVoice = el.value; save(); }
     else if (el.id === 'claudeVoiceInput') { S.settings.claudeVoice = el.checked; save(); chooseReader(); updateTransport(); }
   });
   $('rateInput').addEventListener('input', (e) => {
@@ -629,6 +637,13 @@ function wireSettings() {
       (reader === claudeReader ? claudeReader : device).sayNow(said, lang);
     });
   }
+  // a line of code as the chosen "Voice for code" reads it, in the interface language
+  $('codeSampleBtn').addEventListener('click', () => {
+    device.unlock();
+    const lang = S.ui === 'fr' ? 'fr' : 'en';
+    const [part] = spokenParts(translate(lang, 'codeSampleText'), lang, spokenOptions(''));
+    if (part) (reader === claudeReader ? claudeReader : device).sayNow(part.text, lang, part.segments);
+  });
 }
 
 /** Saves the key typed in Settings (cleaned of invisible characters). Returns true if saved. */

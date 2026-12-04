@@ -88,6 +88,7 @@ export class DeviceReader extends Emitter {
     this.synth = synth || null;
     this.items = [];
     this.index = 0;              // the item being read, or the next one
+    this.seg = 0;                // in an item said by two voices (code), the segment being read
     this.state = 'idle';         // idle | playing | paused | blocked
     this.ended = true;           // no more items will arrive
     this.autoplay = true;
@@ -236,16 +237,17 @@ export class DeviceReader extends Emitter {
     this.next();
   }
 
-  /** Say one line now (the voice test in Settings). */
-  sayNow(text, lang) {
+  /** Say one line now (the voice tests in Settings); `segments` [{text, lang}]: in turn, each in its voice. */
+  sayNow(text, lang, segments = null) {
     if (!this.available) return;
     this.unlock();
     if (this.state === 'playing') this.pause();
     try { this.synth.cancel(); } catch { /* ignore */ }
-    const u = this.utterance(text, lang);
+    const parts = Array.isArray(segments) && segments.length ? segments : [{ text, lang }];
+    const us = parts.map((p) => this.utterance(p.text, p.lang || lang));
     this.current = null;
-    this.testUtterance = u;
-    setTimeout(() => { try { this.synth.speak(u); } catch { /* ignore */ } }, 60);
+    this.testUtterance = us;                  // keep references: Safari drops collected utterances
+    setTimeout(() => { for (const u of us) { try { this.synth.speak(u); } catch { /* ignore */ } } }, 60);
   }
 
   utterance(text, lang, slow = false) {
@@ -265,6 +267,7 @@ export class DeviceReader extends Emitter {
     clearTimeout(this.timers.stall);
     clearTimeout(this.timers.write);
     this.writing = false;
+    this.seg = 0;                               // a resumed item starts again from its beginning
     const wasSpeaking = !!this.current;
     this.current = null;
     this.speakingId = null;
@@ -287,7 +290,12 @@ export class DeviceReader extends Emitter {
       return;
     }
     const item = this.items[this.index];
-    const u = this.utterance(item.text, item.lang, item.slow);
+    // Code said by two voices: the item's segments one after the other, with no pause between them.
+    const segs = Array.isArray(item.segments) && item.segments.length ? item.segments : null;
+    if (segs && this.seg >= segs.length) this.seg = 0;
+    const part = segs ? segs[this.seg] : item;
+    const last = !segs || this.seg === segs.length - 1;
+    const u = this.utterance(part.text, part.lang || item.lang, item.slow);
     let started = false;
     u.onstart = () => {
       if (this.current !== u) return;
@@ -295,11 +303,12 @@ export class DeviceReader extends Emitter {
       clearTimeout(this.timers.start);
       this.speakingId = item.id;
       // A Chrome online voice can stop without "end"; move on if a sentence runs far too long.
-      const budget = Math.max(9000, (item.text.length * 140) / Math.max(this.rate * (item.slow ? DICTATION_RATE : 1), 0.4));
+      const budget = Math.max(9000, (part.text.length * 140) / Math.max(this.rate * (item.slow ? DICTATION_RATE : 1), 0.4));
       this.timers.stall = setTimeout(() => {
         if (this.current !== u) return;
         this.current = null;
         try { this.synth.cancel(); } catch { /* ignore */ }
+        this.seg = 0;
         this.index++;
         setTimeout(() => this.next(), 80);
       }, budget);
@@ -310,6 +319,8 @@ export class DeviceReader extends Emitter {
       clearTimeout(this.timers.start);
       clearTimeout(this.timers.stall);
       this.current = null;
+      if (!last) { this.seg++; this.next(); return; }   // the same line goes on in the other voice
+      this.seg = 0;
       this.speakingId = null;
       this.index++;
       // time to write it down: nothing else starts meanwhile, not even a sentence that just arrived
@@ -324,6 +335,7 @@ export class DeviceReader extends Emitter {
       const err = e && e.error;
       if (err === 'interrupted' || err === 'canceled') return;     // we did that
       if (err === 'not-allowed') { this.state = 'blocked'; this.emit(); return; }
+      this.seg = 0;
       this.index++;
       setTimeout(() => this.next(), 60);
     };
@@ -401,12 +413,17 @@ export class ClaudeReader extends Emitter {
   lines(items) {
     const out = [];
     for (const it of items) {
-      const text = String(it.text || '');
-      for (let i = 0, part = 0; i < text.length; i += 1900, part++) {
-        const line = { text: text.slice(i, i + 1900), id: part ? `${it.id}#${part}` : it.id, language: it.lang };
-        if (it.slow) line.rate = Math.max(0.7, this.rate * DICTATION_RATE);
-        out.push(line);
-      }
+      // code said by two voices: one line per segment, each in its own language
+      const segs = Array.isArray(it.segments) && it.segments.length ? it.segments : [{ text: it.text, lang: it.lang }];
+      segs.forEach((seg, k) => {
+        const text = String(seg.text || '');
+        for (let i = 0, part = 0; i < text.length; i += 1900, part++) {
+          const tag = [k ? `s${k}` : '', part ? String(part) : ''].filter(Boolean).join('-');
+          const line = { text: text.slice(i, i + 1900), id: tag ? `${it.id}#${tag}` : it.id, language: seg.lang || it.lang };
+          if (it.slow) line.rate = Math.max(0.7, this.rate * DICTATION_RATE);
+          out.push(line);
+        }
+      });
     }
     return out;
   }
@@ -519,5 +536,10 @@ export class ClaudeReader extends Emitter {
     this.flush(true);
   }
 
-  sayNow(text, lang) { this.t.speak(text, { language: lang, rate: this.rate }).catch(() => {}); }
+  sayNow(text, lang, segments = null) {
+    const lines = Array.isArray(segments) && segments.length
+      ? segments.map((s) => ({ text: s.text, language: s.lang || lang }))
+      : text;
+    this.t.speak(lines, { language: lang, rate: this.rate }).catch(() => {});
+  }
 }

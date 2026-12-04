@@ -8,24 +8,35 @@ import { SpeechChunker } from './chunker.js';
 import { detectLang, detectLangSure } from './lang-detect.js';
 import { buildPrompt } from './prompt.js';
 
-/** Splits a complete answer into spoken pieces: [{md, text, slow, pause}] (pause: seconds to write, in dictation) */
-function speakPieces(markdown, lang, dictation = false) {
+/** The words a piece is read with, plus the voices of its code words (see spokenParts). */
+const VOICES = new Set(['answer', 'mixed', 'english']);
+function piece(md, { text, slow, pause, segments }) {
+  return segments ? { md, text, slow, pause, segments } : { md, text, slow, pause };
+}
+
+/**
+ * Splits a complete answer into spoken pieces: [{md, text, slow, pause, segments?}] (pause: seconds
+ * to write, in dictation; segments: [{text, lang}] when code words are said by another voice).
+ */
+function speakPieces(markdown, lang, dictation = false, codeVoice = 'answer') {
+  const voices = VOICES.has(codeVoice) ? codeVoice : 'answer';
   const chunker = new SpeechChunker();
   const pieces = chunker.push(String(markdown || '')).concat(chunker.flush());
   const out = [];
   for (const md of pieces) {
-    for (const { text, slow, pause } of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown) })) out.push({ md, text, slow, pause });
+    for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), codeVoice: voices })) out.push(piece(md, p));
   }
   return out;
 }
 
 /**
- * A streaming splitter usable from Swift: push(delta) → [{md, text}] once the language is known.
+ * A streaming splitter usable from Swift: push(delta) → pieces as in speakPieces, once the language is known.
  * It waits until the answer's own words make the language clear (up to 600 characters) rather
  * than guessing from the phone's language, and switches once if an early guess proves wrong.
  */
-function createStream(fixedLang, fallbackLang, dictation = false) {
+function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = 'answer') {
   const chunker = new SpeechChunker();
+  const voices = VOICES.has(codeVoice) ? codeVoice : 'answer';
   let lang = fixedLang === 'fr' || fixedLang === 'en' ? fixedLang : null;
   let sure = !!lang;
   let switched = false;
@@ -35,7 +46,7 @@ function createStream(fixedLang, fallbackLang, dictation = false) {
   const convert = (pieces) => {
     const out = [];
     for (const md of pieces) {
-      for (const { text, slow, pause } of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen) })) out.push({ md, text, slow, pause });
+      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), codeVoice: voices })) out.push(piece(md, p));
     }
     return out;
   };

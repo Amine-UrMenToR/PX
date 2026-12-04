@@ -33,6 +33,9 @@ final class DictationTests: XCTestCase {
         XCTAssertEqual(again.text, piece.text)
         XCTAssertFalse(again.slow)
         XCTAssertEqual(again.pause, 0)
+        let code = SpokenPiece(id: 8, markdown: "m", text: "liste point append Child", lang: "fr", slow: true, pause: 3,
+                               segments: [VoiceSegment(text: "liste point", lang: "fr"), VoiceSegment(text: "append Child", lang: "en")])
+        XCTAssertEqual(code.atNormalPace.segments, code.segments, "code keeps its voices the second time")
     }
 
     func testWritingPaceIsNormalAtFirst() throws {
@@ -40,6 +43,7 @@ final class DictationTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         XCTAssertEqual(Settings(defaults: defaults).writingPace, .normal)
+        XCTAssertEqual(Settings(defaults: defaults).codeVoice, .mixed, "code words in an English voice at first")
         XCTAssertFalse(Settings(defaults: defaults).useIPhone, "photos from the Camera app are answered only once chosen")
         defaults.removePersistentDomain(forName: suite)
     }

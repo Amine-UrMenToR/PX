@@ -1,6 +1,13 @@
 import Foundation
 import JavaScriptCore
 
+/// Part of a piece said by one voice: code words ("getElementById") by an English voice, the
+/// signs and the French text around them by a French one. `lang` is "fr" or "en".
+struct VoiceSegment: Equatable {
+    let text: String
+    let lang: String
+}
+
 /// A piece of the answer ready to be spoken: the Markdown it came from and the words to say.
 struct SpokenPiece: Identifiable, Equatable {
     let id: Int
@@ -10,15 +17,18 @@ struct SpokenPiece: Identifiable, Equatable {
     /// Dictation: read slowly, then `pause` seconds of silence to write it down.
     var slow: Bool = false
     var pause: Double = 0
+    /// When code words are said by another voice: `text` in turn by each voice, with no pause
+    /// between them. Empty: all of `text` in the voice of `lang`.
+    var segments: [VoiceSegment] = []
 
     /// The same words at the normal pace, without the writing pause (the second reading, to check).
     var atNormalPace: SpokenPiece {
-        SpokenPiece(id: id, markdown: markdown, text: text, lang: lang, slow: false, pause: 0)
+        SpokenPiece(id: id, markdown: markdown, text: text, lang: lang, slow: false, pause: 0, segments: segments)
     }
 }
 
 /// One spoken part of the answer, as the JavaScript engine hands it over.
-typealias SpeechPart = (markdown: String, text: String, slow: Bool, pause: Double)
+typealias SpeechPart = (markdown: String, text: String, slow: Bool, pause: Double, segments: [VoiceSegment])
 
 /// Runs the web app's tested LaTeX-to-speech code (Resources/snapspeech.js) in JavaScriptCore,
 /// so maths is spoken exactly the same way in the iPhone app. Use from the main actor only.
@@ -57,16 +67,16 @@ final class SpeechBridge {
         return (system, user)
     }
 
-    /// A splitter for an answer that is still arriving.
-    func makeStream(fixedLang: String, fallbackLang: String, dictation: Bool = false) -> SpeechStream? {
-        guard let value = api.invokeMethod("createStream", withArguments: [fixedLang, fallbackLang, dictation]),
+    /// A splitter for an answer that is still arriving. `codeVoice`: "mixed", "answer" or "english".
+    func makeStream(fixedLang: String, fallbackLang: String, dictation: Bool = false, codeVoice: String = "answer") -> SpeechStream? {
+        guard let value = api.invokeMethod("createStream", withArguments: [fixedLang, fallbackLang, dictation, codeVoice]),
               !value.isUndefined, !value.isNull else { return nil }
         return SpeechStream(value: value)
     }
 
-    /// Spoken pieces of a complete answer (for replays and the voice test).
-    func pieces(of markdown: String, lang: String, dictation: Bool = false) -> [SpeechPart] {
-        SpeechStream.decode(api.invokeMethod("speakPieces", withArguments: [markdown, lang, dictation]))
+    /// Spoken pieces of a complete answer (for replays and the voice tests).
+    func pieces(of markdown: String, lang: String, dictation: Bool = false, codeVoice: String = "answer") -> [SpeechPart] {
+        SpeechStream.decode(api.invokeMethod("speakPieces", withArguments: [markdown, lang, dictation, codeVoice]))
     }
 }
 
@@ -95,8 +105,12 @@ final class SpeechStream {
         return items.compactMap { item -> SpeechPart? in
             guard let dict = item as? [String: Any],
                   let text = dict["text"] as? String, !text.isEmpty else { return nil }
+            let segments = (dict["segments"] as? [Any] ?? []).compactMap { seg -> VoiceSegment? in
+                guard let s = seg as? [String: Any], let words = s["text"] as? String, !words.isEmpty else { return nil }
+                return VoiceSegment(text: words, lang: (s["lang"] as? String) == "fr" ? "fr" : "en")
+            }
             return (markdown: dict["md"] as? String ?? text, text: text, slow: (dict["slow"] as? Bool) ?? false,
-                    pause: (dict["pause"] as? NSNumber)?.doubleValue ?? 0)
+                    pause: (dict["pause"] as? NSNumber)?.doubleValue ?? 0, segments: segments)
         }
     }
 }

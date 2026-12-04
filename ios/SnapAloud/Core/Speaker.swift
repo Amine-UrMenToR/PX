@@ -31,20 +31,36 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     func speak(_ piece: SpokenPiece) {
-        let utterance = AVSpeechUtterance(string: piece.text)
-        utterance.voice = Self.bestVoice(for: piece.lang, preferred: preferredVoices[piece.lang])
+        // Code said by two voices: one utterance per segment, back to back; the writing pause
+        // (dictation) comes after the last one only. They all carry the piece's id.
+        let parts = piece.segments.isEmpty ? [VoiceSegment(text: piece.text, lang: piece.lang)] : piece.segments
         let base = Double(AVSpeechUtteranceDefaultSpeechRate)
         // Dictation: 60 % of the chosen speed, then the time to write the group down.
         let speed = rate * (piece.slow ? 0.6 : 1)
         let rateValue = min(max(base * speed, Double(AVSpeechUtteranceMinimumSpeechRate)), Double(AVSpeechUtteranceMaximumSpeechRate))
-        utterance.rate = Float(rateValue)
-        utterance.postUtteranceDelay = piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor) : 0.08
-        ids[ObjectIdentifier(utterance)] = piece.id
-        pending += 1
         if !isSpeaking { AudioSessionManager.shared.beginSpeech() }
         isSpeaking = true
-        // (isPaused stays as it is: a paused synthesizer only queues this utterance)
-        synthesizer.speak(utterance)
+        for (k, part) in parts.enumerated() {
+            let utterance = AVSpeechUtterance(string: part.text)
+            utterance.voice = voice(for: part.lang, alongside: piece.lang)
+            utterance.rate = Float(rateValue)
+            let last = k == parts.count - 1
+            utterance.postUtteranceDelay = !last ? 0 : piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor) : 0.08
+            ids[ObjectIdentifier(utterance)] = piece.id
+            pending += 1
+            // (isPaused stays as it is: a paused synthesizer only queues this utterance)
+            synthesizer.speak(utterance)
+        }
+    }
+
+    /// The voice for `lang` in a piece whose own language is `main`. The chosen voice when there is
+    /// one; for the other language, the best voice of the same gender as the main voice, so a
+    /// line of code said by two voices sounds like one person switching language.
+    private func voice(for lang: String, alongside main: String) -> AVSpeechSynthesisVoice? {
+        if let id = preferredVoices[lang], !id.isEmpty, let chosen = AVSpeechSynthesisVoice(identifier: id) { return chosen }
+        if lang == main { return Self.bestVoice(for: lang, preferred: nil) }
+        let gender = Self.bestVoice(for: main, preferred: preferredVoices[main])?.gender ?? .unspecified
+        return Self.voices(for: lang, matching: gender).first ?? Self.bestVoice(for: lang, preferred: nil)
     }
 
     func stop() {
@@ -80,12 +96,15 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
     // MARK: voices
 
-    static func voices(for lang: String) -> [AVSpeechSynthesisVoice] {
+    /// Voices for "fr" or "en", best first; with `matching`, a voice of that gender comes before a
+    /// better-quality one of the other gender, but not before a much better one (compact < enhanced).
+    static func voices(for lang: String, matching gender: AVSpeechSynthesisVoiceGender = .unspecified) -> [AVSpeechSynthesisVoice] {
         let prefix = lang == "fr" ? "fr" : "en"
+        let bonus = { (v: AVSpeechSynthesisVoice) in gender != .unspecified && v.gender == gender ? 15 : 0 }
         return AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language.lowercased().hasPrefix(prefix) }
             .filter { !$0.voiceTraits.contains(.isNoveltyVoice) && !$0.voiceTraits.contains(.isPersonalVoice) }
-            .sorted { score($0, lang: lang) > score($1, lang: lang) }
+            .sorted { score($0, lang: lang) + bonus($0) > score($1, lang: lang) + bonus($1) }
     }
 
     static func bestVoice(for lang: String, preferred: String?) -> AVSpeechSynthesisVoice? {
