@@ -40,9 +40,12 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         let rateValue = min(max(base * speed, Double(AVSpeechUtteranceMinimumSpeechRate)), Double(AVSpeechUtteranceMaximumSpeechRate))
         if !isSpeaking { AudioSessionManager.shared.beginSpeech() }
         isSpeaking = true
+        var chosen: [String: AVSpeechSynthesisVoice] = [:]           // one voice lookup per language
         for (k, part) in parts.enumerated() {
             let utterance = AVSpeechUtterance(string: part.text)
-            utterance.voice = voice(for: part.lang, alongside: piece.lang)
+            let partVoice = chosen[part.lang] ?? voice(for: part.lang, alongside: piece.lang)
+            chosen[part.lang] = partVoice
+            utterance.voice = partVoice
             utterance.rate = Float(rateValue)
             let last = k == parts.count - 1
             utterance.postUtteranceDelay = !last ? 0 : piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor) : 0.08
@@ -100,7 +103,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     /// better-quality one of the other gender, but not before a much better one (compact < enhanced).
     static func voices(for lang: String, matching gender: AVSpeechSynthesisVoiceGender = .unspecified) -> [AVSpeechSynthesisVoice] {
         let prefix = lang == "fr" ? "fr" : "en"
-        let bonus = { (v: AVSpeechSynthesisVoice) in gender != .unspecified && v.gender == gender ? 15 : 0 }
+        let bonus = { (v: AVSpeechSynthesisVoice) -> Int in gender != .unspecified && v.gender == gender ? 15 : 0 }
         return AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language.lowercased().hasPrefix(prefix) }
             .filter { !$0.voiceTraits.contains(.isNoveltyVoice) && !$0.voiceTraits.contains(.isPersonalVoice) }

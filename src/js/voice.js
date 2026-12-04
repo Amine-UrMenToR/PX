@@ -370,6 +370,7 @@ export class ClaudeReader extends Emitter {
     this.t = tts;
     this.items = [];
     this.sent = 0;
+    this.base = 0;               // where the reading being handed over started
     this.state = 'idle';
     this.ended = true;
     this.autoplay = true;
@@ -410,6 +411,12 @@ export class ClaudeReader extends Emitter {
     this.emit({ finished: reason === 'completed' && this.ended, error: reason === 'rate_limited' || reason === 'upstream_error' ? reason : undefined });
   }
 
+  /** How many lines of the reading one item becomes (code said by two voices: one per segment). */
+  static lineCount(it) {
+    const segs = Array.isArray(it.segments) && it.segments.length ? it.segments : [{ text: it.text }];
+    return segs.reduce((n, s) => n + Math.max(1, Math.ceil(String(s.text || '').length / 1900)), 0);
+  }
+
   lines(items) {
     const out = [];
     for (const it of items) {
@@ -430,11 +437,22 @@ export class ClaudeReader extends Emitter {
 
   flush(fresh = false) {
     if (this.halted || this.state === 'paused') return;
-    const playing = this.speakingId ? this.items.findIndex((x) => x.id === this.speakingId) : this.sent - 1;
-    const limit = Math.max(playing, 0) + 40;           // the platform holds at most 100 waiting lines
+    // The platform holds at most 100 waiting lines: count lines, not items (an item of code said
+    // by two voices is several lines), and keep a margin. Waiting: from the item being said, or
+    // before the first line starts, from the start of this reading. A fresh reading replaces them.
+    if (fresh) this.base = this.sent;
+    const said = this.speakingId ? this.items.findIndex((x) => x.id === this.speakingId) : -1;
+    const playing = said >= 0 ? said : (this.base || 0);
+    let waiting = 0;
+    if (!fresh) for (let k = Math.max(playing, 0); k < this.sent; k++) waiting += ClaudeReader.lineCount(this.items[k]);
     const start = this.sent;
     const batch = [];
-    while (this.sent < this.items.length && this.sent < limit) batch.push(this.items[this.sent++]);
+    while (this.sent < this.items.length) {
+      const n = ClaudeReader.lineCount(this.items[this.sent]);
+      if (waiting && waiting + n > 80) break;            // (a single long item still goes when nothing waits)
+      waiting += n;
+      batch.push(this.items[this.sent++]);
+    }
     if (!batch.length) return;
     const call = fresh ? this.t.speak(this.lines(batch), { rate: this.rate }) : this.t.add(this.lines(batch), { rate: this.rate });
     call.catch((e) => this.onError(e, start));

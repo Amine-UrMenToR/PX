@@ -65,7 +65,8 @@ const PROGRAMS = [
     '(printf, scanf, if, else, for, while, arrays, simple functions), standard library only (no conio.h, getch, ' +
     'system("pause") or fflush(stdin)). Check the & in scanf, the format codes (%d for int, %f for float, %lf for ' +
     'double in scanf) and division between integers.',
-  '- Web pages: plain HTML, CSS and JavaScript, no framework or library. The HTML file starts with <!DOCTYPE html>, ' +
+  '- Web pages: plain HTML, CSS and JavaScript, no framework or library, written the way the course or the photo ' +
+    'writes them when it shows how; otherwise as follows. The HTML file starts with <!DOCTYPE html>, ' +
     'with <html lang="fr"> (or "en"), <meta charset="UTF-8">, a <title>, the <link rel="stylesheet"> to the CSS file ' +
     'in <head> and the <script src> to the JavaScript file at the end of <body>. JavaScript with const and let, ' +
     'getElementById or querySelector, addEventListener (no onclick attributes) and textContent for text. CSS with ' +

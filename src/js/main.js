@@ -641,7 +641,8 @@ function wireSettings() {
   $('codeSampleBtn').addEventListener('click', () => {
     device.unlock();
     const lang = S.ui === 'fr' ? 'fr' : 'en';
-    const [part] = spokenParts(translate(lang, 'codeSampleText'), lang, spokenOptions(''));
+    // (not as a dictation: that would start with « Code en minuscules… » instead of the line)
+    const [part] = spokenParts(translate(lang, 'codeSampleText'), lang, { ...spokenOptions(''), dictation: false });
     if (part) (reader === claudeReader ? claudeReader : device).sayNow(part.text, lang, part.segments);
   });
 }
