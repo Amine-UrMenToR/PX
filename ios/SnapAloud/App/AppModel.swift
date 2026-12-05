@@ -210,7 +210,10 @@ final class AppModel: ObservableObject {
             fresh = fresh.filter { ($0.creationDate ?? now) > now.addingTimeInterval(-Settings.recentWindow) }
         }
         fresh.sort { ($0.creationDate ?? now) < ($1.creationDate ?? now) }
-        if fresh.count > 3, let newest = fresh.last { fresh = [newest] }     // a bulk import: only the newest
+        // A bulk import: only the newest (grouping keeps a burst of up to 5, a camera app syncing them at once)
+        if settings.groupWait != .off {
+            if fresh.count > grouper.limit { fresh = Array(fresh.suffix(grouper.limit)) }
+        } else if fresh.count > 3, let newest = fresh.last { fresh = [newest] }
         guard let newest = fresh.last else { return }
         // (grouping: photos that arrive together all join the group)
         let candidates = settings.whileBusy == .queue || settings.groupWait != .off ? fresh : [newest]
@@ -505,8 +508,8 @@ final class AppModel: ObservableObject {
             if count >= 2 {
                 grouper.cancel()                 // the presses say how many photos: they decide
             } else if !(speaker.isSpeaking || speaker.isPaused) {
-                if kind == .toggle { grouper.flush() }   // send the group now, without waiting
-                return                           // (AirPods put in or taken out don't send it)
+                if kind != .pause { grouper.flush() }    // send the group now, without waiting
+                return                           // (AirPods taken out send "pause": that doesn't send it)
             }
         }
         if count <= 1 {

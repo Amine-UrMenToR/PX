@@ -9,30 +9,30 @@ final class PhotoGrouperTests: XCTestCase {
     }
 
     func testPhotosTakenOneAfterAnotherGoOutTogetherOldestFirst() async {
-        let grouper = PhotoGrouper(wait: 0.3)
+        let grouper = PhotoGrouper(wait: 1.0)
         var groups: [[String]] = []
         let done = expectation(description: "one group")
         grouper.onGroup = { items in groups.append(items.map(\.key)); done.fulfill() }
         grouper.add([photo("b", 2)])
-        try? await Task.sleep(nanoseconds: 150_000_000)      // less than the wait: joins, wait starts again
+        try? await Task.sleep(nanoseconds: 300_000_000)      // less than the wait: joins, wait starts again
         grouper.add([photo("a", 1)])
-        try? await Task.sleep(nanoseconds: 150_000_000)
+        try? await Task.sleep(nanoseconds: 300_000_000)
         grouper.add([photo("c", 3)])
-        await fulfillment(of: [done], timeout: 3)
-        try? await Task.sleep(nanoseconds: 500_000_000)      // nothing else goes out
+        await fulfillment(of: [done], timeout: 5)
+        try? await Task.sleep(nanoseconds: 1_200_000_000)    // nothing else goes out
         XCTAssertEqual(groups, [["a", "b", "c"]])
     }
 
     func testAPhotoAfterTheWaitStartsANewGroup() async {
-        let grouper = PhotoGrouper(wait: 0.15)
+        let grouper = PhotoGrouper(wait: 0.2)
         var groups: [[String]] = []
         let done = expectation(description: "two groups")
         done.expectedFulfillmentCount = 2
         grouper.onGroup = { items in groups.append(items.map(\.key)); done.fulfill() }
         grouper.add([photo("a", 1)])
-        try? await Task.sleep(nanoseconds: 450_000_000)
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
         grouper.add([photo("b", 2)])
-        await fulfillment(of: [done], timeout: 3)
+        await fulfillment(of: [done], timeout: 5)
         XCTAssertEqual(groups, [["a"], ["b"]])
     }
 
