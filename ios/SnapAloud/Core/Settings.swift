@@ -45,6 +45,14 @@ enum WhileBusy: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Photos taken close together are answered as one question: how long to wait after the last one
+/// for another before sending them (off: each photo is answered on its own, at once).
+enum GroupWait: Int, CaseIterable, Identifiable {
+    case off = 0, short = 10, normal = 20, long = 30
+    var id: Int { rawValue }
+    var seconds: TimeInterval { TimeInterval(rawValue) }
+}
+
 /// User preferences, saved in UserDefaults as they change.
 @MainActor
 final class Settings: ObservableObject {
@@ -60,8 +68,10 @@ final class Settings: ObservableObject {
     @Published var useCameras: Bool { didSet { defaults.set(useCameras, forKey: "useCameras") } }
     @Published var useIPhone: Bool { didSet { defaults.set(useIPhone, forKey: "useIPhone") } }
     @Published var useUnknown: Bool { didSet { defaults.set(useUnknown, forKey: "useUnknown") } }
+    /// Only photos taken in the last `recentWindow` seconds are answered automatically.
     @Published var recentOnly: Bool { didSet { defaults.set(recentOnly, forKey: "recentOnly") } }
     @Published var whileBusy: WhileBusy { didSet { defaults.set(whileBusy.rawValue, forKey: "whileBusy") } }
+    @Published var groupWait: GroupWait { didSet { defaults.set(groupWait.rawValue, forKey: "groupWait") } }
     /// Presses on earbuds, a Bluetooth ring or remote, the glasses or the lock screen control the app.
     @Published var remoteButtons: Bool { didSet { defaults.set(remoteButtons, forKey: "remoteButtons") } }
     @Published var listening: Bool { didSet { defaults.set(listening, forKey: "listening") } }
@@ -92,6 +102,7 @@ final class Settings: ObservableObject {
         useUnknown = bool("useUnknown", true)
         recentOnly = bool("recentOnly", true)
         whileBusy = WhileBusy(rawValue: defaults.string(forKey: "whileBusy") ?? "") ?? .ignore
+        groupWait = defaults.object(forKey: "groupWait") == nil ? .normal : (GroupWait(rawValue: defaults.integer(forKey: "groupWait")) ?? .normal)
         remoteButtons = bool("remoteButtons", true)
         // On from the first launch: open the app and new photos are answered.
         listening = bool("listening", true)
@@ -103,6 +114,8 @@ final class Settings: ObservableObject {
         codeVoice = CodeVoice(rawValue: defaults.string(forKey: "codeVoice") ?? "") ?? .mixed
         L10n.language = L10n.uiLanguage(for: lang)
     }
+
+    static let recentWindow: TimeInterval = 5 * 60
 
     func allows(_ source: PhotoSource) -> Bool {
         switch source {

@@ -114,6 +114,12 @@ The `ios/` folder is a real iPhone app (Swift). It does what a web page can't:
   - A Settings switch allows the iPhone speaker if you ever want it. Turning it back off stops any reading through the speaker immediately.
 - **Listening is on from the first launch:** open the app, allow access to your photos, and each new photo is answered.
 - **A new photo while an answer is being read:** by default it waits. The answer goes on, and the new photo is not sent to Gemini. The screen shows that it came in, and one press on your earbuds or ring answers it once the reading ends. Settings › *A new photo during an answer* can make it interrupt the answer, or be answered after it instead.
+- **Photos taken one after another are answered together, with no button to press** (Settings › *Photos taken one after another*, 20 seconds by default):
+  - A new photo waits 20 seconds for others. Each photo taken before the time runs out joins it and starts the wait again.
+  - Then they all go to Gemini as one question, in the order you took them (up to 5). The voice says « Les 3 dernières photos » / "Last 3 photos" so you know how many.
+  - One press on your earbuds or ring sends them right away instead of waiting. Two or three presses still answer your last 2 or 3 photos.
+  - Choose 10 or 30 seconds, or *Each answered on its own* to answer each photo at once as before.
+  - Only photos taken in the last 5 minutes are answered automatically (Settings › *Only photos taken in the last 5 minutes*).
 - **The last 2 or 3 photos together**, in one question, for example the two pages of an exercise sheet. Gemini gets them in the order you took them and answers them as one. Ways to send them:
   - press your earbuds or ring twice or three times;
   - touch and hold the clock button at the bottom of the screen;

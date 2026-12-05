@@ -73,6 +73,12 @@ struct SettingsView: View {
                     Toggle(L10n.t("srcIPhone"), isOn: $settings.useIPhone)
                     Toggle(L10n.t("srcUnknown"), isOn: $settings.useUnknown)
                     Toggle(L10n.t("recentOnly"), isOn: $settings.recentOnly)
+                    Picker(L10n.t("groupWait"), selection: $settings.groupWait) {
+                        Text(L10n.t("groupWaitOff")).tag(GroupWait.off)
+                        ForEach([GroupWait.short, GroupWait.normal, GroupWait.long]) { wait in
+                            Text(L10n.t("groupWaitSeconds", ["s": String(wait.rawValue)])).tag(wait)
+                        }
+                    }
                     Picker(L10n.t("whileBusy"), selection: $settings.whileBusy) {
                         Text(L10n.t("whileBusyIgnore")).tag(WhileBusy.ignore)
                         Text(L10n.t("whileBusyInterrupt")).tag(WhileBusy.interrupt)
@@ -81,7 +87,7 @@ struct SettingsView: View {
                 } header: {
                     Text(L10n.t("sectionSources"))
                 } footer: {
-                    Text(L10n.t("whileBusyHint") + "\n\n" + L10n.t("sourcesHint"))
+                    Text(["groupWaitHint", "whileBusyHint", "sourcesHint"].map { L10n.t($0) }.joined(separator: "\n\n"))
                 }
 
                 Section {

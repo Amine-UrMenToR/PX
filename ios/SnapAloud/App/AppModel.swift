@@ -34,6 +34,10 @@ final class AppModel: ObservableObject {
     let remote = RemoteControl()
     private let gemini = GeminiClient()
     private let watcher = PhotoWatcher()
+    /// Photos taken one after another wait a little for each other, then go out as one question.
+    private let grouper = PhotoGrouper()
+    /// A group that came in during an answer and waits (Settings › while busy): one press answers it.
+    private var waitingGroup: [PhotoItem] = []
     let bridge: SpeechBridge?
 
     @Published private(set) var apiKey: String
@@ -91,6 +95,8 @@ final class AppModel: ObservableObject {
         }.store(in: &bag)
         watcher.onNewPhotos = { [weak self] assets in self?.handleNewPhotos(assets) }
         glasses.onPhoto = { [weak self] data in self?.handleGlassesPhoto(data) }
+        grouper.onGroup = { [weak self] items in self?.answerGroup(items) }
+        grouper.onGathering = { [weak self] count in self?.gathering(count) }
         audio.onPrivateOutputChange = { [weak self] isPrivate in self?.privateOutputChanged(isPrivate) }
         speaker.onFinished = { [weak self] in self?.speakerFinished() }
         // Second guard: a sentence that starts while only the iPhone speaker is there is stopped
@@ -133,7 +139,7 @@ final class AppModel: ObservableObject {
     private func handleGlassesPhoto(_ data: Data) {
         let item = PhotoItem(key: UUID().uuidString, date: Date(), data: data, asset: nil)
         remember(item)
-        autoAnswer([item])
+        incoming([item])
     }
 
     // MARK: settings
@@ -201,12 +207,13 @@ final class AppModel: ObservableObject {
         let now = Date()
         var fresh = assets
         if settings.recentOnly {
-            fresh = fresh.filter { ($0.creationDate ?? now) > now.addingTimeInterval(-600) }
+            fresh = fresh.filter { ($0.creationDate ?? now) > now.addingTimeInterval(-Settings.recentWindow) }
         }
         fresh.sort { ($0.creationDate ?? now) < ($1.creationDate ?? now) }
         if fresh.count > 3, let newest = fresh.last { fresh = [newest] }     // a bulk import: only the newest
         guard let newest = fresh.last else { return }
-        let candidates = settings.whileBusy == .queue ? fresh : [newest]
+        // (grouping: photos that arrive together all join the group)
+        let candidates = settings.whileBusy == .queue || settings.groupWait != .off ? fresh : [newest]
         // Find out where each photo came from BEFORE touching the answer in progress: a photo that
         // won't be answered (an iPhone shot, or a glasses photo Glasses mode already answered when
         // Meta AI imports it) must not interrupt anything.
@@ -228,7 +235,39 @@ final class AppModel: ObservableObject {
                 if let skipped, !self.isOccupied { self.status = L10n.t("skipped", ["source": skipped.label]) }
                 return
             }
-            self.autoAnswer(items)
+            self.incoming(items)
+        }
+    }
+
+    /// New photos to answer automatically: at once, or after waiting for the next ones (Settings ›
+    /// photos taken one after another).
+    private func incoming(_ items: [PhotoItem]) {
+        guard settings.groupWait != .off else { autoAnswer(items); return }
+        grouper.wait = settings.groupWait.seconds
+        grouper.add(items)
+    }
+
+    /// A photo joined the group: say on screen how many, and when they go.
+    private func gathering(_ count: Int) {
+        guard !isOccupied else { return }
+        status = L10n.t("gathering", ["n": "\(count)", "s": "\(settings.groupWait.rawValue)"])
+    }
+
+    /// The photos taken one after another, answered as one question (oldest first).
+    private func answerGroup(_ items: [PhotoItem]) {
+        guard settings.listening || settings.glassesMode, !items.isEmpty else { return }
+        guard items.count > 1 else { autoAnswer(items); return }
+        let cue = L10n.t("cueMany", ["n": "\(items.count)"])
+        switch settings.whileBusy {
+        case .ignore where isOccupied:
+            // Not sent: the answer in progress goes on. One press answers the whole group.
+            waitingGroup = items
+            waitingPhotos += items.count
+        case .ignore, .interrupt:
+            run { [weak self] in await self?.answer(photos: items, automatic: true, cue: cue) }
+        case .queue:
+            queue.append(items)
+            startNextQueued()
         }
     }
 
@@ -367,6 +406,7 @@ final class AppModel: ObservableObject {
         photo = prepared.last?.thumbnail
         photoCount = prepared.count
         waitingPhotos = 0
+        waitingGroup = []
         answeredKeys = items.map(\.key)
         answerMarkdown = ""
         pieces = []
@@ -461,6 +501,14 @@ final class AppModel: ObservableObject {
     /// A "pause" only pauses and a "play" only plays: AirPods taken out send pause, put back in
     /// send play, and that play must not pause the reading that resumed as they connected.
     func handlePresses(_ count: Int, kind: RemoteControl.Kind = .toggle) {
+        if grouper.isGathering {
+            if count >= 2 {
+                grouper.cancel()                 // the presses say how many photos: they decide
+            } else if !(speaker.isSpeaking || speaker.isPaused) {
+                if kind == .toggle { grouper.flush() }   // send the group now, without waiting
+                return                           // (AirPods put in or taken out don't send it)
+            }
+        }
         if count <= 1 {
             switch kind {
             case .pause:
@@ -474,6 +522,14 @@ final class AppModel: ObservableObject {
             }
             // still writing the answer, or waiting for headphones: nothing to start yet
             if job != nil || busy || !pendingSpeech.isEmpty { return }
+            // a group of photos came in during the last answer and waited: answer all of it
+            if !waitingGroup.isEmpty {
+                let group = waitingGroup
+                waitingGroup = []
+                let cue = L10n.t("cueMany", ["n": "\(group.count)"])
+                run { [weak self] in await self?.answer(photos: group, automatic: false, cue: cue) }
+                return
+            }
         }
         Task { await self.answerLatestPhotos(min(max(count, 1), 3), fromButton: true) }
     }
