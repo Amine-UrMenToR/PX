@@ -9,7 +9,7 @@ final class PhotoGrouper {
     /// Seconds without a new photo before the group goes out.
     var wait: TimeInterval
     /// The most photos in one question.
-    let limit: Int
+    var limit: Int
     /// The group, oldest first.
     var onGroup: (([PhotoItem]) -> Void)?
     /// A photo joined: how many there are now.

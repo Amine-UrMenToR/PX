@@ -68,17 +68,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle(L10n.t("srcGlasses"), isOn: $settings.useGlasses)
-                    Toggle(L10n.t("srcCamera"), isOn: $settings.useCameras)
-                    Toggle(L10n.t("srcIPhone"), isOn: $settings.useIPhone)
-                    Toggle(L10n.t("srcUnknown"), isOn: $settings.useUnknown)
-                    Toggle(L10n.t("recentOnly"), isOn: $settings.recentOnly)
-                    Picker(L10n.t("groupWait"), selection: $settings.groupWait) {
-                        Text(L10n.t("groupWaitOff")).tag(GroupWait.off)
-                        ForEach([GroupWait.short, GroupWait.normal, GroupWait.long]) { wait in
-                            Text(L10n.t("groupWaitSeconds", ["s": String(wait.rawValue)])).tag(wait)
-                        }
-                    }
+                    SourceToggles(settings: settings)
                     Picker(L10n.t("whileBusy"), selection: $settings.whileBusy) {
                         Text(L10n.t("whileBusyIgnore")).tag(WhileBusy.ignore)
                         Text(L10n.t("whileBusyInterrupt")).tag(WhileBusy.interrupt)
@@ -87,17 +77,24 @@ struct SettingsView: View {
                 } header: {
                     Text(L10n.t("sectionSources"))
                 } footer: {
-                    Text(["groupWaitHint", "whileBusyHint", "sourcesHint"].map { L10n.t($0) }.joined(separator: "\n\n"))
+                    Text(["srcUnknownHint", "whileBusyHint", "sourcesHint"].map { L10n.t($0) }.joined(separator: "\n\n"))
+                }
+
+                Section {
+                    TimingRows(settings: settings)
+                } header: {
+                    Text(L10n.t("sectionTiming"))
+                } footer: {
+                    Text(["groupWaitHint", "resumeHint", "savedHint"].map { L10n.t($0) }.joined(separator: "\n\n"))
                 }
 
                 Section {
                     Toggle(L10n.t("remoteButtons"), isOn: $settings.remoteButtons)
                     ButtonChoices(settings: settings)
-                    Toggle(L10n.t("resumeOnReconnect"), isOn: $settings.resumeOnReconnect)
                 } header: {
                     Text(L10n.t("sectionButtons"))
                 } footer: {
-                    Text(["remoteButtonsHint", "volumeHint", "resumeHint"].map { L10n.t($0) }.joined(separator: "\n\n"))
+                    Text(["remoteButtonsHint", "volumeHint"].map { L10n.t($0) }.joined(separator: "\n\n"))
                 }
 
                 Section {
@@ -140,6 +137,8 @@ struct SettingsView: View {
                     Text(L10n.t("privacy")).font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
+            .numberPadDone()
             .navigationTitle(L10n.t("settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

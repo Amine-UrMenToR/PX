@@ -22,13 +22,16 @@ struct ContentView: View {
                     GlassesCard(glasses: model.glasses)
                     ListeningCard()
                     AnswerCard()
+                    SourcesCard(settings: model.settings)
                     QuickCard(settings: model.settings)
                     if !model.history.isEmpty { HistoryList() }
                 }
                 .padding(16)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(Color(.systemGroupedBackground))
             .navigationTitle(L10n.t("appName"))
+            .numberPadDone()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
@@ -186,18 +189,6 @@ private struct ListeningCard: View {
             Text(model.settings.listening ? L10n.t("listeningOn") : L10n.t("listeningOff"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            // Photos taken with the iPhone's own Camera app (off until chosen: personal photos
-            // would go to Gemini too). The "Take a photo" button below always works.
-            Toggle(isOn: Binding(
-                get: { model.settings.useIPhone },
-                set: { model.settings.useIPhone = $0 }
-            )) {
-                Label(L10n.t("srcIPhoneMain"), systemImage: "iphone.rear.camera")
-                    .font(.subheadline)
-            }
-            if model.settings.useIPhone && model.settings.listening {
-                Text(L10n.t("srcIPhoneOnHint")).font(.footnote).foregroundStyle(.secondary)
-            }
             if !model.audio.routeName.isEmpty {
                 Label(L10n.t("audioTo", ["route": model.audio.routeName]),
                       systemImage: model.audio.isBluetooth ? "eyeglasses" : (model.audio.isPrivateOutput ? "headphones" : "speaker.slash"))
@@ -306,18 +297,37 @@ private struct AnswerCard: View {
     }
 }
 
-/// The choices used most, right on the page: how long to wait for more photos, what the buttons
-/// do, how far "go back" goes, and resuming when headphones come back.
+/// Which photos are answered automatically: the iPhone's camera, glasses, other cameras, and
+/// photos received or saved from other apps (WhatsApp…), each on or off.
+private struct SourcesCard: View {
+    @ObservedObject var settings: Settings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(L10n.t("srcTitle"), systemImage: "photo.on.rectangle.angled").font(.headline)
+            VStack(alignment: .leading, spacing: 6) {
+                SourceToggles(settings: settings)
+            }
+            .font(.subheadline)
+            Text(L10n.t("srcUnknownHint")).font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+/// The choices used most, right on the page: the waits and amounts (any number) and what the
+/// buttons do.
 private struct QuickCard: View {
     @ObservedObject var settings: Settings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(L10n.t("quickTitle"), systemImage: "slider.horizontal.3").font(.headline)
-            VStack(alignment: .leading, spacing: 6) {
-                GroupWaitChoice(settings: settings)
+            VStack(alignment: .leading, spacing: 8) {
+                TimingRows(settings: settings)
+                Divider()
                 ButtonChoices(settings: settings)
-                Toggle(L10n.t("resumeOnReconnect"), isOn: $settings.resumeOnReconnect)
             }
             .font(.subheadline)
             Text(L10n.t("quickHint")).font(.footnote).foregroundStyle(.secondary)

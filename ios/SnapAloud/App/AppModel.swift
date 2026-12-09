@@ -69,16 +69,15 @@ final class AppModel: ObservableObject {
     private var nextPieceID = 0
     private var bag = Set<AnyCancellable>()
     /// Answer pieces waiting for headphones: spoken automatically if they connect within
-    /// `headphonesWait`.
+    /// Settings › resume if back within.
     private var pendingSpeech: [SpokenPiece] = []
     private var pendingSince: Date?
-    /// While a reading waits for headphones, the app is kept running (at most `headphonesWait`)
-    /// so it notices them.
+    /// While a reading waits for headphones, the app is kept running (at most that long) so it
+    /// notices them.
     private var holdTimer: Task<Void, Never>?
     /// The reading was paused because the headphones went away (not by a press): it resumes
     /// when they're back (Settings › resume when headphones reconnect).
     private var pausedByDisconnect = false
-    static let headphonesWait: TimeInterval = 15 * 60
     /// "Read again at the end": repeats still to do, what to repeat (nil = the current answer).
     private var repeatsLeft = 0
     private var repeatList: [SpokenPiece]?
@@ -226,16 +225,16 @@ final class AppModel: ObservableObject {
         let now = Date()
         var fresh = assets
         if settings.recentOnly {
-            fresh = fresh.filter { ($0.creationDate ?? now) > now.addingTimeInterval(-Settings.recentWindow) }
+            fresh = fresh.filter { ($0.creationDate ?? now) > now.addingTimeInterval(-settings.recentWindow) }
         }
         fresh.sort { ($0.creationDate ?? now) < ($1.creationDate ?? now) }
         // A bulk import: only the newest (grouping keeps a burst of up to 5, a camera app syncing them at once)
-        if settings.groupWait != .off {
-            if fresh.count > grouper.limit { fresh = Array(fresh.suffix(grouper.limit)) }
+        if settings.groupingOn {
+            if fresh.count > settings.groupLimit { fresh = Array(fresh.suffix(settings.groupLimit)) }
         } else if fresh.count > 3, let newest = fresh.last { fresh = [newest] }
         guard let newest = fresh.last else { return }
         // (grouping: photos that arrive together all join the group)
-        let candidates = settings.whileBusy == .queue || settings.groupWait != .off ? fresh : [newest]
+        let candidates = settings.whileBusy == .queue || settings.groupingOn ? fresh : [newest]
         // Find out where each photo came from BEFORE touching the answer in progress: a photo that
         // won't be answered (an iPhone shot, or a glasses photo Glasses mode already answered when
         // Meta AI imports it) must not interrupt anything.
@@ -264,15 +263,16 @@ final class AppModel: ObservableObject {
     /// New photos to answer automatically: at once, or after waiting for the next ones (Settings ›
     /// photos taken one after another).
     private func incoming(_ items: [PhotoItem]) {
-        guard settings.groupWait != .off else { autoAnswer(items); return }
-        grouper.wait = settings.groupWait.seconds
+        guard settings.groupingOn else { autoAnswer(items); return }
+        grouper.wait = TimeInterval(settings.groupWaitSeconds)
+        grouper.limit = settings.groupLimit
         grouper.add(items)
     }
 
     /// A photo joined the group: say on screen how many, and when they go.
     private func gathering(_ count: Int) {
         guard !isOccupied else { return }
-        status = L10n.t("gathering", ["n": "\(count)", "s": "\(settings.groupWait.rawValue)"])
+        status = L10n.t("gathering", ["n": "\(count)", "s": "\(settings.groupWaitSeconds)"])
     }
 
     /// The photos taken one after another, answered as one question (oldest first).
@@ -613,7 +613,7 @@ final class AppModel: ObservableObject {
         if canSpeak {
             // Pieces still waiting (if recent) go first: a sentence arriving just as headphones
             // connect must not jump ahead of them.
-            let fresh = pendingSince.map { Date().timeIntervalSince($0) < Self.headphonesWait } ?? false
+            let fresh = pendingSince.map { Date().timeIntervalSince($0) < settings.headphonesWait } ?? false
             let toSay = (fresh ? pendingSpeech : []) + list
             pendingSpeech = []
             pendingSince = nil
@@ -635,7 +635,7 @@ final class AppModel: ObservableObject {
             if pausedByDisconnect && settings.resumeOnReconnect && speaker.isPaused { speaker.resume() }
             pausedByDisconnect = false
             let waiting = pendingSpeech
-            let fresh = pendingSince.map { Date().timeIntervalSince($0) < Self.headphonesWait } ?? false
+            let fresh = pendingSince.map { Date().timeIntervalSince($0) < settings.headphonesWait } ?? false
             pendingSpeech = []
             pendingSince = nil
             if note == L10n.t("needHeadphones") || note == L10n.t("pausedNoHeadphones") { note = "" }
@@ -663,13 +663,14 @@ final class AppModel: ObservableObject {
         if !audio.isPrivateOutput && speaker.isSpeaking && !speaker.isPaused { pauseUntilHeadphones() }
     }
 
-    /// Keeps the app running while an answer waits for headphones (`headphonesWait` at most), so
+    /// Keeps the app running while an answer waits for headphones (Settings › resume if back
+    /// within, at most), so
     /// it notices them even when it was started by Siri or is in the background. After that, a
     /// paused reading stays paused (a press resumes it).
     private func holdForHeadphones() {
         audio.startKeepAlive()
         holdTimer?.cancel()
-        let nanos = UInt64(Self.headphonesWait * 1_000_000_000)
+        let nanos = UInt64(settings.headphonesWait * 1_000_000_000)
         holdTimer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: nanos)
             guard let self, !Task.isCancelled else { return }
@@ -709,7 +710,7 @@ final class AppModel: ObservableObject {
             if speaker.isPaused { pausedByDisconnect = true; pauseUntilHeadphones() }
             return
         }
-        if speaker.jump(words: -settings.wordStep.rawValue) {
+        if speaker.jump(words: -settings.wordStep) {
             pausedByDisconnect = false
             if !busy { dropRepeatTimer() }
         }
@@ -719,7 +720,7 @@ final class AppModel: ObservableObject {
     func skipAhead() {
         guard canSpeak, speaker.isSpeaking else { return }
         pausedByDisconnect = false
-        speaker.jump(words: settings.wordStep.rawValue)
+        speaker.jump(words: settings.wordStep)
     }
 
     func stopAll() {

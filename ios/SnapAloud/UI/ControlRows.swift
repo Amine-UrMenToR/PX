@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// One entry of a menu: what it says and the value it picks.
 struct Choice<Value: Hashable> {
@@ -31,17 +32,85 @@ struct ChoiceRow<Value: Hashable>: View {
     }
 }
 
-/// What the earbud, ring and volume buttons do, and how far "go back" goes.
+/// A number to type, or to change with − and +. Settings keeps it within its range.
+struct NumberRow: View {
+    let title: String
+    let unit: String
+    let range: ClosedRange<Int>
+    @Binding var value: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+            Spacer(minLength: 4)
+            TextField(title, value: $value, format: .number)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 58)
+            Text(unit).foregroundStyle(.secondary)
+            Stepper(title, value: $value, in: range).labelsHidden()
+        }
+    }
+}
+
+extension View {
+    /// A Done button above the number pad, which has no return key.
+    func numberPadDone() -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button(L10n.t("done")) {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
+    }
+}
+
+/// Which photos are answered automatically, by where they came from.
+struct SourceToggles: View {
+    @ObservedObject var settings: Settings
+
+    var body: some View {
+        Toggle(L10n.t("srcIPhone"), isOn: $settings.useIPhone)
+        Toggle(L10n.t("srcGlasses"), isOn: $settings.useGlasses)
+        Toggle(L10n.t("srcCamera"), isOn: $settings.useCameras)
+        Toggle(L10n.t("srcUnknown"), isOn: $settings.useUnknown)
+    }
+}
+
+/// The waits and amounts: any number, typed or with − and +.
+struct TimingRows: View {
+    @ObservedObject var settings: Settings
+
+    var body: some View {
+        NumberRow(title: L10n.t("groupWaitShort"), unit: L10n.t("unitSeconds"),
+                  range: Settings.groupWaitRange, value: $settings.groupWaitSeconds)
+        NumberRow(title: L10n.t("groupLimit"), unit: L10n.t("unitPhotos"),
+                  range: Settings.groupLimitRange, value: $settings.groupLimit)
+        Toggle(L10n.t("recentOnly"), isOn: $settings.recentOnly)
+        if settings.recentOnly {
+            NumberRow(title: L10n.t("recentMinutes"), unit: L10n.t("unitMinutes"),
+                      range: Settings.recentRange, value: $settings.recentMinutes)
+        }
+        NumberRow(title: L10n.t("wordStep"), unit: L10n.t("unitWords"),
+                  range: Settings.wordStepRange, value: $settings.wordStep)
+        Toggle(L10n.t("resumeOnReconnect"), isOn: $settings.resumeOnReconnect)
+        if settings.resumeOnReconnect {
+            NumberRow(title: L10n.t("resumeMinutes"), unit: L10n.t("unitMinutes"),
+                      range: Settings.resumeRange, value: $settings.resumeMinutes)
+        }
+    }
+}
+
+/// What the earbud, ring and volume buttons do.
 struct ButtonChoices: View {
     @ObservedObject var settings: Settings
 
     private var back: Choice<ButtonAction> { Choice(L10n.t("actBack"), .back) }
     private var ahead: Choice<ButtonAction> { Choice(L10n.t("actForward"), .forward) }
     private var pause: Choice<ButtonAction> { Choice(L10n.t("actPause"), .playPause) }
-
-    private var wordSteps: [Choice<WordStep>] {
-        WordStep.allCases.map { step in Choice(L10n.t("words", ["n": String(step.rawValue)]), step) }
-    }
 
     var body: some View {
         ChoiceRow(title: L10n.t("press1"),
@@ -59,22 +128,5 @@ struct ButtonChoices: View {
         ChoiceRow(title: L10n.t("volumeUp"),
                   options: [Choice(L10n.t("actVolume"), ButtonAction.usual), pause, back, ahead],
                   selection: $settings.volumeUp)
-        ChoiceRow(title: L10n.t("wordStep"), options: wordSteps, selection: $settings.wordStep)
-    }
-}
-
-/// How long to wait for more photos before answering.
-struct GroupWaitChoice: View {
-    @ObservedObject var settings: Settings
-
-    private var waits: [Choice<GroupWait>] {
-        let timed = [GroupWait.short, .normal, .long].map { wait in
-            Choice(L10n.t("seconds", ["s": String(wait.rawValue)]), wait)
-        }
-        return [Choice(L10n.t("groupWaitOff"), GroupWait.off)] + timed
-    }
-
-    var body: some View {
-        ChoiceRow(title: L10n.t("groupWaitShort"), options: waits, selection: $settings.groupWait)
     }
 }

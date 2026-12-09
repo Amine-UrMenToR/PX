@@ -76,12 +76,12 @@ final class ReadingControlsTests: XCTestCase {
                        [.usual, .usual, .usual, .usual, .usual])
         XCTAssertFalse(settings.pressesActAtOnce)
         XCTAssertFalse(settings.volumeButtonsUsed)
-        XCTAssertEqual(settings.wordStep, .some)
+        XCTAssertEqual(settings.wordStep, 10)
         XCTAssertTrue(settings.resumeOnReconnect)
 
         settings.press1 = .back
         settings.volumeDown = .back
-        settings.wordStep = .many
+        settings.wordStep = 20
         settings.resumeOnReconnect = false
         XCTAssertTrue(settings.pressesActAtOnce)
         XCTAssertTrue(settings.volumeButtonsUsed)
@@ -90,7 +90,7 @@ final class ReadingControlsTests: XCTestCase {
         let again = Settings(defaults: defaults)
         XCTAssertEqual(again.press1, .back)
         XCTAssertEqual(again.volumeDown, .back)
-        XCTAssertEqual(again.wordStep, .many)
+        XCTAssertEqual(again.wordStep, 20)
         XCTAssertFalse(again.resumeOnReconnect)
     }
 }

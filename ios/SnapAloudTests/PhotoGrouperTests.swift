@@ -75,10 +75,47 @@ final class PhotoGrouperTests: XCTestCase {
         let defaults = UserDefaults(suiteName: "PhotoGrouperTests")!
         defaults.removePersistentDomain(forName: "PhotoGrouperTests")
         let settings = Settings(defaults: defaults)
-        XCTAssertEqual(settings.groupWait, .normal)
-        XCTAssertEqual(settings.groupWait.seconds, 20)
-        XCTAssertEqual(Settings.recentWindow, 300)
-        settings.groupWait = .off
-        XCTAssertEqual(Settings(defaults: defaults).groupWait, .off, "the choice is kept")
+        XCTAssertEqual(settings.groupWaitSeconds, 20)
+        XCTAssertTrue(settings.groupingOn)
+        XCTAssertEqual(settings.groupLimit, 5)
+        XCTAssertEqual(settings.recentWindow, 300)
+        settings.groupWaitSeconds = 0
+        XCTAssertFalse(settings.groupingOn)
+        XCTAssertEqual(Settings(defaults: defaults).groupWaitSeconds, 0, "the choice is kept")
+    }
+
+    func testAnyNumberCanBeChosenWithinItsLimitsAndIsKept() {
+        let defaults = UserDefaults(suiteName: "PhotoGrouperNumbers")!
+        defaults.removePersistentDomain(forName: "PhotoGrouperNumbers")
+        let settings = Settings(defaults: defaults)
+        settings.groupWaitSeconds = 45
+        settings.groupLimit = 7
+        settings.recentMinutes = 12
+        settings.resumeMinutes = 40
+        settings.wordStep = 3
+        let again = Settings(defaults: defaults)
+        XCTAssertEqual([again.groupWaitSeconds, again.groupLimit, again.recentMinutes, again.resumeMinutes, again.wordStep],
+                       [45, 7, 12, 40, 3])
+        XCTAssertEqual(again.recentWindow, 12 * 60)
+        XCTAssertEqual(again.headphonesWait, 40 * 60)
+
+        settings.groupLimit = 50
+        settings.wordStep = 0
+        settings.groupWaitSeconds = -5
+        XCTAssertEqual(settings.groupLimit, Settings.groupLimitRange.upperBound, "too many photos: the most allowed")
+        XCTAssertEqual(settings.wordStep, 1)
+        XCTAssertEqual(settings.groupWaitSeconds, 0)
+        XCTAssertEqual(Settings(defaults: defaults).groupLimit, Settings.groupLimitRange.upperBound, "kept as corrected")
+    }
+
+    func testReceivedPhotosAreOffUntilChosen() {
+        let defaults = UserDefaults(suiteName: "PhotoGrouperSources")!
+        defaults.removePersistentDomain(forName: "PhotoGrouperSources")
+        let settings = Settings(defaults: defaults)
+        XCTAssertFalse(settings.allows(.unknown), "WhatsApp photos, downloads and screenshots carry no camera information")
+        XCTAssertTrue(settings.allows(.glasses))
+        XCTAssertTrue(settings.allows(.camera))
+        settings.useUnknown = true
+        XCTAssertTrue(Settings(defaults: defaults).allows(.unknown))
     }
 }

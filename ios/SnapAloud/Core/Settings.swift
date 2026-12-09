@@ -45,26 +45,12 @@ enum WhileBusy: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// Photos taken close together are answered as one question: how long to wait after the last one
-/// for another before sending them (off: each photo is answered on its own, at once).
-enum GroupWait: Int, CaseIterable, Identifiable {
-    case off = 0, short = 10, normal = 20, long = 30
-    var id: Int { rawValue }
-    var seconds: TimeInterval { TimeInterval(rawValue) }
-}
-
 /// What a button does. `usual` is what it did before there was a choice: for one press, pause
 /// or resume (or answer the newest photo); for 2 or 3 presses, the last 2 or 3 photos; for the
 /// volume buttons, the volume.
 enum ButtonAction: String, CaseIterable, Identifiable {
     case usual, playPause, back, forward
     var id: String { rawValue }
-}
-
-/// How many words "go back" and "skip ahead" move by.
-enum WordStep: Int, CaseIterable, Identifiable {
-    case few = 5, some = 10, many = 20
-    var id: Int { rawValue }
 }
 
 /// User preferences, saved in UserDefaults as they change.
@@ -82,10 +68,21 @@ final class Settings: ObservableObject {
     @Published var useCameras: Bool { didSet { defaults.set(useCameras, forKey: "useCameras") } }
     @Published var useIPhone: Bool { didSet { defaults.set(useIPhone, forKey: "useIPhone") } }
     @Published var useUnknown: Bool { didSet { defaults.set(useUnknown, forKey: "useUnknown") } }
-    /// Only photos taken in the last `recentWindow` seconds are answered automatically.
+    /// Only photos taken in the last `recentMinutes` minutes are answered automatically.
     @Published var recentOnly: Bool { didSet { defaults.set(recentOnly, forKey: "recentOnly") } }
+    @Published var recentMinutes: Int {
+        didSet { recentMinutes = Self.clamp(recentMinutes, Self.recentRange); defaults.set(recentMinutes, forKey: "recentMinutes") }
+    }
     @Published var whileBusy: WhileBusy { didSet { defaults.set(whileBusy.rawValue, forKey: "whileBusy") } }
-    @Published var groupWait: GroupWait { didSet { defaults.set(groupWait.rawValue, forKey: "groupWait") } }
+    /// Photos taken close together are answered as one question: seconds to wait after the last
+    /// one for another before sending them (0: each photo is answered on its own, at once).
+    @Published var groupWaitSeconds: Int {
+        didSet { groupWaitSeconds = Self.clamp(groupWaitSeconds, Self.groupWaitRange); defaults.set(groupWaitSeconds, forKey: "groupWait") }
+    }
+    /// The most photos in one question.
+    @Published var groupLimit: Int {
+        didSet { groupLimit = Self.clamp(groupLimit, Self.groupLimitRange); defaults.set(groupLimit, forKey: "groupLimit") }
+    }
     /// Presses on earbuds, a Bluetooth ring or remote, the glasses or the lock screen control the app.
     @Published var remoteButtons: Bool { didSet { defaults.set(remoteButtons, forKey: "remoteButtons") } }
     @Published var listening: Bool { didSet { defaults.set(listening, forKey: "listening") } }
@@ -108,9 +105,16 @@ final class Settings: ObservableObject {
     /// The volume buttons (and earbud volume taps) while an answer is being read.
     @Published var volumeDown: ButtonAction { didSet { defaults.set(volumeDown.rawValue, forKey: "volumeDown") } }
     @Published var volumeUp: ButtonAction { didSet { defaults.set(volumeUp.rawValue, forKey: "volumeUp") } }
-    @Published var wordStep: WordStep { didSet { defaults.set(wordStep.rawValue, forKey: "wordStep") } }
-    /// Headphones disconnected mid-answer pause it; this resumes it where it stopped when they're back.
+    /// How many words "go back" and "skip ahead" move by.
+    @Published var wordStep: Int {
+        didSet { wordStep = Self.clamp(wordStep, Self.wordStepRange); defaults.set(wordStep, forKey: "wordStep") }
+    }
+    /// Headphones disconnected mid-answer pause it; this resumes it where it stopped when they're
+    /// back within `resumeMinutes`.
     @Published var resumeOnReconnect: Bool { didSet { defaults.set(resumeOnReconnect, forKey: "resumeOnReconnect") } }
+    @Published var resumeMinutes: Int {
+        didSet { resumeMinutes = Self.clamp(resumeMinutes, Self.resumeRange); defaults.set(resumeMinutes, forKey: "resumeMinutes") }
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -125,10 +129,17 @@ final class Settings: ObservableObject {
         useGlasses = bool("useGlasses", true)
         useCameras = bool("useCameras", true)
         useIPhone = bool("useIPhone", false)
-        useUnknown = bool("useUnknown", true)
+        // Off until chosen: photos received in WhatsApp and other apps, downloads and screenshots
+        // carry no camera information, and aren't photos you just took.
+        useUnknown = bool("useUnknown", false)
         recentOnly = bool("recentOnly", true)
         whileBusy = WhileBusy(rawValue: defaults.string(forKey: "whileBusy") ?? "") ?? .ignore
-        groupWait = defaults.object(forKey: "groupWait") == nil ? .normal : (GroupWait(rawValue: defaults.integer(forKey: "groupWait")) ?? .normal)
+        func number(_ key: String, _ fallback: Int, _ range: ClosedRange<Int>) -> Int {
+            defaults.object(forKey: key) == nil ? fallback : Self.clamp(defaults.integer(forKey: key), range)
+        }
+        recentMinutes = number("recentMinutes", 5, Self.recentRange)
+        groupWaitSeconds = number("groupWait", 20, Self.groupWaitRange)
+        groupLimit = number("groupLimit", 5, Self.groupLimitRange)
         remoteButtons = bool("remoteButtons", true)
         // On from the first launch: open the app and new photos are answered.
         listening = bool("listening", true)
@@ -144,12 +155,28 @@ final class Settings: ObservableObject {
         press3 = action("press3")
         volumeDown = action("volumeDown")
         volumeUp = action("volumeUp")
-        wordStep = WordStep(rawValue: defaults.integer(forKey: "wordStep")) ?? .some
+        wordStep = number("wordStep", 10, Self.wordStepRange)
         resumeOnReconnect = bool("resumeOnReconnect", true)
+        resumeMinutes = number("resumeMinutes", 15, Self.resumeRange)
         L10n.language = L10n.uiLanguage(for: lang)
     }
 
-    static let recentWindow: TimeInterval = 5 * 60
+    // What each number may be (typed or with − and +).
+    static let recentRange = 1...1440
+    static let groupWaitRange = 0...600
+    static let groupLimitRange = 2...10
+    static let wordStepRange = 1...200
+    static let resumeRange = 1...240
+
+    nonisolated static func clamp(_ value: Int, _ range: ClosedRange<Int>) -> Int {
+        min(max(value, range.lowerBound), range.upperBound)
+    }
+
+    /// Seconds within which a photo counts as recent.
+    var recentWindow: TimeInterval { TimeInterval(recentMinutes * 60) }
+    /// Seconds a reading waits for headphones to come back.
+    var headphonesWait: TimeInterval { TimeInterval(resumeMinutes * 60) }
+    var groupingOn: Bool { groupWaitSeconds > 0 }
 
     /// What 1, 2 or 3 presses do.
     func pressAction(_ count: Int) -> ButtonAction {
