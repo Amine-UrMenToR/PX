@@ -16,6 +16,9 @@ final class AudioSessionManager: ObservableObject {
 
     @Published private(set) var routeName: String = ""
     @Published private(set) var isPrivateOutput = false
+    /// When the audio route last changed (a device connected or disconnected): the volume that
+    /// changes with it is the new device's, not a press of the volume buttons.
+    private(set) var lastRouteChange = Date.distantPast
     /// Called after the audio route changes: true when headphones or glasses were just connected,
     /// false when they were just disconnected (the iPhone speaker would take over).
     var onPrivateOutputChange: ((Bool) -> Void)?
@@ -36,9 +39,15 @@ final class AudioSessionManager: ObservableObject {
         // speech must stop before the iPhone speaker plays any more of it.
         observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
             if Thread.isMainThread {
-                MainActor.assumeIsolated { self?.routeMayHaveChanged() }
+                MainActor.assumeIsolated {
+                    self?.lastRouteChange = Date()
+                    self?.routeMayHaveChanged()
+                }
             } else {
-                Task { @MainActor in self?.routeMayHaveChanged() }
+                Task { @MainActor in
+                    self?.lastRouteChange = Date()
+                    self?.routeMayHaveChanged()
+                }
             }
         })
         // Back from the background (or from Siri): the route may have changed while suspended.

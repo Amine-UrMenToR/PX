@@ -19,6 +19,9 @@ final class RemoteControl {
     var onPresses: ((Int, Kind) -> Void)?
     private var lastKind = Kind.toggle
     private(set) var enabled = false
+    /// False: each press is handed over at once on its own (one press set to "go back": pressing
+    /// again goes back further, it doesn't count as 2). "Next" still counts 2 and "previous" 3.
+    var countsPresses = true
     private let window: TimeInterval
     private var count = 0
     private var timer: Task<Void, Never>?
@@ -68,6 +71,10 @@ final class RemoteControl {
     /// One press worth `weight` presses.
     func press(_ weight: Int, kind: Kind = .toggle) {
         guard weight > 0 else { return }
+        if !countsPresses {
+            onPresses?(min(weight, 3), kind)
+            return
+        }
         timer?.cancel()
         if absorbing {
             // more presses right after a full count of 3: part of the same gesture, ignored

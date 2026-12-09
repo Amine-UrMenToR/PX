@@ -63,6 +63,31 @@ struct StopListeningIntent: AppIntent {
     }
 }
 
+/// Goes back a few words in the answer being read (Settings › go back by) — for Back Tap, the
+/// Action Button or Siri. Run again quickly, it goes back further.
+struct GoBackIntent: AppIntent {
+    static var title: LocalizedStringResource = "Go back in the reading"
+    static var description = IntentDescription("Goes back a few words in the answer being read. With nothing being read, reads the end of the last answer again.")
+    static var openAppWhenRun: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        AppModel.shared.goBack()
+        return .result()
+    }
+}
+
+struct PauseResumeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Pause or resume the reading"
+    static var openAppWhenRun: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        AppModel.shared.togglePause()
+        return .result()
+    }
+}
+
 struct SnapAloudShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -106,6 +131,22 @@ struct SnapAloudShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Stop listening",
             systemImageName: "stop.circle"
+        )
+        AppShortcut(
+            intent: GoBackIntent(),
+            phrases: [
+                "Go back with \(.applicationName)",
+            ],
+            shortTitle: "Go back",
+            systemImageName: "gobackward"
+        )
+        AppShortcut(
+            intent: PauseResumeIntent(),
+            phrases: [
+                "Pause or resume \(.applicationName)",
+            ],
+            shortTitle: "Pause / resume",
+            systemImageName: "playpause"
         )
     }
 }

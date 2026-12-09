@@ -13,3 +13,8 @@
 "Latest photo" = "Dernière photo";
 "Start listening" = "Démarrer l'écoute";
 "Stop listening" = "Arrêter l'écoute";
+"Go back in the reading" = "Reculer dans la lecture";
+"Goes back a few words in the answer being read. With nothing being read, reads the end of the last answer again." = "Recule de quelques mots dans la réponse en cours de lecture. Si rien n'est lu, relit la fin de la dernière réponse.";
+"Pause or resume the reading" = "Mettre en pause ou reprendre la lecture";
+"Go back" = "Reculer";
+"Pause / resume" = "Pause / reprise";

@@ -5,3 +5,5 @@
 "Answer my last three photos with ${applicationName}" = "Réponds à mes trois dernières photos avec ${applicationName}";
 "Start listening with ${applicationName}" = "Démarre l'écoute avec ${applicationName}";
 "Stop listening with ${applicationName}" = "Arrête l'écoute avec ${applicationName}";
+"Go back with ${applicationName}" = "Recule avec ${applicationName}";
+"Pause or resume ${applicationName}" = "Mets en pause ou reprends ${applicationName}";

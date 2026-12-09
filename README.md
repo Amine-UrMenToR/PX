@@ -106,8 +106,9 @@ The `ios/` folder is a real iPhone app (Swift). It does what a web page can't:
   - Settings › *Photos to answer automatically* chooses which sources count. The app tells them apart by the camera make stored in each photo.
   - Ray-Ban photos only reach Photos when the glasses are folded or in their case, so use Glasses mode for them.
 - **Headphones only:** answers are spoken only through Bluetooth (glasses, earbuds, speaker, car), CarPlay or wired earphones. Never through the iPhone's loudspeaker, and not through AirPlay speakers or a TV either.
-  - If nothing is connected, the answer shows on screen and is read once headphones connect, within 5 minutes. The app stays awake for those 5 minutes so it notices them, even when Siri started it.
-  - If they disconnect mid-answer, reading stops as soon as iOS reports it, which can take a fraction of a second, so the end of a word may still be heard. Every sentence also checks again as it starts. The rest waits for your headphones, and ▶ won't resume it on the loudspeaker.
+  - If nothing is connected, the answer shows on screen and is read once headphones connect, within 15 minutes. The app stays awake for those 15 minutes so it notices them, even when Siri started it.
+  - If they disconnect mid-answer (wired or Bluetooth), the reading **pauses** as soon as iOS reports it, which can take a fraction of a second, so the end of a word may still be heard. It pauses even when the iPhone speaker is allowed. Every sentence also checks again as it starts.
+  - When they're back within 15 minutes, it **resumes from the word where it stopped**, then reads what came in meanwhile. Turn off *Resume when headphones reconnect* to resume it yourself. Without headphones, ▶ won't resume it on the loudspeaker unless the speaker is allowed.
 - **Taking photos with the iPhone:**
   - The **Take a photo** button always sends the photo straight to Gemini.
   - To also answer photos taken with the iPhone's own Camera app, turn on *Also answer photos from the Camera app* on the main screen. It's off at first, so your personal photos aren't sent to Google by accident.
@@ -137,7 +138,16 @@ The `ios/` folder is a real iPhone app (Swift). It does what a web page can't:
   - **Lock screen:** the buttons there work too.
   - **Confirmation:** the voice says « Les 2 dernières photos » / "Last 2 photos" so you know the press was understood.
   - **Catch:** for the presses to reach Snap Aloud, iOS needs it to be the app playing audio, so music from other apps pauses while Listening or Glasses mode is on. Turn the setting off to keep your music, but then the buttons won't reach the app.
-- **Siri, the Action Button or Back Tap:** "Answer my latest photo with Snap Aloud", "Answer my last two photos with Snap Aloud", "Answer my last three photos with Snap Aloud", "Start listening with Snap Aloud". In French: « Lis ma dernière photo avec Snap Aloud », « Réponds à mes deux dernières photos avec Snap Aloud ».
+- **Go back or skip ahead in the reading:**
+  - The ⟲ and ⟳ buttons next to play go back or skip ahead by 10 words (5, 10 or 20: *Go back or ahead by*). Each press goes further. With nothing being read, ⟲ reads the end of the last answer again.
+  - The earbud, ring and volume buttons can do it too (next item).
+- **Choose what each button does** (the *Quick settings* card on the main screen, and Settings › buttons):
+  - *1 press*: pause / resume (as above), go back, or skip ahead. When one press goes back or ahead, presses are no longer added up: each press goes a little further.
+  - *2 presses or "next"* and *3 presses or "previous"*: the last 2 or 3 photos (as above), pause / resume, go back, or skip ahead. On earbuds whose long press sends "next" (such as TOZO), that long press can go back.
+  - *Volume down / up while reading*: volume only (as before), go back, skip ahead or pause / resume. They act only while an answer is read or paused, and the volume then goes back to where it was. Earbuds whose single tap changes the volume work the same way.
+  - Limits of the volume buttons: iOS has no button event, so the app watches the volume itself. At full volume "up" changes nothing, so after an action the volume stays one step below the top. They're noticed only while the app's audio is on (Listening, Glasses mode, or a reading).
+- **The wait before answering** (*Wait for more photos*: off, 10, 20 or 30 seconds) is also on the main screen, in *Quick settings*.
+- **Siri, the Action Button or Back Tap:** "Answer my latest photo with Snap Aloud", "Answer my last two photos with Snap Aloud", "Answer my last three photos with Snap Aloud", "Start listening with Snap Aloud", "Go back with Snap Aloud", "Pause or resume Snap Aloud". In French: « Lis ma dernière photo avec Snap Aloud », « Réponds à mes deux dernières photos avec Snap Aloud », « Recule avec Snap Aloud ». In the Shortcuts app they're *Go back in the reading* and *Pause or resume the reading*, so Back Tap (Settings › Accessibility › Touch › Back Tap) can run them.
 - **Same maths reading:** maths is read exactly like the web app, using the same code inside the app.
 
 ### Building it without a Mac

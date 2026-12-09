@@ -2,6 +2,10 @@ import AVFoundation
 import Combine
 
 /// Reads spoken pieces aloud with the iPhone's voices, one after another, as they arrive.
+///
+/// Everything handed over since the speaker was last idle is kept as a list of lines (one per
+/// utterance) along with the word being said, so the reading can go back or skip ahead by a few
+/// words, and go back a little even after it ended.
 @MainActor
 final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     @Published private(set) var isSpeaking = false
@@ -17,13 +21,37 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     /// Called when everything handed to the speaker has been spoken (never after stop()).
     var onFinished: (() -> Void)?
     /// Asked as each sentence starts: may it be heard where audio goes now? If not, `onBlocked`
-    /// is called at once (it stops the speaker) — a second guard behind the route-change handler.
+    /// is called at once (it pauses the speaker) — a second guard behind the route-change handler.
     var mayPlay: (() -> Bool)?
     var onBlocked: (() -> Void)?
 
+    /// A place in the reading: a line (one utterance) and a UTF-16 offset in its text.
+    struct Position: Equatable {
+        var line: Int
+        var offset: Int
+    }
+
+    /// One utterance as it was first queued, kept so it can be said again from any word.
+    private struct Line {
+        let pieceId: Int
+        let text: String
+        let voice: AVSpeechSynthesisVoice?
+        let rate: Float
+        let delay: TimeInterval
+    }
+
     private let synthesizer = AVSpeechSynthesizer()
-    private var ids: [ObjectIdentifier: Int] = [:]
+    /// Utterances queued now: which line they say, from which offset of it.
+    private var queued: [ObjectIdentifier: (pieceId: Int, position: Position)] = [:]
     private var pending = 0
+    /// Every line handed over since the speaker was last idle.
+    private var script: [Line] = []
+    /// The word being said (or the last one said).
+    private var position = Position(line: 0, offset: 0)
+    /// Going back or ahead: the reading starts again from `position` on the next main-queue turn
+    /// (an utterance queued in the same turn as stopSpeaking may not play). Bumped on each jump.
+    private var restartGeneration = 0
+    private var restartScheduled = false
 
     override init() {
         super.init()
@@ -38,24 +66,38 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         // Dictation: 60 % of the chosen speed, then the time to write the group down.
         let speed = rate * (piece.slow ? 0.6 : 1)
         let rateValue = min(max(base * speed, Double(AVSpeechUtteranceMinimumSpeechRate)), Double(AVSpeechUtteranceMaximumSpeechRate))
-        if !isSpeaking { AudioSessionManager.shared.beginSpeech() }
+        if !isSpeaking {
+            AudioSessionManager.shared.beginSpeech()
+            script = []                                             // a new reading
+            position = Position(line: 0, offset: 0)
+        }
         isSpeaking = true
         var chosen: [String: AVSpeechSynthesisVoice] = [:]           // one voice lookup per language
         for (k, part) in parts.enumerated() {
-            let utterance = AVSpeechUtterance(string: part.text)
             let partVoice = chosen[part.lang] ?? voice(for: part.lang, alongside: piece.lang)
             chosen[part.lang] = partVoice
-            utterance.voice = partVoice
-            utterance.rate = Float(rateValue)
             let last = k == parts.count - 1
             var delay: TimeInterval = 0
             if last { delay = piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor) : 0.08 }
-            utterance.postUtteranceDelay = delay
-            ids[ObjectIdentifier(utterance)] = piece.id
-            pending += 1
-            // (isPaused stays as it is: a paused synthesizer only queues this utterance)
-            synthesizer.speak(utterance)
+            script.append(Line(pieceId: piece.id, text: part.text, voice: partVoice, rate: Float(rateValue), delay: delay))
+            // (a jump about to start again queues every line from its position, this one included)
+            if !restartScheduled { enqueue(line: script.count - 1, from: 0) }
         }
+    }
+
+    /// Queues line `index` from UTF-16 `offset` (the start of a word).
+    /// (isPaused stays as it is: a paused synthesizer only queues the utterance.)
+    private func enqueue(line index: Int, from offset: Int) {
+        let line = script[index]
+        let units = Array(line.text.utf16)
+        let start = min(max(0, offset), units.count)
+        let utterance = AVSpeechUtterance(string: String(decoding: units[start...], as: UTF16.self))
+        utterance.voice = line.voice
+        utterance.rate = line.rate
+        utterance.postUtteranceDelay = line.delay
+        queued[ObjectIdentifier(utterance)] = (line.pieceId, Position(line: index, offset: start))
+        pending += 1
+        synthesizer.speak(utterance)
     }
 
     /// The voice for `lang` in a piece whose own language is `main`. The chosen voice when there is
@@ -69,8 +111,10 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     func stop() {
-        ids.removeAll()
+        queued.removeAll()
         pending = 0
+        restartGeneration += 1
+        restartScheduled = false
         synthesizer.stopSpeaking(at: .immediate)
         finish()
     }
@@ -83,6 +127,87 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             synthesizer.pauseSpeaking(at: .word)
             isPaused = true
         }
+    }
+
+    /// Pauses at once, mid-word (headphones gone: not one more syllable through the speaker).
+    func pauseNow() {
+        guard isSpeaking, !isPaused else { return }
+        synthesizer.pauseSpeaking(at: .immediate)
+        isPaused = true
+    }
+
+    /// Resumes a paused reading.
+    func resume() {
+        guard isPaused else { return }
+        synthesizer.continueSpeaking()
+        isPaused = false
+    }
+
+    /// Goes back (negative) or skips ahead (positive) by `words` words and reads on from there,
+    /// even when it was paused. With nothing being read, going back reads the end of the last
+    /// reading again. False when there is nothing to go to.
+    @discardableResult
+    func jump(words: Int) -> Bool {
+        guard words != 0, !script.isEmpty else { return false }
+        let lines = script.map(\.text)
+        let from: Position
+        if isSpeaking {
+            from = position
+        } else {
+            guard words < 0 else { return false }               // nothing left to skip
+            from = Position(line: lines.count - 1, offset: lines[lines.count - 1].utf16.count)
+        }
+        guard let target = Self.step(lines, from: from, words: words) else {
+            // skipped past the end: the reading is over
+            if isSpeaking {
+                stop()
+                onFinished?()
+            }
+            return true
+        }
+        queued.removeAll()
+        pending = 0
+        synthesizer.stopSpeaking(at: .immediate)
+        if !isSpeaking {
+            AudioSessionManager.shared.beginSpeech()
+            isSpeaking = true
+        }
+        isPaused = false
+        position = target
+        currentId = script[target.line].pieceId
+        restartGeneration += 1
+        restartScheduled = true
+        let generation = restartGeneration
+        Task { @MainActor [weak self] in
+            guard let self, self.restartGeneration == generation, self.restartScheduled else { return }
+            self.restartScheduled = false
+            let start = self.position
+            for index in start.line..<self.script.count {
+                self.enqueue(line: index, from: index == start.line ? start.offset : 0)
+            }
+        }
+        return true
+    }
+
+    /// Where `words` words back (negative) or ahead (positive) of `from` is: the start of that
+    /// word, counted on the lines' own text. Going back stops at the first word; going ahead past
+    /// the last word gives nil.
+    nonisolated static func step(_ lines: [String], from: Position, words: Int) -> Position? {
+        var starts: [Position] = []
+        for (index, text) in lines.enumerated() {
+            var previousIsSpace = true
+            for (offset, unit) in text.utf16.enumerated() {
+                let space = unit == 32 || unit == 9 || unit == 10 || unit == 13 || unit == 160
+                if !space && previousIsSpace { starts.append(Position(line: index, offset: offset)) }
+                previousIsSpace = space
+            }
+        }
+        guard !starts.isEmpty else { return nil }
+        // the word being said: the last one starting at or before `from`
+        let current = (starts.lastIndex { ($0.line, $0.offset) <= (from.line, from.offset) }) ?? 0
+        let target = current + words
+        if target >= starts.count { return nil }
+        return starts[max(0, target)]
     }
 
     private func finish() {
@@ -144,9 +269,23 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     private func started(_ key: ObjectIdentifier) {
-        guard ids[key] != nil else { return }
-        currentId = ids[key]
+        guard let entry = queued[key] else { return }
+        currentId = entry.pieceId
+        position = entry.position
         if let mayPlay, !mayPlay() { onBlocked?() }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString characterRange: NSRange,
+                                       utterance: AVSpeechUtterance) {
+        let key = ObjectIdentifier(utterance)
+        let location = characterRange.location
+        Task { @MainActor in self.saying(key, at: location) }
+    }
+
+    /// The word starting `location` UTF-16 units into the utterance is being said.
+    private func saying(_ key: ObjectIdentifier, at location: Int) {
+        guard let entry = queued[key], !restartScheduled else { return }
+        position = Position(line: entry.position.line, offset: entry.position.offset + location)
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
@@ -160,9 +299,10 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     private func done(_ key: ObjectIdentifier) {
-        guard ids.removeValue(forKey: key) != nil else { return }      // stop() clears ids: no callback then
+        // stop() and jumps clear `queued`: utterances they cancelled call back for nothing
+        guard queued.removeValue(forKey: key) != nil else { return }
         pending = max(0, pending - 1)
-        if pending == 0 && !synthesizer.isSpeaking {
+        if pending == 0 && !restartScheduled && !synthesizer.isSpeaking {
             finish()
             onFinished?()
         }

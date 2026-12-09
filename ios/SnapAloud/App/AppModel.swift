@@ -32,6 +32,8 @@ final class AppModel: ObservableObject {
     let audio = AudioSessionManager.shared
     let glasses = GlassesLink()
     let remote = RemoteControl()
+    /// The volume buttons as reading controls (Settings › buttons), when chosen.
+    let volumeButtons = VolumeButtons()
     private let gemini = GeminiClient()
     private let watcher = PhotoWatcher()
     /// Photos taken one after another wait a little for each other, then go out as one question.
@@ -66,13 +68,17 @@ final class AppModel: ObservableObject {
     private var answeredKeys: [String] = []
     private var nextPieceID = 0
     private var bag = Set<AnyCancellable>()
-    /// Answer pieces waiting for headphones: spoken automatically if they connect within 5 minutes.
+    /// Answer pieces waiting for headphones: spoken automatically if they connect within
+    /// `headphonesWait`.
     private var pendingSpeech: [SpokenPiece] = []
     private var pendingSince: Date?
-    /// While pieces wait for headphones, the app is kept running (at most 5 minutes) so it notices them.
+    /// While a reading waits for headphones, the app is kept running (at most `headphonesWait`)
+    /// so it notices them.
     private var holdTimer: Task<Void, Never>?
-    /// Pieces handed to the speaker since it was last idle: what a disconnect interrupts.
-    private var speaking: [SpokenPiece] = []
+    /// The reading was paused because the headphones went away (not by a press): it resumes
+    /// when they're back (Settings › resume when headphones reconnect).
+    private var pausedByDisconnect = false
+    static let headphonesWait: TimeInterval = 15 * 60
     /// "Read again at the end": repeats still to do, what to repeat (nil = the current answer).
     private var repeatsLeft = 0
     private var repeatList: [SpokenPiece]?
@@ -102,8 +108,13 @@ final class AppModel: ObservableObject {
         // Second guard: a sentence that starts while only the iPhone speaker is there is stopped
         // at once, and the rest waits for headphones.
         speaker.mayPlay = { [weak self] in self?.canSpeak ?? false }
-        speaker.onBlocked = { [weak self] in self?.holdBackCurrentSpeech() }
+        speaker.onBlocked = { [weak self] in self?.pauseUntilHeadphones() }
         remote.onPresses = { [weak self] count, kind in self?.handlePresses(count, kind: kind) }
+        volumeButtons.onPress = { [weak self] direction in self?.volumePressed(direction) ?? false }
+        // The button choices take effect at once.
+        settings.objectWillChange.sink { [weak self] _ in
+            Task { @MainActor in self?.applyButtonActions() }
+        }.store(in: &bag)
         // Turning "Also speak through the iPhone speaker" off takes effect at once, even mid-answer.
         // (@Published sends before the value is stored, hence the hop.)
         settings.$allowSpeaker.removeDuplicates().dropFirst().sink { [weak self] allowed in
@@ -116,6 +127,7 @@ final class AppModel: ObservableObject {
         status = L10n.t("idle")
         applyVoiceSettings()
         applyButtons(settings.remoteButtons)
+        applyButtonActions()
         if settings.listening {
             Task { await self.setListening(true) }
         }
@@ -155,6 +167,13 @@ final class AppModel: ObservableObject {
         remote.setEnabled(on)
         nowPlayingShown = ""
         refreshNowPlaying()
+    }
+
+    /// One press set to go back or ahead acts on each press; the volume buttons are watched only
+    /// when they do something.
+    private func applyButtonActions() {
+        remote.countsPresses = !settings.pressesActAtOnce
+        volumeButtons.setEnabled(settings.volumeButtonsUsed)
     }
 
     /// Saves a pasted key, cleaned of invisible characters and quotes. Returns why it can't be a key, or nil.
@@ -315,7 +334,7 @@ final class AppModel: ObservableObject {
         if interrupt {
             cancelRepeat()
             speaker.stop()
-            speaking = []
+            pausedByDisconnect = false
             queue = []
             pendingSpeech = []
             pendingSince = nil
@@ -499,11 +518,24 @@ final class AppModel: ObservableObject {
 
     // MARK: earbud, ring and lock-screen buttons
 
+    /// What 1, 2 or 3 presses were set to do (Settings › buttons). Only the play/pause button
+    /// ("toggle"), next and previous can be changed: a lone "play" or "pause" comes from AirPods
+    /// put in or taken out, or from the lock screen, and always just plays or pauses.
+    func handlePresses(_ count: Int, kind: RemoteControl.Kind = .toggle) {
+        let action = kind == .toggle || count > 1 ? settings.pressAction(count) : .usual
+        switch action {
+        case .back: goBack()
+        case .forward: skipAhead()
+        case .playPause: usualPresses(1, kind: .toggle)
+        case .usual: usualPresses(count, kind: kind)
+        }
+    }
+
     /// Once: pause or resume; with nothing being read, answer the newest photo (or read its answer
     /// again if it was just answered). Twice or three times: the last 2 or 3 photos together.
     /// A "pause" only pauses and a "play" only plays: AirPods taken out send pause, put back in
     /// send play, and that play must not pause the reading that resumed as they connected.
-    func handlePresses(_ count: Int, kind: RemoteControl.Kind = .toggle) {
+    private func usualPresses(_ count: Int, kind: RemoteControl.Kind) {
         if grouper.isGathering {
             if count >= 2 {
                 grouper.cancel()                 // the presses say how many photos: they decide
@@ -516,6 +548,7 @@ final class AppModel: ObservableObject {
             switch kind {
             case .pause:
                 if speaker.isSpeaking && !speaker.isPaused { togglePause() }
+                pausedByDisconnect = false       // taken out: put back in sends "play"
                 return
             case .play:
                 if speaker.isPaused { togglePause(); return }
@@ -535,6 +568,20 @@ final class AppModel: ObservableObject {
             }
         }
         Task { await self.answerLatestPhotos(min(max(count, 1), 3), fromButton: true) }
+    }
+
+    /// A volume button (or an earbud's volume tap) while an answer is read or paused: true when it
+    /// was used, and the volume is then put back. Otherwise it just changes the volume.
+    private func volumePressed(_ direction: VolumeButtons.Direction) -> Bool {
+        let action = direction == .up ? settings.volumeUp : settings.volumeDown
+        guard action != .usual, speaker.isSpeaking || speaker.isPaused, canSpeak else { return false }
+        switch action {
+        case .back: goBack()
+        case .forward: skipAhead()
+        case .playPause: togglePause()
+        case .usual: break
+        }
+        return true
     }
 
     private func refreshNowPlaying() {
@@ -566,13 +613,11 @@ final class AppModel: ObservableObject {
         if canSpeak {
             // Pieces still waiting (if recent) go first: a sentence arriving just as headphones
             // connect must not jump ahead of them.
-            let fresh = pendingSince.map { Date().timeIntervalSince($0) < 300 } ?? false
+            let fresh = pendingSince.map { Date().timeIntervalSince($0) < Self.headphonesWait } ?? false
             let toSay = (fresh ? pendingSpeech : []) + list
             pendingSpeech = []
             pendingSince = nil
             if note == L10n.t("needHeadphones") { note = "" }
-            if !speaker.isSpeaking && !speaker.isPaused { speaking = [] }
-            speaking += toSay
             for piece in toSay { speaker.speak(piece) }
             releaseHold()
         } else {
@@ -585,47 +630,53 @@ final class AppModel: ObservableObject {
 
     private func privateOutputChanged(_ isPrivate: Bool) {
         if isPrivate {
-            // Headphones or glasses just connected: read what was waiting, if it's recent.
+            // Headphones or glasses are back: the reading they interrupted goes on from the word
+            // where it stopped, then what came in meanwhile (if it's recent).
+            if pausedByDisconnect && settings.resumeOnReconnect && speaker.isPaused { speaker.resume() }
+            pausedByDisconnect = false
             let waiting = pendingSpeech
-            let fresh = pendingSince.map { Date().timeIntervalSince($0) < 300 } ?? false
+            let fresh = pendingSince.map { Date().timeIntervalSince($0) < Self.headphonesWait } ?? false
             pendingSpeech = []
             pendingSince = nil
-            if note == L10n.t("needHeadphones") { note = "" }
+            if note == L10n.t("needHeadphones") || note == L10n.t("pausedNoHeadphones") { note = "" }
             if fresh && !waiting.isEmpty { speak(waiting) } else { releaseHold() }
-        } else if !settings.allowSpeaker && (speaker.isSpeaking || speaker.isPaused) {
-            holdBackCurrentSpeech()      // disconnected mid-answer: stop before the iPhone speaker takes over
+        } else if speaker.isSpeaking || speaker.isPaused {
+            // Disconnected mid-answer: pause at once, even when the iPhone speaker is allowed.
+            pauseUntilHeadphones()
         }
     }
 
-    /// Stops the reading and keeps the rest of what the speaker was given for when headphones return.
-    private func holdBackCurrentSpeech() {
-        let start = speaker.currentId.flatMap { id in speaking.firstIndex(where: { $0.id == id }) } ?? 0
-        let rest = Array(speaking[min(start, speaking.count)...])
-        speaker.stop()
-        speaking = []
-        pendingSpeech = rest + pendingSpeech
-        pendingSince = Date()
-        note = L10n.t("needHeadphones")
+    /// Pauses the reading (mid-word) until headphones are back; a reading already paused by a press
+    /// stays paused and doesn't resume by itself.
+    private func pauseUntilHeadphones() {
+        if speaker.isSpeaking && !speaker.isPaused {
+            speaker.pauseNow()
+            pausedByDisconnect = true
+        }
+        if pausedByDisconnect { note = L10n.t("pausedNoHeadphones") }
         holdForHeadphones()
     }
 
     /// "Also speak through the iPhone speaker" was just turned off.
     private func speakerNoLongerAllowed() {
         audio.refreshRoute()
-        if !audio.isPrivateOutput && (speaker.isSpeaking || speaker.isPaused) { holdBackCurrentSpeech() }
+        if !audio.isPrivateOutput && speaker.isSpeaking && !speaker.isPaused { pauseUntilHeadphones() }
     }
 
-    /// Keeps the app running while an answer waits for headphones (5 minutes at most), so it
-    /// notices them even when it was started by Siri or is in the background.
+    /// Keeps the app running while an answer waits for headphones (`headphonesWait` at most), so
+    /// it notices them even when it was started by Siri or is in the background. After that, a
+    /// paused reading stays paused (a press resumes it).
     private func holdForHeadphones() {
         audio.startKeepAlive()
         holdTimer?.cancel()
+        let nanos = UInt64(Self.headphonesWait * 1_000_000_000)
         holdTimer = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 300_000_000_000)
+            try? await Task.sleep(nanoseconds: nanos)
             guard let self, !Task.isCancelled else { return }
             self.pendingSpeech = []
             self.pendingSince = nil
-            if self.note == L10n.t("needHeadphones") { self.note = "" }
+            self.pausedByDisconnect = false
+            if self.note == L10n.t("needHeadphones") || self.note == L10n.t("pausedNoHeadphones") { self.note = "" }
             self.releaseHold()
         }
     }
@@ -639,10 +690,36 @@ final class AppModel: ObservableObject {
 
     // MARK: playback controls
 
-    /// Play/pause on screen. Resuming is refused (and the rest kept for later) when only the
-    /// iPhone speaker is available and it isn't allowed.
+    /// Play/pause on screen. With only the iPhone speaker there (and not allowed), resuming waits
+    /// for headphones instead.
     func togglePause() {
-        if speaker.isPaused && !canSpeak { holdBackCurrentSpeech() } else { speaker.togglePause() }
+        if speaker.isPaused && !canSpeak {
+            pausedByDisconnect = true
+            pauseUntilHeadphones()
+            return
+        }
+        pausedByDisconnect = false
+        speaker.togglePause()
+    }
+
+    /// Goes back a few words (Settings › go back by) and reads on from there; pressed again, further
+    /// back. With nothing being read, reads the end of the last answer again.
+    func goBack() {
+        guard canSpeak else {
+            if speaker.isPaused { pausedByDisconnect = true; pauseUntilHeadphones() }
+            return
+        }
+        if speaker.jump(words: -settings.wordStep.rawValue) {
+            pausedByDisconnect = false
+            if !busy { dropRepeatTimer() }
+        }
+    }
+
+    /// Skips ahead a few words.
+    func skipAhead() {
+        guard canSpeak, speaker.isSpeaking else { return }
+        pausedByDisconnect = false
+        speaker.jump(words: settings.wordStep.rawValue)
     }
 
     func stopAll() {
@@ -653,14 +730,14 @@ final class AppModel: ObservableObject {
         pendingSince = nil
         cancelRepeat()
         speaker.stop()
-        speaking = []
+        pausedByDisconnect = false
         releaseHold()
         if busy { status = L10n.t("stopped") }
     }
 
     func replay(_ list: [SpokenPiece]? = nil) {
         speaker.stop()
-        speaking = []
+        pausedByDisconnect = false
         pendingSpeech = []
         pendingSince = nil
         dropRepeatTimer()
@@ -711,7 +788,6 @@ final class AppModel: ObservableObject {
         L10n.language = saved
         cancelRepeat()
         speaker.stop()
-        speaking = []
         nextPieceID += 1
         let piece = SpokenPiece(id: nextPieceID, markdown: sentence, text: bridge.toSpeakable(sentence, lang: lang), lang: lang)
         if canSpeak { speaker.speak(piece) } else { note = L10n.t("needHeadphones") }
@@ -724,7 +800,6 @@ final class AppModel: ObservableObject {
         let sample = "```javascript\ndocument.getElementById(\"titre\").style.color = \"red\"; // le titre en rouge\n```"
         cancelRepeat()
         speaker.stop()
-        speaking = []
         guard canSpeak else { note = L10n.t("needHeadphones"); return }
         for part in bridge.pieces(of: sample, lang: lang, codeVoice: settings.codeVoice.rawValue) {
             nextPieceID += 1

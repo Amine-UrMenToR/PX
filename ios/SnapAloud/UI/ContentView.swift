@@ -22,6 +22,7 @@ struct ContentView: View {
                     GlassesCard(glasses: model.glasses)
                     ListeningCard()
                     AnswerCard()
+                    QuickCard(settings: model.settings)
                     if !model.history.isEmpty { HistoryList() }
                 }
                 .padding(16)
@@ -285,6 +286,11 @@ private struct AnswerCard: View {
                     }
                     .disabled(!model.speaker.isSpeaking)
                     .accessibilityLabel(model.speaker.isPaused ? L10n.t("play") : L10n.t("pause"))
+                    Button { model.goBack() } label: { Image(systemName: "gobackward") }
+                        .accessibilityLabel(L10n.t("actBack"))
+                    Button { model.skipAhead() } label: { Image(systemName: "goforward") }
+                        .disabled(!model.speaker.isSpeaking)
+                        .accessibilityLabel(L10n.t("actForward"))
                     Button { model.stopAll() } label: { Image(systemName: "stop.fill") }
                         .accessibilityLabel(L10n.t("stop"))
                     Button { model.replay() } label: { Image(systemName: "arrow.counterclockwise") }
@@ -294,6 +300,27 @@ private struct AnswerCard: View {
                 .buttonStyle(.bordered)
                 .font(.title3)
             }
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+/// The choices used most, right on the page: how long to wait for more photos, what the buttons
+/// do, how far "go back" goes, and resuming when headphones come back.
+private struct QuickCard: View {
+    @ObservedObject var settings: Settings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(L10n.t("quickTitle"), systemImage: "slider.horizontal.3").font(.headline)
+            VStack(alignment: .leading, spacing: 6) {
+                GroupWaitChoice(settings: settings)
+                ButtonChoices(settings: settings)
+                Toggle(L10n.t("resumeOnReconnect"), isOn: $settings.resumeOnReconnect)
+            }
+            .font(.subheadline)
+            Text(L10n.t("quickHint")).font(.footnote).foregroundStyle(.secondary)
         }
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))

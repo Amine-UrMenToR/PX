@@ -53,6 +53,20 @@ enum GroupWait: Int, CaseIterable, Identifiable {
     var seconds: TimeInterval { TimeInterval(rawValue) }
 }
 
+/// What a button does. `usual` is what it did before there was a choice: for one press, pause
+/// or resume (or answer the newest photo); for 2 or 3 presses, the last 2 or 3 photos; for the
+/// volume buttons, the volume.
+enum ButtonAction: String, CaseIterable, Identifiable {
+    case usual, playPause, back, forward
+    var id: String { rawValue }
+}
+
+/// How many words "go back" and "skip ahead" move by.
+enum WordStep: Int, CaseIterable, Identifiable {
+    case few = 5, some = 10, many = 20
+    var id: Int { rawValue }
+}
+
 /// User preferences, saved in UserDefaults as they change.
 @MainActor
 final class Settings: ObservableObject {
@@ -85,6 +99,18 @@ final class Settings: ObservableObject {
     @Published var writingPace: WritingPace { didSet { defaults.set(writingPace.rawValue, forKey: "writingPace") } }
     @Published var repeatMode: RepeatMode { didSet { defaults.set(repeatMode.rawValue, forKey: "repeatMode") } }
     @Published var codeVoice: CodeVoice { didSet { defaults.set(codeVoice.rawValue, forKey: "codeVoice") } }
+    /// One press of the earbuds, ring or lock screen play/pause button.
+    @Published var press1: ButtonAction { didSet { defaults.set(press1.rawValue, forKey: "press1") } }
+    /// Two presses, or "next track".
+    @Published var press2: ButtonAction { didSet { defaults.set(press2.rawValue, forKey: "press2") } }
+    /// Three presses, or "previous track".
+    @Published var press3: ButtonAction { didSet { defaults.set(press3.rawValue, forKey: "press3") } }
+    /// The volume buttons (and earbud volume taps) while an answer is being read.
+    @Published var volumeDown: ButtonAction { didSet { defaults.set(volumeDown.rawValue, forKey: "volumeDown") } }
+    @Published var volumeUp: ButtonAction { didSet { defaults.set(volumeUp.rawValue, forKey: "volumeUp") } }
+    @Published var wordStep: WordStep { didSet { defaults.set(wordStep.rawValue, forKey: "wordStep") } }
+    /// Headphones disconnected mid-answer pause it; this resumes it where it stopped when they're back.
+    @Published var resumeOnReconnect: Bool { didSet { defaults.set(resumeOnReconnect, forKey: "resumeOnReconnect") } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -112,10 +138,33 @@ final class Settings: ObservableObject {
         writingPace = WritingPace(rawValue: defaults.string(forKey: "writingPace") ?? "") ?? .normal
         repeatMode = RepeatMode(rawValue: defaults.string(forKey: "repeatMode") ?? "") ?? .once
         codeVoice = CodeVoice(rawValue: defaults.string(forKey: "codeVoice") ?? "") ?? .mixed
+        func action(_ key: String) -> ButtonAction { ButtonAction(rawValue: defaults.string(forKey: key) ?? "") ?? .usual }
+        press1 = action("press1")
+        press2 = action("press2")
+        press3 = action("press3")
+        volumeDown = action("volumeDown")
+        volumeUp = action("volumeUp")
+        wordStep = WordStep(rawValue: defaults.integer(forKey: "wordStep")) ?? .some
+        resumeOnReconnect = bool("resumeOnReconnect", true)
         L10n.language = L10n.uiLanguage(for: lang)
     }
 
     static let recentWindow: TimeInterval = 5 * 60
+
+    /// What 1, 2 or 3 presses do.
+    func pressAction(_ count: Int) -> ButtonAction {
+        switch count {
+        case ...1: return press1
+        case 2: return press2
+        default: return press3
+        }
+    }
+
+    /// One press goes back or ahead: presses are acted on one by one instead of counted.
+    var pressesActAtOnce: Bool { press1 == .back || press1 == .forward }
+
+    /// The volume buttons do something besides the volume.
+    var volumeButtonsUsed: Bool { volumeDown != .usual || volumeUp != .usual }
 
     func allows(_ source: PhotoSource) -> Bool {
         switch source {

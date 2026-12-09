@@ -92,10 +92,12 @@ struct SettingsView: View {
 
                 Section {
                     Toggle(L10n.t("remoteButtons"), isOn: $settings.remoteButtons)
+                    ButtonChoices(settings: settings)
+                    Toggle(L10n.t("resumeOnReconnect"), isOn: $settings.resumeOnReconnect)
                 } header: {
                     Text(L10n.t("sectionButtons"))
                 } footer: {
-                    Text(L10n.t("remoteButtonsHint"))
+                    Text(["remoteButtonsHint", "volumeHint", "resumeHint"].map { L10n.t($0) }.joined(separator: "\n\n"))
                 }
 
                 Section {
