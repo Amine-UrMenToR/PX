@@ -71,17 +71,17 @@ final class Settings: ObservableObject {
     /// Only photos taken in the last `recentMinutes` minutes are answered automatically.
     @Published var recentOnly: Bool { didSet { defaults.set(recentOnly, forKey: "recentOnly") } }
     @Published var recentMinutes: Int {
-        didSet { recentMinutes = Self.clamp(recentMinutes, Self.recentRange); defaults.set(recentMinutes, forKey: "recentMinutes") }
+        didSet { let ok = Self.clamp(recentMinutes, Self.recentRange); if ok != recentMinutes { recentMinutes = ok }; defaults.set(ok, forKey: "recentMinutes") }
     }
     @Published var whileBusy: WhileBusy { didSet { defaults.set(whileBusy.rawValue, forKey: "whileBusy") } }
     /// Photos taken close together are answered as one question: seconds to wait after the last
     /// one for another before sending them (0: each photo is answered on its own, at once).
     @Published var groupWaitSeconds: Int {
-        didSet { groupWaitSeconds = Self.clamp(groupWaitSeconds, Self.groupWaitRange); defaults.set(groupWaitSeconds, forKey: "groupWait") }
+        didSet { let ok = Self.clamp(groupWaitSeconds, Self.groupWaitRange); if ok != groupWaitSeconds { groupWaitSeconds = ok }; defaults.set(ok, forKey: "groupWait") }
     }
     /// The most photos in one question.
     @Published var groupLimit: Int {
-        didSet { groupLimit = Self.clamp(groupLimit, Self.groupLimitRange); defaults.set(groupLimit, forKey: "groupLimit") }
+        didSet { let ok = Self.clamp(groupLimit, Self.groupLimitRange); if ok != groupLimit { groupLimit = ok }; defaults.set(ok, forKey: "groupLimit") }
     }
     /// Presses on earbuds, a Bluetooth ring or remote, the glasses or the lock screen control the app.
     @Published var remoteButtons: Bool { didSet { defaults.set(remoteButtons, forKey: "remoteButtons") } }
@@ -107,13 +107,13 @@ final class Settings: ObservableObject {
     @Published var volumeUp: ButtonAction { didSet { defaults.set(volumeUp.rawValue, forKey: "volumeUp") } }
     /// How many words "go back" and "skip ahead" move by.
     @Published var wordStep: Int {
-        didSet { wordStep = Self.clamp(wordStep, Self.wordStepRange); defaults.set(wordStep, forKey: "wordStep") }
+        didSet { let ok = Self.clamp(wordStep, Self.wordStepRange); if ok != wordStep { wordStep = ok }; defaults.set(ok, forKey: "wordStep") }
     }
     /// Headphones disconnected mid-answer pause it; this resumes it where it stopped when they're
     /// back within `resumeMinutes`.
     @Published var resumeOnReconnect: Bool { didSet { defaults.set(resumeOnReconnect, forKey: "resumeOnReconnect") } }
     @Published var resumeMinutes: Int {
-        didSet { resumeMinutes = Self.clamp(resumeMinutes, Self.resumeRange); defaults.set(resumeMinutes, forKey: "resumeMinutes") }
+        didSet { let ok = Self.clamp(resumeMinutes, Self.resumeRange); if ok != resumeMinutes { resumeMinutes = ok }; defaults.set(ok, forKey: "resumeMinutes") }
     }
 
     init(defaults: UserDefaults = .standard) {
