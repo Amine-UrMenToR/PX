@@ -61,6 +61,8 @@ const WORDS = {
     tabs: '{n} tabulations', tabs1: 'une tabulation',
     // dictation: everything a beginner needs to type the code exactly
     capital: 'majuscule', allCaps: 'en majuscules', oneWord: 'en un seul mot', and: 'et',
+    keys: { ctrl: 'Contrôle', alt: 'Alt', shift: 'Maj', cmd: 'Commande', esc: 'Échap', enter: 'Entrée', tab: 'Tab',
+      space: 'Espace', backspace: 'Retour arrière', del: 'Suppr' },
     capsOne: 'avec {x} en majuscule', capsMany: 'avec {x} en majuscules',
     codeIntro: 'Code en minuscules, sauf si je dis majuscule.',
     quoteOpen: { '"': 'ouvrez les guillemets', "'": 'apostrophe', '`': 'accent grave' },
@@ -116,6 +118,8 @@ const WORDS = {
     newLine: 'new line', blank: 'blank line',
     indent: 'indent', indentElided: '', spaces: '{n} spaces', spaces1: '1 space', tabs: '{n} tabs', tabs1: '1 tab',
     capital: 'capital', allCaps: 'all caps', oneWord: 'one word', and: 'and',
+    keys: { ctrl: 'Control', alt: 'Alt', shift: 'Shift', cmd: 'Command', esc: 'Escape', enter: 'Enter', tab: 'Tab',
+      space: 'Space', backspace: 'Backspace', del: 'Delete' },
     capsOne: 'with a capital {x}', capsMany: 'with capitals {x}',
     codeIntro: 'Code in lower case unless I say capital.',
     quoteOpen: { '"': 'open quote', "'": 'single quote', '`': 'backtick' },
@@ -318,6 +322,7 @@ function context(language, code) {
     slash: SLASH_COMMENTS.has(lang) || (!lang && /^\s*\/\//.test(firstLine)),
     dash: DASH_COMMENTS.has(lang),
     asm: has(ASM_COMMENTS, lang) ? ASM_COMMENTS[lang] : null,
+    vim: ['vim', 'vi', 'ex', 'viml'].includes(lang),
   };
 }
 
@@ -339,6 +344,7 @@ function wordPart(w) {
   const low = w.toLowerCase();
   if (has(PRON, low)) return PRON[low];
   if (w.length === 1) return w.toUpperCase();
+  if (/^([a-z])\1+$/i.test(w) && w.length <= 4) return spell(w);       // vi's yy, gg, dd
   if (!VOWEL.test(w) && w.length <= 5) return spell(w);                 // ls, pwd, npm, src, tmp
   if (w === w.toUpperCase() && /[A-Z]/.test(w) && w.length <= 3 && !SHORT_WORDS.has(low)) return spell(w);   // API, URL, CPU
   if (w === w.toUpperCase()) return low;                                // SELECT, HOME: a word, not letters
@@ -480,6 +486,7 @@ function speakLine(line, L, ctx, out = []) {
   let prev = '';               // kind of the previous token: word | num | close | op | ''
   let prevWord = '';
   const say = (s, kind = 'op', lang = null) => { if (s) out.push({ s, lang }); prev = kind; spaced = false; };
+  const exLine = !!ctx.vim || /^\s*:/.test(line);         // a vi / ex command (:wq, :1,2d, :%s/a/b/g)
   const sayName = (w) => { for (const t of nameTokens(w, L, ctx)) out.push(t); prev = 'word'; spaced = false; prevWord = w.toLowerCase(); };
   const spaceAfter = (j) => j >= n || /\s/.test(line[j]);
   const proseOf = (text) => {
@@ -659,10 +666,23 @@ function speakLine(line, L, ctx, out = []) {
       const modes = ctx.shell && /^[0-7]{3,4}$/.test(m[0]) && (prevWord === 'chmod' || prevWord === 'umask');
       say(modes ? m[0].split('').join(' ') : number(m[0], L), 'num', ctx.prose || null);   // in a French comment, a French number
       i += m[0].length;
-      const unit = /^[a-z%]+(?![\w-])/i.exec(line.slice(i));
+      // (not in a vi command: in :10,20s/a/b/ the s is "substitute", not seconds)
+      const unit = !exLine && /^[a-z%]+(?![\w-])/i.exec(line.slice(i));
       const key = unit && unit[0].toLowerCase();
       const word = key && has(L.units, key) && (L.singular(parseFloat(m[0])) && has(L.units1, key) ? L.units1[key] : L.units[key]);
       if (word) { say(word, 'word'); i += unit[0].length; }
+      continue;
+    }
+    // permissions: -rwxr-xr--, drwxr-x---, rwxr-xr-x: letter by letter, "tiret" for each -, never "moins"
+    if (spaced && (m = /^[-dlcbps]?[-r][-w][-xsStT][-r][-w][-xsStT][-r][-w][-xtT](?![\w-])/.exec(rest)) && /[rwx]/.test(m[0])) {
+      say(m[0].split('').map((ch) => (ch === '-' ? L.dash : /[ST]/.test(ch) ? `${L.capital} ${ch}` : ch.toUpperCase())).join(' '), 'word');
+      i += m[0].length;
+      continue;
+    }
+    // date "+%Y%m%d", printf "%X": the letter's case is its meaning (%M minutes, %m month)
+    if (c === '%' && (m = /^%([A-Za-z])(?![A-Za-z])/.exec(rest)) && /[A-Z]/.test(m[1])) {
+      say(`${L.sym['%']} ${L.capital} ${m[1]}`, 'word');
+      i += m[0].length;
       continue;
     }
     // command-line flags: -la, --force, --dry-run, -rwxr-xr-x
@@ -676,7 +696,8 @@ function speakLine(line, L, ctx, out = []) {
         if (k) say(L.dash);
         if (!p) return;
         if (m[1].length === 2 || (p.length >= 4 && VOWEL.test(p))) sayName(p);
-        else say(spellCase(p, L, ctx.dictation), 'word');               // tar -C: "tiret majuscule C"
+        // flags are case-sensitive (grep -E is not grep -e): a capital is always announced
+        else say(spellCase(p, L, true), 'word');                        // tar -C: "tiret majuscule C"
       });
       prev = 'word';
       i += m[0].length;
@@ -810,6 +831,43 @@ function indentation(ws, L) {
   return L.indentElided && /^une?\b/.test(what) ? `${L.indentElided}${what}` : `${L.indent} ${what}`;
 }
 
+// Keys that are pressed, not typed: `Ctrl+D`, `^C`, `<Esc>`, vim's `<C-r>`, `Échap`, said by their names.
+const KEY_MODS = { ctrl: 'ctrl', control: 'ctrl', ctl: 'ctrl', 'contrôle': 'ctrl', controle: 'ctrl', alt: 'alt',
+  shift: 'shift', maj: 'shift', cmd: 'cmd', command: 'cmd' };
+const VIM_MODS = { c: 'ctrl', m: 'alt', a: 'alt', s: 'shift' };
+const KEY_NAMES = { esc: 'esc', escape: 'esc', 'échap': 'esc', echap: 'esc', enter: 'enter', 'entrée': 'enter',
+  entree: 'enter', return: 'enter', cr: 'enter', tab: 'tab', space: 'space', espace: 'space', backspace: 'backspace',
+  bs: 'backspace', del: 'del', delete: 'del', suppr: 'del' };
+// alone in backticks, only names that are never code (`tab`, `del` or `space` may be a variable)
+const LONE_KEYS = new Set(['esc', 'escape', 'échap', 'echap', 'entrée', 'entree', 'enter']);
+
+/** "Contrôle D" for `Ctrl+D`, `Ctrl-D`, `^D`, `<C-d>`; "Échap" for `<Esc>` or `Esc`; null when it is not a key. */
+function keyName(code, L) {
+  const s = String(code).trim();
+  const caret = /^\^([A-Z])$/.exec(s);
+  if (caret) return `${L.keys.ctrl} ${caret[1]}`;
+  const angle = /^<([^<>\s]+)>$/.exec(s);
+  const parts = (angle ? angle[1] : s).split(angle ? /-(?=.)/ : /\s*\+\s*|-(?=.)/);
+  const last = parts.pop();
+  const low = last.toLowerCase();
+  const mods = parts.map((p) => (angle && VIM_MODS[p.toLowerCase()]) || KEY_MODS[p.toLowerCase()]);
+  if (mods.some((x) => !x)) return null;
+  let key;
+  if (has(KEY_NAMES, low)) key = L.keys[KEY_NAMES[low]];
+  else if (mods.length && /^(?:[A-Za-z0-9]|F\d{1,2})$/.test(last)) key = last.toUpperCase();
+  else return null;
+  if (!mods.length && (angle ? low === 'del' : !LONE_KEYS.has(low))) return null;    // <del> is an HTML tag
+  return [...mods.map((k) => L.keys[k]), key].join(' ');
+}
+
+/** `G`, `4G`, `ZZ`: a capital key in vi (or a capital name) is not its small letter: "majuscule G". */
+function capitalKey(code, L) {
+  const m = /^(\d*)([A-Z])(\2?)$/.exec(String(code).trim());
+  if (!m) return null;
+  const said = m[3] ? `${m[2]} ${m[2]} ${L.allCaps}` : `${L.capital} ${m[2]}`;
+  return m[1] ? `${m[1]} ${said}` : said;
+}
+
 const MAX_LINES = 400;
 
 /**
@@ -827,6 +885,12 @@ export function codeToSpeech(code, lang = 'en', { language = '', inline = false,
     ...context(language, code), state: { doc: null }, dictation: !!dictation, base, onDrop,
     voice: { mode, base, code: mode === 'english' ? 'en' : base },
   };
+  if (inline) {
+    const key = keyName(code, L) || capitalKey(code, L);
+    if (key) return render([{ s: key, lang: null }], ctx);
+    // an option on its own (`-E`, `--force`) is a command-line flag, not "moins E"
+    if (/^--?[A-Za-z][\w-]*$/.test(String(code).trim())) ctx.shell = true;
+  }
   const lines = String(code || '').replace(/\r\n?/g, '\n').split('\n');
   const said = [];             // one list of tokens per spoken line
   let count = 0;

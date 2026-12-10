@@ -24,7 +24,7 @@ Code, Linux commands, file paths and URLs are read so you could type them back, 
 | `<h1 class="titre">Bonjour</h1>` | tag H 1, class equals in quotes titre, Bonjour, end tag H 1 | balise H 1, class égal entre guillemets titre, Bonjour, fin de balise H 1 |
 | `if (n !== 0) {` | if open paren N strictly not equal to 0 close paren open brace | if parenthèse ouvrante N strictement différent de 0 parenthèse fermante accolade ouvrante |
 
-This works for Linux commands, C, HTML, CSS, JavaScript, Python, SQL and assembly (x86, MIPS, ARM). It also covers computer-architecture notation: $(1011)_2$ → "1 0 1 1 en base 2", 16 Go → "16 gigaoctets", 3,2 GHz, 100 Mbit/s. In an answer about logic gates, $\overline{A \cdot B}$ is read "non entre parenthèses A et B".
+This works for Linux commands, vi, C, Java, HTML, CSS, JavaScript, Python, SQL and assembly (x86, MIPS, ARM). It also covers computer-architecture notation: $(1011)_2$ → "1 0 1 1 en base 2", any base from 2 to 16 with a fractional part ($(1011{,}101)_2$ → "1 0 1 1 virgule 1 0 1 en base 2", $(243)_5$), 16 Go → "16 gigaoctets", 3,2 GHz, 100 Mbit/s. In an answer about logic gates, $\overline{A \cdot B}$ is read "non entre parenthèses A et B".
 
 - Between the lines of a code block, the voice says « retour à la ligne » / "new line". Every sign of the code is said by its name.
 - **Linux:** permissions digit by digit (`chmod 755` → « 7 5 5 », `-rw-r--r--` sign by sign), redirections (`2>/dev/null`), pipes, `$?`, `$#`, `$1`, `$(whoami)`, `if [ -f … ]; then … fi`, cron lines, `awk` and `sed` scripts.
@@ -54,6 +54,18 @@ This works for Linux commands, C, HTML, CSS, JavaScript, Python, SQL and assembl
   - $\sum_{i \in \mathbb{N}}$ → « la somme sur i appartenant à N »
   - $(a_1, b_1) \times (a_2, b_2)$ → « l'intervalle ouvert … croix … »
 - **Programming exercises and labs (TP):** for a sheet like "Écrire un programme en C qui…", "Créer une page HTML…" or a Linux lab, the AI gives the solution itself, not a lab report: for each exercise a short explanation, then every file complete as it must be saved, its name said first (`index.html`, `style.css`, `script.js`), or the commands one per line with a sentence for each step, then an example run to check against. Plain HTML, CSS and JavaScript; C with beginner instructions only; nothing left out.
+- **Courses in French with English terms:** a French answer keeps the subject's technical and scientific terms in English (*thread*, *hardware*, *overriding*, *expected value*), written in italics, with the course's French term in brackets the first time (*inheritance* (héritage)). With the *Mixed* voice for code (the default), an English voice says them. A French-language course (vocabulary, grammar, writing) stays all in French.
+- **Course rules** the AI follows:
+  - **Java:** one file per public class, named after it, every import, how to compile and run (`javac *.java`), Swing windows written the way the course does (`implements ActionListener`).
+  - **C:** pointers, strings with `fgets`, `%p` for addresses, `-lm` with `math.h`.
+  - **Web:** the CSS where the sheet asks for it, `function () {}` as the course writes it, the page reproduced from a screenshot.
+  - **Linux:** expected output when asked to comment, no root, wildcards told apart from regular expressions, scripts with how to run them.
+  - **vi:** keys in words with their mode, never in a bash block.
+  - **Number systems and logic:** the base always written; truth tables and Karnaugh maps row by row; circuits gate by gate.
+  - **Questions about given code:** "what does it print", "find the errors": the exact output and each error with its line.
+  - **Read as meant:** pen marks and ticks are left out, and so are line numbers and editor hints in code screenshots.
+- **Keys, cases and permissions** are read so they can be typed: `Ctrl+D` → « Contrôle D », `<Esc>` → « Échap », `-E` → « tiret majuscule E » (not `-e`), `G` → « majuscule G », `5yy` → « 5 Y Y », `-rw-r--r--` → « tiret R W tiret … », `%Y` → « pourcent majuscule Y ».
+- **The AI's original text** (iPhone): under the text read aloud, *Texte d'origine de l'IA* shows the answer exactly as the AI wrote it, Markdown, LaTeX and code included, with a button to copy it. Open or close it there, or in Settings; the app remembers.
 - **Read again at the end** (Settings): when the answer ends, the voice says « Je relis » and reads it all again. Choose *Une fois* (the default), *En boucle* (until ■) or *Non*.
 
 The voice follows the language of the answer itself, not your phone's. If you always want French, set Settings › Language to *Français*.

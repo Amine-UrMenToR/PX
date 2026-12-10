@@ -88,6 +88,8 @@ final class Settings: ObservableObject {
     @Published var listening: Bool { didSet { defaults.set(listening, forKey: "listening") } }
     /// Off: answers are spoken only through headphones, earbuds, glasses or other Bluetooth/wired audio.
     @Published var allowSpeaker: Bool { didSet { defaults.set(allowSpeaker, forKey: "allowSpeaker") } }
+    /// The answer exactly as the AI wrote it (Markdown, LaTeX, code), shown under the text read aloud.
+    @Published var showOriginal: Bool { didSet { defaults.set(showOriginal, forKey: "showOriginal") } }
     /// Glasses mode (photos straight from Ray-Ban Meta glasses) was on when the app last ran.
     @Published var glassesMode: Bool { didSet { defaults.set(glassesMode, forKey: "glassesMode") } }
     /// Dictation: the whole answer read slowly in short groups, with time to write each one down
@@ -144,6 +146,7 @@ final class Settings: ObservableObject {
         // On from the first launch: open the app and new photos are answered.
         listening = bool("listening", true)
         allowSpeaker = bool("allowSpeaker", false)
+        showOriginal = bool("showOriginal", true)
         glassesMode = bool("glassesMode", false)
         dictation = bool("dictation", false)
         writingPace = WritingPace(rawValue: defaults.string(forKey: "writingPace") ?? "") ?? .normal

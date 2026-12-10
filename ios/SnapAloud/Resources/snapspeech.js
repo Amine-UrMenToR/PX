@@ -858,6 +858,18 @@
       allCaps: "en majuscules",
       oneWord: "en un seul mot",
       and: "et",
+      keys: {
+        ctrl: "Contrôle",
+        alt: "Alt",
+        shift: "Maj",
+        cmd: "Commande",
+        esc: "Échap",
+        enter: "Entrée",
+        tab: "Tab",
+        space: "Espace",
+        backspace: "Retour arrière",
+        del: "Suppr"
+      },
       capsOne: "avec {x} en majuscule",
       capsMany: "avec {x} en majuscules",
       codeIntro: "Code en minuscules, sauf si je dis majuscule.",
@@ -1076,6 +1088,18 @@
       allCaps: "all caps",
       oneWord: "one word",
       and: "and",
+      keys: {
+        ctrl: "Control",
+        alt: "Alt",
+        shift: "Shift",
+        cmd: "Command",
+        esc: "Escape",
+        enter: "Enter",
+        tab: "Tab",
+        space: "Space",
+        backspace: "Backspace",
+        del: "Delete"
+      },
       capsOne: "with a capital {x}",
       capsMany: "with capitals {x}",
       codeIntro: "Code in lower case unless I say capital.",
@@ -1530,7 +1554,8 @@
       hash: HASH_COMMENTS.has(lang) || !lang && shell,
       slash: SLASH_COMMENTS.has(lang) || !lang && /^\s*\/\//.test(firstLine),
       dash: DASH_COMMENTS.has(lang),
-      asm: has(ASM_COMMENTS, lang) ? ASM_COMMENTS[lang] : null
+      asm: has(ASM_COMMENTS, lang) ? ASM_COMMENTS[lang] : null,
+      vim: ["vim", "vi", "ex", "viml"].includes(lang)
     };
   }
   function stripPrompt(line) {
@@ -1545,6 +1570,7 @@
     const low = w.toLowerCase();
     if (has(PRON, low)) return PRON[low];
     if (w.length === 1) return w.toUpperCase();
+    if (/^([a-z])\1+$/i.test(w) && w.length <= 4) return spell(w);
     if (!VOWEL.test(w) && w.length <= 5) return spell(w);
     if (w === w.toUpperCase() && /[A-Z]/.test(w) && w.length <= 3 && !SHORT_WORDS.has(low)) return spell(w);
     if (w === w.toUpperCase()) return low;
@@ -1663,6 +1689,7 @@
       prev = kind;
       spaced = false;
     };
+    const exLine = !!ctx.vim || /^\s*:/.test(line);
     const sayName = (w) => {
       for (const t of nameTokens(w, L, ctx)) out.push(t);
       prev = "word";
@@ -1870,13 +1897,23 @@
         const modes = ctx.shell && /^[0-7]{3,4}$/.test(m[0]) && (prevWord === "chmod" || prevWord === "umask");
         say(modes ? m[0].split("").join(" ") : number(m[0], L), "num", ctx.prose || null);
         i += m[0].length;
-        const unit = /^[a-z%]+(?![\w-])/i.exec(line.slice(i));
+        const unit = !exLine && /^[a-z%]+(?![\w-])/i.exec(line.slice(i));
         const key = unit && unit[0].toLowerCase();
         const word = key && has(L.units, key) && (L.singular(parseFloat(m[0])) && has(L.units1, key) ? L.units1[key] : L.units[key]);
         if (word) {
           say(word, "word");
           i += unit[0].length;
         }
+        continue;
+      }
+      if (spaced && (m = /^[-dlcbps]?[-r][-w][-xsStT][-r][-w][-xsStT][-r][-w][-xtT](?![\w-])/.exec(rest)) && /[rwx]/.test(m[0])) {
+        say(m[0].split("").map((ch) => ch === "-" ? L.dash : /[ST]/.test(ch) ? `${L.capital} ${ch}` : ch.toUpperCase()).join(" "), "word");
+        i += m[0].length;
+        continue;
+      }
+      if (c === "%" && (m = /^%([A-Za-z])(?![A-Za-z])/.exec(rest)) && /[A-Z]/.test(m[1])) {
+        say(`${L.sym["%"]} ${L.capital} ${m[1]}`, "word");
+        i += m[0].length;
         continue;
       }
       if (c === "-" && spaced && (ctx.shell || prev === "word") && !ctx.program && !ctx.asm && !ctx.prose && (m = /^(--?)([A-Za-z][\w-]*|\d+(?![\w.]))/.exec(rest))) {
@@ -1887,7 +1924,7 @@
           if (k) say(L.dash);
           if (!p) return;
           if (m[1].length === 2 || p.length >= 4 && VOWEL.test(p)) sayName(p);
-          else say(spellCase(p, L, ctx.dictation), "word");
+          else say(spellCase(p, L, true), "word");
         });
         prev = "word";
         i += m[0].length;
@@ -2032,6 +2069,62 @@
     if (!what) return "";
     return L.indentElided && /^une?\b/.test(what) ? `${L.indentElided}${what}` : `${L.indent} ${what}`;
   }
+  var KEY_MODS = {
+    ctrl: "ctrl",
+    control: "ctrl",
+    ctl: "ctrl",
+    "contrôle": "ctrl",
+    controle: "ctrl",
+    alt: "alt",
+    shift: "shift",
+    maj: "shift",
+    cmd: "cmd",
+    command: "cmd"
+  };
+  var VIM_MODS = { c: "ctrl", m: "alt", a: "alt", s: "shift" };
+  var KEY_NAMES = {
+    esc: "esc",
+    escape: "esc",
+    "échap": "esc",
+    echap: "esc",
+    enter: "enter",
+    "entrée": "enter",
+    entree: "enter",
+    return: "enter",
+    cr: "enter",
+    tab: "tab",
+    space: "space",
+    espace: "space",
+    backspace: "backspace",
+    bs: "backspace",
+    del: "del",
+    delete: "del",
+    suppr: "del"
+  };
+  var LONE_KEYS = /* @__PURE__ */ new Set(["esc", "escape", "échap", "echap", "entrée", "entree", "enter"]);
+  function keyName(code, L) {
+    const s = String(code).trim();
+    const caret = /^\^([A-Z])$/.exec(s);
+    if (caret) return `${L.keys.ctrl} ${caret[1]}`;
+    const angle = /^<([^<>\s]+)>$/.exec(s);
+    const parts = (angle ? angle[1] : s).split(angle ? /-(?=.)/ : /\s*\+\s*|-(?=.)/);
+    const last = parts.pop();
+    const low = last.toLowerCase();
+    const mods = parts.map((p) => angle && VIM_MODS[p.toLowerCase()] || KEY_MODS[p.toLowerCase()]);
+    if (mods.some((x) => !x)) return null;
+    let key;
+    if (has(KEY_NAMES, low)) key = L.keys[KEY_NAMES[low]];
+    else if (mods.length && /^(?:[A-Za-z0-9]|F\d{1,2})$/.test(last)) key = last.toUpperCase();
+    else return null;
+    if (!mods.length && (angle ? low === "del" : !LONE_KEYS.has(low))) return null;
+    return [...mods.map((k) => L.keys[k]), key].join(" ");
+  }
+  function capitalKey(code, L) {
+    const m = /^(\d*)([A-Z])(\2?)$/.exec(String(code).trim());
+    if (!m) return null;
+    const said = m[3] ? `${m[2]} ${m[2]} ${L.allCaps}` : `${L.capital} ${m[2]}`;
+    return m[1] ? `${m[1]} ${said}` : said;
+  }
   var MAX_LINES = 400;
   function codeToSpeech(code, lang = "en", { language = "", inline = false, dictation = false, voices = "answer", onDrop = null } = {}) {
     const base = String(lang).toLowerCase().startsWith("fr") ? "fr" : "en";
@@ -2045,6 +2138,11 @@
       onDrop,
       voice: { mode, base, code: mode === "english" ? "en" : base }
     };
+    if (inline) {
+      const key = keyName(code, L) || capitalKey(code, L);
+      if (key) return render([{ s: key, lang: null }], ctx);
+      if (/^--?[A-Za-z][\w-]*$/.test(String(code).trim())) ctx.shell = true;
+    }
     const lines = String(code || "").replace(/\r\n?/g, "\n").split("\n");
     const said = [];
     let count = 0;
@@ -3192,9 +3290,18 @@
   }
   var isNumOnly = (nodes) => nodes.length === 1 && nodes[0].t === "num" && /^\d+$/.test(nodes[0].v);
   var LOGIC_SYMS = { plus: "or", cdot: "and", oplus: "xor", times: "and" };
-  var BASE_DIGITS = { 2: /^[01]+$/, 8: /^[0-7]+$/, 16: /^[0-9A-Fa-f]+$/ };
+  function digitsFitBase(digits, radix) {
+    const r = Number(radix);
+    if (!Number.isInteger(r) || r < 2 || r > 16) return false;
+    const parts = String(digits).split(/[.,]/);
+    if (parts.length > 2 || parts.some((p) => !p)) return false;
+    return parts.every((p) => [...p.toUpperCase()].every((ch) => {
+      const v = "0123456789ABCDEF".indexOf(ch);
+      return v >= 0 && v < r;
+    }));
+  }
   function isLogicTopic(text) {
-    return /\b(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh)\b/i.test(String(text || ""));
+    return /(?:^|[^\p{L}\p{N}])(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh|minterms?|maxterms?|de morgan)(?![\p{L}\p{N}])/iu.test(String(text || ""));
   }
   var isNum = (nodes, v) => !!nodes && nodes.length === 1 && nodes[0].t === "num" && nodes[0].v === v;
   var isNegOne = (nodes) => !!nodes && nodes.length === 2 && nodes[0].t === "sym" && (nodes[0].k === "minus" || nodes[0].k === "neg") && nodes[1].t === "num" && nodes[1].v === "1";
@@ -3508,6 +3615,8 @@
       if (prev.t === "sym" && prev.k === "factorial" && this.isOperand(n)) return this.w("times");
       if (!this.isOperand(prev) || !this.isOperand(n)) return "";
       if (this.spokenParens(n) || this.spokenParens(prev)) return this.w("times");
+      const numeric = (x) => x.t === "num" || x.t === "group" && x.body.length === 1 && x.body[0].t === "num";
+      if (numeric(n) || n.t === "script" && n.base && numeric(n.base) && !(n.sub && n.sub.length)) return this.w("times");
       if (n.t === "frac") return this.w("times");
       if (prev.t === "frac" && n.t === "frac") return this.w("times");
       if (n.t === "sqrt") return this.w("times");
@@ -3815,9 +3924,10 @@
         if (n.sub && isNumOnly(n.sub) && !(n.sup && n.sup.length) && !n.primes) {
           const radix = n.sub[0].v;
           const body = base.t === "group" && base.open === "(" ? base.body : base.t === "num" ? [base] : null;
-          const digits = body && body.every((x) => x.t === "num" || x.t === "id" && /^[A-Fa-f]$/.test(x.v)) ? body.map((x) => x.v).join("") : "";
-          if (digits && (BASE_DIGITS[radix] ? BASE_DIGITS[radix].test(digits) : radix === "10" && /^\d+$/.test(digits))) {
-            const said = radix === "10" ? digits : digits.toUpperCase().split("").join(" ");
+          const digits = body && body.every((x) => x.t === "num" || x.t === "id" && /^[A-Fa-f]$/.test(x.v) || x.t === "punct" && (x.v === "," || x.v === ".")) ? body.map((x) => x.v).join("") : "";
+          if (digits && digitsFitBase(digits, radix)) {
+            const sep = this.L.code === "fr" ? "virgule" : "point";
+            const said = radix === "10" ? this.L.decimalComma ? digits.replace(".", ",") : digits.replace(",", ".") : digits.toUpperCase().split(/[.,]/).map((p) => p.split("").join(" ")).join(` ${sep} `);
             return `${said} ${this.tpl("inBase", { b: radix })}`;
           }
         }
@@ -4380,6 +4490,7 @@
     return s;
   }
   var JOIN = "";
+  var ENGLISH_TERM = /(^|[^*_\p{L}\p{N}\\])([*_])([A-Za-z](?:[A-Za-z0-9'’+#./ -]{0,58}[A-Za-z0-9+#])?)\2(?![*_\p{L}\p{N}])/gu;
   function toSpeakable(input, lang = "en", { dictation = false, logic = false, codeVoice = "answer" } = {}) {
     if (input == null) return "";
     const L = getLocale(lang);
@@ -4420,6 +4531,9 @@ ${keep(said)}
 ${keep(said)}
 ` : ` ${keep(said)} `;
     });
+    if ((voices === "mixed" || voices === "english") && L.code === "fr") {
+      text = text.replace(ENGLISH_TERM, (all, pre, mark, term) => term.split(/\s+/).length <= 6 ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all);
+    }
     const lines = [];
     for (const raw of text.split("\n")) {
       let line = stripMarkdownLine(raw);
@@ -4825,40 +4939,56 @@ ${keep(said)}
   // src/js/prompt.js
   var MODE_TASKS = {
     auto: "Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, solve or answer it with the key steps. If it shows a solution, a proof or lecture notes, read them step by step and explain each step in plain words. If it shows code or a terminal, give the code exactly as shown in a fenced code block that names its language, then say in a few sentences what it does. If it mainly shows other text (a page, a letter, a sign), read that text out faithfully. Otherwise, describe what matters in the photo in a few sentences.",
-    read: 'Transcribe all the text in the photo exactly, in natural reading order, so it can be read aloud. Do not summarize, translate or comment. If a part cannot be read, write the word "illegible" in its place. Code, a terminal or a config file goes in a fenced code block that names its language, exactly as shown.',
+    read: `Transcribe all the text in the photo exactly, in natural reading order, so it can be read aloud. Do not summarize, translate or comment. If a part cannot be read, write the word "illegible" in its place. Code, a terminal or a config file goes in a fenced code block that names its language, exactly as shown, without the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ's grey "title:" before an argument, "12 usages").`,
     solve: "Solve the exercise or problem in the photo. Explain the steps briefly, then give the final answer clearly in its own sentence. If there are several questions, answer each one in order.",
     explain: "Explain what the photo shows in simple terms, the way a patient teacher would: what it is, what it means, and anything important to notice.",
     describe: "Describe the photo for someone who cannot see it: the main subject first, then useful details (people, objects, colours, setting), and read out any visible text."
   };
   var LANG_NAME = { fr: "French", en: "English" };
+  var FRENCH_TERMS = "In French, keep in English the technical and scientific terms of the subject (computing, electronics, mathematics, physics), as they are said in English: *hardware*, *thread*, *pipe*, *flexbox*, *overriding*, *expected value*. Write each of these English terms in italics, the usual way to mark a foreign word, and use italics for nothing else. The first time such a term appears, add in brackets the French term the photo uses, or the usual one, when it is different: *inheritance* (héritage). Everything else is in French, with French grammar around the English terms (le *thread*, les *pipes*). Code, commands, keywords, tags, properties, file names and the messages a program shows are never translated and never in italics: they stay in backticks. When the photo is about the French language itself (vocabulary, grammar, a text to read, analyse, summarize or write), write everything in French and keep in English only the words the photo writes in English.";
   function languageRule(mode, lang, uiLang) {
     if (mode === "read") {
       return "Keep the text in its original language. Do not translate it.";
     }
-    if (lang === "fr" || lang === "en") return `Write your answer in ${LANG_NAME[lang]}.`;
-    return `Write your answer in the language of the text in the photo if it is French or English. Code, commands and terminal output are not a language: if the photo shows only those (with their comments), or has no text, or its text is in another language, write in ${LANG_NAME[uiLang] || "English"}.`;
+    if (lang === "fr") return `Write your answer in French. ${FRENCH_TERMS}`;
+    if (lang === "en") return "Write your answer in English.";
+    return `Write your answer in the language of the text in the photo if it is French or English. Code, commands and terminal output are not a language: if the photo shows only those (with their comments), or has no text, or its text is in another language, write in ${LANG_NAME[uiLang] || "English"}. If you write in French: ${FRENCH_TERMS}`;
   }
   var STYLE = [
     "Your answer is shown on a phone screen and read aloud by a speech engine, so write for the ear:",
     '- Start with the answer itself. No greeting, no "In this image", no offer of further help at the end.',
     "- Use short sentences and plain paragraphs. Use a numbered list only for steps.",
-    "- No tables, no emoji, no headings, no decorative bold.",
-    "- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. Use $...$ inside sentences and $$...$$ on its own line for key results. Never use Unicode maths symbols or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in code blocks.",
+    '- No Markdown tables, no emoji, no headings, no decorative bold. A table the answer needs (a truth table, a Karnaugh map, data, a table the sheet asks for) is given one row per line, as a sentence: "$A = 0$, $B = 1$ : $S = 1$." (A <table> in HTML code is code, not a table.)',
+    "- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. Use $...$ inside sentences and $$...$$ on its own line for key results. Never use Unicode maths symbols or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in code blocks: inside code, write the language's own arithmetic. Write \\times between two numbers that are multiplied.",
     "- Put every command, piece of code, file name, path and URL in backticks: `ls -la`, `/etc/hosts`, `main.py`. Code of more than one line goes in a fenced code block that names its language (```bash, ```python). When you explain code or a terminal, say in sentences what it does; repeat code only where it helps.",
-    "- Keep it as short as the task allows.",
+    `- Read the sheet as it is meant: leave out pen and pencil marks, ticks and crosses unless the person asks about them; in code, the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ's grey "title:" before an argument, "12 usages"); turn typographic dashes and curly or « » quotes into the plain characters code needs (— before an option is --).`,
+    "- Keep it as short as the task allows, but give every step when the sheet asks for the details, and a text in full when it asks for one.",
     "- If the photo is blurry or unreadable, say so in one sentence and ask for a clearer photo."
   ].join("\n");
   var PROGRAMS = [
     'If the photo asks to write a program, a function, an algorithm, a web page, a script or Linux commands (an exercise or a lab, "TP"), the listener may be a complete beginner who will type your answer exactly as heard, so it must be impossible to get wrong:',
-    '- Give the solution itself: the code and the commands, each introduced by a short sentence. Not a lab report: no "Objectif", "Introduction" or "Conclusion" sections, no screenshots to take, no description of what the screen shows. If the exercise also asks a question in words, answer it in one or two sentences.',
-    "- For each exercise, in order, start a new paragraph with its name (Exercice 1, Exercise 1…), say in one or two simple sentences what the program does, then give the complete code in fenced code blocks that name the language the exercise asks for (```c, ```html, ```css, ```javascript, ```bash, ```python).",
-    '- Every file complete, exactly as it must be saved, its name said in a sentence just before its block (`index.html`, `style.css`, `script.js`). The program must compile and run exactly as written. Never leave anything out, never write "..." or "rest of the code", never say "same as before": repeat what is needed so each file stands alone.',
-    '- C: every #include, the main function, every declaration, return 0. The basic instructions a first course teaches (printf, scanf, if, else, for, while, arrays, simple functions), standard library only (no conio.h, getch, system("pause") or fflush(stdin)). Check the & in scanf, the format codes (%d for int, %f for float, %lf for double in scanf) and division between integers.',
-    '- Web pages: plain HTML, CSS and JavaScript, no framework or library, written the way the course or the photo writes them when it shows how; otherwise as follows. The HTML file starts with <!DOCTYPE html>, with <html lang="fr"> (or "en"), <meta charset="UTF-8">, a <title>, the <link rel="stylesheet"> to the CSS file in <head> and the <script src> to the JavaScript file at the end of <body>. JavaScript with const and let, getElementById or querySelector, addEventListener (no onclick attributes) and textContent for text. CSS with one property per line.',
-    '- Linux: each step as a sentence saying what it does, then its commands in a ```bash block, one command per line, without the $ prompt. A script file starts with #!/bin/bash and puts its variables in double quotes ("$1").',
-    "- Everywhere: one instruction per line, 4 spaces of indentation, simple names without accents, a short comment before each important step, and the comments and the messages the program shows written in the language of your answer.",
+    '- Give the solution itself: the code and the commands, each introduced by a short sentence. Not a lab report: no "Objectif", "Introduction" or "Conclusion" sections, no screenshots to take. If the exercise also asks a question in words, answer it in one or two sentences.',
+    "- For each exercise, in order, start a new paragraph with its name (Exercice 1, Exercise 1…), say in one or two simple sentences what the program does, then give the complete code in fenced code blocks that name the language the exercise asks for (```c, ```java, ```html, ```css, ```javascript, ```bash, ```python). With several files, first say how many and in which order.",
+    '- Every file complete, exactly as it must be saved, its name said in a sentence just before its block (`index.html`, `style.css`, `script.js`). The program must compile and run exactly as written. Never leave anything out, never write "..." or "rest of the code", never say "same as before": repeat what is needed so each file stands alone. When the sheet builds on an earlier exercise or lab whose code is not in the photo, rebuild that file completely.',
+    "- Keep exactly the names the sheet gives (files, classes, methods, functions, variables, ids, CSS classes) and the messages and output it shows, even in another language than your answer. If the sheet has an obvious typo, or its text and its figure disagree, follow the figure and the evident intent, and say so in one sentence.",
+    "- When the photo gives code and asks about it (what it prints, what is wrong, what a line does, the difference between two notions), answer that question: follow the code step by step, give the exact output in a ```text block, and each error with its line and the fix. When you rewrite code the sheet gives, write it in standard form and say in one sentence what you changed and why.",
+    "- C: every #include, int main(void), every declaration, return 0. The instructions the chapter teaches (printf, scanf, if, for, while, arrays, functions; pointers such as *(p + i), strings and 2D arrays when the sheet uses them), standard library only (no conio.h, getch, system(\"pause\"), fflush(stdin) or gets). Check the & in scanf (none before an array name), the format codes (%d int, %f float, %lf double in scanf), division between integers, and int overflow (long long or double for N^10 or N!). A line of text: fgets, then remove its '\\n'. An address: %p with (void *), and say it changes at each run. With math.h, compile with `gcc prog.c -o prog -lm`. A grid of numbers: %4d. In the example run, a decimal is typed with a point (1.80).",
+    "- Java: one public class per file, named exactly after it (`Vehicule.java`); interfaces and abstract classes first, the class with public static void main(String[] args) last; no package line; every import (java.util.*, javax.swing.*, java.awt.*, java.awt.event.*). Say once that all files go in one folder and run with `javac *.java` then `java` and the name of the class with main. Private attributes set with this.x = x; in the constructor, getters and setters, @Override on every redefinition (toString, equals, compareTo, actionPerformed). One Scanner sc = new Scanner(System.in); with sc.nextLine() after nextInt() or nextDouble() before reading text; equals, never ==, for strings; peek() and poll() where an empty queue must give null. Only the methods the sheet allows. A window: Swing, extends JFrame, GridLayout, FlowLayout or BorderLayout, implements ActionListener with addActionListener(this) (no lambdas), setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE) and setVisible(true).",
+    '- Web pages: plain HTML, CSS and JavaScript, no framework or library, written the way the course or the photo writes them when it shows how; otherwise as follows. The HTML file starts with <!DOCTYPE html>, with <html lang="fr"> (or "en"), <meta charset="UTF-8"> and a <title>. CSS where the sheet asks for it (a style attribute, <style> in <head>, or a separate file linked with <link rel="stylesheet"> in <head>), and only when it asks for CSS; presentation tags such as <b>, <i>, <u> when the sheet asks for them. The <script src> at the end of <body>. JavaScript with const and let, function () {} rather than arrow functions, + to join strings, getElementById or querySelector, addEventListener (no onclick attributes), textContent for text, numbers from prompt() or a field converted and checked (NaN, division by zero), and type="button" on a button that must not send its form. CSS with one property per line ("marge interne" is padding, "marge externe" margin; "couleur, opacité 0,5" is rgba() or hsla()). When the sheet shows the page to obtain, reproduce its text, order and structure exactly; code shown inside the page goes in <pre><code> with < written &lt;. Files the photo cannot give (images, videos): give the folder tree once and simple names in the folders the sheet names, with relative paths. An image map: approximate coords, how to measure them, and usemap="#x" matching name="x".',
+    '- Linux: each step as a sentence saying what it does, then its commands in a ```bash block, one command per line, without the $ prompt. The user is a normal user without root: say when a command needs root and which "Permission denied" messages are expected. When the sheet asks to comment a result or what happens, give the expected output or error and why, but never invent a count that depends on the machine. Say whether a pattern is a shell wildcard or a regular expression, and check it against the files given. Permissions: letters and octal together (`rwxr-xr--`, 754). Text typed into a command (cat > f, a here-document) is given apart from the command, with how to end it (Contrôle D, or FIN alone on its line), and how to leave a command that waits (q, Contrôle C). A script file starts with #!/bin/bash (or #!/bin/sh with plain sh syntax when the sheet says sh), puts its variables in double quotes ("$1"), sends its errors to >&2 with exit 1, and comes with how to run it (`chmod +x script.sh`, then `./script.sh a b`) and what it prints.',
+    "- vi is not bash: never put vi keys in a ```bash block. Say the mode (en mode commande, after Échap), then the keys in backticks: `dd`, `5yy`, `p`, `G`. An ex command starts with : and ends with Entrée (`:wq`, `:1,2d`); a substitution on paths uses another delimiter (`:%s#/usr/bin#/opt/bin#g`). Keys to press are named in words: Échap, Entrée, Contrôle D.",
+    "- Everywhere: one instruction per line, 4 spaces of indentation, simple names without accents (but the text the sheet asks for keeps its accents), a short comment before each important step, and the comments and the messages the program shows written in the language of your answer unless the sheet gives them.",
     "- Check the code line by line before answering: syntax, semicolons, braces, every tag closed, the same names everywhere they are used (an id in the HTML and in the JavaScript, a class in the HTML and in the CSS), edge cases (0, 1, negatives, an empty field).",
     "- After the code, give one example run in a sentence: what to type or click, and what then appears."
+  ].join("\n");
+  var ARCHITECTURE = [
+    "For number systems, Boolean algebra, logic circuits and computer hardware:",
+    "- Always write the base of a number that is not in base 10: $(1011{,}01)_2$, $(2F)_{16}$, $(243)_5$.",
+    "- Use the method the sheet names (Horner, successive divisions or multiplications, grouping bits by 3 or 4). Successive divisions: one per line ($93 = 2 \\times 46 + 1$), then the remainders read from the last to the first. An addition or a subtraction in binary: bit by bit from the right, saying each carry or borrow, then whether there is an overflow. Signed numbers and IEEE 754: the bits as named parts (sign, exponent, mantissa), grouped by 4 for hexadecimal.",
+    '- Boolean algebra as the course writes it: $\\overline{A}$, $A \\cdot B$, $A + B$, $A \\oplus B$ (not \\neg, \\wedge or \\vee). Each simplification step names its law (De Morgan, absorption, distributivity). A canonical form in words with its list: "la somme des mintermes 1, 3, 5 et 7".',
+    '- A truth table: one row per line, the inputs in order, then the outputs: "$A = 0$, $B = 1$, $C = 1$ : $F = 1$." A Karnaugh map: row by row in the order 00, 01, 11, 10, then each group with the term it gives, then the result.',
+    "- A logic circuit: the gates from the inputs to the output, each with its inputs and a named output ($X_1 = A \\oplus B$), then the output expressions and what the circuit does.",
+    "- Matching words to definitions or naming parts in a picture: one pair per line, in the order of the sheet."
   ].join("\n");
   var NOTATION = "Write the notation as a mathematics course does, in LaTeX: \\forall, \\exists, \\in, \\notin, \\subseteq, \\cup, \\cap, \\setminus, \\neg (also for a negation written ~), \\wedge, \\vee, \\Rightarrow, \\iff, \\mathcal{C} for a script capital, \\mathbb{R} for the real numbers.";
   var PROOFS = [
@@ -4878,12 +5008,13 @@ ${keep(said)}
       STYLE,
       // (not when transcribing or describing: then the code is read as it is, not solved)
       mode === "read" || mode === "describe" ? "" : PROGRAMS,
+      mode === "read" || mode === "describe" ? "" : ARCHITECTURE,
       mode === "read" ? TRANSCRIBE_MATHS : mode === "describe" ? "" : PROOFS,
       languageRule(mode, lang, uiLang)
     ].filter(Boolean).join("\n\n");
     const together = n > 1 ? `
 
-There are ${n} photos, in the order they were taken. They belong together (for example the pages of one exercise sheet, or one page photographed in parts): treat them as one document and answer them together, in order. Do not repeat what appears on more than one photo.` : "";
+There are ${n} photos, in the order they were taken. They belong together (for example the pages of one exercise sheet, or one page photographed in parts): treat them as one document and answer them together, in the order of the page and exercise numbers printed on the sheet when the photos are not in that order. Do not repeat what appears on more than one photo.` : "";
     const user = (q ? `${task}
 
 The person asks: "${q.replace(/"/g, "”")}"

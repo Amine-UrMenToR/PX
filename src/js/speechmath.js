@@ -8,7 +8,7 @@
 // the text-to-speech engine. Pure functions, no DOM.
 
 import { getLocale, ENGLISH } from './speech-locales.js';
-import { codeToSpeech, CODE_IN_PROSE, stripVoices, voiceSegments } from './codespeech.js';
+import { codeToSpeech, CODE_IN_PROSE, stripVoices, voiceSegments, VOICE } from './codespeech.js';
 
 /* ───────────────────────────── vocabulary tables ───────────────────────────── */
 
@@ -597,14 +597,22 @@ function cleanTextArg(raw, lang) {
 const isNumOnly = (nodes) => nodes.length === 1 && nodes[0].t === 'num' && /^\d+$/.test(nodes[0].v);
 // Boolean algebra: how +, · and ⊕ are said between letters
 const LOGIC_SYMS = { plus: 'or', cdot: 'and', oplus: 'xor', times: 'and' };
-const BASE_DIGITS = { 2: /^[01]+$/, 8: /^[0-7]+$/, 16: /^[0-9A-Fa-f]+$/ };
+// (1011,101)₂, (243)₅, (2F,A)₁₆: every digit below the base, at most one comma or point
+function digitsFitBase(digits, radix) {
+  const r = Number(radix);
+  if (!Number.isInteger(r) || r < 2 || r > 16) return false;
+  const parts = String(digits).split(/[.,]/);
+  if (parts.length > 2 || parts.some((p) => !p)) return false;
+  return parts.every((p) => [...p.toUpperCase()].every((ch) => { const v = '0123456789ABCDEF'.indexOf(ch); return v >= 0 && v < r; }));
+}
 
 /**
  * True when an answer is about logic circuits / Boolean algebra, so its formulas with a bar,
  * a dot or ⊕ are read as logic ("A et B", "non A", "ou exclusif") rather than arithmetic.
  */
 export function isLogicTopic(text) {
-  return /\b(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh)\b/i.test(String(text || ''));
+  // (not \b: in "table de vérité" the é is not a word character for \b, so the end never matched)
+  return /(?:^|[^\p{L}\p{N}])(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh|minterms?|maxterms?|de morgan)(?![\p{L}\p{N}])/iu.test(String(text || ''));
 }
 const isNum = (nodes, v) => !!nodes && nodes.length === 1 && nodes[0].t === 'num' && nodes[0].v === v;
 const isNegOne = (nodes) => !!nodes && nodes.length === 2 && nodes[0].t === 'sym' && (nodes[0].k === 'minus' || nodes[0].k === 'neg') && nodes[1].t === 'num' && nodes[1].v === '1';
@@ -968,6 +976,9 @@ class Speaker {
     if (prev.t === 'sym' && prev.k === 'factorial' && this.isOperand(n)) return this.w('times');
     if (!this.isOperand(prev) || !this.isOperand(n)) return '';
     if (this.spokenParens(n) || this.spokenParens(prev)) return this.w('times');      // 2(x+1), (x+1)(x-1), (x+1)y
+    // C(5,2)(0,3)²(0,7)³: a number right after a factor is multiplied ("2 parmi 5 fois 0,3 au carré")
+    const numeric = (x) => x.t === 'num' || (x.t === 'group' && x.body.length === 1 && x.body[0].t === 'num');
+    if (numeric(n) || (n.t === 'script' && n.base && numeric(n.base) && !(n.sub && n.sub.length))) return this.w('times');
     if (n.t === 'frac') return this.w('times');                                        // x · a/b
     if (prev.t === 'frac' && n.t === 'frac') return this.w('times');
     if (n.t === 'sqrt') return this.w('times');                                        // 2√3
@@ -1276,10 +1287,14 @@ class Speaker {
       if (n.sub && isNumOnly(n.sub) && !(n.sup && n.sup.length) && !n.primes) {
         const radix = n.sub[0].v;
         const body = base.t === 'group' && base.open === '(' ? base.body : base.t === 'num' ? [base] : null;
-        const digits = body && body.every((x) => x.t === 'num' || (x.t === 'id' && /^[A-Fa-f]$/.test(x.v)))
+        const digits = body && body.every((x) => x.t === 'num' || (x.t === 'id' && /^[A-Fa-f]$/.test(x.v)) ||
+          (x.t === 'punct' && (x.v === ',' || x.v === '.')))
           ? body.map((x) => x.v).join('') : '';
-        if (digits && (BASE_DIGITS[radix] ? BASE_DIGITS[radix].test(digits) : radix === '10' && /^\d+$/.test(digits))) {
-          const said = radix === '10' ? digits : digits.toUpperCase().split('').join(' ');
+        if (digits && digitsFitBase(digits, radix)) {
+          // base 10 is an ordinary number ("0,625"); others digit by digit, "virgule" / "point" between
+          const sep = this.L.code === 'fr' ? 'virgule' : 'point';
+          const said = radix === '10' ? (this.L.decimalComma ? digits.replace('.', ',') : digits.replace(',', '.'))
+            : digits.toUpperCase().split(/[.,]/).map((p) => p.split('').join(' ')).join(` ${sep} `);
           return `${said} ${this.tpl('inBase', { b: radix })}`;
         }
       }
@@ -1885,6 +1900,10 @@ function expandAbbreviations(line, code) {
 // Marks a reading that starts with an article, so "de" + "le module" can become "du module".
 const JOIN = '';
 
+// *thread*, _hardware_, *Soft skills*, *C#*: an italic stretch of plain English letters (no accent,
+// so French emphasis like *très* stays in the French voice). **Bold** and "* " list marks never match.
+const ENGLISH_TERM = /(^|[^*_\p{L}\p{N}\\])([*_])([A-Za-z](?:[A-Za-z0-9'’+#./ -]{0,58}[A-Za-z0-9+#])?)\2(?![*_\p{L}\p{N}])/gu;
+
 /**
  * Make any model output safe to hand to a speech engine: Markdown marks are removed,
  * LaTeX and math symbols are said in words (in `lang` when we know its vocabulary),
@@ -1924,6 +1943,13 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
     if (L.code === 'fr' && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before) && /^(?:les?|vecteur|une?)\b/.test(said)) said = JOIN + said;
     return display ? `\n${keep(said)}\n` : ` ${keep(said)} `;
   });
+
+  // A French answer writes the English terms it keeps in italics (*thread*, *hardware*), the usual
+  // way to mark a foreign word; with a second voice ('mixed' / 'english') an English voice says them.
+  if ((voices === 'mixed' || voices === 'english') && L.code === 'fr') {
+    text = text.replace(ENGLISH_TERM, (all, pre, mark, term) =>
+      (term.split(/\s+/).length <= 6 ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all));
+  }
 
   const lines = [];
   for (const raw of text.split('\n')) {

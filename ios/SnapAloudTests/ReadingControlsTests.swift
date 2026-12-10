@@ -93,4 +93,25 @@ final class ReadingControlsTests: XCTestCase {
         XCTAssertEqual(again.wordStep, 20)
         XCTAssertFalse(again.resumeOnReconnect)
     }
+
+    func testTheOriginalTextIsShownUntilHiddenAndTheChoiceIsKept() {
+        let defaults = UserDefaults(suiteName: "OriginalTextTests")!
+        defaults.removePersistentDomain(forName: "OriginalTextTests")
+        let settings = Settings(defaults: defaults)
+        XCTAssertTrue(settings.showOriginal)
+        settings.showOriginal = false
+        XCTAssertFalse(Settings(defaults: defaults).showOriginal)
+    }
+
+    func testFrenchAnswersAskForEnglishTermsInItalicsAndTheCourseRules() throws {
+        let bridge = try XCTUnwrap(SpeechBridge())
+        let prompt = bridge.buildPrompt(mode: "solve", lang: "fr", uiLang: "fr")
+        XCTAssertTrue(prompt.system.contains("in italics"))
+        XCTAssertTrue(prompt.system.contains("Java: one public class per file"))
+        XCTAssertTrue(prompt.system.contains("vi is not bash"))
+        XCTAssertTrue(prompt.system.contains("A truth table: one row per line"))
+        // the English term in italics is said by the English voice, the rest by the French one
+        let parts = bridge.pieces(of: "Le *thread* attend.", lang: "fr", codeVoice: "mixed")
+        XCTAssertEqual(parts.first?.segments.map(\.lang), ["fr", "en", "fr"])
+    }
 }

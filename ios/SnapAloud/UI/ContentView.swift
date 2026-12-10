@@ -267,6 +267,9 @@ private struct AnswerCard: View {
                     .background(model.speaker.currentId == piece.id ? Color.yellow.opacity(0.35) : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 8))
             }
+            if !model.answerMarkdown.isEmpty {
+                OriginalText(markdown: model.answerMarkdown, settings: model.settings)
+            }
             if !model.note.isEmpty {
                 Text(model.note).font(.footnote).foregroundStyle(.secondary)
             }
@@ -294,6 +297,37 @@ private struct AnswerCard: View {
         }
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+/// The answer exactly as the AI wrote it, Markdown, LaTeX and code included, under the text read
+/// aloud: to see what was said as "x au carré" written as $x^2$. Open or closed (Settings keeps it).
+private struct OriginalText: View {
+    let markdown: String
+    @ObservedObject var settings: Settings
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $settings.showOriginal) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(markdown)
+                    .font(.system(.footnote, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                Button {
+                    UIPasteboard.general.string = markdown
+                } label: {
+                    Label(L10n.t("copyOriginal"), systemImage: "doc.on.doc")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+            .padding(.top, 6)
+        } label: {
+            Label(L10n.t("originalTitle"), systemImage: "chevron.left.forwardslash.chevron.right")
+                .font(.subheadline.weight(.semibold))
+        }
     }
 }
 

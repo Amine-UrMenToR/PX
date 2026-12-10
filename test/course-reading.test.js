@@ -1,0 +1,131 @@
+// What a university course in French needs read aloud well: English terms in an English voice,
+// keys, Linux permissions and options, vi commands, numbers in any base, Boolean algebra, and
+// products of numbers in probability. Snippets written for these tests.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { codeToSpeech, stripVoices } from '../src/js/codespeech.js';
+import { toSpeakable, spokenParts, isLogicTopic } from '../src/js/speechmath.js';
+import { buildPrompt, languageRule } from '../src/js/prompt.js';
+
+test('a French answer keeps English terms in italics, said by the English voice', () => {
+  const parts = spokenParts('Le *thread* principal attend, puis le *pipe* transmet la sortie.', 'fr', { codeVoice: 'mixed' });
+  assert.deepEqual(parts[0].segments, [
+    { text: 'Le', lang: 'fr' }, { text: 'thread', lang: 'en' }, { text: 'principal attend, puis le', lang: 'fr' },
+    { text: 'pipe', lang: 'en' }, { text: 'transmet la sortie.', lang: 'fr' },
+  ]);
+  assert.equal(parts[0].text, 'Le thread principal attend, puis le pipe transmet la sortie.');
+  // the French term in brackets stays French; several words are one English stretch
+  const bracket = spokenParts('La *binomial distribution* (loi binomiale) donne $E(X) = np$.', 'fr', { codeVoice: 'english' });
+  assert.deepEqual(bracket[0].segments.map((s) => s.lang), ['fr', 'en', 'fr']);
+  assert.equal(bracket[0].segments[1].text, 'binomial distribution');
+  // French emphasis (accents), bold and list marks are not English terms
+  assert.equal(spokenParts("C'est *très* utile et **important**.", 'fr', { codeVoice: 'mixed' })[0].segments, undefined);
+  assert.equal(spokenParts('* une liste\n* deux éléments', 'fr', { codeVoice: 'mixed' })[0].segments, undefined);
+  // one voice for everything, or an English answer: italics are simply read
+  assert.equal(spokenParts('Le *thread* attend.', 'fr', { codeVoice: 'answer' })[0].segments, undefined);
+  assert.equal(spokenParts('The *thread* waits.', 'en', { codeVoice: 'mixed' })[0].segments, undefined);
+  assert.equal(toSpeakable('Le *hardware* et le *software*.', 'fr'), 'Le hardware et le software.');
+});
+
+test('keys are said by their names', () => {
+  assert.equal(toSpeakable('Tapez `<Esc>` puis `:wq`.', 'fr'), 'Tapez Échap puis deux-points W Q.');
+  assert.equal(toSpeakable('Appuyez sur `Ctrl+D`, `Ctrl-C`, `^C`, `<C-r>` ou `Ctrl+Shift+T`.', 'fr'),
+    'Appuyez sur Contrôle D, Contrôle C, Contrôle C, Contrôle R ou Contrôle Maj T.');
+  assert.equal(toSpeakable('Press `Ctrl+D`, then `<Esc>` and `<CR>`.', 'en'), 'Press Control D, then Escape and Enter.');
+  // code that only looks like a key stays code: a variable `tab`, the HTML tags <b> and <del>
+  assert.equal(codeToSpeech('tab', 'fr', { inline: true }), 'tab');
+  assert.doesNotMatch(codeToSpeech('<b>', 'fr', { inline: true }), /Contrôle|Échap/);
+  assert.doesNotMatch(codeToSpeech('<del>', 'fr', { inline: true }), /Suppr/);
+  // the French voice says them, even with the code in an English voice
+  const mixed = spokenParts('Appuyez sur `Ctrl+D` pour finir.', 'fr', { codeVoice: 'mixed' });
+  assert.equal(mixed[0].segments, undefined);
+});
+
+test('upper and lower case are told apart where they change the meaning', () => {
+  assert.equal(toSpeakable('Les options `-E` et `-e`, puis `ls -R`.', 'fr'),
+    'Les options tiret majuscule E et tiret E, puis L S tiret majuscule R.');
+  assert.equal(toSpeakable('Tapez `5yy`, puis `G`, puis `4G`, puis `gg`, puis `ZZ`.', 'fr'),
+    'Tapez 5 Y Y, puis majuscule G, puis 4 majuscule G, puis G G, puis Z Z en majuscules.');
+  assert.equal(codeToSpeech('date "+%Y%m%d"', 'fr', { language: 'bash' }),
+    'date entre guillemets plus pourcent majuscule Y pourcent M pourcent D.');
+});
+
+test('Linux permissions are read letter by letter, a dash never "moins"', () => {
+  assert.equal(toSpeakable('Les droits `-rw-r--r--` donnent 644.', 'fr'),
+    'Les droits tiret R W tiret R tiret tiret R tiret tiret donnent 644.');
+  assert.equal(codeToSpeech('drwxr-x---', 'fr', { inline: true }), 'D R W X R tiret X tiret tiret tiret');
+  assert.equal(codeToSpeech('chmod 754 script.sh', 'fr', { inline: true }), 'C H mod 7 5 4 script point S H');
+});
+
+test('vi commands: no seconds in :10,20s, and a vi block is not read as units', () => {
+  assert.equal(codeToSpeech(':10,20s/^/# /', 'fr', { inline: true }),
+    'deux-points 10 virgule 20 S slash accent circonflexe slash dièse slash');
+  assert.doesNotMatch(toSpeakable('```vim\n:10,20s/a/b/g\n```', 'fr'), /seconde/);
+  assert.match(codeToSpeech('sleep 10s', 'fr', { inline: true }), /10 secondes/);
+});
+
+test('numbers in any base from 2 to 16, with a fractional part', () => {
+  assert.equal(toSpeakable('$(1011{,}101)_2$', 'fr'), '1 0 1 1 virgule 1 0 1 en base 2.');
+  assert.equal(toSpeakable('$(243)_5$ et $(2056)_7$', 'fr'), '2 4 3 en base 5 et 2 0 5 6 en base 7.');
+  assert.equal(toSpeakable('$(0{,}625)_{10} = (0{,}101)_2$', 'fr'), '0,625 en base 10 égale 0 virgule 1 0 1 en base 2.');
+  assert.equal(toSpeakable('$(1011.101)_2$', 'en'), '1 0 1 1 point 1 0 1 in base 2.');
+  // a digit too big for the base is not a number in that base
+  assert.doesNotMatch(toSpeakable('$(129)_8$', 'fr'), /en base/);
+});
+
+test('Boolean algebra is recognised in French, accents included', () => {
+  assert.ok(isLogicTopic('Remplissons la table de vérité.'));
+  assert.ok(isLogicTopic('les tables de vérité'));
+  assert.ok(isLogicTopic('les lois de De Morgan'));
+  assert.ok(!isLogicTopic('la vérité est ailleurs'));
+  assert.equal(toSpeakable('Dans la table de vérité, $\\overline{A \\cdot B} = \\overline{A} + \\overline{B}$.', 'fr'),
+    'Dans la table de vérité, non entre parenthèses A et B, égale non A ou non B.');
+});
+
+test('a number right after a factor is multiplied', () => {
+  assert.equal(toSpeakable('$P(X=2)=\\binom{5}{2}(0{,}3)^2(0{,}7)^3$', 'fr'),
+    'P de X égale 2, égale 2 parmi 5 fois 0,3 au carré fois 0,7 au cube.');
+  assert.equal(toSpeakable('$\\binom{n}{k}p^k(1-p)^{n-k}$', 'fr'), 'K parmi N P puissance K fois entre parenthèses 1 moins P, puissance N moins K.');
+});
+
+test('French answers keep English terms in italics; English and transcribing do not', () => {
+  for (const rule of [languageRule('solve', 'fr', 'fr'), languageRule('auto', 'auto', 'fr')]) {
+    assert.match(rule, /keep in English the technical and scientific terms/);
+    assert.match(rule, /in italics/);
+    assert.match(rule, /\*inheritance\* \(héritage\)/);
+    assert.match(rule, /about the French language itself/);
+  }
+  assert.match(languageRule('auto', 'auto', 'fr'), /If you write in French/);
+  assert.doesNotMatch(languageRule('solve', 'en', 'en'), /italics/);
+  assert.doesNotMatch(languageRule('read', 'fr', 'fr'), /italics/);
+});
+
+test('course rules: Java, vi, Linux, web, C, architecture; none when transcribing or describing', () => {
+  const solve = buildPrompt({ mode: 'solve', lang: 'fr', uiLang: 'fr' }).system;
+  assert.match(solve, /- Java: one public class per file/);
+  assert.match(solve, /javac \*\.java/);
+  assert.match(solve, /implements ActionListener with addActionListener\(this\)/);
+  assert.match(solve, /vi is not bash/);
+  assert.match(solve, /normal user without root/);
+  assert.match(solve, /function \(\) \{\} rather than arrow functions/);
+  assert.match(solve, /fgets, then remove/);
+  assert.match(solve, /give the exact output in a ```text block/);
+  assert.match(solve, /A truth table: one row per line/);
+  assert.match(solve, /Karnaugh map: row by row in the order 00, 01, 11, 10/);
+  assert.match(solve, /Always write the base of a number/);
+  assert.match(solve, /No Markdown tables/);
+  assert.match(solve, /hints of the editor/);
+  for (const mode of ['read', 'describe']) {
+    const s = buildPrompt({ mode, lang: 'fr', uiLang: 'fr' }).system;
+    assert.doesNotMatch(s, /Java: one public class/);
+    assert.doesNotMatch(s, /A truth table: one row per line/);
+  }
+  assert.match(buildPrompt({ mode: 'read' }).user, /without the line numbers printed beside it/);
+});
+
+test('every rule example the prompt gives is read correctly by the speech engine', () => {
+  // what the prompt asks the model to write must come out right when spoken
+  const said = stripVoices(spokenParts('Le *thread* (fil) : tapez `5yy` puis `:wq`, ou `Ctrl+D`. Les droits `rwxr-xr--` (754).',
+    'fr', { codeVoice: 'mixed' }).map((p) => p.text).join(' '));
+  assert.equal(said, 'Le thread (fil): tapez 5 Y Y puis deux-points W Q, ou Contrôle D. Les droits R W X R tiret X R tiret tiret (754).');
+});

@@ -16,11 +16,11 @@ test('Linux commands: flags letter by letter, paths with slashes, short names sp
   assert.equal(codeToSpeech('find . -name "*.py" -type f', 'fr', { inline: true }),
     'find point tiret name entre guillemets étoile point P Y, tiret type F');
   assert.equal(codeToSpeech('tar -xzvf archive.tar.gz -C /tmp', 'en', { inline: true }),
-    'tar dash X Z V F archive dot tar dot G Z dash C slash T M P');
+    'tar dash X Z V F archive dot tar dot G Z dash capital C slash T M P');
 });
 
 test('prompts are not read, comments are announced', () => {
-  assert.equal(codeToSpeech('root@kali:~# nmap -sV 192.168.1.1', 'en'), 'N map dash S V 192 point 168 point 1 point 1.');
+  assert.equal(codeToSpeech('root@kali:~# nmap -sV 192.168.1.1', 'en'), 'N map dash S capital V 192 point 168 point 1 point 1.');
   assert.equal(codeToSpeech('>>> print(2 ** 10)  # 1024', 'en', { language: 'python' }),
     'print open paren 2 double star 10 close paren comment: 1024.');
 });

@@ -105,6 +105,7 @@ struct SettingsView: View {
                         Slider(value: $settings.rate, in: 0.7...1.5, step: 0.1)
                     }
                     Toggle(L10n.t("allowSpeaker"), isOn: $settings.allowSpeaker)
+                    Toggle(L10n.t("showOriginal"), isOn: $settings.showOriginal)
                     Toggle(L10n.t("dictation"), isOn: $settings.dictation)
                     if settings.dictation {
                         Picker(L10n.t("writingPace"), selection: $settings.writingPace) {
