@@ -679,6 +679,45 @@
   }
   var ENGLISH = en;
 
+  // src/js/lang-detect.js
+  var FR_WORDS = new Set("le la les un une des du de et est sont pour dans avec sur pas que qui ce cette ces au aux il elle nous vous ils elles ne mais ou donc si son sa ses leur leurs été être avoir fait comme aussi très tout tous toute toutes alors ainsi entre sans sous chez où quand voici voilà égale vaut donne soit puis ensuite enfin réponse solution calcul calculer nombre peut faut y par vers selon chaque car puisque lorsque fonction fonctions équation équations droite courbe suite suites dérivée intégrale limite limites réel réels entier entiers vecteur vecteurs milieu longueur masse vitesse quantité matière valeur valeurs vérifie mesure commande commandes fichier fichiers dossier dossiers répertoire ligne lignes tapez exécutez ouvrez affiche permet erreur".split(" "));
+  var FR_PHRASES = /\bon (?:a|peut|obtient|trouve|cherche|calcule|divise|pose|note|sait|remarque|utilise|en déduit|factorise|résout)\b/g;
+  var EN_WORDS = new Set("the and is are was were be been of to in that it for with this these those at by from but not then so we you they he she his her their our your its which what when where who how there here can will would should could has have had do does did equals gives answer solution step first next finally let find function functions equation equations derivative therefore because since each every value values solve using real integer integers number numbers line curve limit sum area length speed mass command commands file files folder directory run open error shows prints".split(" "));
+  var FR_MORE = new Set("exemple exemples langue langues texte textes mot mots cours".split(" "));
+  var FR_ENDING = /(?:iques?|eux|euses?|eurs?|aires?|oires?|elles?|ettes?|ismes?|istes?|tifs?)$/;
+  function looksFrench(term) {
+    return String(term || "").toLowerCase().split(/[\s'’-]+/).filter(Boolean).some((w) => FR_WORDS.has(w) && !EN_WORDS.has(w) || FR_MORE.has(w) || FR_ENDING.test(w));
+  }
+  function detectLang(text, fallback = "en") {
+    const { fr: fr2, en: en2 } = scores(text);
+    if (en2 === 0 && fr2 >= 1) return "fr";
+    if (fr2 === 0 && en2 >= 1) return "en";
+    if (fr2 + en2 < 2) return fallback;
+    if (fr2 === en2) return fallback;
+    return fr2 > en2 ? "fr" : "en";
+  }
+  function detectLangSure(text) {
+    const { fr: fr2, en: en2 } = scores(text);
+    const hi = Math.max(fr2, en2), lo = Math.min(fr2, en2);
+    if (hi >= 3 && hi >= 2 * lo) return fr2 > en2 ? "fr" : "en";
+    return null;
+  }
+  function scores(text) {
+    const plain = String(text || "").replace(/```[\s\S]*?(```|$)/g, " ").replace(/`[^`\n]*`?/g, " ").replace(/\$\$[\s\S]*?(\$\$|$)|\$[^$\n]*\$|\\\[[\s\S]*?(\\\]|$)|\\\([\s\S]*?(\\\)|$)/g, " ").replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, " ").replace(/(^|\s)(?:~|\.{1,2})?\/\S*/g, " ").replace(/\\[a-zA-Z]+/g, " ").toLowerCase();
+    let fr2 = 0, en2 = 0;
+    const elisions = plain.match(/\b(?:l|d|qu|j|n|s|c|m|t)['’][a-zàâäçéèêëîïôöùûüÿœ]/g);
+    if (elisions) fr2 += elisions.length * 1.5;
+    const accents = plain.match(/[àâçéèêëîïôûùüÿœ]/g);
+    if (accents) fr2 += Math.min(accents.length * 0.5, 6);
+    const phrases = plain.match(FR_PHRASES);
+    if (phrases) fr2 += phrases.length * 2;
+    for (const w of plain.match(/[a-zàâäçéèêëîïôöùûüÿœ]+/g) || []) {
+      if (FR_WORDS.has(w)) fr2++;
+      if (EN_WORDS.has(w)) en2++;
+    }
+    return { fr: fr2, en: en2 };
+  }
+
   // src/js/codespeech.js
   var VOICE = { en: "", fr: "" };
   var VOICE_ANY = /[\uE00E\uE00F]/g;
@@ -1363,7 +1402,7 @@
     chroot: "C H root",
     lsblk: "L S B L K"
   };
-  var EN_WORDS = new Set(
+  var EN_WORDS2 = new Set(
     // HTML
     "html head body title meta link script style div span header footer nav main section article aside figure caption form input button label select option textarea fieldset legend table row col colgroup image video audio source track picture canvas embed object area map strong small mark code pre quote cite abbr address time sub sup details summary dialog template slot base center font frame doctype href src alt class name type value placeholder required disabled checked selected readonly autofocus autocomplete action method target rel charset content lang dir width height span border cols rows max min step pattern multiple accept for poster controls autoplay loop muted preload use shape coords date datetime hidden draggable download media sizes set async defer role aria tab index view port sheet length enc color colour background size position repeat attachment clip origin radius collapse spacing margin padding top right bottom left family weight variant line letter word text align decoration indent shadow overflow wrap white space vertical display flex direction grow shrink basis justify items self order gap grid template columns areas auto column start end fit sizing opacity visibility cursor outline list z float clear transition transform animation duration delay timing function iteration count fill mode keyframes filter blur quotes counter increment reset layout empty cells none block inline relative absolute fixed sticky static middle baseline stretch between around evenly reverse bold bolder lighter normal italic oblique underline overline through solid dashed dotted double groove ridge inset outset visible scroll inherit initial unset transparent black white red green blue yellow orange purple pink gray grey brown cyan magenta lime navy teal silver gold maroon olive aqua fuchsia light dark sky steel coral salmon tomato violet indigo crimson khaki beige ivory lavender linear radial gradient to ease in out infinite alternate forwards backwards both pointer default uppercase lowercase capitalize disc circle square decimal sans serif monospace cursive fantasy arial helvetica verdana georgia times roman courier segoe hover focus active visited first last child nth odd even not of before after marker selection root important screen print all and only orientation landscape portrait import url var rgb hsl cover contain no box scale rotate translate skew deg webkit moz let const return if else while do switch case break continue new this true false null undefined try catch finally throw extends super export from await yield delete void get document window console log error warn info alert prompt confirm parse int float number string boolean array math random floor ceil round sqrt pow abs fixed push pop shift unshift slice splice join split filter reduce each find includes sort concat keys values entries trim upper lower replace starts ends with char at substring substr element elements by tag query selector add event listener remove append child children create inner outer attribute toggle contains parent node next previous sibling click dbl change submit load key up down press mouse over enter leave move resize prevent stop propagation local session storage item json stringify interval request fetch then response promise resolve reject is finite location reload navigator user agent history back forward target current class name list prototype call apply bind args arguments callback handler is has can should will did on off my your our new old main app data info items user users names full age email mail password pass login logout sign register counter total sum average result results message msg errors success status btn field fields output update edit save submit cancel ok yes show hide open close render print read write file files path folder lists cell cells menu links page pages home about contact container wrapper card subtitle description price quantity amount product products cart customer client hello world test check valid invalid tmp temp foo bar baz icon logo photo picture enabled prev score level player game timer clock day month year hour minute second week today now name first second third one two three four five six seven eight nine ten zero hundred thousand table header footer content sidebar side device alpha dashboard front leading offset property pseudo theme mini multi semi sections classes params param props mode modes gold golden antique slate medium pale deep dim hot mint misty old rosy royal saddle sandy sea spring forest ghost lawn lemon chiffon honey dew indian floral corn flower silk cadet chartreuse chocolate azure bisque blanched almond burly wood fire brick gainsboro lace olive drab orchid papaya whip peach puff peru plum powder rebecca sienna snow tan thistle turquoise wheat smoke aquamarine moccasin navajo linen cream rose aliceblue antiquewhite blanchedalmond blueviolet burlywood cadetblue cornflowerblue cornsilk darkblue darkcyan darkgoldenrod darkgray darkgrey darkgreen darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkturquoise darkviolet deeppink deepskyblue dimgray dodgerblue firebrick floralwhite forestgreen ghostwhite goldenrod greenyellow honeydew hotpink indianred lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgrey lightgreen lightpink lightsalmon lightseagreen lightskyblue lightslategray lightsteelblue lightyellow limegreen mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose navajowhite oldlace olivedrab orangered palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff powderblue rebeccapurple rosybrown royalblue saddlebrown sandybrown seagreen seashell skyblue slateblue slategray springgreen steelblue whitesmoke yellowgreen currentcolor install upgrade purge cache search grep echo cat touch tail less more uniq cut paste diff stat kill free tar zip unzip gzip curl ping traceroute service journal group groups help alias source which whereis hostname sleep watch exit reboot shutdown halt nano vim emacs bash shell boot dev lib mnt opt proc run srv sys tmp usr null zero home bin mount sort head find make dir own mod done jobs job man python node java awk sed syslog hosts host conf config read archive exists exist backup script logs".split(/\s+/).filter(Boolean)
   );
@@ -1379,7 +1418,7 @@
       if (EN_HINTS.has(w)) en2++;
     }
     if (fr2 !== en2) return fr2 > en2 ? "fr" : "en";
-    if (words.length && words.every((w) => EN_WORDS.has(w))) return "en";
+    if (words.length && words.every((w) => EN_WORDS2.has(w))) return "en";
     return fallback;
   }
   var SHELL_COMMANDS = new Set("ls cd pwd mkdir rmdir rm cp mv touch cat less more head tail grep egrep find locate sed awk sort uniq wc chmod chown chgrp sudo su apt apt-get apt-cache dpkg dnf yum pacman zypper snap flatpak brew pip pip3 pipx npm npx yarn pnpm git ssh scp sftp rsync curl wget tar zip unzip gzip gunzip ps top htop kill killall pkill df du free mount umount systemctl service journalctl ip ifconfig ping traceroute netstat ss nano vim vi nvim emacs echo printf export source alias history man which whereis whoami uname hostname date crontab useradd usermod userdel passwd groups ln docker podman kubectl make cmake gcc g++ clang python python3 node deno bun java javac go cargo rustc nc nmap tee xargs env exit clear reboot shutdown lsblk lsusb lspci fdisk mkfs dd bash sh zsh fish chsh tmux screen code open start dir cls type copy del diff patch file stat watch time sleep nohup jobs bg fg sysctl iptables ufw firewall-cmd openssl gpg base64 md5sum sha256sum cut tr umask groupadd chroot".split(" "));
@@ -1593,7 +1632,7 @@
         continue;
       }
       if (isSpelled(p)) continue;
-      if (EN_WORDS.has(l)) {
+      if (EN_WORDS2.has(l)) {
         words++;
         continue;
       }
@@ -1689,7 +1728,7 @@
       prev = kind;
       spaced = false;
     };
-    const exLine = !!ctx.vim || /^\s*:/.test(line);
+    const exLine = !!ctx.vim || /^\s*:/.test(line) && !ctx.markup && !/[{};]/.test(line);
     const sayName = (w) => {
       for (const t of nameTokens(w, L, ctx)) out.push(t);
       prev = "word";
@@ -3616,7 +3655,7 @@
       if (!this.isOperand(prev) || !this.isOperand(n)) return "";
       if (this.spokenParens(n) || this.spokenParens(prev)) return this.w("times");
       const numeric = (x) => x.t === "num" || x.t === "group" && x.body.length === 1 && x.body[0].t === "num";
-      if (numeric(n) || n.t === "script" && n.base && numeric(n.base) && !(n.sub && n.sub.length)) return this.w("times");
+      if (n.t === "script" && n.base && numeric(n.base) && n.sup && n.sup.length && !(n.sub && n.sub.length)) return this.w("times");
       if (n.t === "frac") return this.w("times");
       if (prev.t === "frac" && n.t === "frac") return this.w("times");
       if (n.t === "sqrt") return this.w("times");
@@ -4532,7 +4571,7 @@ ${keep(said)}
 ` : ` ${keep(said)} `;
     });
     if ((voices === "mixed" || voices === "english") && L.code === "fr") {
-      text = text.replace(ENGLISH_TERM, (all, pre, mark, term) => term.split(/\s+/).length <= 6 ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all);
+      text = text.replace(ENGLISH_TERM, (all, pre, mark, term) => term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all);
     }
     const lines = [];
     for (const raw of text.split("\n")) {
@@ -4902,40 +4941,6 @@ ${keep(said)}
     }
   };
 
-  // src/js/lang-detect.js
-  var FR_WORDS = new Set("le la les un une des du de et est sont pour dans avec sur pas que qui ce cette ces au aux il elle nous vous ils elles ne mais ou donc si son sa ses leur leurs été être avoir fait comme aussi très tout tous toute toutes alors ainsi entre sans sous chez où quand voici voilà égale vaut donne soit puis ensuite enfin réponse solution calcul calculer nombre peut faut y par vers selon chaque car puisque lorsque fonction fonctions équation équations droite courbe suite suites dérivée intégrale limite limites réel réels entier entiers vecteur vecteurs milieu longueur masse vitesse quantité matière valeur valeurs vérifie mesure commande commandes fichier fichiers dossier dossiers répertoire ligne lignes tapez exécutez ouvrez affiche permet erreur".split(" "));
-  var FR_PHRASES = /\bon (?:a|peut|obtient|trouve|cherche|calcule|divise|pose|note|sait|remarque|utilise|en déduit|factorise|résout)\b/g;
-  var EN_WORDS2 = new Set("the and is are was were be been of to in that it for with this these those at by from but not then so we you they he she his her their our your its which what when where who how there here can will would should could has have had do does did equals gives answer solution step first next finally let find function functions equation equations derivative therefore because since each every value values solve using real integer integers number numbers line curve limit sum area length speed mass command commands file files folder directory run open error shows prints".split(" "));
-  function detectLang(text, fallback = "en") {
-    const { fr: fr2, en: en2 } = scores(text);
-    if (en2 === 0 && fr2 >= 1) return "fr";
-    if (fr2 === 0 && en2 >= 1) return "en";
-    if (fr2 + en2 < 2) return fallback;
-    if (fr2 === en2) return fallback;
-    return fr2 > en2 ? "fr" : "en";
-  }
-  function detectLangSure(text) {
-    const { fr: fr2, en: en2 } = scores(text);
-    const hi = Math.max(fr2, en2), lo = Math.min(fr2, en2);
-    if (hi >= 3 && hi >= 2 * lo) return fr2 > en2 ? "fr" : "en";
-    return null;
-  }
-  function scores(text) {
-    const plain = String(text || "").replace(/```[\s\S]*?(```|$)/g, " ").replace(/`[^`\n]*`?/g, " ").replace(/\$\$[\s\S]*?(\$\$|$)|\$[^$\n]*\$|\\\[[\s\S]*?(\\\]|$)|\\\([\s\S]*?(\\\)|$)/g, " ").replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, " ").replace(/(^|\s)(?:~|\.{1,2})?\/\S*/g, " ").replace(/\\[a-zA-Z]+/g, " ").toLowerCase();
-    let fr2 = 0, en2 = 0;
-    const elisions = plain.match(/\b(?:l|d|qu|j|n|s|c|m|t)['’][a-zàâäçéèêëîïôöùûüÿœ]/g);
-    if (elisions) fr2 += elisions.length * 1.5;
-    const accents = plain.match(/[àâçéèêëîïôûùüÿœ]/g);
-    if (accents) fr2 += Math.min(accents.length * 0.5, 6);
-    const phrases = plain.match(FR_PHRASES);
-    if (phrases) fr2 += phrases.length * 2;
-    for (const w of plain.match(/[a-zàâäçéèêëîïôöùûüÿœ]+/g) || []) {
-      if (FR_WORDS.has(w)) fr2++;
-      if (EN_WORDS2.has(w)) en2++;
-    }
-    return { fr: fr2, en: en2 };
-  }
-
   // src/js/prompt.js
   var MODE_TASKS = {
     auto: "Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, solve or answer it with the key steps. If it shows a solution, a proof or lecture notes, read them step by step and explain each step in plain words. If it shows code or a terminal, give the code exactly as shown in a fenced code block that names its language, then say in a few sentences what it does. If it mainly shows other text (a page, a letter, a sign), read that text out faithfully. Otherwise, describe what matters in the photo in a few sentences.",
@@ -4975,8 +4980,8 @@ ${keep(said)}
     "- C: every #include, int main(void), every declaration, return 0. The instructions the chapter teaches (printf, scanf, if, for, while, arrays, functions; pointers such as *(p + i), strings and 2D arrays when the sheet uses them), standard library only (no conio.h, getch, system(\"pause\"), fflush(stdin) or gets). Check the & in scanf (none before an array name), the format codes (%d int, %f float, %lf double in scanf), division between integers, and int overflow (long long or double for N^10 or N!). A line of text: fgets, then remove its '\\n'. An address: %p with (void *), and say it changes at each run. With math.h, compile with `gcc prog.c -o prog -lm`. A grid of numbers: %4d. In the example run, a decimal is typed with a point (1.80).",
     "- Java: one public class per file, named exactly after it (`Vehicule.java`); interfaces and abstract classes first, the class with public static void main(String[] args) last; no package line; every import (java.util.*, javax.swing.*, java.awt.*, java.awt.event.*). Say once that all files go in one folder and run with `javac *.java` then `java` and the name of the class with main. Private attributes set with this.x = x; in the constructor, getters and setters, @Override on every redefinition (toString, equals, compareTo, actionPerformed). One Scanner sc = new Scanner(System.in); with sc.nextLine() after nextInt() or nextDouble() before reading text; equals, never ==, for strings; peek() and poll() where an empty queue must give null. Only the methods the sheet allows. A window: Swing, extends JFrame, GridLayout, FlowLayout or BorderLayout, implements ActionListener with addActionListener(this) (no lambdas), setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE) and setVisible(true).",
     '- Web pages: plain HTML, CSS and JavaScript, no framework or library, written the way the course or the photo writes them when it shows how; otherwise as follows. The HTML file starts with <!DOCTYPE html>, with <html lang="fr"> (or "en"), <meta charset="UTF-8"> and a <title>. CSS where the sheet asks for it (a style attribute, <style> in <head>, or a separate file linked with <link rel="stylesheet"> in <head>), and only when it asks for CSS; presentation tags such as <b>, <i>, <u> when the sheet asks for them. The <script src> at the end of <body>. JavaScript with const and let, function () {} rather than arrow functions, + to join strings, getElementById or querySelector, addEventListener (no onclick attributes), textContent for text, numbers from prompt() or a field converted and checked (NaN, division by zero), and type="button" on a button that must not send its form. CSS with one property per line ("marge interne" is padding, "marge externe" margin; "couleur, opacité 0,5" is rgba() or hsla()). When the sheet shows the page to obtain, reproduce its text, order and structure exactly; code shown inside the page goes in <pre><code> with < written &lt;. Files the photo cannot give (images, videos): give the folder tree once and simple names in the folders the sheet names, with relative paths. An image map: approximate coords, how to measure them, and usemap="#x" matching name="x".',
-    '- Linux: each step as a sentence saying what it does, then its commands in a ```bash block, one command per line, without the $ prompt. The user is a normal user without root: say when a command needs root and which "Permission denied" messages are expected. When the sheet asks to comment a result or what happens, give the expected output or error and why, but never invent a count that depends on the machine. Say whether a pattern is a shell wildcard or a regular expression, and check it against the files given. Permissions: letters and octal together (`rwxr-xr--`, 754). Text typed into a command (cat > f, a here-document) is given apart from the command, with how to end it (Contrôle D, or FIN alone on its line), and how to leave a command that waits (q, Contrôle C). A script file starts with #!/bin/bash (or #!/bin/sh with plain sh syntax when the sheet says sh), puts its variables in double quotes ("$1"), sends its errors to >&2 with exit 1, and comes with how to run it (`chmod +x script.sh`, then `./script.sh a b`) and what it prints.',
-    "- vi is not bash: never put vi keys in a ```bash block. Say the mode (en mode commande, after Échap), then the keys in backticks: `dd`, `5yy`, `p`, `G`. An ex command starts with : and ends with Entrée (`:wq`, `:1,2d`); a substitution on paths uses another delimiter (`:%s#/usr/bin#/opt/bin#g`). Keys to press are named in words: Échap, Entrée, Contrôle D.",
+    '- Linux: each step as a sentence saying what it does, then its commands in a ```bash block, one command per line, without the $ prompt. The user is a normal user without root: say when a command needs root and which "Permission denied" messages are expected. When the sheet asks to comment a result or what happens, give the expected output or error and why, but never invent a count that depends on the machine. Say whether a pattern is a shell wildcard or a regular expression, and check it against the files given. Permissions: letters and octal together (`rwxr-xr--`, 754). Text typed into a command (cat > f, a here-document) is given apart from the command, with how to end it (`Ctrl+D`, or FIN alone on its line), and how to leave a command that waits (`q`, `Ctrl+C`). A script file starts with #!/bin/bash (or #!/bin/sh with plain sh syntax when the sheet says sh), puts its variables in double quotes ("$1"), sends its errors to >&2 with exit 1, and comes with how to run it (`chmod +x script.sh`, then `./script.sh a b`) and what it prints.',
+    "- vi is not bash: never put vi keys in a ```bash block. Say the mode (command mode, after `Esc`; insert mode, after `i`), then the keys in backticks: `dd`, `5yy`, `p`, `G`. An ex command starts with : and ends with `Enter` (`:wq`, `:1,2d`); a substitution on paths uses another delimiter (`:%s#/usr/bin#/opt/bin#g`). A key to press is written in backticks by its usual name, which the app says in the language of the answer: `Esc`, `Enter`, `Ctrl+D`.",
     "- Everywhere: one instruction per line, 4 spaces of indentation, simple names without accents (but the text the sheet asks for keeps its accents), a short comment before each important step, and the comments and the messages the program shows written in the language of your answer unless the sheet gives them.",
     "- Check the code line by line before answering: syntax, semicolons, braces, every tag closed, the same names everywhere they are used (an id in the HTML and in the JavaScript, a class in the HTML and in the CSS), edge cases (0, 1, negatives, an empty field).",
     "- After the code, give one example run in a sentence: what to type or click, and what then appears."
@@ -4985,7 +4990,7 @@ ${keep(said)}
     "For number systems, Boolean algebra, logic circuits and computer hardware:",
     "- Always write the base of a number that is not in base 10: $(1011{,}01)_2$, $(2F)_{16}$, $(243)_5$.",
     "- Use the method the sheet names (Horner, successive divisions or multiplications, grouping bits by 3 or 4). Successive divisions: one per line ($93 = 2 \\times 46 + 1$), then the remainders read from the last to the first. An addition or a subtraction in binary: bit by bit from the right, saying each carry or borrow, then whether there is an overflow. Signed numbers and IEEE 754: the bits as named parts (sign, exponent, mantissa), grouped by 4 for hexadecimal.",
-    '- Boolean algebra as the course writes it: $\\overline{A}$, $A \\cdot B$, $A + B$, $A \\oplus B$ (not \\neg, \\wedge or \\vee). Each simplification step names its law (De Morgan, absorption, distributivity). A canonical form in words with its list: "la somme des mintermes 1, 3, 5 et 7".',
+    "- Boolean algebra as the course writes it: $\\overline{A}$, $A \\cdot B$, $A + B$, $A \\oplus B$ (not \\neg, \\wedge or \\vee). Each simplification step names its law (De Morgan, absorption, distributivity). A canonical form in words with its list (the sum of the minterms 1, 3, 5 and 7, said in the language of the answer), not \\sum m(...).",
     '- A truth table: one row per line, the inputs in order, then the outputs: "$A = 0$, $B = 1$, $C = 1$ : $F = 1$." A Karnaugh map: row by row in the order 00, 01, 11, 10, then each group with the term it gives, then the result.',
     "- A logic circuit: the gates from the inputs to the output, each with its inputs and a named output ($X_1 = A \\oplus B$), then the output expressions and what the circuit does.",
     "- Matching words to definitions or naming parts in a picture: one pair per line, in the order of the sheet."

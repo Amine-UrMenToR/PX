@@ -130,14 +130,15 @@ const PROGRAMS = [
     'expected output or error and why, but never invent a count that depends on the machine. Say whether a pattern ' +
     'is a shell wildcard or a regular expression, and check it against the files given. Permissions: letters and ' +
     'octal together (`rwxr-xr--`, 754). Text typed into a command (cat > f, a here-document) is given apart from ' +
-    'the command, with how to end it (Contrôle D, or FIN alone on its line), and how to leave a command that waits ' +
-    '(q, Contrôle C). A script file starts with #!/bin/bash (or #!/bin/sh with plain sh syntax when the sheet says ' +
+    'the command, with how to end it (`Ctrl+D`, or FIN alone on its line), and how to leave a command that waits ' +
+    '(`q`, `Ctrl+C`). A script file starts with #!/bin/bash (or #!/bin/sh with plain sh syntax when the sheet says ' +
     'sh), puts its variables in double quotes ("$1"), sends its errors to >&2 with exit 1, and comes with how to ' +
     'run it (`chmod +x script.sh`, then `./script.sh a b`) and what it prints.',
-  '- vi is not bash: never put vi keys in a ```bash block. Say the mode (en mode commande, after Échap), then the ' +
-    'keys in backticks: `dd`, `5yy`, `p`, `G`. An ex command starts with : and ends with Entrée (`:wq`, `:1,2d`); a ' +
-    'substitution on paths uses another delimiter (`:%s#/usr/bin#/opt/bin#g`). Keys to press are named in words: ' +
-    'Échap, Entrée, Contrôle D.',
+  '- vi is not bash: never put vi keys in a ```bash block. Say the mode (command mode, after `Esc`; insert mode, ' +
+    'after `i`), then the keys in backticks: `dd`, `5yy`, `p`, `G`. An ex command starts with : and ends with ' +
+    '`Enter` (`:wq`, `:1,2d`); a substitution on paths uses another delimiter (`:%s#/usr/bin#/opt/bin#g`). A key ' +
+    'to press is written in backticks by its usual name, which the app says in the language of the answer: `Esc`, ' +
+    '`Enter`, `Ctrl+D`.',
   '- Everywhere: one instruction per line, 4 spaces of indentation, simple names without accents (but the text the ' +
     'sheet asks for keeps its accents), a short comment before each important step, and the comments and the ' +
     'messages the program shows written in the language of your answer unless the sheet gives them.',
@@ -159,7 +160,8 @@ const ARCHITECTURE = [
     'grouped by 4 for hexadecimal.',
   '- Boolean algebra as the course writes it: $\\overline{A}$, $A \\cdot B$, $A + B$, $A \\oplus B$ (not \\neg, ' +
     '\\wedge or \\vee). Each simplification step names its law (De Morgan, absorption, distributivity). A canonical ' +
-    'form in words with its list: "la somme des mintermes 1, 3, 5 et 7".',
+    'form in words with its list (the sum of the minterms 1, 3, 5 and 7, said in the language of the answer), ' +
+    'not \\sum m(...).',
   '- A truth table: one row per line, the inputs in order, then the outputs: "$A = 0$, $B = 1$, $C = 1$ : $F = 1$." ' +
     'A Karnaugh map: row by row in the order 00, 01, 11, 10, then each group with the term it gives, then the result.',
   '- A logic circuit: the gates from the inputs to the output, each with its inputs and a named output ' +

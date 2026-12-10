@@ -32,6 +32,9 @@ test('keys are said by their names', () => {
   assert.equal(toSpeakable('Appuyez sur `Ctrl+D`, `Ctrl-C`, `^C`, `<C-r>` ou `Ctrl+Shift+T`.', 'fr'),
     'Appuyez sur Contrôle D, Contrôle C, Contrôle C, Contrôle R ou Contrôle Maj T.');
   assert.equal(toSpeakable('Press `Ctrl+D`, then `<Esc>` and `<CR>`.', 'en'), 'Press Control D, then Escape and Enter.');
+  // the names the prompt asks for (`Esc`, `Enter`) are said in the language of the answer
+  assert.equal(toSpeakable('Appuyez sur `Esc`, tapez `:wq` puis `Enter`.', 'fr'), 'Appuyez sur Échap, tapez deux-points W Q puis Entrée.');
+  assert.equal(toSpeakable('Press `Esc`, type `:wq`, then `Enter`.', 'en'), 'Press Escape, type colon W Q, then Enter.');
   // code that only looks like a key stays code: a variable `tab`, the HTML tags <b> and <del>
   assert.equal(codeToSpeech('tab', 'fr', { inline: true }), 'tab');
   assert.doesNotMatch(codeToSpeech('<b>', 'fr', { inline: true }), /Contrôle|Échap/);
@@ -82,10 +85,32 @@ test('Boolean algebra is recognised in French, accents included', () => {
     'Dans la table de vérité, non entre parenthèses A et B, égale non A ou non B.');
 });
 
-test('a number right after a factor is multiplied', () => {
+test('a power of a number right after a factor is multiplied; a lone number is not', () => {
   assert.equal(toSpeakable('$P(X=2)=\\binom{5}{2}(0{,}3)^2(0{,}7)^3$', 'fr'),
     'P de X égale 2, égale 2 parmi 5 fois 0,3 au carré fois 0,7 au cube.');
   assert.equal(toSpeakable('$\\binom{n}{k}p^k(1-p)^{n-k}$', 'fr'), 'K parmi N P puissance K fois entre parenthèses 1 moins P, puissance N moins K.');
+  // bits in groups of 4, a function of a number, the normal table: no "fois"
+  assert.equal(toSpeakable('$0100\\ 1101$', 'fr'), '0100 1101.');
+  assert.equal(toSpeakable('$1011~0110$', 'fr'), '1011 0110.');
+  assert.equal(toSpeakable('$(0100\\,1101)_2$', 'fr'), '0 1 0 0 1 1 0 1 en base 2.');
+  assert.equal(toSpeakable('$\\Phi(1{,}96)$', 'fr'), 'phi de 1,96.');
+  assert.equal(toSpeakable('$f(2)$ et $F(0{,}5)$', 'fr'), 'F de 2 et grand F de 0,5.');
+});
+
+test('French words in italics stay in the French voice', () => {
+  for (const md of ['La compétence *pragmatique* est utile.', 'Une *fonction* et un *exemple*.', 'Un *dictionnaire* et un *processeur*.']) {
+    assert.equal(spokenParts(md, 'fr', { codeVoice: 'mixed' })[0].segments, undefined, md);
+  }
+  // English terms with endings English shares with French (-ion, -ment, -el) are still English
+  const parts = spokenParts('Une *exception*, un *statement* et un *kernel*.', 'fr', { codeVoice: 'mixed' });
+  assert.deepEqual(parts[0].segments.filter((s) => s.lang === 'en').map((s) => s.text.replace(/[.,]$/, '')),
+    ['exception', 'statement', 'kernel']);
+});
+
+test('CSS that starts with a colon keeps its units', () => {
+  assert.equal(codeToSpeech(':root { font-size: 16px; }', 'fr', { language: 'css' }),
+    'deux-points root accolade ouvrante font tiret size deux-points 16 pixels point-virgule accolade fermante.');
+  assert.match(toSpeakable('```css\n:hover {\n    margin: 2px;\n}\n```', 'fr'), /2 pixels/);
 });
 
 test('French answers keep English terms in italics; English and transcribing do not', () => {

@@ -16,6 +16,16 @@ const EN_WORDS = new Set(('the and is are was were be been of to in that it for 
   'real integer integers number numbers line curve limit sum area length speed mass command commands file files ' +
   'folder directory run open error shows prints').split(' '));
 
+// A word a French answer may put in italics without it being English (French emphasis, a term
+// being defined): in the list above, a few more, or a French ending (pragmatique, rédactionnelle
+// once written without its accents). Endings English shares (-ion, -ment, -el, -ive) are left out.
+const FR_MORE = new Set('exemple exemples langue langues texte textes mot mots cours'.split(' '));
+const FR_ENDING = /(?:iques?|eux|euses?|eurs?|aires?|oires?|elles?|ettes?|ismes?|istes?|tifs?)$/;
+export function looksFrench(term) {
+  return String(term || '').toLowerCase().split(/[\s'’-]+/).filter(Boolean)
+    .some((w) => (FR_WORDS.has(w) && !EN_WORDS.has(w)) || FR_MORE.has(w) || FR_ENDING.test(w));
+}
+
 /**
  * Returns 'fr' or 'en'. Maths, LaTeX and code are ignored. With too little text to judge,
  * returns `fallback`.

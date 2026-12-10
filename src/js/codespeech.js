@@ -486,7 +486,8 @@ function speakLine(line, L, ctx, out = []) {
   let prev = '';               // kind of the previous token: word | num | close | op | ''
   let prevWord = '';
   const say = (s, kind = 'op', lang = null) => { if (s) out.push({ s, lang }); prev = kind; spaced = false; };
-  const exLine = !!ctx.vim || /^\s*:/.test(line);         // a vi / ex command (:wq, :1,2d, :%s/a/b/g)
+  // a vi / ex command (:wq, :1,2d, :%s/a/b/g), not CSS (:root { font-size: 16px; })
+  const exLine = !!ctx.vim || (/^\s*:/.test(line) && !ctx.markup && !/[{};]/.test(line));
   const sayName = (w) => { for (const t of nameTokens(w, L, ctx)) out.push(t); prev = 'word'; spaced = false; prevWord = w.toLowerCase(); };
   const spaceAfter = (j) => j >= n || /\s/.test(line[j]);
   const proseOf = (text) => {

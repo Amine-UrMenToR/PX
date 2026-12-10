@@ -8,6 +8,7 @@
 // the text-to-speech engine. Pure functions, no DOM.
 
 import { getLocale, ENGLISH } from './speech-locales.js';
+import { looksFrench } from './lang-detect.js';
 import { codeToSpeech, CODE_IN_PROSE, stripVoices, voiceSegments, VOICE } from './codespeech.js';
 
 /* ───────────────────────────── vocabulary tables ───────────────────────────── */
@@ -976,9 +977,10 @@ class Speaker {
     if (prev.t === 'sym' && prev.k === 'factorial' && this.isOperand(n)) return this.w('times');
     if (!this.isOperand(prev) || !this.isOperand(n)) return '';
     if (this.spokenParens(n) || this.spokenParens(prev)) return this.w('times');      // 2(x+1), (x+1)(x-1), (x+1)y
-    // C(5,2)(0,3)²(0,7)³: a number right after a factor is multiplied ("2 parmi 5 fois 0,3 au carré")
+    // C(5,2)(0,3)²(0,7)³: a power of a number right after a factor is multiplied ("2 parmi 5 fois 0,3
+    // au carré"). Not a bare number: 0100 1101, bits written in groups, is one number.
     const numeric = (x) => x.t === 'num' || (x.t === 'group' && x.body.length === 1 && x.body[0].t === 'num');
-    if (numeric(n) || (n.t === 'script' && n.base && numeric(n.base) && !(n.sub && n.sub.length))) return this.w('times');
+    if (n.t === 'script' && n.base && numeric(n.base) && n.sup && n.sup.length && !(n.sub && n.sub.length)) return this.w('times');
     if (n.t === 'frac') return this.w('times');                                        // x · a/b
     if (prev.t === 'frac' && n.t === 'frac') return this.w('times');
     if (n.t === 'sqrt') return this.w('times');                                        // 2√3
@@ -1948,7 +1950,7 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
   // way to mark a foreign word; with a second voice ('mixed' / 'english') an English voice says them.
   if ((voices === 'mixed' || voices === 'english') && L.code === 'fr') {
     text = text.replace(ENGLISH_TERM, (all, pre, mark, term) =>
-      (term.split(/\s+/).length <= 6 ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all));
+      (term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all));
   }
 
   const lines = [];
