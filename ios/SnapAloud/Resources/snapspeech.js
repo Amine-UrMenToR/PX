@@ -52,6 +52,8 @@
       not: "not",
       and: "and",
       or: "or",
+      wedge: "and",
+      vee: "or",
       oplus: "direct sum",
       otimes: "tensor",
       infty: "infinity",
@@ -323,6 +325,90 @@
       argmin: "arg min"
     },
     greek: {},
+    // "Simple symbols": each symbol said with what it looks like ("is in (a rounded E sign)").
+    shapes: {
+      w: {
+        in: "is in (a rounded E sign)",
+        notin: "is not in (a rounded E crossed out)",
+        ni: "contains (a backwards rounded E)",
+        subset: "is a subset of (a C-shaped sign)",
+        subseteq: "is a subset of (a C with a line under it)",
+        supset: "contains (a backwards C)",
+        supseteq: "contains (a backwards C with a line under it)",
+        cup: "union (a U sign)",
+        cap: "intersection (an upside-down U)",
+        setminus: "minus (a backslash)",
+        emptyset: "the empty set (a zero with a slash)",
+        forall: "for all (an upside-down A)",
+        exists: "there exists (a backwards E)",
+        nexists: "there is no (a backwards E crossed out)",
+        not: "not (a dash with a small hook down)",
+        xor: "exclusive or (a plus in a circle)",
+        oplus: "direct sum (a plus in a circle)",
+        otimes: "tensor product (a cross in a circle)",
+        implies: "implies (a double arrow to the right)",
+        impliedby: "is implied by (a double arrow to the left)",
+        iff: "if and only if (a double arrow both ways)",
+        to: "tends to (an arrow to the right)",
+        gets: "comes from (an arrow to the left)",
+        leftrightarrow: "corresponds to (an arrow both ways)",
+        mapsto: "maps to (an arrow with a small bar at its start)",
+        lt: "is less than (a less-than sign pointing left)",
+        gt: "is greater than (a greater-than sign pointing right)",
+        le: "is less than or equal to (a less-than sign with a line under it)",
+        ge: "is greater than or equal to (a greater-than sign with a line under it)",
+        ne: "is not equal to (an equals sign crossed out)",
+        approx: "is approximately equal to (two waves one above the other)",
+        equiv: "is equivalent to (an equals sign with three lines)",
+        cong: "is congruent to (an equals sign with three lines)",
+        sim: "is similar to (a wave)",
+        follows: "follows (a wave)",
+        following: "following (a wave)",
+        letFollow: "following (a wave)",
+        propto: "is proportional to (an open alpha)",
+        pm: "plus or minus (a plus with a line under it)",
+        mp: "minus or plus (a minus with a plus under it)",
+        infty: "infinity (an 8 lying down)",
+        partial: "partial (a d curled to the left)",
+        nabla: "nabla (a triangle pointing down)",
+        therefore: "therefore (three dots in a triangle)",
+        because: "because (three dots in a triangle pointing down)",
+        triangle: "triangle (a small triangle)",
+        symdiff: "symmetric difference (a small triangle)",
+        parallel: "is parallel to (two vertical lines)",
+        perp: "is perpendicular to (an upside-down T)",
+        mid: "such that (a vertical line)",
+        given: "given (a vertical line)",
+        divides: "divides (a vertical line)",
+        ndivides: "does not divide (a vertical line crossed out)",
+        factorial: "factorial (an exclamation mark)",
+        circ: "composed with (a small circle)",
+        hook: "injects into (a hooked arrow)",
+        dots: "and so on (three dots)",
+        inSetHead: "in (a rounded E sign)",
+        letIn: "be in (a rounded E sign)",
+        notInSetHead: "not in (a rounded E crossed out)",
+        wedge: "and (an upside-down V)",
+        vee: "or (a V sign)",
+        logic_plus: "or (a plus sign)",
+        logic_cdot: "and (a dot in the middle)",
+        logic_times: "and (a dot in the middle)"
+      },
+      ops: {
+        sum: "the sum (a capital sigma)",
+        prod: "the product (a capital pi)",
+        int: "the integral (a long S)",
+        iint: "the double integral (two long S)",
+        iiint: "the triple integral (three long S)",
+        oint: "the contour integral (a long S with a circle)",
+        bigcup: "the union (a big U)",
+        bigcap: "the intersection (a big upside-down U)"
+      },
+      greek: "the Greek letter {g}",
+      bb: "double-struck {l}",
+      barOne: "not {x} ({x} with a bar over it)",
+      barMany: "not, the quantity {x} (with a bar over all of it)"
+    },
     fractions: { "1/2": "one half", "1/3": "one third", "2/3": "two thirds", "1/4": "one quarter", "3/4": "three quarters" },
     ord(n) {
       const words = { 2: "second", 3: "third", 4: "fourth", 5: "fifth" };
@@ -387,6 +473,8 @@
       not: "non",
       and: "et",
       or: "ou",
+      wedge: "et",
+      vee: "ou",
       oplus: "somme directe",
       otimes: "produit tensoriel",
       infty: "l'infini",
@@ -667,6 +755,92 @@
       argmin: "arg min"
     },
     greek: { beta: "bêta", zeta: "zêta", eta: "êta", theta: "thêta", xi: "ksi", rho: "rhô", chi: "khi", omega: "oméga" },
+    // "Symboles simples": each symbol said with what it looks like, for someone who writes it
+    // down without knowing it ("appartient à (signe E arrondi)").
+    shapes: {
+      w: {
+        in: "appartient à (signe E arrondi)",
+        notin: "n'appartient pas à (signe E arrondi barré)",
+        ni: "contient (signe E arrondi à l'envers)",
+        subset: "est inclus dans (signe en forme de C)",
+        subseteq: "est inclus dans (signe C avec un trait dessous)",
+        supset: "contient (signe C à l'envers)",
+        supseteq: "contient (signe C à l'envers avec un trait dessous)",
+        cup: "union (signe U)",
+        cap: "inter (signe U à l'envers)",
+        setminus: "privé de (une barre oblique inversée)",
+        emptyset: "l'ensemble vide (un zéro barré)",
+        forall: "pour tout (signe A à l'envers)",
+        exists: "il existe (signe E à l'envers)",
+        nexists: "il n'existe pas (signe E à l'envers barré)",
+        not: "non (un trait avec un petit crochet vers le bas)",
+        xor: "ou exclusif (signe plus dans un cercle)",
+        oplus: "somme directe (signe plus dans un cercle)",
+        otimes: "produit tensoriel (signe croix dans un cercle)",
+        implies: "implique (double flèche vers la droite)",
+        impliedby: "est impliqué par (double flèche vers la gauche)",
+        iff: "si et seulement si (double flèche dans les deux sens)",
+        to: "tend vers (flèche vers la droite)",
+        gets: "provient de (flèche vers la gauche)",
+        leftrightarrow: "correspond à (flèche dans les deux sens)",
+        mapsto: "a pour image (flèche avec un petit trait au départ)",
+        lt: "est inférieur à (signe inférieur pointé vers la gauche)",
+        gt: "est supérieur à (signe supérieur pointé vers la droite)",
+        le: "est inférieur ou égal à (signe inférieur avec un trait dessous)",
+        ge: "est supérieur ou égal à (signe supérieur avec un trait dessous)",
+        ne: "est différent de (signe égal barré)",
+        approx: "est environ égal à (deux vagues l'une sur l'autre)",
+        equiv: "est équivalent à (signe égal à trois traits)",
+        cong: "est congru à (signe égal à trois traits)",
+        sim: "est semblable à (une vague)",
+        follows: "suit (une vague)",
+        following: "suivant (une vague)",
+        letFollow: "suivant (une vague)",
+        propto: "est proportionnel à (signe alpha ouvert)",
+        pm: "plus ou moins (signe plus avec un trait dessous)",
+        mp: "moins ou plus (signe moins avec un plus dessous)",
+        infty: "l'infini (un 8 couché)",
+        partial: "d rond (un d arrondi vers la gauche)",
+        nabla: "nabla (un triangle la pointe en bas)",
+        therefore: "donc (trois points en triangle)",
+        because: "car (trois points en triangle la pointe en bas)",
+        triangle: "triangle (un petit triangle)",
+        symdiff: "différence symétrique (un petit triangle)",
+        parallel: "est parallèle à (deux traits verticaux)",
+        perp: "est perpendiculaire à (un T à l'envers)",
+        mid: "tel que (un trait vertical)",
+        given: "sachant (un trait vertical)",
+        divides: "divise (un trait vertical)",
+        ndivides: "ne divise pas (un trait vertical barré)",
+        factorial: "factorielle (un point d'exclamation)",
+        circ: "rond (un petit rond)",
+        hook: "s'injecte dans (flèche avec un crochet)",
+        dots: "et ainsi de suite (trois points)",
+        inSetHead: "appartenant à (signe E arrondi)",
+        letIn: "appartenant à (signe E arrondi)",
+        notInSetHead: "n'appartenant pas à (signe E arrondi barré)",
+        wedge: "et (signe V à l'envers)",
+        vee: "ou (signe V)",
+        // Boolean algebra: + is "ou", · is "et", as the course writes them
+        logic_plus: "ou (signe plus)",
+        logic_cdot: "et (un point au milieu)",
+        logic_times: "et (un point au milieu)"
+      },
+      ops: {
+        sum: "la somme (grand sigma)",
+        prod: "le produit (grand pi)",
+        int: "l'intégrale (un S allongé)",
+        iint: "l'intégrale double (deux S allongés)",
+        iiint: "l'intégrale triple (trois S allongés)",
+        oint: "l'intégrale curviligne (un S allongé avec un rond)",
+        bigcup: "l'union (grand U)",
+        bigcap: "l'intersection (grand U à l'envers)"
+      },
+      greek: "la lettre grecque {g}",
+      bb: "{l} double barre",
+      barOne: "non {x} ({x} avec une barre au-dessus)",
+      barMany: "non, entre parenthèses {x} (avec une barre au-dessus de tout)"
+    },
     fractions: { "1/2": "un demi", "1/3": "un tiers", "2/3": "deux tiers", "1/4": "un quart", "3/4": "trois quarts" },
     ord(n) {
       const words = { 2: "seconde", 3: "troisième", 4: "quatrième", 5: "cinquième" };
@@ -2421,10 +2595,10 @@
     nexists: "nexists",
     neg: "not",
     lnot: "not",
-    land: "and",
-    wedge: "and",
-    lor: "or",
-    vee: "or",
+    land: "wedge",
+    wedge: "wedge",
+    lor: "vee",
+    vee: "vee",
     oplus: "oplus",
     otimes: "otimes",
     infty: "infty",
@@ -2525,8 +2699,8 @@
     "∃": "exists",
     "∄": "nexists",
     "¬": "not",
-    "∧": "and",
-    "∨": "or",
+    "∧": "wedge",
+    "∨": "vee",
     "⊕": "oplus",
     "⊗": "otimes",
     "∞": "infty",
@@ -3365,12 +3539,13 @@
      * quantified: the formula follows "pour tout" / "for all" in the prose, so its first "∈"
      * reads "appartenant à" / "in" rather than a full clause.
      */
-    constructor(L, { caseSet = /* @__PURE__ */ new Set(), quantified = false, logic = false, literal = false } = {}) {
+    constructor(L, { caseSet = /* @__PURE__ */ new Set(), quantified = false, logic = false, literal = false, shapes = false } = {}) {
       this.L = L;
       this.caseSet = caseSet;
       this.pendingQuant = quantified;
       this.logic = logic;
       this.literal = literal;
+      this.shapes = !!shapes && !!L.shapes;
     }
     /** Brackets around a sub-expression: "the quantity x + 1," — or, in dictation, both ends said. */
     wrapGroup(open, x, tplKey = "paren") {
@@ -3394,18 +3569,23 @@
     w(k) {
       return this.L.w[k] ?? ENGLISH.w[k] ?? k;
     }
+    /** The word for a symbol: with "Symboles simples", also what it looks like ("appartient à (signe E arrondi)"). */
+    sw(k) {
+      return this.shapes && this.L.shapes.w[k] || this.w(k);
+    }
     tpl(k, vars = {}) {
       const s = this.L.t[k] ?? ENGLISH.t[k] ?? "";
       return s.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? "");
     }
     greek(k) {
-      return this.L.greek[k] ?? k;
+      const g = this.L.greek[k] ?? k;
+      return this.shapes ? this.L.shapes.greek.replace("{g}", g) : g;
     }
     fnName(k) {
       return this.L.fn[k] ?? ENGLISH.fn[k] ?? k;
     }
     op(k) {
-      return this.L.ops[k] ?? ENGLISH.ops[k] ?? k;
+      return this.shapes && this.L.shapes.ops[k] || (this.L.ops[k] ?? ENGLISH.ops[k] ?? k);
     }
     // A lone lower-case "a" or "y" is read as a word by most voices; the capital is read as the letter.
     // When both F and f appear, the capital is said "grand F" / "capital F" so F' = f stays clear.
@@ -3540,7 +3720,7 @@
             continue;
           }
         }
-        if (n.t === "sym" && ["cdot", "times", "and"].includes(n.k) && this.isVector(prev) && this.isVector(nodes[i + 1])) {
+        if (n.t === "sym" && ["cdot", "times", "and", "wedge"].includes(n.k) && this.isVector(prev) && this.isVector(nodes[i + 1])) {
           out.push(sym(n.k === "cdot" ? "dotProduct" : "crossProduct"));
           continue;
         }
@@ -3758,6 +3938,7 @@
         case "accent": {
           if (this.logic && n.k === "bar") {
             const inner = this.seq(n.body);
+            if (this.shapes) return (n.body.length > 1 ? this.L.shapes.barMany : this.L.shapes.barOne).replace(/\{x\}/g, inner);
             return n.body.length > 1 ? `${this.w("not")} ${this.tpl("paren", { x: inner })}` : `${this.w("not")} ${inner}`;
           }
           const letters = n.body.length >= 2 && n.body.every((x) => x.t === "id" && x.v >= "A" && x.v <= "Z");
@@ -3787,23 +3968,25 @@
     }
     sym(n, ctx) {
       const k = n.k;
-      if (this.logic && LOGIC_SYMS[k]) return this.w(LOGIC_SYMS[k]);
-      if (k === "in" && ctx.inSetHead) return this.w(ctx.inSetHead === "let" ? "letIn" : "inSetHead");
-      if (k === "notin" && ctx.inSetHead) return this.w("notInSetHead");
+      if (this.logic && LOGIC_SYMS[k]) return this.shapes && this.L.shapes.w[`logic_${k}`] || this.sw(LOGIC_SYMS[k]);
+      if (k === "in" && ctx.inSetHead) return this.sw(ctx.inSetHead === "let" ? "letIn" : "inSetHead");
+      if (k === "notin" && ctx.inSetHead) return this.sw("notInSetHead");
       if (ADJ_RELATIONS.has(k) && (ctx.inSetHead || ctx.inProb)) {
-        const adj = this.w(k).replace(/^(?:est|is) /, "");
+        const adj = this.sw(k).replace(/^(?:est|is) /, "");
         return ctx.inSetHead === "let" && this.L.code === "en" ? `be ${adj}` : adj;
       }
-      if (k === "mid") return this.w(ctx.inSet ? "mid" : ctx.inProb ? "given" : "divides");
-      if (k === "colon") return ctx.inSet ? this.w("mid") : ",";
-      if (k === "transposeMark") return this.w("transpose");
-      if (k === "times" && (this.isSetLike(ctx.prev) || this.isSetLike(ctx.next))) return this.w("cartesian");
-      return this.w(k);
+      if (k === "mid") return this.sw(ctx.inSet ? "mid" : ctx.inProb ? "given" : "divides");
+      if (k === "colon") return ctx.inSet ? this.sw("mid") : ",";
+      if (k === "transposeMark") return this.sw("transpose");
+      if (k === "times" && (this.isSetLike(ctx.prev) || this.isSetLike(ctx.next))) return this.sw("cartesian");
+      return this.sw(k);
     }
     font(n, ctx = {}) {
       const b = n.body;
       const wordFont = n.k === "mathrm" || n.k === "mathit" || n.k === "mathsf" || n.k === "mathtt";
-      if (["mathbb", "Bbb", "mathds"].includes(n.k) && b.length === 1 && b[0].t === "id") return b[0].v;
+      if (["mathbb", "Bbb", "mathds"].includes(n.k) && b.length === 1 && b[0].t === "id") {
+        return this.shapes ? this.L.shapes.bb.replace("{l}", b[0].v) : b[0].v;
+      }
       if ((n.k === "mathcal" || n.k === "mathscr") && b.length === 1 && b[0].t === "id") return this.tpl("script", { x: b[0].v.toUpperCase() });
       if (n.k === "mathrm") {
         const afterNumber = endsNumber(ctx.prev);
@@ -4299,7 +4482,13 @@
       const nodes = new Parser(src, L.decimalComma, lang).parseAll();
       const caseSet = opts.caseSet || caseLetters([src]);
       const logic = !!opts.logic && /\\(?:overline|bar|oplus|cdot|land|lor|neg|lnot)\b/.test(src);
-      const said = tidy(new Speaker(L, { caseSet, quantified: opts.quantified || false, logic, literal: !!opts.literal }).seq(nodes));
+      const said = tidy(new Speaker(L, {
+        caseSet,
+        quantified: opts.quantified || false,
+        logic,
+        literal: !!opts.literal,
+        shapes: !!opts.shapes
+      }).seq(nodes));
       return L.code === "fr" ? contractFrench(said) : said;
     } catch {
       return tidy(src.replace(/\\[a-zA-Z]+/g, " ").replace(/[\\{}^_$&~]/g, " "));
@@ -4427,7 +4616,7 @@
     const units = L.units || ENGLISH.units;
     return s.split(/[./]/).every((p) => !!units[p.replace(/\^-?\d+$/, "")]);
   }
-  function convertBareLatex(line, lang, caseSet) {
+  function convertBareLatex(line, lang, caseSet, shapes = false) {
     if (!/\\[a-zA-Z]+|[\^_]/.test(line)) return line;
     const L = getLocale(lang);
     line = line.replace(/(\d)\s*[xX]\s*(?=10\s*\^)/g, "$1 × ");
@@ -4467,7 +4656,7 @@
       const run = toks.slice(i, lastMathy + 1).join("");
       if (strong) {
         const m = /^(.*?)([.,;:!?]*)$/s.exec(run);
-        out += " " + latexToSpeech(m[1], lang, { caseSet }) + m[2];
+        out += " " + latexToSpeech(m[1], lang, { caseSet, shapes }) + m[2];
       } else out += run;
       i = lastMathy + 1;
     }
@@ -4475,7 +4664,7 @@
   }
   function replacePlainSymbols(line, sp, lang) {
     let s = line;
-    const word = (k) => ` ${sp.w(k)} `;
+    const word = (k) => ` ${sp.sw(k)} `;
     const power = (e) => {
       if (e === "2") return sp.tpl("squared", { b: "" }).trim();
       if (e === "3") return sp.tpl("cubed", { b: "" }).trim();
@@ -4536,10 +4725,10 @@
   }
   var JOIN = "";
   var ENGLISH_TERM = /(^|[^*_\p{L}\p{N}\\])([*_])([A-Za-z](?:[A-Za-z0-9'’+#./ -]{0,58}[A-Za-z0-9+#])?)\2(?![*_\p{L}\p{N}])/gu;
-  function toSpeakable(input, lang = "en", { dictation = false, logic = false, codeVoice = "answer" } = {}) {
+  function toSpeakable(input, lang = "en", { dictation = false, logic = false, codeVoice = "answer", shapes = false } = {}) {
     if (input == null) return "";
     const L = getLocale(lang);
-    const sp = new Speaker(L);
+    const sp = new Speaker(L, { shapes });
     const stash = [];
     const keep = (s) => {
       stash.push(s);
@@ -4569,7 +4758,7 @@ ${keep(said)}
     text = replaceMath(text, (tex, display, before) => {
       const q = QUANT_PROSE.exec(before.replace(/[*_\s]+$/, " "));
       const quantified = q ? /\blet\s*$/i.test(q[0]) ? "let" : true : false;
-      let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input), literal: dictation });
+      let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input), literal: dictation, shapes });
       if (!said) return " ";
       if (L.code === "fr" && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before) && /^(?:les?|vecteur|une?)\b/.test(said)) said = JOIN + said;
       return display ? `
@@ -4588,7 +4777,7 @@ ${keep(said)}
         const core = trail ? code.slice(0, -trail[0].length) : code;
         return `${pre}${keep(codeToSpeech(core, lang, { inline: true, dictation, voices }))}${trail ? trail[0] : ""}`;
       });
-      line = convertBareLatex(line, lang, caseSet);
+      line = convertBareLatex(line, lang, caseSet, shapes);
       line = replacePlainSymbols(line, sp, lang);
       line = line.replace(EMOJI_RE, " ").replace(/[*#`~|\\^_]/g, " ").replace(/[{}]/g, " ").replace(/\s+/g, " ").trim();
       if (!line) continue;
@@ -4670,6 +4859,7 @@ ${keep(said)}
       ["is a subset of", "is in", "is not in", "is"]
     ]
   };
+  var SHAPE_START = /^\((?:signe|un|une|deux|trois|double|grand|a|an|two|three|avec|with)$/;
   var CUT_AFTER = ["fermez la parenthèse", "fermez le crochet", "close parenthesis", "close bracket"];
   var NO_END = /* @__PURE__ */ new Set([
     "de",
@@ -4705,16 +4895,25 @@ ${keep(said)}
     if (words.length <= max) return [words];
     const tiers = CUT_BEFORE[lang === "fr" ? "fr" : "en"];
     const lower = words.map((w) => stripVoices(w).toLowerCase().replace(/[,;:.]+$/, ""));
-    const phraseAt = (i, phrase) => phrase.split(" ").every((x, k) => x === "(" ? lower[i + k]?.startsWith("(") : lower[i + k] === x);
+    const opens = (w) => !!w && w.startsWith("(") && !SHAPE_START.test(w);
+    const phraseAt = (i, phrase) => phrase.split(" ").every((x, k) => x === "(" ? opens(lower[i + k]) : lower[i + k] === x);
     const closesBefore = (i) => CUT_AFTER.some((p) => {
       const n = p.split(" ").length;
       return i - n >= 0 && phraseAt(i - n, p);
     });
     const middle = words.length / 2;
+    const inShape = (i) => {
+      if (SHAPE_START.test(lower[i])) return true;
+      for (let j = i - 1; j >= 0 && j >= i - 10; j--) {
+        if (lower[j].includes(")")) return false;
+        if (SHAPE_START.test(lower[j])) return true;
+      }
+      return false;
+    };
     const nearest = (ok) => {
       let best = -1;
       for (let i = 3; i <= words.length - 3; i++) {
-        if (ok(i) && (best < 0 || Math.abs(i - middle) < Math.abs(best - middle))) best = i;
+        if (ok(i) && !inShape(i) && (best < 0 || Math.abs(i - middle) < Math.abs(best - middle))) best = i;
       }
       return best;
     };
@@ -4761,8 +4960,8 @@ ${keep(said)}
     const math = (s.match(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g) || []).join("").length;
     return math / s.trim().length;
   }
-  function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = "answer" } = {}) {
-    const said = toSpeakable(md, lang, { dictation, logic, codeVoice });
+  function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = "answer", shapes = false } = {}) {
+    const said = toSpeakable(md, lang, { dictation, logic, codeVoice, shapes });
     const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en";
     let parts;
     if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
@@ -5041,17 +5240,19 @@ Answer that question about the photo.` : task) + together;
   function piece(md, { text, slow, pause, segments }) {
     return segments ? { md, text, slow, pause, segments } : { md, text, slow, pause };
   }
-  function speakPieces(markdown, lang, dictation = false, codeVoice = "answer") {
+  function speakPieces(markdown, lang, dictation = false, codeVoice = "answer", shapes = false) {
     const voices = VOICES.has(codeVoice) ? codeVoice : "answer";
     const chunker = new SpeechChunker();
     const pieces = chunker.push(String(markdown || "")).concat(chunker.flush());
     const out = [];
     for (const md of pieces) {
-      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), codeVoice: voices })) out.push(piece(md, p));
+      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), codeVoice: voices, shapes: !!shapes })) {
+        out.push(piece(md, p));
+      }
     }
     return out;
   }
-  function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = "answer") {
+  function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = "answer", shapes = false) {
     const chunker = new SpeechChunker();
     const voices = VOICES.has(codeVoice) ? codeVoice : "answer";
     let lang = fixedLang === "fr" || fixedLang === "en" ? fixedLang : null;
@@ -5063,7 +5264,9 @@ Answer that question about the photo.` : task) + together;
     const convert = (pieces) => {
       const out = [];
       for (const md of pieces) {
-        for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), codeVoice: voices })) out.push(piece(md, p));
+        for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), codeVoice: voices, shapes: !!shapes })) {
+          out.push(piece(md, p));
+        }
       }
       return out;
     };

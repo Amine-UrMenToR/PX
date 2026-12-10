@@ -165,6 +165,64 @@ test('probability and sets: symmetric difference, arrangements, Card', () => {
   assert.equal(toSpeakable('$A \\triangle B$', 'en'), 'A symmetric difference B.');
 });
 
+test('simple symbols: each maths sign is also said by what it looks like, to be written down', () => {
+  const fr = (tex) => toSpeakable(tex, 'fr', { shapes: true });
+  assert.equal(fr('$\\forall x \\in A, \\exists y \\notin B$'),
+    "pour tout (signe A à l'envers) X appartenant à (signe E arrondi) A, il existe (signe E à l'envers) Y n'appartenant pas à (signe E arrondi barré) B.");
+  assert.equal(fr('$A \\cup B \\subseteq C$'), 'A union (signe U) B est inclus dans (signe C avec un trait dessous) C.');
+  assert.equal(fr('$A \\cap B = \\emptyset$'), "A inter (signe U à l'envers) B égale l'ensemble vide (un zéro barré).");
+  assert.equal(fr('$P \\Rightarrow Q$'), 'P implique (double flèche vers la droite) Q.');
+  assert.equal(fr('$x \\leq 3$'), 'X est inférieur ou égal à (signe inférieur avec un trait dessous) 3.');
+  assert.equal(fr('$\\sum_{k=0}^{n} k$'), 'la somme (grand sigma) pour K allant de 0 à N de K.');
+  assert.equal(fr('$\\sigma$ et $\\mathbb{R}$'), 'la lettre grecque sigma et R double barre.');
+  assert.equal(fr('Le symbole ∈.'), 'Le symbole appartient à (signe E arrondi).');
+  // Boolean algebra as the course writes it: + and · and the bar
+  assert.equal(fr('Dans la table de vérité, $S = \\overline{A} \\cdot B + A$.'),
+    'Dans la table de vérité, S égale non A (A avec une barre au-dessus) et (un point au milieu) B ou (signe plus) A.');
+  // the word "et" between two parameters is not the sign ∧, and ∧ is described
+  assert.equal(fr('$X \\sim \\mathcal{B}(5, 0{,}3)$'), 'X suit la loi binomiale de paramètres 5 et 0,3.');
+  assert.equal(fr('$P \\wedge Q$'), "P et (signe V à l'envers) Q.");
+  // ordinary signs everybody knows stay as they are; switched off, nothing changes
+  assert.equal(fr('$2 + 3 = 5$'), '2 plus 3 égale 5.');
+  assert.equal(toSpeakable('$\\forall x \\in A$', 'fr'), 'pour tout X appartenant à A.');
+  assert.equal(toSpeakable('$\\forall x \\in A$', 'en', { shapes: true }), 'for all (an upside-down A) X in (a rounded E sign) A.');
+});
+
+test('simple symbols in dictation: a sign and its shape are never cut apart', () => {
+  const groups = spokenParts('$\\forall x \\in \\mathbb{R}, \\exists n \\in \\mathbb{N}, n > x$', 'fr', { dictation: true, shapes: true })
+    .map((p) => p.text);
+  for (const g of groups) {
+    assert.ok(!/^\(/.test(g), `a group starts with a shape: ${g}`);
+    assert.equal((g.match(/\(/g) || []).length, (g.match(/\)/g) || []).length, `a shape is cut: ${g}`);
+  }
+  assert.ok(groups.some((g) => g.includes('appartenant à (signe E arrondi)')));
+});
+
+test('simple symbols: French and English describe the same signs, and only real signs', async () => {
+  const { LOCALES } = await import('../src/js/speech-locales.js');
+  const { fr, en } = LOCALES;
+  assert.deepEqual(Object.keys(fr.shapes.w).sort(), Object.keys(en.shapes.w).sort());
+  assert.deepEqual(Object.keys(fr.shapes.ops).sort(), Object.keys(en.shapes.ops).sort());
+  for (const k of Object.keys(fr.shapes.w)) {
+    if (!k.startsWith('logic_')) assert.ok(k in fr.w, `${k} is a symbol word`);
+    // every description says the meaning, then the shape in brackets
+    assert.match(fr.shapes.w[k], /^[^()]+ \([^()]+\)$/, k);
+    assert.match(en.shapes.w[k], /^[^()]+ \([^()]+\)$/, k);
+  }
+});
+
+test('simple symbols reach the iPhone through the bridge, in pieces and while streaming', async () => {
+  await import('../src/js/native-bridge.js');
+  const S = globalThis.SnapSpeech;
+  const [on] = S.speakPieces('$A \\cup B$', 'fr', false, 'mixed', true);
+  assert.equal(on.text, 'A union (signe U) B.');
+  const [off] = S.speakPieces('$A \\cup B$', 'fr', false, 'mixed');
+  assert.equal(off.text, 'A union B.');
+  const stream = S.createStream('fr', 'fr', false, 'answer', true);
+  const parts = stream.push('On a $A \\cup B$.\n\n').concat(stream.finish());
+  assert.equal(parts.map((p) => p.text).join(' '), 'On a A union (signe U) B.');
+});
+
 test('a text followed by questions is answered; tables, graphs and statistics have a spoken form', () => {
   const auto = buildPrompt({ mode: 'auto', lang: 'fr', uiLang: 'fr' });
   assert.match(auto.user, /when questions or a writing task follow a text, answer them in order, without reading the text out first/);

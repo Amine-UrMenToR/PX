@@ -449,7 +449,8 @@ final class AppModel: ObservableObject {
         let prompt = bridge.buildPrompt(mode: settings.mode.rawValue, lang: settings.lang.rawValue, uiLang: uiLang,
                                         photos: prepared.count)
         guard let stream = bridge.makeStream(fixedLang: fixed, fallbackLang: uiLang, dictation: settings.dictation,
-                                             codeVoice: settings.codeVoice.rawValue) else {
+                                             codeVoice: settings.codeVoice.rawValue,
+                                             simpleSymbols: settings.simpleSymbols) else {
             fail(L10n.t("errSpeechEngine"))
             return
         }

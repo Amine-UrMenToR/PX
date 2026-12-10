@@ -103,6 +103,22 @@ final class ReadingControlsTests: XCTestCase {
         XCTAssertFalse(Settings(defaults: defaults).showOriginal)
     }
 
+    func testSimpleSymbolsAreOffUntilChosenKeptAndDescribeEachSign() throws {
+        let defaults = UserDefaults(suiteName: "SimpleSymbolsTests")!
+        defaults.removePersistentDomain(forName: "SimpleSymbolsTests")
+        let settings = Settings(defaults: defaults)
+        XCTAssertFalse(settings.simpleSymbols)
+        settings.simpleSymbols = true
+        XCTAssertTrue(Settings(defaults: defaults).simpleSymbols)
+
+        let bridge = try XCTUnwrap(SpeechBridge())
+        XCTAssertEqual(bridge.pieces(of: "$A \\cup B$", lang: "fr", simpleSymbols: true).first?.text, "A union (signe U) B.")
+        XCTAssertEqual(bridge.pieces(of: "$A \\cup B$", lang: "fr").first?.text, "A union B.")
+        let stream = try XCTUnwrap(bridge.makeStream(fixedLang: "fr", fallbackLang: "fr", simpleSymbols: true))
+        let parts = stream.push("On a $\\forall x$.\n\n") + stream.finish()
+        XCTAssertEqual(parts.map { $0.text }.joined(separator: " "), "On a pour tout (signe A à l'envers) X.")
+    }
+
     func testFrenchAnswersAskForEnglishTermsInItalicsAndTheCourseRules() throws {
         let bridge = try XCTUnwrap(SpeechBridge())
         let prompt = bridge.buildPrompt(mode: "solve", lang: "fr", uiLang: "fr")

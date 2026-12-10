@@ -42,7 +42,7 @@ const SYM_CS = {
   supset: 'supset', supseteq: 'supseteq', supsetneq: 'supset', cup: 'cup', cap: 'cap',
   setminus: 'setminus', smallsetminus: 'setminus', emptyset: 'emptyset', varnothing: 'emptyset',
   forall: 'forall', exists: 'exists', nexists: 'nexists', neg: 'not', lnot: 'not',
-  land: 'and', wedge: 'and', lor: 'or', vee: 'or', oplus: 'oplus', otimes: 'otimes',
+  land: 'wedge', wedge: 'wedge', lor: 'vee', vee: 'vee', oplus: 'oplus', otimes: 'otimes',
   infty: 'infty', partial: 'partial', nabla: 'nabla',
   cdots: 'dots', ldots: 'dots', dots: 'dots', dotsc: 'dots', dotsb: 'dots', dotsm: 'dots', dotsi: 'dots', vdots: 'dots', ddots: 'dots',
   therefore: 'therefore', because: 'because', angle: 'angle', measuredangle: 'angle', triangle: 'triangle', symdiff: 'symdiff',
@@ -62,7 +62,7 @@ const SYM_CH = {
   '⇐': 'impliedby', '⇔': 'iff', '⟺': 'iff', '↦': 'mapsto', '↑': 'up', '↓': 'down',
   '∈': 'in', '∉': 'notin', '∋': 'ni', '⊂': 'subset', '⊆': 'subseteq', '⊃': 'supset', '⊇': 'supseteq',
   '∪': 'cup', '∩': 'cap', '∖': 'setminus', '∅': 'emptyset', '∀': 'forall', '∃': 'exists', '∄': 'nexists',
-  '¬': 'not', '∧': 'and', '∨': 'or', '⊕': 'oplus', '⊗': 'otimes',
+  '¬': 'not', '∧': 'wedge', '∨': 'vee', '⊕': 'oplus', '⊗': 'otimes',
   '∞': 'infty', '∂': 'partial', '∇': 'nabla', '…': 'dots', '⋯': 'dots', '∴': 'therefore', '∵': 'because',
   '∠': 'angle', '△': 'triangle', '∥': 'parallel', '⊥': 'perp', '∣': 'mid', '∤': 'ndivides', 'ℏ': 'hbar', 'ℓ': 'ell',
   '∘': 'circ', '†': 'dagger', '⊤': 'transposeMark',
@@ -649,7 +649,7 @@ class Speaker {
    * quantified: the formula follows "pour tout" / "for all" in the prose, so its first "∈"
    * reads "appartenant à" / "in" rather than a full clause.
    */
-  constructor(L, { caseSet = new Set(), quantified = false, logic = false, literal = false } = {}) {
+  constructor(L, { caseSet = new Set(), quantified = false, logic = false, literal = false, shapes = false } = {}) {
     this.L = L;
     this.caseSet = caseSet;
     this.pendingQuant = quantified;
@@ -657,6 +657,9 @@ class Speaker {
     this.logic = logic;
     // Dictation: someone writes while listening, so brackets are said where they open and close
     this.literal = literal;
+    // "Symboles simples": each symbol also said by what it looks like ("signe E arrondi"), so
+    // someone who has never seen it can still write it down
+    this.shapes = !!shapes && !!L.shapes;
   }
 
   /** Brackets around a sub-expression: "the quantity x + 1," — or, in dictation, both ends said. */
@@ -682,15 +685,20 @@ class Speaker {
   }
 
   w(k) { return this.L.w[k] ?? ENGLISH.w[k] ?? k; }
+  /** The word for a symbol: with "Symboles simples", also what it looks like ("appartient à (signe E arrondi)"). */
+  sw(k) { return (this.shapes && this.L.shapes.w[k]) || this.w(k); }
 
   tpl(k, vars = {}) {
     const s = this.L.t[k] ?? ENGLISH.t[k] ?? '';
     return s.replace(/\{(\w+)\}/g, (_, name) => (vars[name] ?? ''));
   }
 
-  greek(k) { return this.L.greek[k] ?? k; }
+  greek(k) {
+    const g = this.L.greek[k] ?? k;
+    return this.shapes ? this.L.shapes.greek.replace('{g}', g) : g;
+  }
   fnName(k) { return this.L.fn[k] ?? ENGLISH.fn[k] ?? k; }
-  op(k) { return this.L.ops[k] ?? ENGLISH.ops[k] ?? k; }
+  op(k) { return (this.shapes && this.L.shapes.ops[k]) || (this.L.ops[k] ?? ENGLISH.ops[k] ?? k); }
 
   // A lone lower-case "a" or "y" is read as a word by most voices; the capital is read as the letter.
   // When both F and f appear, the capital is said "grand F" / "capital F" so F' = f stays clear.
@@ -841,7 +849,7 @@ class Speaker {
         }
       }
       // u⃗ · v⃗ is a dot product, u⃗ ∧ v⃗ a cross product
-      if (n.t === 'sym' && ['cdot', 'times', 'and'].includes(n.k) && this.isVector(prev) && this.isVector(nodes[i + 1])) {
+      if (n.t === 'sym' && ['cdot', 'times', 'and', 'wedge'].includes(n.k) && this.isVector(prev) && this.isVector(nodes[i + 1])) {
         out.push(sym(n.k === 'cdot' ? 'dotProduct' : 'crossProduct'));
         continue;
       }
@@ -1067,6 +1075,7 @@ class Speaker {
         // in Boolean algebra a bar is a negation: Ā → "non A", (A·B)‾ → "non, entre parenthèses A et B"
         if (this.logic && n.k === 'bar') {
           const inner = this.seq(n.body);
+          if (this.shapes) return (n.body.length > 1 ? this.L.shapes.barMany : this.L.shapes.barOne).replace(/\{x\}/g, inner);
           return n.body.length > 1 ? `${this.w('not')} ${this.tpl('paren', { x: inner })}` : `${this.w('not')} ${inner}`;
         }
         const letters = n.body.length >= 2 && n.body.every((x) => x.t === 'id' && x.v >= 'A' && x.v <= 'Z');
@@ -1092,27 +1101,29 @@ class Speaker {
 
   sym(n, ctx) {
     const k = n.k;
-    if (this.logic && LOGIC_SYMS[k]) return this.w(LOGIC_SYMS[k]);
-    if (k === 'in' && ctx.inSetHead) return this.w(ctx.inSetHead === 'let' ? 'letIn' : 'inSetHead');
-    if (k === 'notin' && ctx.inSetHead) return this.w('notInSetHead');
+    if (this.logic && LOGIC_SYMS[k]) return (this.shapes && this.L.shapes.w[`logic_${k}`]) || this.sw(LOGIC_SYMS[k]);
+    if (k === 'in' && ctx.inSetHead) return this.sw(ctx.inSetHead === 'let' ? 'letIn' : 'inSetHead');
+    if (k === 'notin' && ctx.inSetHead) return this.sw('notInSetHead');
     // P(X ≤ 3) is "P de X inférieur ou égal à 3", not "… X est inférieur …"
     if (ADJ_RELATIONS.has(k) && (ctx.inSetHead || ctx.inProb)) {
-      const adj = this.w(k).replace(/^(?:est|is) /, '');
+      const adj = this.sw(k).replace(/^(?:est|is) /, '');
       return ctx.inSetHead === 'let' && this.L.code === 'en' ? `be ${adj}` : adj;
     }
-    if (k === 'mid') return this.w(ctx.inSet ? 'mid' : ctx.inProb ? 'given' : 'divides');
-    if (k === 'colon') return ctx.inSet ? this.w('mid') : ',';
-    if (k === 'transposeMark') return this.w('transpose');
+    if (k === 'mid') return this.sw(ctx.inSet ? 'mid' : ctx.inProb ? 'given' : 'divides');
+    if (k === 'colon') return ctx.inSet ? this.sw('mid') : ',';
+    if (k === 'transposeMark') return this.sw('transpose');
     // (a₁, b₁) × ⋯ × (aₙ, bₙ), ℝ × ℝ: a Cartesian product of sets — "croix", not "fois"
-    if (k === 'times' && (this.isSetLike(ctx.prev) || this.isSetLike(ctx.next))) return this.w('cartesian');
-    return this.w(k);
+    if (k === 'times' && (this.isSetLike(ctx.prev) || this.isSetLike(ctx.next))) return this.sw('cartesian');
+    return this.sw(k);
   }
 
   font(n, ctx = {}) {
     const b = n.body;
     const wordFont = n.k === 'mathrm' || n.k === 'mathit' || n.k === 'mathsf' || n.k === 'mathtt';
     // ℝ, ℕ … are not "grand R" even when a lower-case r appears elsewhere
-    if (['mathbb', 'Bbb', 'mathds'].includes(n.k) && b.length === 1 && b[0].t === 'id') return b[0].v;
+    if (['mathbb', 'Bbb', 'mathds'].includes(n.k) && b.length === 1 && b[0].t === 'id') {
+      return this.shapes ? this.L.shapes.bb.replace('{l}', b[0].v) : b[0].v;
+    }
     // 𝒞 is "C rond" / "script C": "pour tout C appartenant à C" would be meaningless
     if ((n.k === 'mathcal' || n.k === 'mathscr') && b.length === 1 && b[0].t === 'id') return this.tpl('script', { x: b[0].v.toUpperCase() });
     if (n.k === 'mathrm') {
@@ -1658,7 +1669,8 @@ export function latexToSpeech(tex, lang = 'en', opts = {}) {
     const caseSet = opts.caseSet || caseLetters([src]);
     // logic reading only for formulas that look Boolean, inside an answer about logic
     const logic = !!opts.logic && /\\(?:overline|bar|oplus|cdot|land|lor|neg|lnot)\b/.test(src);
-    const said = tidy(new Speaker(L, { caseSet, quantified: opts.quantified || false, logic, literal: !!opts.literal }).seq(nodes));
+    const said = tidy(new Speaker(L, { caseSet, quantified: opts.quantified || false, logic, literal: !!opts.literal,
+      shapes: !!opts.shapes }).seq(nodes));
     return L.code === 'fr' ? contractFrench(said) : said;
   } catch {
     return tidy(src.replace(/\\[a-zA-Z]+/g, ' ').replace(/[\\{}^_$&~]/g, ' '));
@@ -1783,7 +1795,7 @@ function isPlainUnit(token, L) {
   return s.split(/[./]/).every((p) => !!units[p.replace(/\^-?\d+$/, '')]);
 }
 
-function convertBareLatex(line, lang, caseSet) {
+function convertBareLatex(line, lang, caseSet, shapes = false) {
   if (!/\\[a-zA-Z]+|[\^_]/.test(line)) return line;
   const L = getLocale(lang);
   line = line.replace(/(\d)\s*[xX]\s*(?=10\s*\^)/g, '$1 × ');       // 2 x 10^-3: the x is a times sign
@@ -1818,7 +1830,7 @@ function convertBareLatex(line, lang, caseSet) {
     const run = toks.slice(i, lastMathy + 1).join('');
     if (strong) {
       const m = /^(.*?)([.,;:!?]*)$/s.exec(run);
-      out += ' ' + latexToSpeech(m[1], lang, { caseSet }) + m[2];
+      out += ' ' + latexToSpeech(m[1], lang, { caseSet, shapes }) + m[2];
     } else out += run;
     i = lastMathy + 1;
   }
@@ -1827,7 +1839,7 @@ function convertBareLatex(line, lang, caseSet) {
 
 function replacePlainSymbols(line, sp, lang) {
   let s = line;
-  const word = (k) => ` ${sp.w(k)} `;
+  const word = (k) => ` ${sp.sw(k)} `;
   const power = (e) => {
     if (e === '2') return sp.tpl('squared', { b: '' }).trim();
     if (e === '3') return sp.tpl('cubed', { b: '' }).trim();
@@ -1918,10 +1930,10 @@ const ENGLISH_TERM = /(^|[^*_\p{L}\p{N}\\])([*_])([A-Za-z](?:[A-Za-z0-9'’+#./ 
  * LaTeX and math symbols are said in words (in `lang` when we know its vocabulary),
  * emoji are dropped. Text that is already plain speech passes through unchanged.
  */
-export function toSpeakable(input, lang = 'en', { dictation = false, logic = false, codeVoice = 'answer' } = {}) {
+export function toSpeakable(input, lang = 'en', { dictation = false, logic = false, codeVoice = 'answer', shapes = false } = {}) {
   if (input == null) return '';
   const L = getLocale(lang);
-  const sp = new Speaker(L);
+  const sp = new Speaker(L, { shapes });
   const stash = [];
   const keep = (s) => { stash.push(s); return PH_OPEN + String.fromCharCode(PH_BASE + stash.length - 1) + PH_CLOSE; };
   // codeVoice 'mixed' / 'english': code words carry VOICE marks (see codespeech.js)
@@ -1946,7 +1958,7 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
   text = replaceMath(text, (tex, display, before) => {
     const q = QUANT_PROSE.exec(before.replace(/[*_\s]+$/, ' '));
     const quantified = q ? (/\blet\s*$/i.test(q[0]) ? 'let' : true) : false;
-    let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input), literal: dictation });
+    let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input), literal: dictation, shapes });
     if (!said) return ' ';
     // "la norme de $\|\vec u\|$" → "de" + "la norme…" is fine, but "de" + "le module" must become "du module"
     if (L.code === 'fr' && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before) && /^(?:les?|vecteur|une?)\b/.test(said)) said = JOIN + said;
@@ -1970,7 +1982,7 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
       const core = trail ? code.slice(0, -trail[0].length) : code;
       return `${pre}${keep(codeToSpeech(core, lang, { inline: true, dictation, voices }))}${trail ? trail[0] : ''}`;
     });
-    line = convertBareLatex(line, lang, caseSet);
+    line = convertBareLatex(line, lang, caseSet, shapes);
     line = replacePlainSymbols(line, sp, lang);
     // nothing a voice would spell out ("underscore", "caret") survives
     line = line.replace(EMOJI_RE, ' ').replace(/[*#`~|\\^_]/g, ' ').replace(/[{}]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -2039,6 +2051,8 @@ const CUT_BEFORE = {
     ['is a subset of', 'is in', 'is not in', 'is'],
   ],
 };
+// The first word of a shape in brackets (Symboles simples): "(signe E arrondi)", "(a rounded E sign)"
+const SHAPE_START = /^\((?:signe|un|une|deux|trois|double|grand|a|an|two|three|avec|with)$/;
 const CUT_AFTER = ['fermez la parenthèse', 'fermez le crochet', 'close parenthesis', 'close bracket'];
 // A group never ends on these: "de | A", "fermez | le crochet" would be cut mid-phrase.
 const NO_END = new Set(['de', 'du', 'des', 'à', 'au', 'aux', 'le', 'la', 'les', "l'", 'un', 'une', 'en', 'sur', 'dans',
@@ -2048,13 +2062,24 @@ function cutLong(words, lang, max) {
   if (words.length <= max) return [words];
   const tiers = CUT_BEFORE[lang === 'fr' ? 'fr' : 'en'];
   const lower = words.map((w) => stripVoices(w).toLowerCase().replace(/[,;:.]+$/, ''));
-  const phraseAt = (i, phrase) => phrase.split(' ').every((x, k) => (x === '(' ? lower[i + k]?.startsWith('(') : lower[i + k] === x));
+  // never between a sign and its shape ("appartenant à | (signe E arrondi)"): they are written together
+  const opens = (w) => !!w && w.startsWith('(') && !SHAPE_START.test(w);
+  const phraseAt = (i, phrase) => phrase.split(' ').every((x, k) => (x === '(' ? opens(lower[i + k]) : lower[i + k] === x));
   const closesBefore = (i) => CUT_AFTER.some((p) => { const n = p.split(' ').length; return i - n >= 0 && phraseAt(i - n, p); });
   const middle = words.length / 2;
+  // a cut never falls just before a shape or inside it
+  const inShape = (i) => {
+    if (SHAPE_START.test(lower[i])) return true;
+    for (let j = i - 1; j >= 0 && j >= i - 10; j--) {
+      if (lower[j].includes(')')) return false;
+      if (SHAPE_START.test(lower[j])) return true;
+    }
+    return false;
+  };
   const nearest = (ok) => {
     let best = -1;
     for (let i = 3; i <= words.length - 3; i++) {
-      if (ok(i) && (best < 0 || Math.abs(i - middle) < Math.abs(best - middle))) best = i;
+      if (ok(i) && !inShape(i) && (best < 0 || Math.abs(i - middle) < Math.abs(best - middle))) best = i;
     }
     return best;
   };
@@ -2121,8 +2146,8 @@ function mathShareOf(md) {
  * With `codeVoice` 'mixed' or 'english', a part whose code is said partly by another voice has
  * `segments` [{text, lang}], read one after the other with no pause between them.
  */
-export function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = 'answer' } = {}) {
-  const said = toSpeakable(md, lang, { dictation, logic, codeVoice });
+export function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = 'answer', shapes = false } = {}) {
+  const said = toSpeakable(md, lang, { dictation, logic, codeVoice, shapes });
   const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
   let parts;
   if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));

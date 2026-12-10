@@ -7,3 +7,4 @@
 "Stop listening with ${applicationName}" = "Arrête l'écoute avec ${applicationName}";
 "Go back with ${applicationName}" = "Recule avec ${applicationName}";
 "Pause or resume ${applicationName}" = "Mets en pause ou reprends ${applicationName}";
+"Simple symbols with ${applicationName}" = "Symboles simples avec ${applicationName}";

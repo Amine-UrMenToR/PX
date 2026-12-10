@@ -106,6 +106,7 @@ struct SettingsView: View {
                     }
                     Toggle(L10n.t("allowSpeaker"), isOn: $settings.allowSpeaker)
                     Toggle(L10n.t("showOriginal"), isOn: $settings.showOriginal)
+                    Toggle(L10n.t("simpleSymbols"), isOn: $settings.simpleSymbols)
                     Toggle(L10n.t("dictation"), isOn: $settings.dictation)
                     if settings.dictation {
                         Picker(L10n.t("writingPace"), selection: $settings.writingPace) {
@@ -129,7 +130,7 @@ struct SettingsView: View {
                     Text(L10n.t("sectionVoice"))
                 } footer: {
                     // (one joined list: a chain of + is too slow for the compiler to type-check)
-                    Text(["allowSpeakerHint", "dictationHint", "codeVoiceHint", "repeatHint", "voiceTip"]
+                    Text(["allowSpeakerHint", "simpleSymbolsHint", "dictationHint", "codeVoiceHint", "repeatHint", "voiceTip"]
                         .map { L10n.t($0) }
                         .joined(separator: "\n\n"))
                 }

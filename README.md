@@ -65,6 +65,7 @@ This works for Linux commands, vi, C, Java, HTML, CSS, JavaScript, Python, SQL a
   - **Questions about given code:** "what does it print", "find the errors": the exact output and each error with its line.
   - **Read as meant:** pen marks and ticks are left out, and so are line numbers and editor hints in code screenshots.
 - **Keys, cases and permissions** are read so they can be typed: `Ctrl+D` → « Contrôle D », `<Esc>` → « Échap », `-E` → « tiret majuscule E » (not `-e`), `G` → « majuscule G », `5yy` → « 5 Y Y », `-rw-r--r--` → « tiret R W tiret … », `%Y` → « pourcent majuscule Y ».
+- **Simple symbols** (*Symboles simples*, on the main page and in Settings; Siri or a shortcut: « Symboles simples avec Snap Aloud » turns it on or off): each maths sign is also described by its shape, so someone who has never seen it can write it: ∈ → « appartient à (signe E arrondi) », ∀ → « pour tout (signe A à l'envers) », ⇒ → « implique (double flèche vers la droite) », ∅ → « l'ensemble vide (un zéro barré) », σ → « la lettre grecque sigma », ℝ → « R double barre ». In dictation a sign and its shape are never cut apart.
 - **The AI's original text** (iPhone): under the text read aloud, *Texte d'origine de l'IA* shows the answer exactly as the AI wrote it, Markdown, LaTeX and code included, with a button to copy it. Open or close it there, or in Settings; the app remembers.
 - **Read again at the end** (Settings): when the answer ends, the voice says « Je relis » and reads it all again. Choose *Une fois* (the default), *En boucle* (until ■) or *Non*.
 

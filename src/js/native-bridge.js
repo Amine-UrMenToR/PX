@@ -18,13 +18,15 @@ function piece(md, { text, slow, pause, segments }) {
  * Splits a complete answer into spoken pieces: [{md, text, slow, pause, segments?}] (pause: seconds
  * to write, in dictation; segments: [{text, lang}] when code words are said by another voice).
  */
-function speakPieces(markdown, lang, dictation = false, codeVoice = 'answer') {
+function speakPieces(markdown, lang, dictation = false, codeVoice = 'answer', shapes = false) {
   const voices = VOICES.has(codeVoice) ? codeVoice : 'answer';
   const chunker = new SpeechChunker();
   const pieces = chunker.push(String(markdown || '')).concat(chunker.flush());
   const out = [];
   for (const md of pieces) {
-    for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), codeVoice: voices })) out.push(piece(md, p));
+    for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), codeVoice: voices, shapes: !!shapes })) {
+      out.push(piece(md, p));
+    }
   }
   return out;
 }
@@ -34,7 +36,7 @@ function speakPieces(markdown, lang, dictation = false, codeVoice = 'answer') {
  * It waits until the answer's own words make the language clear (up to 600 characters) rather
  * than guessing from the phone's language, and switches once if an early guess proves wrong.
  */
-function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = 'answer') {
+function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = 'answer', shapes = false) {
   const chunker = new SpeechChunker();
   const voices = VOICES.has(codeVoice) ? codeVoice : 'answer';
   let lang = fixedLang === 'fr' || fixedLang === 'en' ? fixedLang : null;
@@ -46,7 +48,9 @@ function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = 'a
   const convert = (pieces) => {
     const out = [];
     for (const md of pieces) {
-      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), codeVoice: voices })) out.push(piece(md, p));
+      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), codeVoice: voices, shapes: !!shapes })) {
+        out.push(piece(md, p));
+      }
     }
     return out;
   };

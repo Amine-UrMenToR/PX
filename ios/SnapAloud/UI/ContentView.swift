@@ -362,6 +362,8 @@ private struct QuickCard: View {
                 TimingRows(settings: settings)
                 Divider()
                 ButtonChoices(settings: settings)
+                Divider()
+                Toggle(L10n.t("simpleSymbols"), isOn: $settings.simpleSymbols)
             }
             .font(.subheadline)
             Text(L10n.t("quickHint")).font(.footnote).foregroundStyle(.secondary)

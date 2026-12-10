@@ -88,6 +88,22 @@ struct PauseResumeIntent: AppIntent {
     }
 }
 
+/// "Symboles simples" on or off: maths symbols are also said by what they look like ("appartient à
+/// (signe E arrondi)"), for writing them down without knowing them. Says which it is now.
+struct ToggleSimpleSymbolsIntent: AppIntent {
+    static var title: LocalizedStringResource = "Turn simple symbols on or off"
+    static var description = IntentDescription("Maths symbols are also said by what they look like (a rounded E, an upside-down A), so you can write them down.")
+    static var openAppWhenRun: Bool = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let settings = AppModel.shared.settings
+        settings.simpleSymbols.toggle()
+        let text = L10n.t(settings.simpleSymbols ? "symbolsOn" : "symbolsOff")
+        return .result(dialog: IntentDialog(stringLiteral: text))
+    }
+}
+
 struct SnapAloudShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -147,6 +163,14 @@ struct SnapAloudShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Pause / resume",
             systemImageName: "playpause"
+        )
+        AppShortcut(
+            intent: ToggleSimpleSymbolsIntent(),
+            phrases: [
+                "Simple symbols with \(.applicationName)",
+            ],
+            shortTitle: "Simple symbols",
+            systemImageName: "textformat.abc"
         )
     }
 }
