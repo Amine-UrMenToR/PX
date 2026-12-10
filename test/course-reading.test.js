@@ -154,3 +154,26 @@ test('every rule example the prompt gives is read correctly by the speech engine
     'fr', { codeVoice: 'mixed' }).map((p) => p.text).join(' '));
   assert.equal(said, 'Le thread (fil): tapez 5 Y Y puis deux-points W Q, ou Contrôle D. Les droits R W X R tiret X R tiret tiret (754).');
 });
+
+test('probability and sets: symmetric difference, arrangements, Card', () => {
+  assert.equal(toSpeakable('$A \\triangle B = (A \\setminus B) \\cup (B \\setminus A)$', 'fr'),
+    'A différence symétrique B égale entre parenthèses A privé de B, union entre parenthèses B privé de A.');
+  assert.equal(toSpeakable('$\\triangle ABC$', 'fr'), 'triangle A B C.');
+  assert.equal(toSpeakable('$A_n^p$ et $C_n^k$', 'fr'), 'A N P et C N K.');
+  assert.equal(toSpeakable('$x_1^2$', 'fr'), 'X indice 1 au carré.');
+  assert.equal(toSpeakable('$\\text{Card}(A \\cup B)$', 'fr'), 'Card de A union B.');
+  assert.equal(toSpeakable('$A \\triangle B$', 'en'), 'A symmetric difference B.');
+});
+
+test('a text followed by questions is answered; tables, graphs and statistics have a spoken form', () => {
+  const auto = buildPrompt({ mode: 'auto', lang: 'fr', uiLang: 'fr' });
+  assert.match(auto.user, /when questions or a writing task follow a text, answer them in order, without reading the text out first/);
+  assert.match(auto.system, /each value named by its column, then the totals/);
+  assert.match(auto.system, /A graph or a diagram to draw/);
+  assert.match(auto.system, /a tree path by path/);
+  assert.match(auto.system, /a letter with its sender, "Objet" and closing formula/);
+  assert.match(auto.system, /Give an opinion only when the question asks for one/);
+  assert.ok(auto.system.includes('$\\text{Card}(A)$, never $|A|$'));
+  assert.match(auto.system, /the last cumulative frequency is 1/);
+  assert.match(buildPrompt({ mode: 'read' }).user, /A table is read row by row/);
+});

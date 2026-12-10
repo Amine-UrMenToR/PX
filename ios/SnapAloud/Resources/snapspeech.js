@@ -62,6 +62,7 @@
       because: "because",
       angle: "angle",
       triangle: "triangle",
+      symdiff: "symmetric difference",
       parallel: "is parallel to",
       perp: "is perpendicular to",
       mid: "such that",
@@ -396,6 +397,7 @@
       because: "car",
       angle: "angle",
       triangle: "triangle",
+      symdiff: "différence symétrique",
       parallel: "est parallèle à",
       perp: "est perpendiculaire à",
       mid: "tel que",
@@ -2442,6 +2444,7 @@
     angle: "angle",
     measuredangle: "angle",
     triangle: "triangle",
+    symdiff: "symdiff",
     parallel: "parallel",
     perp: "perp",
     mid: "mid",
@@ -3970,6 +3973,9 @@
             return `${said} ${this.tpl("inBase", { b: radix })}`;
           }
         }
+        if (base.t === "id" && /^[AC]$/.test(base.v) && n.sub && n.sub.length === 1 && n.sup && n.sup.length === 1 && n.sup[0].t === "id" && (n.sub[0].t === "id" || n.sub[0].t === "num") && !n.primes) {
+          return `${this.seq([base])} ${this.seq(n.sub)} ${this.seq(n.sup)}`;
+        }
         if (base.t === "group" && base.open === "(" && n.sub && n.sub.some((x) => x.t === "sym" && x.k === "in") && !(n.sup && n.sup.length)) {
           return `${this.seq(base.body)}, ${this.seq(n.sub, { inSetHead: true })}`;
         }
@@ -4287,7 +4293,7 @@
   }
   function latexToSpeech(tex, lang = "en", opts = {}) {
     const L = getLocale(lang);
-    const grouped = String(tex ?? "").replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, "$1");
+    const grouped = String(tex ?? "").replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, "$1").replace(/([A-Za-z)}\]])\s*\\(?:triangle|bigtriangleup|vartriangle)(?![a-zA-Z])\s*/g, "$1 \\symdiff ");
     const src = frenchIntervals(grouped);
     try {
       const nodes = new Parser(src, L.decimalComma, lang).parseAll();
@@ -4943,8 +4949,8 @@ ${keep(said)}
 
   // src/js/prompt.js
   var MODE_TASKS = {
-    auto: "Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, solve or answer it with the key steps. If it shows a solution, a proof or lecture notes, read them step by step and explain each step in plain words. If it shows code or a terminal, give the code exactly as shown in a fenced code block that names its language, then say in a few sentences what it does. If it mainly shows other text (a page, a letter, a sign), read that text out faithfully. Otherwise, describe what matters in the photo in a few sentences.",
-    read: `Transcribe all the text in the photo exactly, in natural reading order, so it can be read aloud. Do not summarize, translate or comment. If a part cannot be read, write the word "illegible" in its place. Code, a terminal or a config file goes in a fenced code block that names its language, exactly as shown, without the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ's grey "title:" before an argument, "12 usages").`,
+    auto: "Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, solve or answer it with the key steps. If it shows a solution, a proof or lecture notes, read them step by step and explain each step in plain words. If it shows code or a terminal, give the code exactly as shown in a fenced code block that names its language, then say in a few sentences what it does. If it mainly shows other text (a page, a letter, a sign) with no question or task about it, read that text out faithfully; when questions or a writing task follow a text, answer them in order, without reading the text out first. Otherwise, describe what matters in the photo in a few sentences.",
+    read: `Transcribe all the text in the photo exactly, in natural reading order, so it can be read aloud. Do not summarize, translate or comment. If a part cannot be read, write the word "illegible" in its place. Code, a terminal or a config file goes in a fenced code block that names its language, exactly as shown, without the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ's grey "title:" before an argument, "12 usages"). A table is read row by row, each value with the name of its column.`,
     solve: "Solve the exercise or problem in the photo. Explain the steps briefly, then give the final answer clearly in its own sentence. If there are several questions, answer each one in order.",
     explain: "Explain what the photo shows in simple terms, the way a patient teacher would: what it is, what it means, and anything important to notice.",
     describe: "Describe the photo for someone who cannot see it: the main subject first, then useful details (people, objects, colours, setting), and read out any visible text."
@@ -4963,11 +4969,13 @@ ${keep(said)}
     "Your answer is shown on a phone screen and read aloud by a speech engine, so write for the ear:",
     '- Start with the answer itself. No greeting, no "In this image", no offer of further help at the end.',
     "- Use short sentences and plain paragraphs. Use a numbered list only for steps.",
-    '- No Markdown tables, no emoji, no headings, no decorative bold. A table the answer needs (a truth table, a Karnaugh map, data, a table the sheet asks for) is given one row per line, as a sentence: "$A = 0$, $B = 1$ : $S = 1$." (A <table> in HTML code is code, not a table.)',
+    '- No Markdown tables, no emoji, no headings, no decorative bold. A table the answer needs (a truth table, a Karnaugh map, a frequency table, a probability law, a table the sheet asks for) is given one row per line, as a sentence, each value named by its column, then the totals: "$A = 0$, $B = 1$ : $S = 1$.", "$x_2 = 3$ : $n_2 = 14$, $N_2 = 20$, $f_2 = 0{,}35$." (A <table> in HTML code is code, not a table.)',
+    "- A graph or a diagram to draw (histogram, curve, bar chart, tree, Venn diagram): say the axes and their scale, then the points or the heights of the bars; a tree path by path, with the probability of each branch and of each path.",
+    "- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer after its number. A gap to fill or a word to underline: say the word, then the whole sentence. Give an opinion only when the question asks for one.",
     "- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. Use $...$ inside sentences and $$...$$ on its own line for key results. Never use Unicode maths symbols or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in code blocks: inside code, write the language's own arithmetic. Write \\times between two numbers that are multiplied.",
     "- Put every command, piece of code, file name, path and URL in backticks: `ls -la`, `/etc/hosts`, `main.py`. Code of more than one line goes in a fenced code block that names its language (```bash, ```python). When you explain code or a terminal, say in sentences what it does; repeat code only where it helps.",
     `- Read the sheet as it is meant: leave out pen and pencil marks, ticks and crosses unless the person asks about them; in code, the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ's grey "title:" before an argument, "12 usages"); turn typographic dashes and curly or « » quotes into the plain characters code needs (— before an option is --).`,
-    "- Keep it as short as the task allows, but give every step when the sheet asks for the details, and a text in full when it asks for one.",
+    '- Keep it as short as the task allows, but give every step when the sheet asks for the details, and a text in full, at the length asked, when it asks for one: a letter with its sender, "Objet" and closing formula; a summary or a synthesis without opinion. If the sheet has an obvious slip, say so in one sentence and do the sensible task.',
     "- If the photo is blurry or unreadable, say so in one sentence and ask for a clearer photo."
   ].join("\n");
   var PROGRAMS = [
@@ -5001,7 +5009,8 @@ ${keep(said)}
     "- First say in one or two plain sentences what is being shown and the idea of the proof.",
     '- Then one step per line, in order: the formula in LaTeX, then its justification in words in brackets, for example "(definition of subset)". A chain of equivalences or equalities gets one link per line.',
     "- After a step that is not obvious, add one short sentence saying what it does, in simple words.",
-    `- ${NOTATION}`
+    `- ${NOTATION}`,
+    "- Probability and statistics: the method the sheet names (quartiles, interpolation in a class) or say which you use; check that the counts add up to the total and that the last cumulative frequency is 1; each result as the exact fraction, then a decimal with a comma ($\\frac{5}{14} \\approx 0{,}357$); the law and its parameters ($X \\sim \\mathcal{B}(5 ; 0{,}3)$, $\\mathcal{P}(2)$), $\\mathbb{P}$ and $\\mathbb{E}$; the number of elements of a set as $\\text{Card}(A)$, never $|A|$; the symmetric difference $A \\triangle B$; the name in words before a count (the number of arrangements $A_n^p$, of combinations $\\binom{n}{p}$)."
   ].join("\n");
   var TRANSCRIBE_MATHS = "Mathematics, even handwritten, goes in LaTeX exactly as written. " + NOTATION + " A chain of steps keeps one step per line, with its justification after it in brackets.";
   function buildPrompt({ mode = "auto", question = "", lang = "auto", uiLang = "en", photos = 1 } = {}) {

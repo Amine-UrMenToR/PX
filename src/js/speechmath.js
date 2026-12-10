@@ -45,7 +45,7 @@ const SYM_CS = {
   land: 'and', wedge: 'and', lor: 'or', vee: 'or', oplus: 'oplus', otimes: 'otimes',
   infty: 'infty', partial: 'partial', nabla: 'nabla',
   cdots: 'dots', ldots: 'dots', dots: 'dots', dotsc: 'dots', dotsb: 'dots', dotsm: 'dots', dotsi: 'dots', vdots: 'dots', ddots: 'dots',
-  therefore: 'therefore', because: 'because', angle: 'angle', measuredangle: 'angle', triangle: 'triangle',
+  therefore: 'therefore', because: 'because', angle: 'angle', measuredangle: 'angle', triangle: 'triangle', symdiff: 'symdiff',
   parallel: 'parallel', perp: 'perp', mid: 'mid', nmid: 'ndivides', degree: 'degrees', prime: 'prime',
   hbar: 'hbar', ell: 'ell', Re: 're', Im: 'im', top: 'transposeMark', intercal: 'transposeMark',
   dagger: 'dagger', colon: 'colon', bmod: 'mod', mod: 'mod',
@@ -1300,6 +1300,11 @@ class Speaker {
           return `${said} ${this.tpl('inBase', { b: radix })}`;
         }
       }
+      // A_n^p, C_n^p (arrangements, combinations): "A N P", not "A indice N puissance P"
+      if (base.t === 'id' && /^[AC]$/.test(base.v) && n.sub && n.sub.length === 1 && n.sup && n.sup.length === 1 &&
+          n.sup[0].t === 'id' && (n.sub[0].t === 'id' || n.sub[0].t === 'num') && !n.primes) {
+        return `${this.seq([base])} ${this.seq(n.sub)} ${this.seq(n.sup)}`;
+      }
       // (u_n)_{n ∈ ℕ}: the sequence, then where n lives — "U indice N, N appartenant à N"
       if (base.t === 'group' && base.open === '(' && n.sub && n.sub.some((x) => x.t === 'sym' && x.k === 'in') && !(n.sup && n.sup.length)) {
         return `${this.seq(base.body)}, ${this.seq(n.sub, { inSetHead: true })}`;
@@ -1644,7 +1649,9 @@ export function caseLetters(texs) {
 export function latexToSpeech(tex, lang = 'en', opts = {}) {
   const L = getLocale(lang);
   // 10\,000 and 3{,}141\,592: a thin space between digit groups is a thousands separator
-  const grouped = String(tex ?? '').replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, '$1');
+  const grouped = String(tex ?? '').replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, '$1')
+    // A △ B between two sets is their symmetric difference; △ABC before a name stays a triangle
+    .replace(/([A-Za-z)}\]])\s*\\(?:triangle|bigtriangleup|vartriangle)(?![a-zA-Z])\s*/g, '$1 \\symdiff ');
   const src = frenchIntervals(grouped);
   try {
     const nodes = new Parser(src, L.decimalComma, lang).parseAll();
