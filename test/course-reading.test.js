@@ -235,3 +235,32 @@ test('a text followed by questions is answered; tables, graphs and statistics ha
   assert.match(auto.system, /the last cumulative frequency is 1/);
   assert.match(buildPrompt({ mode: 'read' }).user, /A table is read row by row/);
 });
+
+test('English terms said by the French voice keep a sentence in one piece', async () => {
+  const md = "Un *thread* est un fil d'exécution à l'intérieur d'un *process* : il partage sa mémoire.";
+  // the French voice says them: one utterance, no change of voice in the middle of the sentence
+  const smooth = spokenParts(md, 'fr', { codeVoice: 'mixed', termVoice: 'answer' });
+  assert.equal(smooth.length, 1);
+  assert.equal(smooth[0].segments, undefined);
+  assert.match(smooth[0].text, /^Un thread est un fil d'exécution .* process/);
+  // the English voice says them: the sentence is cut where the voice changes
+  const english = spokenParts(md, 'fr', { codeVoice: 'answer', termVoice: 'english' });
+  assert.deepEqual(english[0].segments.map((s) => s.lang), ['fr', 'en', 'fr', 'en', 'fr']);
+  // unset: as before, it follows the voice for code
+  assert.equal(spokenParts(md, 'fr', { codeVoice: 'mixed' })[0].segments.length, 5);
+  assert.equal(spokenParts(md, 'fr', { codeVoice: 'answer' })[0].segments, undefined);
+  // code keeps its own voices either way
+  const code = spokenParts('Le *thread* lance `getElementById`.', 'fr', { codeVoice: 'mixed', termVoice: 'answer' });
+  assert.ok(code[0].segments.some((s) => s.lang === 'en' && /getElementById|get element/i.test(s.text)));
+  assert.ok(!code[0].segments.some((s) => s.lang === 'en' && /thread/.test(s.text)));
+  // through the bridge, in pieces and while streaming
+  await import('../src/js/native-bridge.js');
+  const S = globalThis.SnapSpeech;
+  assert.equal(S.speakPieces(md, 'fr', false, 'mixed', false, 'answer')[0].segments, undefined);
+  assert.equal(S.speakPieces(md, 'fr', false, 'mixed', false, 'english')[0].segments.length, 5);
+  assert.equal(S.speakPieces(md, 'fr', false, 'mixed', false)[0].segments.length, 5);
+  const stream = S.createStream('fr', 'fr', false, 'mixed', false, 'answer');
+  const parts = stream.push(`${md}\n\n`).concat(stream.finish());
+  assert.equal(parts.length, 1);
+  assert.equal(parts[0].segments, undefined);
+});

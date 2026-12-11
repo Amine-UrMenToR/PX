@@ -1,4 +1,5 @@
 import MediaPlayer
+import UIKit
 
 /// Presses from earbuds (AirPods squeezes or taps), a Bluetooth ring or remote in its music mode,
 /// the glasses' touchpad or the lock screen. iOS sends them to the app that is playing audio; while
@@ -68,9 +69,38 @@ final class RemoteControl {
         }
     }
 
+    /// A press can wake the app from the background, where nothing kept it running (a paused
+    /// reading plays no sound at all): it stays awake while the presses are counted and the
+    /// reading starts again.
+    private var awake: UIBackgroundTaskIdentifier = .invalid
+    private var sleepTimer: Task<Void, Never>?
+
+    private func stayAwake() {
+        sleepTimer?.cancel()
+        if awake == .invalid {
+            awake = UIApplication.shared.beginBackgroundTask(withName: "Snap Aloud button press") { [weak self] in
+                MainActor.assumeIsolated { self?.letSleep() }
+            }
+        }
+        sleepTimer = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.letSleep()
+        }
+    }
+
+    private func letSleep() {
+        sleepTimer?.cancel()
+        sleepTimer = nil
+        guard awake != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(awake)
+        awake = .invalid
+    }
+
     /// One press worth `weight` presses.
     func press(_ weight: Int, kind: Kind = .toggle) {
         guard weight > 0 else { return }
+        stayAwake()
         if !countsPresses {
             onPresses?(min(weight, 3), kind)
             return

@@ -69,17 +69,21 @@ final class SpeechBridge {
 
     /// A splitter for an answer that is still arriving. `codeVoice`: "mixed", "answer" or "english".
     /// `simpleSymbols`: each maths symbol also said by what it looks like ("signe E arrondi").
+    /// `termVoice`: who says the English terms of a French answer, "answer" (its own voice, the
+    /// sentence read in one go) or "english"; empty: as the code's words.
     func makeStream(fixedLang: String, fallbackLang: String, dictation: Bool = false, codeVoice: String = "answer",
-                    simpleSymbols: Bool = false) -> SpeechStream? {
-        guard let value = api.invokeMethod("createStream", withArguments: [fixedLang, fallbackLang, dictation, codeVoice, simpleSymbols]),
+                    simpleSymbols: Bool = false, termVoice: String = "") -> SpeechStream? {
+        guard let value = api.invokeMethod("createStream", withArguments: [fixedLang, fallbackLang, dictation, codeVoice,
+                                                                           simpleSymbols, termVoice]),
               !value.isUndefined, !value.isNull else { return nil }
         return SpeechStream(value: value)
     }
 
     /// Spoken pieces of a complete answer (for replays and the voice tests).
     func pieces(of markdown: String, lang: String, dictation: Bool = false, codeVoice: String = "answer",
-                simpleSymbols: Bool = false) -> [SpeechPart] {
-        SpeechStream.decode(api.invokeMethod("speakPieces", withArguments: [markdown, lang, dictation, codeVoice, simpleSymbols]))
+                simpleSymbols: Bool = false, termVoice: String = "") -> [SpeechPart] {
+        SpeechStream.decode(api.invokeMethod("speakPieces", withArguments: [markdown, lang, dictation, codeVoice, simpleSymbols,
+                                                                            termVoice]))
     }
 }
 

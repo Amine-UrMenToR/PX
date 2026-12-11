@@ -1,6 +1,7 @@
 import SwiftUI
 import Photos
 import Combine
+import AVFoundation
 
 struct HistoryEntry: Identifiable {
     let id = UUID()
@@ -56,6 +57,11 @@ final class AppModel: ObservableObject {
     @Published var busy = false
     @Published var photosDenied = false
     @Published var history: [HistoryEntry] = []
+    /// The languages ("fr", "en") with only basic voices on this iPhone (no Enhanced or Premium
+    /// one): they sound robotic, and the app says how to get a natural one.
+    @Published private(set) var basicVoiceLangs: [String] = []
+    /// Bumped whenever voices are downloaded or deleted, so the voice lists are read again.
+    @Published private(set) var voicesVersion = 0
 
     private var job: Task<Void, Never>?
     private var jobID = UUID()
@@ -123,7 +129,13 @@ final class AppModel: ObservableObject {
         settings.$remoteButtons.removeDuplicates().dropFirst().sink { [weak self] on in
             Task { @MainActor in self?.applyButtons(on) }
         }.store(in: &bag)
+        // A voice downloaded in iPhone Settings is used at once, and the note about voices updates.
+        NotificationCenter.default.publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
+            .merge(with: NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification))
+            .sink { [weak self] _ in Task { @MainActor in self?.refreshVoices() } }
+            .store(in: &bag)
         status = L10n.t("idle")
+        refreshVoices()
         applyVoiceSettings()
         applyButtons(settings.remoteButtons)
         applyButtonActions()
@@ -159,6 +171,14 @@ final class AppModel: ObservableObject {
         speaker.rate = settings.rate
         speaker.writingFactor = settings.writingPace.factor
         speaker.preferredVoices = ["fr": settings.voiceFr, "en": settings.voiceEn]
+    }
+
+    /// Reads again which voices are on the iPhone (at launch, back in the app, and when one is
+    /// downloaded or deleted).
+    func refreshVoices() {
+        let basic = ["fr", "en"].filter { !Speaker.hasNaturalVoice(for: $0) }
+        if basic != basicVoiceLangs { basicVoiceLangs = basic }
+        voicesVersion += 1
     }
 
     private func applyButtons(_ on: Bool) {
@@ -450,7 +470,8 @@ final class AppModel: ObservableObject {
                                         photos: prepared.count)
         guard let stream = bridge.makeStream(fixedLang: fixed, fallbackLang: uiLang, dictation: settings.dictation,
                                              codeVoice: settings.codeVoice.rawValue,
-                                             simpleSymbols: settings.simpleSymbols) else {
+                                             simpleSymbols: settings.simpleSymbols,
+                                             termVoice: settings.termVoice.rawValue) else {
             fail(L10n.t("errSpeechEngine"))
             return
         }
@@ -529,6 +550,7 @@ final class AppModel: ObservableObject {
         case .forward: skipAhead()
         case .playPause: usualPresses(1, kind: .toggle)
         case .usual: usualPresses(count, kind: kind)
+        case .nothing: break
         }
     }
 
@@ -575,12 +597,12 @@ final class AppModel: ObservableObject {
     /// was used, and the volume is then put back. Otherwise it just changes the volume.
     private func volumePressed(_ direction: VolumeButtons.Direction) -> Bool {
         let action = direction == .up ? settings.volumeUp : settings.volumeDown
-        guard action != .usual, speaker.isSpeaking || speaker.isPaused, canSpeak else { return false }
+        guard action != .usual, action != .nothing, speaker.isSpeaking || speaker.isPaused, canSpeak else { return false }
         switch action {
         case .back: goBack()
         case .forward: skipAhead()
         case .playPause: togglePause()
-        case .usual: break
+        case .usual, .nothing: break
         }
         return true
     }
@@ -680,6 +702,7 @@ final class AppModel: ObservableObject {
             self.pausedByDisconnect = false
             if self.note == L10n.t("needHeadphones") || self.note == L10n.t("pausedNoHeadphones") { self.note = "" }
             self.releaseHold()
+            self.quietWhilePaused()          // the reading stays paused: nothing plays any more
         }
     }
 
@@ -702,6 +725,16 @@ final class AppModel: ObservableObject {
         }
         pausedByDisconnect = false
         speaker.togglePause()
+        quietWhilePaused()
+    }
+
+    /// A reading paused by a press: nothing plays any more, not even the silent loop that keeps
+    /// Listening ready, so earbuds see the audio as paused and can be switched off. A press, the
+    /// lock screen or the app resumes it. Kept running instead: Glasses mode (the glasses' photos
+    /// keep coming) and a reading waiting for headphones to come back.
+    private func quietWhilePaused() {
+        guard speaker.isPaused, !pausedByDisconnect, holdTimer == nil, !settings.glassesMode else { return }
+        audio.rest()
     }
 
     /// Goes back a few words (Settings › go back by) and reads on from there; pressed again, further

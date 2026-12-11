@@ -1,11 +1,39 @@
 import AVFoundation
 import Combine
 
+/// How natural a voice sounds. Premium and Enhanced voices are downloaded once in iPhone Settings ›
+/// Accessibility › Read & Speak (Spoken Content before iOS 26) › Voices; standard ones come with
+/// iOS. All of them speak on the iPhone itself, with no internet. Robotic ones — Eloquence (Eddy,
+/// Flo, Grandma, Reed, Sandy…) and the old Mac voices (Fred, Kathy, Ralph…) — are made for screen
+/// readers that read very fast: Snap Aloud uses one only when a language has no other voice.
+enum VoiceTier: Int, Comparable {
+    case robotic, standard, enhanced, premium
+
+    static func < (a: VoiceTier, b: VoiceTier) -> Bool { a.rawValue < b.rawValue }
+
+    static func of(identifier: String, quality: AVSpeechSynthesisVoiceQuality) -> VoiceTier {
+        switch quality {
+        case .premium: return .premium
+        case .enhanced: return .enhanced
+        default:
+            let id = identifier.lowercased()
+            if id.contains(".eloquence.") || id.hasPrefix("com.apple.speech.synthesis.voice.") { return .robotic }
+            return .standard
+        }
+    }
+
+    static func of(_ voice: AVSpeechSynthesisVoice) -> VoiceTier { of(identifier: voice.identifier, quality: voice.quality) }
+}
+
 /// Reads spoken pieces aloud with the iPhone's voices, one after another, as they arrive.
 ///
 /// Everything handed over since the speaker was last idle is kept as a list of lines (one per
 /// utterance) along with the word being said, so the reading can go back or skip ahead by a few
 /// words, and go back a little even after it ended.
+///
+/// A pause empties the synthesizer instead of pausing it, and the reading goes on from the word
+/// where it stopped: while paused, no sound is playing or held open, so earbuds see the audio as
+/// stopped (and can be switched off).
 @MainActor
 final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     @Published private(set) var isSpeaking = false
@@ -38,6 +66,8 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         let voice: AVSpeechSynthesisVoice?
         let rate: Float
         let delay: TimeInterval
+        /// A dictation group: after a pause it is said again whole, to be written down.
+        let slow: Bool
     }
 
     private let synthesizer = AVSpeechSynthesizer()
@@ -48,10 +78,14 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private var script: [Line] = []
     /// The word being said (or the last one said).
     private var position = Position(line: 0, offset: 0)
-    /// Going back or ahead: the reading starts again from `position` on the next main-queue turn
-    /// (an utterance queued in the same turn as stopSpeaking may not play). Bumped on each jump.
+    /// Going on after a pause or a jump: the reading starts again from `position` on the next
+    /// main-queue turn (an utterance queued in the same turn as stopSpeaking may not play).
+    /// Bumped on each restart and each pause.
     private var restartGeneration = 0
     private var restartScheduled = false
+    /// Paused: nothing is left in the synthesizer. Lines that arrive meanwhile are kept, and
+    /// queued when the reading goes on.
+    private var held = false
 
     override init() {
         super.init()
@@ -79,14 +113,15 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             let last = k == parts.count - 1
             var delay: TimeInterval = 0
             if last { delay = piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor) : 0.08 }
-            script.append(Line(pieceId: piece.id, text: part.text, voice: partVoice, rate: Float(rateValue), delay: delay))
-            // (a jump about to start again queues every line from its position, this one included)
-            if !restartScheduled { enqueue(line: script.count - 1, from: 0) }
+            script.append(Line(pieceId: piece.id, text: part.text, voice: partVoice, rate: Float(rateValue), delay: delay,
+                               slow: piece.slow))
+            // (paused, or about to start again after a jump: every line from the position is
+            // queued when the reading goes on, this one included)
+            if !restartScheduled && !held { enqueue(line: script.count - 1, from: 0) }
         }
     }
 
     /// Queues line `index` from UTF-16 `offset` (the start of a word).
-    /// (isPaused stays as it is: a paused synthesizer only queues the utterance.)
     private func enqueue(line index: Int, from offset: Int) {
         let line = script[index]
         let units = Array(line.text.utf16)
@@ -104,7 +139,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     /// one; for the other language, the best voice of the same gender as the main voice, so a
     /// line of code said by two voices sounds like one person switching language.
     private func voice(for lang: String, alongside main: String) -> AVSpeechSynthesisVoice? {
-        if let id = preferredVoices[lang], !id.isEmpty, let chosen = AVSpeechSynthesisVoice(identifier: id) { return chosen }
+        if let chosen = Self.chosenVoice(preferredVoices[lang]) { return chosen }
         if lang == main { return Self.bestVoice(for: lang, preferred: nil) }
         let gender = Self.bestVoice(for: main, preferred: preferredVoices[main])?.gender ?? .unspecified
         return Self.voices(for: lang, matching: gender).first ?? Self.bestVoice(for: lang, preferred: nil)
@@ -115,32 +150,44 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         pending = 0
         restartGeneration += 1
         restartScheduled = false
+        held = false
         synthesizer.stopSpeaking(at: .immediate)
         finish()
     }
 
     func togglePause() {
         if isPaused {
-            synthesizer.continueSpeaking()
-            isPaused = false
+            resume()
         } else if isSpeaking {
-            synthesizer.pauseSpeaking(at: .word)
-            isPaused = true
+            hold()
         }
     }
 
     /// Pauses at once, mid-word (headphones gone: not one more syllable through the speaker).
     func pauseNow() {
         guard isSpeaking, !isPaused else { return }
-        synthesizer.pauseSpeaking(at: .immediate)
-        isPaused = true
+        hold()
     }
 
-    /// Resumes a paused reading.
+    /// Goes on with a paused reading from the word where it stopped; a dictation group from its
+    /// start, to be written down again.
     func resume() {
         guard isPaused else { return }
-        synthesizer.continueSpeaking()
-        isPaused = false
+        var from = position
+        if from.line < script.count && script[from.line].slow { from.offset = 0 }
+        restart(at: from)
+    }
+
+    /// Pauses by emptying the synthesizer: nothing keeps the audio open, so earbuds see the sound
+    /// as stopped. The word being said is said again from its start when the reading goes on.
+    private func hold() {
+        queued.removeAll()
+        pending = 0
+        restartGeneration += 1
+        restartScheduled = false
+        held = true
+        isPaused = true
+        synthesizer.stopSpeaking(at: .immediate)
     }
 
     /// Goes back (negative) or skips ahead (positive) by `words` words and reads on from there,
@@ -165,16 +212,25 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             }
             return true
         }
+        restart(at: target)
+        return true
+    }
+
+    /// Reads on from `target`: after a pause, after a jump, or after the reading ended (going
+    /// back). What was queued is dropped, and every line from `target` is queued again on the
+    /// next main-queue turn.
+    private func restart(at target: Position) {
         queued.removeAll()
         pending = 0
         synthesizer.stopSpeaking(at: .immediate)
-        if !isSpeaking {
-            AudioSessionManager.shared.beginSpeech()
-            isSpeaking = true
-        }
+        // starting again, or after a pause: the audio session is set up again (and the silent
+        // loop that keeps Listening ready plays again)
+        if !isSpeaking || isPaused { AudioSessionManager.shared.beginSpeech() }
+        isSpeaking = true
+        held = false
         isPaused = false
         position = target
-        currentId = script[target.line].pieceId
+        if target.line < script.count { currentId = script[target.line].pieceId }
         restartGeneration += 1
         restartScheduled = true
         let generation = restartGeneration
@@ -182,11 +238,16 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             guard let self, self.restartGeneration == generation, self.restartScheduled else { return }
             self.restartScheduled = false
             let start = self.position
+            guard start.line < self.script.count else {
+                // nothing left to say
+                self.finish()
+                self.onFinished?()
+                return
+            }
             for index in start.line..<self.script.count {
                 self.enqueue(line: index, from: index == start.line ? start.offset : 0)
             }
         }
-        return true
     }
 
     /// Where `words` words back (negative) or ahead (positive) of `from` is: the start of that
@@ -214,6 +275,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         guard isSpeaking || isPaused else { return }
         isSpeaking = false
         isPaused = false
+        held = false
         currentId = nil
         AudioSessionManager.shared.endSpeech()
     }
@@ -226,28 +288,46 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
     // MARK: voices
 
-    /// Voices for "fr" or "en", best first; with `matching`, a voice of that gender comes before a
-    /// better-quality one of the other gender, but not before a much better one (compact < enhanced).
-    static func voices(for lang: String, matching gender: AVSpeechSynthesisVoiceGender = .unspecified) -> [AVSpeechSynthesisVoice] {
+    /// Voices for "fr" or "en", best first, without novelty and robotic voices (`includeRobotic`:
+    /// with them, last). With `matching`, a voice of that gender comes before a better-quality one
+    /// of the other gender, but not before a much better one (standard < enhanced).
+    static func voices(for lang: String, matching gender: AVSpeechSynthesisVoiceGender = .unspecified,
+                       includeRobotic: Bool = false) -> [AVSpeechSynthesisVoice] {
         let prefix = lang == "fr" ? "fr" : "en"
         let bonus = { (v: AVSpeechSynthesisVoice) -> Int in gender != .unspecified && v.gender == gender ? 15 : 0 }
         return AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language.lowercased().hasPrefix(prefix) }
             .filter { !$0.voiceTraits.contains(.isNoveltyVoice) && !$0.voiceTraits.contains(.isPersonalVoice) }
+            .filter { includeRobotic || VoiceTier.of($0) != .robotic }
             .sorted { score($0, lang: lang) + bonus($0) > score($1, lang: lang) + bonus($1) }
     }
 
+    /// The voice chosen in Settings, if it is still on the iPhone and isn't a robotic one.
+    static func chosenVoice(_ identifier: String?) -> AVSpeechSynthesisVoice? {
+        guard let identifier, !identifier.isEmpty, let voice = AVSpeechSynthesisVoice(identifier: identifier),
+              VoiceTier.of(voice) != .robotic else { return nil }
+        return voice
+    }
+
     static func bestVoice(for lang: String, preferred: String?) -> AVSpeechSynthesisVoice? {
-        if let id = preferred, !id.isEmpty, let voice = AVSpeechSynthesisVoice(identifier: id) { return voice }
-        return voices(for: lang).first ?? AVSpeechSynthesisVoice(language: lang == "fr" ? "fr-FR" : "en-US")
+        if let voice = chosenVoice(preferred) { return voice }
+        return voices(for: lang).first
+            ?? voices(for: lang, includeRobotic: true).first
+            ?? AVSpeechSynthesisVoice(language: lang == "fr" ? "fr-FR" : "en-US")
+    }
+
+    /// True when an Enhanced or Premium voice for "fr" or "en" is on the iPhone.
+    static func hasNaturalVoice(for lang: String) -> Bool {
+        voices(for: lang).contains { VoiceTier.of($0) >= .enhanced }
     }
 
     private static func score(_ voice: AVSpeechSynthesisVoice, lang: String) -> Int {
-        var s = 0
-        switch voice.quality {
-        case .premium: s += 30
-        case .enhanced: s += 20
-        default: s += 0
+        var s: Int
+        switch VoiceTier.of(voice) {
+        case .premium: s = 30
+        case .enhanced: s = 20
+        case .standard: s = 0
+        case .robotic: s = -1000
         }
         // The accent of the iPhone's region when there is one (Canada: fr-CA), else France / US.
         let region = Locale.current.region?.identifier ?? ""
@@ -299,10 +379,10 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     private func done(_ key: ObjectIdentifier) {
-        // stop() and jumps clear `queued`: utterances they cancelled call back for nothing
+        // stop(), pauses and jumps clear `queued`: utterances they cancelled call back for nothing
         guard queued.removeValue(forKey: key) != nil else { return }
         pending = max(0, pending - 1)
-        if pending == 0 && !restartScheduled && !synthesizer.isSpeaking {
+        if pending == 0 && !restartScheduled && !held && !synthesizer.isSpeaking {
             finish()
             onFinished?()
         }

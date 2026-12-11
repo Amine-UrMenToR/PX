@@ -94,12 +94,21 @@ struct SettingsView: View {
                 } header: {
                     Text(L10n.t("sectionButtons"))
                 } footer: {
-                    Text(["remoteButtonsHint", "volumeHint"].map { L10n.t($0) }.joined(separator: "\n\n"))
+                    Text(["remoteButtonsHint", "earbudsOffHint", "volumeHint"].map { L10n.t($0) }.joined(separator: "\n\n"))
                 }
 
                 Section {
-                    VoicePicker(title: L10n.t("voiceFr"), lang: "fr", selection: $settings.voiceFr) { model.testVoice(lang: "fr") }
-                    VoicePicker(title: L10n.t("voiceEn"), lang: "en", selection: $settings.voiceEn) { model.testVoice(lang: "en") }
+                    if !model.basicVoiceLangs.isEmpty {
+                        Text(VoiceHelp.notice(for: model.basicVoiceLangs))
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                    VoicePicker(title: L10n.t("voiceFr"), lang: "fr", version: model.voicesVersion, selection: $settings.voiceFr) {
+                        model.testVoice(lang: "fr")
+                    }
+                    VoicePicker(title: L10n.t("voiceEn"), lang: "en", version: model.voicesVersion, selection: $settings.voiceEn) {
+                        model.testVoice(lang: "en")
+                    }
                     VStack(alignment: .leading) {
                         Text("\(L10n.t("speed")): \(settings.rate, specifier: "%.1f")×")
                         Slider(value: $settings.rate, in: 0.7...1.5, step: 0.1)
@@ -121,6 +130,10 @@ struct SettingsView: View {
                         Text(L10n.t("codeVoiceEnglish")).tag(CodeVoice.english)
                     }
                     Button(L10n.t("codeSample")) { model.testCodeVoice() }
+                    Picker(L10n.t("termVoice"), selection: $settings.termVoice) {
+                        Text(L10n.t("termVoiceAnswer")).tag(TermVoice.answer)
+                        Text(L10n.t("termVoiceEnglish")).tag(TermVoice.english)
+                    }
                     Picker(L10n.t("repeat"), selection: $settings.repeatMode) {
                         Text(L10n.t("repeatOff")).tag(RepeatMode.off)
                         Text(L10n.t("repeatOnce")).tag(RepeatMode.once)
@@ -129,10 +142,7 @@ struct SettingsView: View {
                 } header: {
                     Text(L10n.t("sectionVoice"))
                 } footer: {
-                    // (one joined list: a chain of + is too slow for the compiler to type-check)
-                    Text(["allowSpeakerHint", "simpleSymbolsHint", "dictationHint", "codeVoiceHint", "repeatHint", "voiceTip"]
-                        .map { L10n.t($0) }
-                        .joined(separator: "\n\n"))
+                    Text(voiceFooter)
                 }
 
                 Section {
@@ -161,27 +171,72 @@ struct SettingsView: View {
         }
     }
 
+    /// The voice section's notes, then how to get a natural voice (or that one is there).
+    /// (one joined list: a chain of + is too slow for the compiler to type-check)
+    private var voiceFooter: String {
+        var notes = ["allowSpeakerHint", "simpleSymbolsHint", "dictationHint", "codeVoiceHint", "termVoiceHint", "repeatHint"]
+            .map { L10n.t($0) }
+        notes.append(model.basicVoiceLangs.isEmpty ? L10n.t("voiceTip") : VoiceHelp.notice(for: model.basicVoiceLangs))
+        return notes.joined(separator: "\n\n")
+    }
+
     private func saveDraft() {
         if let problem = model.saveKey(keyDraft) { keyStatus = problem; return }
         keyStatus = keyDraft.isEmpty ? L10n.t("keyRemoved") : L10n.t("keySaved")
     }
 }
 
+/// How to get a natural voice: where iOS keeps them (the menu was renamed in iOS 26).
+enum VoiceHelp {
+    static var path: String {
+        let ios26 = ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0))
+        return L10n.t(ios26 ? "voicePath26" : "voicePathOld")
+    }
+
+    /// The note for languages ("fr", "en") that only have basic voices.
+    static func notice(for langs: [String]) -> String {
+        let both = langs.contains("fr") && langs.contains("en")
+        let key = both ? "Both" : (langs.first == "fr" ? "Fr" : "En")
+        return L10n.t("voiceBasicNotice", ["langs": L10n.t("voiceLang" + key), "menu": L10n.t("voiceMenu" + key), "path": path])
+    }
+
+    /// "Thomas (France) · Enhanced"
+    static func label(_ voice: AVSpeechSynthesisVoice) -> String {
+        let quality: String
+        switch VoiceTier.of(voice) {
+        case .premium: quality = L10n.t("qualityPremium")
+        case .enhanced: quality = L10n.t("qualityEnhanced")
+        default: quality = L10n.t("qualityStandard")
+        }
+        let region = voice.language.split(separator: "-").dropFirst().first.map(String.init) ?? ""
+        let place = Locale(identifier: L10n.language).localizedString(forRegionCode: region) ?? voice.language
+        return "\(voice.name) (\(place)) · \(quality)"
+    }
+}
+
 private struct VoicePicker: View {
     let title: String
     let lang: String
+    /// AppModel.voicesVersion: changes when voices are downloaded or deleted, to list them again.
+    let version: Int
     @Binding var selection: String
     let onTest: () -> Void
 
     var body: some View {
+        let voices = Speaker.voices(for: lang)
+        let best = Speaker.bestVoice(for: lang, preferred: nil)
         HStack {
             Picker(title, selection: $selection) {
-                Text(L10n.t("voiceBest")).tag("")
-                ForEach(Speaker.voices(for: lang), id: \.identifier) { voice in
-                    Text("\(voice.name) · \(voice.language)").tag(voice.identifier)
+                Text(best.map { L10n.t("voiceBestNamed", ["name": VoiceHelp.label($0)]) } ?? L10n.t("voiceBest")).tag("")
+                ForEach(voices, id: \.identifier) { voice in
+                    Text(VoiceHelp.label(voice)).tag(voice.identifier)
                 }
             }
             Button(L10n.t("testVoice"), action: onTest).buttonStyle(.bordered)
         }
+        // A voice that was deleted, or a robotic one chosen before: back to the best available
+        // (not while iOS is still loading its list of voices).
+        .onAppear { if !selection.isEmpty && !voices.isEmpty && Speaker.chosenVoice(selection) == nil { selection = "" } }
+        .id(version)
     }
 }

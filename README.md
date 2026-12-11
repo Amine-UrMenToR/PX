@@ -153,12 +153,15 @@ The `ios/` folder is a real iPhone app (Swift). It does what a web page can't:
   - **Lock screen:** the buttons there work too.
   - **Confirmation:** the voice says « Les 2 dernières photos » / "Last 2 photos" so you know the press was understood.
   - **Catch:** for the presses to reach Snap Aloud, iOS needs it to be the app playing audio, so music from other apps pauses while Listening or Glasses mode is on. Turn the setting off to keep your music, but then the buttons won't reach the app.
+  - **Switching earbuds off:** a pause stops all sound, not just the voice, so the earbuds see the audio as paused and can be switched off. A press resumes the reading from the word where it stopped; iOS may put the app to sleep meanwhile, and the press wakes it.
+    - While Listening is on and nothing is being read, Snap Aloud plays an inaudible sound to stay ready for new photos, so the earbuds stay busy. To switch them off then, stop Listening (or say "Stop listening with Snap Aloud"), or put them in their case.
+    - If holding an earbud to switch it off sends "next" or "previous", set *2 presses* and *3 presses* to *Do nothing*, so that hold doesn't start an answer.
 - **Go back or skip ahead in the reading:**
   - The ⟲ and ⟳ buttons next to play go back or skip ahead by 10 words at first (*Go back or ahead by*: any number). Each press goes further. With nothing being read, ⟲ reads the end of the last answer again.
   - The earbud, ring and volume buttons can do it too (next item).
 - **Choose what each button does** (the *Quick settings* card on the main screen, and Settings › buttons):
   - *1 press*: pause / resume (as above), go back, or skip ahead. When one press goes back or ahead, presses are no longer added up: each press goes a little further.
-  - *2 presses or "next"* and *3 presses or "previous"*: the last 2 or 3 photos (as above), pause / resume, go back, or skip ahead. On earbuds whose long press sends "next" (such as TOZO), that long press can go back.
+  - *2 presses or "next"* and *3 presses or "previous"*: the last 2 or 3 photos (as above), pause / resume, go back, skip ahead, or do nothing. On earbuds whose long press sends "next" (such as TOZO), that long press can go back, or be ignored.
   - *Volume down / up while reading*: volume only (as before), go back, skip ahead or pause / resume. They act only while an answer is read or paused, and the volume then goes back to where it was. Earbuds whose single tap changes the volume work the same way.
   - Limits of the volume buttons: iOS has no button event, so the app watches the volume itself. At full volume "up" changes nothing, so after an action the volume stays one step below the top. They're noticed only while the app's audio is on (Listening, Glasses mode, or a reading).
 - **Any number you like:** the wait for more photos, the most photos in one question, the minutes that count as recent, how many words to go back, and how long a reading waits for headphones are typed in, or changed with − and +, in *Quick settings* on the main screen and in Settings › *Waits and amounts*.
@@ -211,7 +214,12 @@ Meta's kit allows one such app per pair of glasses at a time. Meta's documents d
 - **Headphones:** a web page can't tell whether headphones are connected, so on a phone the web versions (sections 1 and 2) never start reading by themselves. Connect your earbuds or glasses, then tap ▶. You can turn on *Read answers aloud automatically* in Settings if you always wear headphones. The iPhone app (section 3) checks this itself and only ever speaks through headphones.
 - **Silent switch:** the app asks iOS to play like a media app, so you should hear it even in silent mode. If you hear nothing, check the volume and the silent switch.
 - **"Tap to listen":** iPhones only allow a web page to speak after a tap. If that button appears, tap it once.
-- **A nicer voice:** Settings › Accessibility › Spoken Content › Voices (in French: Réglages › Accessibilité › Contenu énoncé › Voix). Download an "Enhanced" or "Premium" French and English voice, then pick it in the app's Settings.
+- **A natural voice (the biggest difference):** the voices that come with iOS are basic and sound robotic. Download a "Premium" voice (or else "Enhanced") for French and for English. They're free, and on Wi-Fi it takes a few minutes.
+  - Where: Settings › Accessibility › Read & Speak › Voices on iOS 26, or Spoken Content on iOS 17–18. In French: Réglages › Accessibilité › Lire et énoncer › Voix, or Contenu énoncé.
+  - The iPhone app uses the new voice at once on *Best available*. Its main screen says when only basic voices are installed, and its voice lists show each voice's quality.
+  - It never picks the robotic voices: Eloquence (Eddy, Flo, Grandma…) and the old Mac voices (Fred, Ralph…).
+- **English terms in French answers:** the iPhone app reads them with the French voice by default, so each sentence flows in one go. Settings › *English terms in French answers* › *English voice* gives them an English accent, but the voice then changes in the middle of the sentence.
+- **Reading needs no internet:** the voices and the speech code run on the iPhone. The internet is only used to send the photo and receive the answer. Once the answer has arrived, it can be read, paused, rewound and read again without a connection.
 
 ## Privacy
 

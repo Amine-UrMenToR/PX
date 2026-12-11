@@ -19,6 +19,12 @@ struct ContentView: View {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                         }
                     }
+                    // Only basic voices on this iPhone: how to get a natural one (gone once one is downloaded).
+                    if !model.basicVoiceLangs.isEmpty && !model.settings.voiceTipHidden {
+                        Notice(text: VoiceHelp.notice(for: model.basicVoiceLangs), button: L10n.t("voiceGotIt")) {
+                            model.settings.voiceTipHidden = true
+                        }
+                    }
                     GlassesCard(glasses: model.glasses)
                     ListeningCard()
                     AnswerCard()

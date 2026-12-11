@@ -111,16 +111,17 @@ struct ButtonChoices: View {
     private var back: Choice<ButtonAction> { Choice(L10n.t("actBack"), .back) }
     private var ahead: Choice<ButtonAction> { Choice(L10n.t("actForward"), .forward) }
     private var pause: Choice<ButtonAction> { Choice(L10n.t("actPause"), .playPause) }
+    private var nothing: Choice<ButtonAction> { Choice(L10n.t("actNothing"), .nothing) }
 
     var body: some View {
         ChoiceRow(title: L10n.t("press1"),
                   options: [Choice(L10n.t("actPress1"), ButtonAction.usual), back, ahead],
                   selection: $settings.press1)
         ChoiceRow(title: L10n.t("press2"),
-                  options: [Choice(L10n.t("lastTwo"), ButtonAction.usual), pause, back, ahead],
+                  options: [Choice(L10n.t("lastTwo"), ButtonAction.usual), pause, back, ahead, nothing],
                   selection: $settings.press2)
         ChoiceRow(title: L10n.t("press3"),
-                  options: [Choice(L10n.t("lastThree"), ButtonAction.usual), pause, back, ahead],
+                  options: [Choice(L10n.t("lastThree"), ButtonAction.usual), pause, back, ahead, nothing],
                   selection: $settings.press3)
         ChoiceRow(title: L10n.t("volumeDown"),
                   options: [Choice(L10n.t("actVolume"), ButtonAction.usual), pause, back, ahead],

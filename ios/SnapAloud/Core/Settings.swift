@@ -38,6 +38,14 @@ enum CodeVoice: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Who says the English terms a French answer keeps in italics (*thread*, *hardware*): the French
+/// voice, so each sentence is read in one go, or an English voice, with an English accent but a
+/// change of voice (and a cut) around each term.
+enum TermVoice: String, CaseIterable, Identifiable {
+    case answer, english
+    var id: String { rawValue }
+}
+
 /// What a new photo does while an answer is being written or read: nothing (it waits, and a
 /// button press can still send it), stop the answer for it, or get its answer after this one.
 enum WhileBusy: String, CaseIterable, Identifiable {
@@ -47,9 +55,10 @@ enum WhileBusy: String, CaseIterable, Identifiable {
 
 /// What a button does. `usual` is what it did before there was a choice: for one press, pause
 /// or resume (or answer the newest photo); for 2 or 3 presses, the last 2 or 3 photos; for the
-/// volume buttons, the volume.
+/// volume buttons, the volume. `nothing` (2 or 3 presses): ignored, e.g. so holding an earbud to
+/// switch it off doesn't start an answer when that hold sends "next" or "previous".
 enum ButtonAction: String, CaseIterable, Identifiable {
-    case usual, playPause, back, forward
+    case usual, playPause, back, forward, nothing
     var id: String { rawValue }
 }
 
@@ -101,6 +110,10 @@ final class Settings: ObservableObject {
     @Published var writingPace: WritingPace { didSet { defaults.set(writingPace.rawValue, forKey: "writingPace") } }
     @Published var repeatMode: RepeatMode { didSet { defaults.set(repeatMode.rawValue, forKey: "repeatMode") } }
     @Published var codeVoice: CodeVoice { didSet { defaults.set(codeVoice.rawValue, forKey: "codeVoice") } }
+    /// Who says the English terms of a French answer (the French voice by default: smoother).
+    @Published var termVoice: TermVoice { didSet { defaults.set(termVoice.rawValue, forKey: "termVoice") } }
+    /// The main page's note about getting a natural voice was dismissed.
+    @Published var voiceTipHidden: Bool { didSet { defaults.set(voiceTipHidden, forKey: "voiceTipHidden") } }
     /// One press of the earbuds, ring or lock screen play/pause button.
     @Published var press1: ButtonAction { didSet { defaults.set(press1.rawValue, forKey: "press1") } }
     /// Two presses, or "next track".
@@ -156,6 +169,8 @@ final class Settings: ObservableObject {
         writingPace = WritingPace(rawValue: defaults.string(forKey: "writingPace") ?? "") ?? .normal
         repeatMode = RepeatMode(rawValue: defaults.string(forKey: "repeatMode") ?? "") ?? .once
         codeVoice = CodeVoice(rawValue: defaults.string(forKey: "codeVoice") ?? "") ?? .mixed
+        termVoice = TermVoice(rawValue: defaults.string(forKey: "termVoice") ?? "") ?? .answer
+        voiceTipHidden = bool("voiceTipHidden", false)
         func action(_ key: String) -> ButtonAction { ButtonAction(rawValue: defaults.string(forKey: key) ?? "") ?? .usual }
         press1 = action("press1")
         press2 = action("press2")

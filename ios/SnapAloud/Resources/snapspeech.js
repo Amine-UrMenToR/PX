@@ -4725,7 +4725,7 @@
   }
   var JOIN = "";
   var ENGLISH_TERM = /(^|[^*_\p{L}\p{N}\\])([*_])([A-Za-z](?:[A-Za-z0-9'’+#./ -]{0,58}[A-Za-z0-9+#])?)\2(?![*_\p{L}\p{N}])/gu;
-  function toSpeakable(input, lang = "en", { dictation = false, logic = false, codeVoice = "answer", shapes = false } = {}) {
+  function toSpeakable(input, lang = "en", { dictation = false, logic = false, codeVoice = "answer", shapes = false, termVoice } = {}) {
     if (input == null) return "";
     const L = getLocale(lang);
     const sp = new Speaker(L, { shapes });
@@ -4765,7 +4765,8 @@ ${keep(said)}
 ${keep(said)}
 ` : ` ${keep(said)} `;
     });
-    if ((voices === "mixed" || voices === "english") && L.code === "fr") {
+    const termsInEnglish = termVoice ? termVoice === "english" : voices === "mixed" || voices === "english";
+    if (termsInEnglish && L.code === "fr") {
       text = text.replace(ENGLISH_TERM, (all, pre, mark, term) => term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all);
     }
     const lines = [];
@@ -4960,8 +4961,8 @@ ${keep(said)}
     const math = (s.match(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g) || []).join("").length;
     return math / s.trim().length;
   }
-  function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = "answer", shapes = false } = {}) {
-    const said = toSpeakable(md, lang, { dictation, logic, codeVoice, shapes });
+  function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = "answer", shapes = false, termVoice } = {}) {
+    const said = toSpeakable(md, lang, { dictation, logic, codeVoice, shapes, termVoice });
     const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en";
     let parts;
     if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
@@ -5237,24 +5238,27 @@ Answer that question about the photo.` : task) + together;
 
   // src/js/native-bridge.js
   var VOICES = /* @__PURE__ */ new Set(["answer", "mixed", "english"]);
+  var termVoiceOf = (v) => v === "answer" || v === "english" ? v : void 0;
   function piece(md, { text, slow, pause, segments }) {
     return segments ? { md, text, slow, pause, segments } : { md, text, slow, pause };
   }
-  function speakPieces(markdown, lang, dictation = false, codeVoice = "answer", shapes = false) {
+  function speakPieces(markdown, lang, dictation = false, codeVoice = "answer", shapes = false, termVoice) {
     const voices = VOICES.has(codeVoice) ? codeVoice : "answer";
+    const terms = termVoiceOf(termVoice);
     const chunker = new SpeechChunker();
     const pieces = chunker.push(String(markdown || "")).concat(chunker.flush());
     const out = [];
     for (const md of pieces) {
-      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), codeVoice: voices, shapes: !!shapes })) {
+      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
         out.push(piece(md, p));
       }
     }
     return out;
   }
-  function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = "answer", shapes = false) {
+  function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = "answer", shapes = false, termVoice) {
     const chunker = new SpeechChunker();
     const voices = VOICES.has(codeVoice) ? codeVoice : "answer";
+    const terms = termVoiceOf(termVoice);
     let lang = fixedLang === "fr" || fixedLang === "en" ? fixedLang : null;
     let sure = !!lang;
     let switched = false;
@@ -5264,7 +5268,7 @@ Answer that question about the photo.` : task) + together;
     const convert = (pieces) => {
       const out = [];
       for (const md of pieces) {
-        for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), codeVoice: voices, shapes: !!shapes })) {
+        for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
           out.push(piece(md, p));
         }
       }

@@ -1930,7 +1930,7 @@ const ENGLISH_TERM = /(^|[^*_\p{L}\p{N}\\])([*_])([A-Za-z](?:[A-Za-z0-9'’+#./ 
  * LaTeX and math symbols are said in words (in `lang` when we know its vocabulary),
  * emoji are dropped. Text that is already plain speech passes through unchanged.
  */
-export function toSpeakable(input, lang = 'en', { dictation = false, logic = false, codeVoice = 'answer', shapes = false } = {}) {
+export function toSpeakable(input, lang = 'en', { dictation = false, logic = false, codeVoice = 'answer', shapes = false, termVoice } = {}) {
   if (input == null) return '';
   const L = getLocale(lang);
   const sp = new Speaker(L, { shapes });
@@ -1967,7 +1967,10 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
 
   // A French answer writes the English terms it keeps in italics (*thread*, *hardware*), the usual
   // way to mark a foreign word; with a second voice ('mixed' / 'english') an English voice says them.
-  if ((voices === 'mixed' || voices === 'english') && L.code === 'fr') {
+  // termVoice decides on its own when given: 'english' (an English voice), 'answer' (the French
+  // voice says them, and the sentence stays one utterance: no cut, no change of voice inside it).
+  const termsInEnglish = termVoice ? termVoice === 'english' : voices === 'mixed' || voices === 'english';
+  if (termsInEnglish && L.code === 'fr') {
     text = text.replace(ENGLISH_TERM, (all, pre, mark, term) =>
       (term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all));
   }
@@ -2146,8 +2149,8 @@ function mathShareOf(md) {
  * With `codeVoice` 'mixed' or 'english', a part whose code is said partly by another voice has
  * `segments` [{text, lang}], read one after the other with no pause between them.
  */
-export function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = 'answer', shapes = false } = {}) {
-  const said = toSpeakable(md, lang, { dictation, logic, codeVoice, shapes });
+export function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = 'answer', shapes = false, termVoice } = {}) {
+  const said = toSpeakable(md, lang, { dictation, logic, codeVoice, shapes, termVoice });
   const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
   let parts;
   if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));

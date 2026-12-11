@@ -10,6 +10,10 @@ import UIKit
 /// While the earbud/ring buttons are on (`exclusive`), the session doesn't mix with other apps:
 /// iOS sends button presses only to an app playing audio that way, so other apps' music pauses.
 /// With the buttons off, the silent loop mixes with other audio and speech only ducks it.
+///
+/// A reading paused by a press stops the loop too (`rest`): no sound at all goes to the earbuds,
+/// which then see the audio as paused and can be switched off. Earbuds stay busy only while
+/// something is read, or while Listening waits for new photos with nothing to read.
 @MainActor
 final class AudioSessionManager: ObservableObject {
     static let shared = AudioSessionManager()
@@ -25,6 +29,8 @@ final class AudioSessionManager: ObservableObject {
     private var keepAlive: AVAudioPlayer?
     private(set) var listening = false
     private var speaking = false
+    /// A reading is paused and nothing plays, not even the silent loop (see `rest`).
+    private(set) var resting = false
     /// Don't mix with other apps' audio, so button presses come to this app.
     private(set) var exclusive = true
     private var observers: [NSObjectProtocol] = []
@@ -58,8 +64,9 @@ final class AudioSessionManager: ObservableObject {
             let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ?? 0
             let ended = AVAudioSession.InterruptionType(rawValue: raw) == .ended
             Task { @MainActor in
-                // After a call or Siri, start the silent loop again so listening continues.
-                if ended, let self, self.listening { self.startKeepAlive() }
+                // After a call or Siri, start the silent loop again so listening continues
+                // (not while a paused reading keeps everything quiet).
+                if ended, let self, self.listening, !self.resting { self.startKeepAlive() }
             }
         })
         refreshRoute()
@@ -119,6 +126,7 @@ final class AudioSessionManager: ObservableObject {
 
     func startKeepAlive() {
         listening = true
+        resting = false
         if !speaking { configure(forSpeech: false) }
         if keepAlive == nil {
             keepAlive = try? AVAudioPlayer(data: Self.silence())
@@ -140,11 +148,24 @@ final class AudioSessionManager: ObservableObject {
 
     func beginSpeech() {
         speaking = true
+        resting = false
         configure(forSpeech: true)
+        if listening { keepAlive?.play() }      // (after a pause that stopped it)
+    }
+
+    /// A reading paused by a press: the silent loop stops too, so nothing at all plays and earbuds
+    /// see the audio as paused (their own long press can then switch them off). The session stays
+    /// active and Snap Aloud stays the app that gets the presses: iOS may suspend it meanwhile,
+    /// and a press wakes it to go on. Reading again (beginSpeech) starts the loop again.
+    func rest() {
+        guard speaking else { return }
+        resting = true
+        keepAlive?.pause()
     }
 
     func endSpeech() {
         speaking = false
+        resting = false
         if listening {
             configure(forSpeech: false)
             keepAlive?.play()
