@@ -14,7 +14,9 @@ final class VoiceAndPauseTests: XCTestCase {
         XCTAssertEqual(VoiceTier.of(identifier: "com.apple.ttsbundle.Thomas-compact", quality: .default), .standard)
         XCTAssertEqual(VoiceTier.of(identifier: "com.apple.voice.enhanced.fr-FR.Thomas", quality: .enhanced), .enhanced)
         XCTAssertEqual(VoiceTier.of(identifier: "com.apple.voice.premium.en-US.Zoe", quality: .premium), .premium)
-        XCTAssertTrue(VoiceTier.robotic < .standard && .standard < .enhanced && .enhanced < .premium)
+        XCTAssertLessThan(VoiceTier.robotic, VoiceTier.standard)
+        XCTAssertLessThan(VoiceTier.standard, VoiceTier.enhanced)
+        XCTAssertLessThan(VoiceTier.enhanced, VoiceTier.premium)
     }
 
     func testARoboticVoiceIsNeverTheBestAvailableNorKeptAsAChoice() {
