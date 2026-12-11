@@ -701,8 +701,7 @@ final class AppModel: ObservableObject {
             self.pendingSince = nil
             self.pausedByDisconnect = false
             if self.note == L10n.t("needHeadphones") || self.note == L10n.t("pausedNoHeadphones") { self.note = "" }
-            self.releaseHold()
-            self.quietWhilePaused()          // the reading stays paused: nothing plays any more
+            self.releaseHold()               // (a reading that stays paused goes quiet)
         }
     }
 
@@ -711,6 +710,9 @@ final class AppModel: ObservableObject {
         timer.cancel()
         holdTimer = nil
         if !settings.listening && !settings.glassesMode { audio.stopKeepAlive() }
+        // A reading paused by a press stays quiet: earbuds that just came back (or never left)
+        // must not find the silent loop playing again.
+        quietWhilePaused()
     }
 
     // MARK: playback controls
