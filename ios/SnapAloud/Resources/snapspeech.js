@@ -1118,6 +1118,7 @@
       indentElided: "indentation d'",
       spaces: "{n} espaces",
       spaces1: "un espace",
+      gap: "espace",
       tabs: "{n} tabulations",
       tabs1: "une tabulation",
       // dictation: everything a beginner needs to type the code exactly
@@ -1349,6 +1350,7 @@
       indentElided: "",
       spaces: "{n} spaces",
       spaces1: "1 space",
+      gap: "space",
       tabs: "{n} tabs",
       tabs1: "1 tab",
       capital: "capital",
@@ -1956,6 +1958,9 @@
       prev = kind;
       spaced = false;
     };
+    const typed = !!ctx.dictation && !!ctx.shell && !ctx.prose && !ctx.inUrl;
+    const first = out.length;
+    const gaps = [];
     const exLine = !!ctx.vim || /^\s*:/.test(line) && !ctx.markup && !/[{};]/.test(line);
     const sayName = (w) => {
       for (const t of nameTokens(w, L, ctx)) out.push(t);
@@ -1999,6 +2004,7 @@
         continue;
       }
       if (/\s/.test(c)) {
+        if (typed && out.length > first && gaps[gaps.length - 1] !== out.length) gaps.push(out.length);
         spaced = true;
         i++;
         continue;
@@ -2279,6 +2285,11 @@
       }
       if (ctx.onDrop && !/[\p{Extended_Pictographic}\u200d\ufe0f]/u.test(c)) ctx.onDrop(c);
       i++;
+    }
+    for (const at of gaps.reverse()) {
+      if (at < out.length && new RegExp("(?:^|\\s)(?:\\p{L}|\\d+)$", "u").test(out[at - 1].s) && new RegExp("^(?:\\p{L}|\\d+)(?:\\s|$)", "u").test(out[at].s)) {
+        out.splice(at, 0, { s: L.gap, lang: null });
+      }
     }
     return out;
   }

@@ -57,7 +57,7 @@ const WORDS = {
     quoted: 'entre guillemets', single: 'entre apostrophes', backtick: 'entre accents graves', empty: 'chaîne vide',
     comment: 'commentaire', doc: 'docstring', shebang: 'shebang', more: 'et {n} lignes de plus',
     newLine: 'retour à la ligne', blank: 'ligne vide',
-    indent: 'indentation de', indentElided: "indentation d'", spaces: '{n} espaces', spaces1: 'un espace',
+    indent: 'indentation de', indentElided: "indentation d'", spaces: '{n} espaces', spaces1: 'un espace', gap: 'espace',
     tabs: '{n} tabulations', tabs1: 'une tabulation',
     // dictation: everything a beginner needs to type the code exactly
     capital: 'majuscule', allCaps: 'en majuscules', oneWord: 'en un seul mot', and: 'et',
@@ -116,7 +116,7 @@ const WORDS = {
     quoted: 'in quotes', single: 'in single quotes', backtick: 'in backticks', empty: 'empty string',
     comment: 'comment', doc: 'docstring', shebang: 'shebang', more: 'and {n} more lines',
     newLine: 'new line', blank: 'blank line',
-    indent: 'indent', indentElided: '', spaces: '{n} spaces', spaces1: '1 space', tabs: '{n} tabs', tabs1: '1 tab',
+    indent: 'indent', indentElided: '', spaces: '{n} spaces', spaces1: '1 space', gap: 'space', tabs: '{n} tabs', tabs1: '1 tab',
     capital: 'capital', allCaps: 'all caps', oneWord: 'one word', and: 'and',
     keys: { ctrl: 'Control', alt: 'Alt', shift: 'Shift', cmd: 'Command', esc: 'Escape', enter: 'Enter', tab: 'Tab',
       space: 'Space', backspace: 'Backspace', del: 'Delete' },
@@ -486,6 +486,10 @@ function speakLine(line, L, ctx, out = []) {
   let prev = '';               // kind of the previous token: word | num | close | op | ''
   let prevWord = '';
   const say = (s, kind = 'op', lang = null) => { if (s) out.push({ s, lang }); prev = kind; spaced = false; };
+  // dictated commands: where a space is, in `out` ("C P A point T X T" could be "cpa.txt")
+  const typed = !!ctx.dictation && !!ctx.shell && !ctx.prose && !ctx.inUrl;
+  const first = out.length;
+  const gaps = [];
   // a vi / ex command (:wq, :1,2d, :%s/a/b/g), not CSS (:root { font-size: 16px; })
   const exLine = !!ctx.vim || (/^\s*:/.test(line) && !ctx.markup && !/[{};]/.test(line));
   const sayName = (w) => { for (const t of nameTokens(w, L, ctx)) out.push(t); prev = 'word'; spaced = false; prevWord = w.toLowerCase(); };
@@ -525,7 +529,12 @@ function speakLine(line, L, ctx, out = []) {
       if (close < 0) break;
       continue;
     }
-    if (/\s/.test(c)) { spaced = true; i++; continue; }
+    if (/\s/.test(c)) {
+      if (typed && out.length > first && gaps[gaps.length - 1] !== out.length) gaps.push(out.length);
+      spaced = true;
+      i++;
+      continue;
+    }
 
     // the text of a web page, between its tags: prose
     if (ctx.markup && !st.inTag && c !== '<') {
@@ -766,6 +775,12 @@ function speakLine(line, L, ctx, out = []) {
     if (L.sym[c]) { say(L.sym[c]); i++; continue; }
     if (ctx.onDrop && !/[\p{Extended_Pictographic}\u200d\ufe0f]/u.test(c)) ctx.onDrop(c);
     i++;                       // anything else (emoji, box-drawing) is not spoken
+  }
+  // "C P espace A point T X T": said only between two things read letter by letter, or digits
+  for (const at of gaps.reverse()) {
+    if (at < out.length && /(?:^|\s)(?:\p{L}|\d+)$/u.test(out[at - 1].s) && /^(?:\p{L}|\d+)(?:\s|$)/u.test(out[at].s)) {
+      out.splice(at, 0, { s: L.gap, lang: null });
+    }
   }
   return out;
 }

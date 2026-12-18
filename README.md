@@ -45,6 +45,7 @@ This works for Linux commands, vi, C, Java, HTML, CSS, JavaScript, Python, SQL a
     - each sign of an operator as it is typed (`!==` → « point d'exclamation double égal », `=>` → « égal supérieur »)
     - every chevron of HTML (`<p>` → « chevron ouvrant P chevron fermant »)
     - comment signs (« slash étoile … étoile slash », `<!--` → « chevron ouvrant point d'exclamation tiret tiret »)
+    - the space of a command, where two spelled parts would run together (`cp a.txt` → « C P espace A point T X T »)
 - **Proofs, solutions and lecture notes:** the AI states the idea of a proof first, then gives one step per line with its reason (« définition de l'inclusion »), in standard notation. Set theory and measure theory read correctly:
   - $\forall x\,[x \in A \setminus B \Rightarrow x \in C]$ → « pour tout x, x appartient à A privé de B implique x appartient à C »
   - $\mathcal{C}$ → « C rond »
@@ -236,6 +237,7 @@ npm run build     # dist/index.html (web app) and artifact/snap-aloud.html (clau
 npm test          # unit tests: spoken maths, sentence splitting, Gemini client, translations
 npm run e2e       # end-to-end in Chrome at iPhone size, Gemini and Claude simulated
 npm run serve     # serve dist/ on your local network
+npm run guide     # PDF table: what you hear -> what to write (test-output/SnapAloud-guide.pdf)
 node tools/icons.mjs   # redraw the app icons (needs Chrome or Edge)
 ```
 

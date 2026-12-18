@@ -46,6 +46,17 @@ test('to someone who writes, the end of a root, an exponent, an index or a fract
   assert.equal(fr('u_{n+1} = u_n + 2'), 'U indice N plus 1, égale U indice N, plus 2.');
 });
 
+test('dictated commands: a space is said where two spelled things would run together', () => {
+  const typed = (code, lang) => toSpeakable('```bash\n' + code + '\n```', lang, { dictation: true }).replace(/^Code [^.]*\. /, '');
+  assert.equal(typed('cp a.txt b.txt', 'fr'), 'C P espace A point T X T espace B point T X T.');
+  assert.equal(typed('cpa.txt', 'fr'), 'cpa point T X T.', 'one name, no space said');
+  assert.equal(typed('mv f1 f2', 'en'), 'M V space F 1 space F 2.');
+  assert.equal(typed('chmod 755 f.sh', 'fr'), 'C H mod, en un seul mot, 7 5 5 espace F point S H.');
+  assert.equal(typed('ls -l', 'fr'), 'L S tiret L.', 'a flag is clear');
+  assert.equal(typed('echo a', 'fr'), 'echo A.', 'a word is clear');
+  assert.equal(toSpeakable('```bash\ncp a.txt b.txt\n```', 'fr'), 'C P A point T X T B point T X T.', 'the normal reading stays short');
+});
+
 test('a crossed-out relation is said as a negation', () => {
   assert.equal(fr('A \\not\\subset B'), "A n'est pas inclus dans B.");
   assert.equal(fr('A \\nsubseteq B'), "A n'est pas inclus dans B.");
