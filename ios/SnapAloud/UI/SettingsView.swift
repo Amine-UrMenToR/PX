@@ -113,6 +113,7 @@ struct SettingsView: View {
                         Text("\(L10n.t("speed")): \(settings.rate, specifier: "%.1f")×")
                         Slider(value: $settings.rate, in: 0.7...1.5, step: 0.1)
                     }
+                    WordPauseRow(settings: settings)
                     Toggle(L10n.t("allowSpeaker"), isOn: $settings.allowSpeaker)
                     Toggle(L10n.t("showOriginal"), isOn: $settings.showOriginal)
                     Toggle(L10n.t("simpleSymbols"), isOn: $settings.simpleSymbols)
@@ -174,7 +175,7 @@ struct SettingsView: View {
     /// The voice section's notes, then how to get a natural voice (or that one is there).
     /// (one joined list: a chain of + is too slow for the compiler to type-check)
     private var voiceFooter: String {
-        var notes = ["allowSpeakerHint", "simpleSymbolsHint", "dictationHint", "codeVoiceHint", "termVoiceHint", "repeatHint"]
+        var notes = ["wordPauseHint", "allowSpeakerHint", "simpleSymbolsHint", "dictationHint", "codeVoiceHint", "termVoiceHint", "repeatHint"]
             .map { L10n.t($0) }
         notes.append(model.basicVoiceLangs.isEmpty ? L10n.t("voiceTip") : VoiceHelp.notice(for: model.basicVoiceLangs))
         return notes.joined(separator: "\n\n")

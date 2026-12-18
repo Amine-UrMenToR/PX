@@ -71,6 +71,11 @@ final class Settings: ObservableObject {
     @Published var tier: ModelTier { didSet { defaults.set(tier.rawValue, forKey: "tier") } }
     @Published var mode: AnswerMode { didSet { defaults.set(mode.rawValue, forKey: "mode") } }
     @Published var rate: Double { didSet { defaults.set(rate, forKey: "rate") } }
+    /// Milliseconds of silence after each word (0: normal reading). Not the speed: the words
+    /// themselves are said just as fast.
+    @Published var wordPause: Int {
+        didSet { let ok = Self.clamp(wordPause, Self.wordPauseRange); if ok != wordPause { wordPause = ok }; defaults.set(ok, forKey: "wordPause") }
+    }
     @Published var voiceFr: String { didSet { defaults.set(voiceFr, forKey: "voiceFr") } }
     @Published var voiceEn: String { didSet { defaults.set(voiceEn, forKey: "voiceEn") } }
     @Published var useGlasses: Bool { didSet { defaults.set(useGlasses, forKey: "useGlasses") } }
@@ -155,6 +160,7 @@ final class Settings: ObservableObject {
         func number(_ key: String, _ fallback: Int, _ range: ClosedRange<Int>) -> Int {
             defaults.object(forKey: key) == nil ? fallback : Self.clamp(defaults.integer(forKey: key), range)
         }
+        wordPause = number("wordPause", 0, Self.wordPauseRange)
         recentMinutes = number("recentMinutes", 5, Self.recentRange)
         groupWaitSeconds = number("groupWait", 20, Self.groupWaitRange)
         groupLimit = number("groupLimit", 5, Self.groupLimitRange)
@@ -184,6 +190,7 @@ final class Settings: ObservableObject {
     }
 
     // What each number may be (typed or with − and +).
+    static let wordPauseRange = 0...5000
     static let recentRange = 1...1440
     static let groupWaitRange = 0...600
     static let groupLimitRange = 2...10

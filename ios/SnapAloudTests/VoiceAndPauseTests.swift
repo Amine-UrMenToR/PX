@@ -107,6 +107,101 @@ final class VoiceAndPauseTests: XCTestCase {
         XCTAssertTrue(parts[0].segments.isEmpty)
     }
 
+    private func words(_ text: String, from offset: Int = 0, french: Bool = true) -> [String] {
+        Speaker.chunks(of: text, from: offset, wordByWord: true, french: french).map(\.text)
+    }
+
+    func testWithNoPauseBetweenWordsALineIsSaidInOneGo() {
+        let line = "X au carré plus 1, égale 12 500."
+        XCTAssertEqual(Speaker.chunks(of: line, from: 0, wordByWord: false, french: true), [.init(offset: 0, text: line)])
+        XCTAssertEqual(Speaker.chunks(of: line, from: 5, wordByWord: false, french: true), [.init(offset: 5, text: "carré plus 1, égale 12 500.")])
+        XCTAssertEqual(Speaker.chunks(of: "", from: 0, wordByWord: false, french: true), [.init(offset: 0, text: "")])
+    }
+
+    func testWithAPauseEachWordIsSaidOnItsOwn() {
+        XCTAssertEqual(words("X au carré plus 1."), ["X", "au", "carré", "plus", "1."])
+        XCTAssertEqual(words("one  two\nthree", french: false), ["one", "two", "three"])
+        XCTAssertEqual(words("50 % de A + B"), ["50 %", "de", "A", "+", "B"], "% stays with its number; a sign that is said is a word")
+        XCTAssertEqual(words("un – deux « trois » !"), ["un –", "deux «", "trois » !"], "punctuation alone isn't a word")
+        XCTAssertEqual(words("– « un » deux"), ["– « un »", "deux"])
+        XCTAssertEqual(words("Il y a 12 500,75 euros et 1 000 000 de mots"),
+                       ["Il", "y", "a", "12 500,75", "euros", "et", "1 000 000", "de", "mots"])
+        XCTAssertEqual(words("de 2 à 10 et 2024 100"), ["de", "2", "à", "10", "et", "2024", "100"])
+        XCTAssertEqual(words("X est différent de 2"), ["X", "est différent", "de", "2"])
+        XCTAssertEqual(words("the est value", french: false), ["the", "est", "value"])
+        XCTAssertEqual(words("il est"), ["il", "est"])
+    }
+
+    func testEachWordKnowsItsPlaceAndThereIsAlwaysSomethingToSay() {
+        let line = "déjà vu 👍 fin"                                // "déjà " 5 units, "vu " 3, "👍 " 3
+        XCTAssertEqual(Speaker.chunks(of: line, from: 5, wordByWord: true, french: true),
+                       [.init(offset: 5, text: "vu"), .init(offset: 8, text: "👍"), .init(offset: 11, text: "fin")])
+        // going back or ahead lands on a word: the first one said is that one
+        let target = Speaker.step([line], from: Speaker.Position(line: 0, offset: 11), words: -2)
+        XCTAssertEqual(target, Speaker.Position(line: 0, offset: 5))
+        // nothing left, or only spaces: still one utterance, so the reading can end
+        for (text, offset) in [("", 0), ("   ", 1), ("fin ", 3), ("fin", 3), ("fin", 99)] {
+            XCTAssertEqual(Speaker.chunks(of: text, from: offset, wordByWord: true, french: true).count, 1, "\(text)|\(offset)")
+        }
+        XCTAssertEqual(words("..."), ["..."])
+    }
+
+    func testThePauseBetweenWordsIsKeptWithinItsRangeAndOffAtFirst() {
+        let defaults = UserDefaults(suiteName: "WordPauseTests")!
+        defaults.removePersistentDomain(forName: "WordPauseTests")
+        let settings = Settings(defaults: defaults)
+        XCTAssertEqual(settings.wordPause, 0, "normal reading until chosen")
+        settings.wordPause = 350
+        XCTAssertEqual(Settings(defaults: defaults).wordPause, 350)
+        settings.wordPause = 90_000
+        XCTAssertEqual(settings.wordPause, 5000)
+        settings.wordPause = -10
+        XCTAssertEqual(settings.wordPause, 0)
+
+        let saved = L10n.language
+        defer { L10n.language = saved }
+        L10n.language = "fr"
+        XCTAssertEqual(WordPauseRow.meaning(250), "0,25 s de silence après chaque mot.")
+        L10n.language = "en"
+        XCTAssertEqual(WordPauseRow.meaning(1500), "1.5 s of silence after each word.")
+        XCTAssertEqual(WordPauseRow.meaning(0), L10n.t("wordPauseOff"))
+    }
+
+    func testChangingThePauseNeitherStartsNorResumesAReading() {
+        let speaker = Speaker()
+        speaker.setWordPause(0.2)
+        XCTAssertFalse(speaker.isSpeaking, "nothing was being read")
+        speaker.speak(SpokenPiece(id: 1, markdown: "", text: "Un deux trois quatre.", lang: "fr"))
+        speaker.togglePause()
+        speaker.setWordPause(0.4)
+        XCTAssertTrue(speaker.isPaused, "a paused reading stays paused")
+        speaker.togglePause()
+        speaker.setWordPause(0)
+        XCTAssertTrue(speaker.isSpeaking && !speaker.isPaused)
+        XCTAssertEqual(speaker.currentId, 1)
+        speaker.stop()
+        XCTAssertFalse(speaker.isSpeaking)
+    }
+
+    func testAReadingWordByWordWaitsBetweenWordsAndEnds() throws {
+        func seconds(pause: TimeInterval) -> TimeInterval? {
+            let speaker = Speaker()
+            speaker.setWordPause(pause)
+            let ended = XCTestExpectation(description: "the reading ended")
+            speaker.onFinished = { ended.fulfill() }
+            let start = Date()
+            speaker.speak(SpokenPiece(id: 1, markdown: "", text: "One two three four.", lang: "en"))
+            let result = XCTWaiter().wait(for: [ended], timeout: 25)
+            speaker.stop()
+            return result == .completed ? Date().timeIntervalSince(start) : nil
+        }
+        // (a simulator may have no working voice: nothing is said, so there is nothing to time)
+        guard let normal = seconds(pause: 0) else { throw XCTSkip("no voice speaks here") }
+        let slow = try XCTUnwrap(seconds(pause: 1), "word by word, the reading never ended")
+        print("Four words: \(normal) s normally, \(slow) s with 1 s between words")
+        XCTAssertGreaterThan(slow, normal + 2.5, "three more seconds of silence, at least")
+    }
+
     func testTwoOrThreePressesCanDoNothingAndTheVoiceNoteCanBeHidden() {
         let defaults = UserDefaults(suiteName: "NothingPressTests")!
         defaults.removePersistentDomain(forName: "NothingPressTests")

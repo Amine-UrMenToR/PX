@@ -126,6 +126,12 @@ final class AppModel: ObservableObject {
             guard !allowed else { return }
             Task { @MainActor in self?.speakerNoLongerAllowed() }
         }.store(in: &bag)
+        // The pause between words, from the main page or Settings: a moment after the last change
+        // (holding + changes it many times), so the reading starts again from its word only once.
+        settings.$wordPause.removeDuplicates().dropFirst()
+            .debounce(for: .milliseconds(500), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in Task { @MainActor in self?.applyWordPause() } }
+            .store(in: &bag)
         settings.$remoteButtons.removeDuplicates().dropFirst().sink { [weak self] on in
             Task { @MainActor in self?.applyButtons(on) }
         }.store(in: &bag)
@@ -137,6 +143,7 @@ final class AppModel: ObservableObject {
         status = L10n.t("idle")
         refreshVoices()
         applyVoiceSettings()
+        applyWordPause()
         applyButtons(settings.remoteButtons)
         applyButtonActions()
         if settings.listening {
@@ -171,6 +178,10 @@ final class AppModel: ObservableObject {
         speaker.rate = settings.rate
         speaker.writingFactor = settings.writingPace.factor
         speaker.preferredVoices = ["fr": settings.voiceFr, "en": settings.voiceEn]
+    }
+
+    private func applyWordPause() {
+        speaker.setWordPause(TimeInterval(settings.wordPause) / 1000)
     }
 
     /// Reads again which voices are on the iPhone (at launch, back in the app, and when one is

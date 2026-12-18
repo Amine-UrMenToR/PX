@@ -218,6 +218,7 @@ Meta's kit allows one such app per pair of glasses at a time. Meta's documents d
   - Where: Settings › Accessibility › Read & Speak › Voices on iOS 26, or Spoken Content on iOS 17–18. In French: Réglages › Accessibilité › Lire et énoncer › Voix, or Contenu énoncé.
   - The iPhone app uses the new voice at once on *Best available*. Its main screen says when only basic voices are installed, and its voice lists show each voice's quality.
   - It never picks the robotic voices: Eloquence (Eddy, Flo, Grandma…) and the old Mac voices (Fred, Ralph…).
+- **Pause between words:** the iPhone app can wait after each word, from 0 to 5000 ms (1000 ms = 1 second), set on the main page or in Settings under *Speed*. Unlike the speed, it doesn't change how fast the words themselves are said. Each word is then spoken on its own, so sentences flow less, and the voice's own start-up time adds to the number. Some things stay together: punctuation with its word, the groups of a number (12 500), and *est* with the word after it. 0 reads normally.
 - **English terms in French answers:** the iPhone app reads them with the French voice by default, so each sentence flows in one go. Settings › *English terms in French answers* › *English voice* gives them an English accent, but the voice then changes in the middle of the sentence.
 - **Reading needs no internet:** the voices and the speech code run on the iPhone. The internet is only used to send the photo and receive the answer. Once the answer has arrived, it can be read, paused, rewound and read again without a connection.
 

@@ -25,6 +25,13 @@ enum VoiceTier: Int, Comparable {
     static func of(_ voice: AVSpeechSynthesisVoice) -> VoiceTier { of(identifier: voice.identifier, quality: voice.quality) }
 }
 
+/// An utterance with a number of its own. An object's address can be used again once the object is
+/// gone, and with one utterance per word a late callback for a cancelled word could be taken for a
+/// new one.
+private final class NumberedUtterance: AVSpeechUtterance {
+    var number = 0
+}
+
 /// Reads spoken pieces aloud with the iPhone's voices, one after another, as they arrive.
 ///
 /// Everything handed over since the speaker was last idle is kept as a list of lines (one per
@@ -44,6 +51,9 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     var rate: Double = 1
     /// Multiplies the dictation pauses (time to write): slower or faster writers.
     var writingFactor: Double = 1
+    /// Seconds of silence after each word, to write it down or think; 0: normal reading. (The
+    /// speaking rate is something else: how fast the words themselves are said.)
+    private(set) var wordPause: TimeInterval = 0
     /// Preferred voice identifiers per language ("fr", "en"); empty = best available.
     var preferredVoices: [String: String] = [:]
     /// Called when everything handed to the speaker has been spoken (never after stop()).
@@ -71,8 +81,9 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     private let synthesizer = AVSpeechSynthesizer()
-    /// Utterances queued now: which line they say, from which offset of it.
-    private var queued: [ObjectIdentifier: (pieceId: Int, position: Position)] = [:]
+    /// Utterances queued now, by number: which line they say, from which offset of it.
+    private var queued: [Int: (pieceId: Int, position: Position)] = [:]
+    private var lastNumber = 0
     private var pending = 0
     /// Every line handed over since the speaker was last idle.
     private var script: [Line] = []
@@ -121,18 +132,83 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         }
     }
 
-    /// Queues line `index` from UTF-16 `offset` (the start of a word).
+    /// Queues line `index` from UTF-16 `offset` (the start of a word): in one go, or word by word
+    /// when there is a pause between words.
     private func enqueue(line index: Int, from offset: Int) {
         let line = script[index]
-        let units = Array(line.text.utf16)
+        let french = line.voice?.language.lowercased().hasPrefix("fr") ?? false
+        let chunks = Self.chunks(of: line.text, from: offset, wordByWord: wordPause > 0, french: french)
+        for (k, chunk) in chunks.enumerated() {
+            let utterance = NumberedUtterance(string: chunk.text)
+            lastNumber += 1
+            utterance.number = lastNumber
+            utterance.voice = line.voice
+            utterance.rate = line.rate
+            // (the time to write a dictation group is never cut short)
+            utterance.postUtteranceDelay = k == chunks.count - 1 ? max(line.delay, wordPause) : wordPause
+            queued[lastNumber] = (line.pieceId, Position(line: index, offset: chunk.offset))
+            pending += 1
+            synthesizer.speak(utterance)
+        }
+    }
+
+    /// Changes the pause between words. A reading under way goes on with it from the word being
+    /// said; a paused one when it goes on.
+    func setWordPause(_ seconds: TimeInterval) {
+        guard seconds != wordPause else { return }
+        wordPause = seconds
+        if isSpeaking && !isPaused { restart(at: position) }
+    }
+
+    /// Text said in one utterance, and where it starts in its line (UTF-16).
+    struct Chunk: Equatable {
+        var offset: Int
+        var text: String
+    }
+
+    /// What to say of `text` from `offset`: the rest of it, or its words one by one. Always at least
+    /// one chunk. These stay together, because apart they would be said wrong or not at all:
+    /// punctuation with the word before it, the groups of a number ("12 500"), and in French "est"
+    /// with the word after it (alone, it can be read as the compass point).
+    nonisolated static func chunks(of text: String, from offset: Int, wordByWord: Bool, french: Bool) -> [Chunk] {
+        let units = Array(text.utf16)
         let start = min(max(0, offset), units.count)
-        let utterance = AVSpeechUtterance(string: String(decoding: units[start...], as: UTF16.self))
-        utterance.voice = line.voice
-        utterance.rate = line.rate
-        utterance.postUtteranceDelay = line.delay
-        queued[ObjectIdentifier(utterance)] = (line.pieceId, Position(line: index, offset: start))
-        pending += 1
-        synthesizer.speak(utterance)
+        let rest = Chunk(offset: start, text: String(decoding: units[start...], as: UTF16.self))
+        guard wordByWord else { return [rest] }
+        var ranges: [Range<Int>] = []
+        var previous = ""                                           // the last token
+        var onlyPunctuation = true                                  // so far
+        var joinNext = false
+        var i = start
+        while i < units.count {
+            if isSpace(units[i]) { i += 1; continue }
+            let begin = i
+            while i < units.count && !isSpace(units[i]) { i += 1 }
+            let token = String(decoding: units[begin..<i], as: UTF16.self)
+            let punctuation = token.unicodeScalars.allSatisfy { CharacterSet.punctuationCharacters.contains($0) }
+            let join = joinNext || punctuation || continuesNumber(token, after: previous)
+            if join, let last = ranges.last {
+                ranges[ranges.count - 1] = last.lowerBound..<i
+            } else {
+                ranges.append(begin..<i)
+            }
+            if !punctuation { onlyPunctuation = false }
+            joinNext = onlyPunctuation || (french && token.lowercased() == "est")
+            previous = token
+        }
+        guard !ranges.isEmpty else { return [rest] }
+        return ranges.map { Chunk(offset: $0.lowerBound, text: String(decoding: units[$0], as: UTF16.self)) }
+    }
+
+    /// "500" after "12", "000," after "1": the next three digits of a number written in groups.
+    nonisolated private static func continuesNumber(_ token: String, after previous: String) -> Bool {
+        let isDigit = { (c: Character) -> Bool in c >= "0" && c <= "9" }
+        guard (1...3).contains(previous.count), previous.allSatisfy(isDigit) else { return false }
+        return token.prefix(while: isDigit).count == 3
+    }
+
+    nonisolated private static func isSpace(_ unit: UInt16) -> Bool {
+        unit == 32 || unit == 9 || unit == 10 || unit == 13 || unit == 160
     }
 
     /// The voice for `lang` in a piece whose own language is `main`. The chosen voice when there is
@@ -230,7 +306,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         held = false
         isPaused = false
         position = target
-        if target.line < script.count { currentId = script[target.line].pieceId }
+        if target.line < script.count { show(script[target.line].pieceId) }
         restartGeneration += 1
         restartScheduled = true
         let generation = restartGeneration
@@ -258,7 +334,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         for (index, text) in lines.enumerated() {
             var previousIsSpace = true
             for (offset, unit) in text.utf16.enumerated() {
-                let space = unit == 32 || unit == 9 || unit == 10 || unit == 13 || unit == 160
+                let space = isSpace(unit)
                 if !space && previousIsSpace { starts.append(Position(line: index, offset: offset)) }
                 previousIsSpace = space
             }
@@ -340,7 +416,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     // MARK: AVSpeechSynthesizerDelegate (may be called off the main thread)
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
-        let key = ObjectIdentifier(utterance)
+        guard let key = (utterance as? NumberedUtterance)?.number else { return }
         if Thread.isMainThread {
             MainActor.assumeIsolated { self.started(key) }
         } else {
@@ -348,37 +424,42 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         }
     }
 
-    private func started(_ key: ObjectIdentifier) {
+    /// The piece being read. (Published only when it changes, not at every word.)
+    private func show(_ pieceId: Int) {
+        if currentId != pieceId { currentId = pieceId }
+    }
+
+    private func started(_ key: Int) {
         guard let entry = queued[key] else { return }
-        currentId = entry.pieceId
+        show(entry.pieceId)
         position = entry.position
         if let mayPlay, !mayPlay() { onBlocked?() }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString characterRange: NSRange,
                                        utterance: AVSpeechUtterance) {
-        let key = ObjectIdentifier(utterance)
+        guard let key = (utterance as? NumberedUtterance)?.number else { return }
         let location = characterRange.location
         Task { @MainActor in self.saying(key, at: location) }
     }
 
     /// The word starting `location` UTF-16 units into the utterance is being said.
-    private func saying(_ key: ObjectIdentifier, at location: Int) {
+    private func saying(_ key: Int, at location: Int) {
         guard let entry = queued[key], !restartScheduled else { return }
         position = Position(line: entry.position.line, offset: entry.position.offset + location)
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        let key = ObjectIdentifier(utterance)
+        guard let key = (utterance as? NumberedUtterance)?.number else { return }
         Task { @MainActor in self.done(key) }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        let key = ObjectIdentifier(utterance)
+        guard let key = (utterance as? NumberedUtterance)?.number else { return }
         Task { @MainActor in self.done(key) }
     }
 
-    private func done(_ key: ObjectIdentifier) {
+    private func done(_ key: Int) {
         // stop(), pauses and jumps clear `queued`: utterances they cancelled call back for nothing
         guard queued.removeValue(forKey: key) != nil else { return }
         pending = max(0, pending - 1)

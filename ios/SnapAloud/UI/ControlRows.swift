@@ -37,6 +37,8 @@ struct NumberRow: View {
     let title: String
     let unit: String
     let range: ClosedRange<Int>
+    /// What − and + change it by (any number can be typed).
+    var step = 1
     @Binding var value: Int
 
     var body: some View {
@@ -49,7 +51,7 @@ struct NumberRow: View {
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 58)
             Text(unit).foregroundStyle(.secondary)
-            Stepper(title, value: $value, in: range).labelsHidden()
+            Stepper(title, value: $value, in: range, step: step).labelsHidden()
         }
     }
 }
@@ -77,6 +79,25 @@ struct SourceToggles: View {
         Toggle(L10n.t("srcGlasses"), isOn: $settings.useGlasses)
         Toggle(L10n.t("srcCamera"), isOn: $settings.useCameras)
         Toggle(L10n.t("srcUnknown"), isOn: $settings.useUnknown)
+    }
+}
+
+/// The silence after each word, in milliseconds, with what it means in seconds.
+struct WordPauseRow: View {
+    @ObservedObject var settings: Settings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            NumberRow(title: L10n.t("wordPause"), unit: L10n.t("unitMs"),
+                      range: Settings.wordPauseRange, step: 50, value: $settings.wordPause)
+            Text(Self.meaning(settings.wordPause)).font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    static func meaning(_ ms: Int) -> String {
+        guard ms > 0 else { return L10n.t("wordPauseOff") }
+        let seconds = (Double(ms) / 1000).formatted(.number.precision(.fractionLength(0...3)).locale(Locale(identifier: L10n.language)))
+        return L10n.t("wordPauseOn", ["s": seconds])
     }
 }
 

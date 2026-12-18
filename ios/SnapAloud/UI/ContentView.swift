@@ -365,6 +365,8 @@ private struct QuickCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Label(L10n.t("quickTitle"), systemImage: "slider.horizontal.3").font(.headline)
             VStack(alignment: .leading, spacing: 8) {
+                WordPauseRow(settings: settings)
+                Divider()
                 TimingRows(settings: settings)
                 Divider()
                 ButtonChoices(settings: settings)
