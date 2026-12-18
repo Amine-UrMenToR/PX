@@ -88,7 +88,7 @@ test('Boolean algebra is recognised in French, accents included', () => {
 test('a power of a number right after a factor is multiplied; a lone number is not', () => {
   assert.equal(toSpeakable('$P(X=2)=\\binom{5}{2}(0{,}3)^2(0{,}7)^3$', 'fr'),
     'P de X égale 2, égale 2 parmi 5 fois 0,3 au carré fois 0,7 au cube.');
-  assert.equal(toSpeakable('$\\binom{n}{k}p^k(1-p)^{n-k}$', 'fr'), 'K parmi N P puissance K fois entre parenthèses 1 moins P, puissance N moins K.');
+  assert.equal(toSpeakable('$\\binom{n}{k}p^k(1-p)^{n-k}$', 'fr'), 'K parmi N, fois P puissance K, fois entre parenthèses 1 moins P, puissance N moins K.');
   // bits in groups of 4, a function of a number, the normal table: no "fois"
   assert.equal(toSpeakable('$0100\\ 1101$', 'fr'), '0100 1101.');
   assert.equal(toSpeakable('$1011~0110$', 'fr'), '1011 0110.');

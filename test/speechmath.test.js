@@ -21,7 +21,7 @@ const EN = [
   ['\\binom{5}{2} = 10', '5 choose 2 equals 10'],
   ['x_1 + x_2', 'X sub 1 plus X sub 2'],
   ['\\log_2 8 = 3', 'log base 2 of 8 equals 3'],
-  ['\\sin^2 x + \\cos^2 x = 1', 'sine squared of X plus cosine squared of X equals 1'],
+  ['\\sin^2 x + \\cos^2 x = 1', 'sine squared of X, plus cosine squared of X equals 1'],
   ['A^{-1}', 'A inverse'],
   ['45^\\circ', '45 degrees'],
   ['50\\%', '50 percent'],
@@ -60,7 +60,7 @@ const FR = [
   ['0.5 + 1.25', '0,5 plus 1,25'],
   ['3{,}14', '3,14'],
   ['P(A \\mid B)', 'P de A sachant B'],
-  ['u_{n+1} = 2u_n + 1', 'U indice N plus 1, égale 2 U indice N plus 1'],
+  ['u_{n+1} = 2u_n + 1', 'U indice N plus 1, égale 2 U indice N, plus 1'],
   ['\\overline{AB}', 'le segment A B'],
   ['f(x+1)', 'F de X plus 1'],
   // capitals and their lower-case twins, limits, bounds
@@ -170,7 +170,7 @@ test('French: details a teacher would correct', () => {
   assert.equal(fr('$\\int_0^1 f(x)\\,dx$'), "l'intégrale de 0 à 1 de F de X D X.");
   // geometry
   assert.equal(fr('Dans le repère $(O ; \\vec{i}, \\vec{j})$, le point $I$ est le milieu de $[AB]$.'),
-    'Dans le repère O; vecteur I, vecteur J, le point I est le milieu de A B.');
+    'Dans le repère O; vecteur I, vecteur J, le point I est le milieu du segment A B.');
   // physics and chemistry
   assert.equal(fr('Elle passe de $20\\ ^\\circ\\mathrm{C}$ à $100\\,^{\\circ}\\text{C}$.'), 'Elle passe de 20 degrés Celsius à 100 degrés Celsius.');
   assert.equal(fr('$\\mathrm{pH} = -\\log[\\mathrm{H_3O^+}]$'), 'pH égale moins log de la concentration en H 3 O plus.');

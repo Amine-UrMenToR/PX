@@ -145,11 +145,19 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             utterance.voice = line.voice
             utterance.rate = line.rate
             // (the time to write a dictation group is never cut short)
-            utterance.postUtteranceDelay = k == chunks.count - 1 ? max(line.delay, wordPause) : wordPause
+            let gap = Self.gap(after: chunk.text, pause: wordPause)
+            utterance.postUtteranceDelay = k == chunks.count - 1 ? max(line.delay, gap) : gap
             queued[lastNumber] = (line.pieceId, Position(line: index, offset: chunk.offset))
             pending += 1
             synthesizer.speak(utterance)
         }
+    }
+
+    /// The silence after a word. Longer after a comma or a full stop, which must still be heard among
+    /// the other pauses: "la racine carrée de X, plus 1" isn't "la racine carrée de X plus 1".
+    nonisolated static func gap(after word: String, pause: TimeInterval) -> TimeInterval {
+        guard pause > 0, let last = word.last, ",;:.!?…".contains(last) else { return pause }
+        return pause + max(pause, 0.3)
     }
 
     /// Changes the pause between words. A reading under way goes on with it from the word being

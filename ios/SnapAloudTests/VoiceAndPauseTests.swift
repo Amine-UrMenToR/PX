@@ -132,6 +132,13 @@ final class VoiceAndPauseTests: XCTestCase {
         XCTAssertEqual(words("il est"), ["il", "est"])
     }
 
+    func testACommaIsStillHeardAmongTheOtherPauses() {
+        XCTAssertEqual(Speaker.gap(after: "carré", pause: 0.5), 0.5, accuracy: 0.001)
+        XCTAssertEqual(Speaker.gap(after: "X,", pause: 0.5), 1, accuracy: 0.001)
+        XCTAssertEqual(Speaker.gap(after: "X,", pause: 0.1), 0.4, accuracy: 0.001)
+        XCTAssertEqual(Speaker.gap(after: "X,", pause: 0), 0, accuracy: 0.001, "normal reading: the voice makes its own pauses")
+    }
+
     func testEachWordKnowsItsPlaceAndThereIsAlwaysSomethingToSay() {
         let line = "déjà vu 👍 fin"                                // "déjà " 5 units, "vu " 3, "👍 " 3
         XCTAssertEqual(Speaker.chunks(of: line, from: 5, wordByWord: true, french: true),
