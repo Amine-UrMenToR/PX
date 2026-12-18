@@ -198,14 +198,15 @@ final class VoiceAndPauseTests: XCTestCase {
             speaker.onFinished = { ended.fulfill() }
             let start = Date()
             speaker.speak(SpokenPiece(id: 1, markdown: "", text: "One two three four.", lang: "en"))
-            let result = XCTWaiter().wait(for: [ended], timeout: 25)
+            let result = XCTWaiter().wait(for: [ended], timeout: 60)
             speaker.stop()
             return result == .completed ? Date().timeIntervalSince(start) : nil
         }
-        // (a simulator may have no working voice: nothing is said, so there is nothing to time)
-        guard let normal = seconds(pause: 0) else { throw XCTSkip("no voice speaks here") }
+        // The first reading isn't timed: a simulator can take 20 s to load a voice. (It may have
+        // no working voice at all: nothing is said, so there is nothing to time.)
+        guard seconds(pause: 0) != nil else { throw XCTSkip("no voice speaks here") }
+        let normal = min(try XCTUnwrap(seconds(pause: 0)), try XCTUnwrap(seconds(pause: 0)))
         let slow = try XCTUnwrap(seconds(pause: 1), "word by word, the reading never ended")
-        print("Four words: \(normal) s normally, \(slow) s with 1 s between words")
         XCTAssertGreaterThan(slow, normal + 2.5, "three more seconds of silence, at least")
     }
 
