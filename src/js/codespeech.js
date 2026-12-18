@@ -771,6 +771,11 @@ function speakLine(line, L, ctx, out = []) {
     if (op) { say((ctx.dictation && L.lit[op]) || L.ops[op]); i += op.length; continue; }
     // a comparison in a program: i < 10 → "I inférieur à 10"
     if ((c === '<' || c === '>') && ctx.program && before && spaceAfter(i + 1) && operand) { say(L.cmp[c]); i++; continue; }
+    // the same in a sentence (`n < 1`, `i > n`), where no language says whether it is a program:
+    // a one-letter variable and a number or another one, which is never a redirection
+    if ((c === '<' || c === '>') && !ctx.shell && /(?:^|[^\w.$-])[A-Za-z]\s*$/.test(line.slice(0, i)) && /^\s*(?:-?\d+(?:[.,]\d+)?|[A-Za-z])(?![\w./])/.test(line.slice(i + 1))) {
+      say(L.cmp[c]); i++; continue;
+    }
     if (c === '|' && ctx.shell) { say(L.shellPipe); i++; continue; }
     if (L.sym[c]) { say(L.sym[c]); i++; continue; }
     if (ctx.onDrop && !/[\p{Extended_Pictographic}\u200d\ufe0f]/u.test(c)) ctx.onDrop(c);

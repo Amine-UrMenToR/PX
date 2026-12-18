@@ -454,6 +454,9 @@ final class AppModel: ObservableObject {
         }.value
         if Task.isCancelled { return }
         guard !prepared.isEmpty else { fail(L10n.t("errPhoto")); return }
+        #if WHATSAPP
+        PhotoShare.shared.received(prepared, keys: items.map(\.key))
+        #endif
 
         // A fresh answer (speech still waiting from a previous one stays queued before it)
         photo = prepared.last?.thumbnail
@@ -469,8 +472,13 @@ final class AppModel: ObservableObject {
         dropRepeatTimer()
         repeatsLeft = settings.repeatMode.count
         repeatList = nil
+        // Started by Siri or a shortcut with Listening off, or left for another app: iOS would
+        // suspend the app before a long answer is there. It keeps running just until then.
+        let awake = !settings.listening && !settings.glassesMode
+        if awake { audio.startKeepAlive() }
         defer {
             busy = false
+            if awake && !settings.listening && !settings.glassesMode && holdTimer == nil { audio.stopKeepAlive() }
             // the reading caught up with the answer and finished while it was still being written
             if !Task.isCancelled && !speaker.isSpeaking && !speaker.isPaused { speakerFinished() }
         }
@@ -720,7 +728,7 @@ final class AppModel: ObservableObject {
         guard let timer = holdTimer else { return }
         timer.cancel()
         holdTimer = nil
-        if !settings.listening && !settings.glassesMode { audio.stopKeepAlive() }
+        if !settings.listening && !settings.glassesMode && !busy { audio.stopKeepAlive() }
         // A reading paused by a press stays quiet: earbuds that just came back (or never left)
         // must not find the silent loop playing again.
         quietWhilePaused()

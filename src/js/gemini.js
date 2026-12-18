@@ -6,10 +6,11 @@
 export const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
 // Free tier (Nov 2026): 3.5 Flash-Lite ≈ 500 requests/day, 3.8 Flash ≈ 20/day.
-// 3.8 Flash rejects thinkingLevel "minimal"; Flash-Lite defaults to it.
+// 3.8 Flash rejects thinkingLevel "minimal"; Flash-Lite defaults to it. Both accept low, medium and
+// high (docs checked 2026-12-18): more thinking takes longer but gets a sheet of exercises right.
 export const GEMINI_TIERS = {
-  fast: { model: 'gemini-3.5-flash-lite', thinkingLevel: 'low' },
-  smart: { model: 'gemini-3.8-flash', thinkingLevel: 'medium' },
+  fast: { model: 'gemini-3.5-flash-lite', thinkingLevel: 'medium' },
+  smart: { model: 'gemini-3.8-flash', thinkingLevel: 'high' },
 };
 // Used only if a model above stops existing. Aliases point at whatever Google ships next.
 const LAST_RESORT = [

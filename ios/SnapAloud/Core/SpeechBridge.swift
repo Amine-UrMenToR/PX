@@ -21,6 +21,9 @@ struct SpokenPiece: Identifiable, Equatable {
     /// between them. Empty: all of `text` in the voice of `lang`.
     var segments: [VoiceSegment] = []
 
+    /// The name of a question or an exercise ("### Exercice 2, question 1 a)").
+    var isHeading: Bool { markdown.range(of: "^#{1,6} ", options: .regularExpression) != nil }
+
     /// The same words at the normal pace, without the writing pause (the second reading, to check).
     var atNormalPace: SpokenPiece {
         SpokenPiece(id: id, markdown: markdown, text: text, lang: lang, slow: false, pause: 0, segments: segments)

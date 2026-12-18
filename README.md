@@ -68,7 +68,8 @@ This works for Linux commands, vi, C, Java, HTML, CSS, JavaScript, Python, SQL a
 - **Keys, cases and permissions** are read so they can be typed: `Ctrl+D` → « Contrôle D », `<Esc>` → « Échap », `-E` → « tiret majuscule E » (not `-e`), `G` → « majuscule G », `5yy` → « 5 Y Y », `-rw-r--r--` → « tiret R W tiret … », `%Y` → « pourcent majuscule Y ».
 - **Simple symbols** (*Symboles simples*, on the main page and in Settings; Siri or a shortcut: « Symboles simples avec Snap Aloud » turns it on or off): each maths sign is also described by its shape, so someone who has never seen it can write it: ∈ → « appartient à (signe E arrondi) », ∀ → « pour tout (signe A à l'envers) », ⇒ → « implique (double flèche vers la droite) », ∅ → « l'ensemble vide (un zéro barré) », σ → « la lettre grecque sigma », ℝ → « R double barre ». In dictation a sign and its shape are never cut apart.
 - **Formulas that look alike never sound the same:** in Dictation and with Simple symbols, the end of a root, an exponent, a subscript or a fraction is said (« la racine carrée de X plus 1, fin de la racine » is √(x + 1)), and so is a capital Greek letter (« delta majuscule »). In the normal reading there is a short pause instead: « la racine carrée de X, plus 1 » is √x + 1.
-- **The AI's original text** (iPhone): under the text read aloud, *Texte d'origine de l'IA* shows the answer exactly as the AI wrote it, Markdown, LaTeX and code included, with a button to copy it. Open or close it there, or in Settings; the app remembers.
+- **One answer per question:** an exercise with several questions is answered question by question, in the order and with the numbering of the sheet. Each one has its own heading (*Exercice 2, question 1 a)*), the steps, then a line *Réponse :*. The voice says the heading and leaves a short silence around it.
+- **Formulas shown as formulas** (iPhone): the answer is written the way a textbook would be, with fractions, roots and matrices drawn, code in blocks, and the sentence being read highlighted. *Mots lus* shows the exact words of the voice instead (« X au carré »), and *Copier* copies the answer. A formula the AI wrongly writes as code is still drawn and read as a formula. No internet is needed for this.
 - **Read again at the end** (Settings): when the answer ends, the voice says « Je relis » and reads it all again. Choose *Une fois* (the default), *En boucle* (until ■) or *Non*.
 
 The voice follows the language of the answer itself, not your phone's. If you always want French, set Settings › Language to *Français*.
@@ -96,6 +97,7 @@ The `dist` folder is a complete web app you can put on your Home Screen. It asks
 
 Free limits as of November 2026: about **500 photos a day** with *Fast* (Gemini 3.5 Flash-Lite), and about **20 a day** with *Smart* (Gemini 3.8 Flash).
 When *Smart* runs out, the app answers with *Fast* and says which model answered. Limits reset at midnight Pacific time.
+The iPhone app starts on *Smart*, which gives the best answers but thinks longer; the web app starts on *Fast*. A model you chose yourself is kept.
 
 **Put it online** (free, keeps working):
 
@@ -176,14 +178,18 @@ The `ios/` folder is a real iPhone app (Swift). It does what a web page can't:
 GitHub's free cloud Macs build it, using `.github/workflows/ios.yml`:
 
 1. Create a free account at https://github.com and an empty **public** repository, for example `snap-aloud`. Public repositories get the cloud Mac for free; private ones only get about 190 minutes a month. Your Gemini key is never in the code.
-2. Push this project to it. Each push builds the app, runs its tests on an iPhone simulator, and produces **SnapAloud.ipa** under the run's **Artifacts** (Actions tab).
+2. Push this project to it. Each push builds the app, runs its tests on an iPhone simulator, and produces two apps under the run's **Artifacts** (Actions tab):
+   - **SnapAloud.ipa**: the app.
+   - **SnapAloud-WhatsApp.ipa**: the same, plus *Send the photos on WhatsApp* (below).
+
+They are the same app for the iPhone, so installing one replaces the other and keeps your key and settings.
 
 ### Installing it with your free Apple ID (Windows)
 
 1. Install **iTunes and iCloud from apple.com**, not the Microsoft Store versions. If you have the Store versions, uninstall them first.
 2. Install **Sideloadly** (https://sideloadly.io).
 3. Connect the iPhone with a cable and tap **Trust** on the phone.
-4. Drag `SnapAloud.ipa` into Sideloadly, enter your Apple ID, and click **Start**.
+4. Drag `SnapAloud.ipa` (or `SnapAloud-WhatsApp.ipa`) into Sideloadly, enter your Apple ID, and click **Start**.
 5. On the iPhone:
    1. Settings › Privacy & Security › **Developer Mode**: turn it on and restart.
    2. Settings › General › **VPN & Device Management**: tap your Apple ID and choose **Trust**.
@@ -202,6 +208,10 @@ With a free Apple ID the app stops opening after **7 days**. Reinstall it the sa
 4. Turn on **Glasses mode** and allow the camera when Meta AI asks. Then press the capture button on the glasses.
 
 Meta's kit allows one such app per pair of glasses at a time. Meta's documents disagree on whether its photo feature fully works with a free Apple ID. If Glasses mode can't get photos, tell me what the app shows. The fallback is a paid Apple Developer account ($99/year).
+
+### Sending the photos on WhatsApp (SnapAloud-WhatsApp.ipa)
+
+When photos go to the AI, the iPhone's share sheet opens with them: tap your WhatsApp contact (or WhatsApp, then the contact), then **Send**. An iPhone app can't send a WhatsApp message by itself, so the last tap is always yours. If Snap Aloud isn't on screen, the sheet opens when you come back to it, within 10 minutes. A switch on the main page turns this off, and a button there sends the last photos at any time.
 
 ## Using it
 
@@ -233,9 +243,10 @@ The Gemini key stays on your phone. Google may use free-tier requests to improve
 
 ```bash
 npm install
-npm run build     # dist/index.html (web app) and artifact/snap-aloud.html (claude.ai page)
+npm run build     # dist/index.html (web app), artifact/snap-aloud.html (claude.ai page), the iPhone app's speech code and answer page
 npm test          # unit tests: spoken maths, sentence splitting, Gemini client, translations
 npm run e2e       # end-to-end in Chrome at iPhone size, Gemini and Claude simulated
+node tools/e2e-answer.mjs   # the iPhone app's answer page, in Chrome: formulas, headings, highlighting
 npm run serve     # serve dist/ on your local network
 npm run guide     # PDF table: what you hear -> what to write (test-output/SnapAloud-guide.pdf)
 node tools/icons.mjs   # redraw the app icons (needs Chrome or Edge)
@@ -249,5 +260,8 @@ node tools/icons.mjs   # redraw the app icons (needs Chrome or Edge)
 | `src/js/gemini.js` | Gemini API: streaming, error handling, Smart → Fast fallback |
 | `src/js/claude.js` | Claude through claude.ai (no key) |
 | `src/js/markdown.js` | Safe rendering of the answer with KaTeX |
+| `src/js/mathfix.js` | Formulas the AI wrote as code, turned back into formulas |
+| `src/js/answer-view.js`, `src/answer.css` | The answer page inside the iPhone app |
+| `src/js/prompt.js` | What the AI is asked: one part per question, the steps, the course rules |
 | `src/js/main.js` | The screen: camera, settings, states |
 | `tools/build.mjs` | Builds both single-file pages |

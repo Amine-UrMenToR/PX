@@ -1,12 +1,14 @@
-# Builds the iPhone app on a cloud Mac, runs its tests on an iPhone simulator, and produces
-# SnapAloud.ipa (unsigned). Download it from the run's "Artifacts" and install it from Windows
-# with Sideloadly or AltStore, which sign it with your free Apple ID.
+# Builds the iPhone app on a cloud Mac, runs its tests on an iPhone simulator, and produces two
+# unsigned apps: SnapAloud.ipa, and SnapAloud-WhatsApp.ipa, which can also send the photos on
+# WhatsApp. They have the same identifier, so installing one replaces the other. Download them from
+# the run's "Artifacts" and install one from Windows with Sideloadly or AltStore, which sign it with
+# your free Apple ID.
 name: iPhone app
 
 on:
   push:
     branches: [main]
-    paths: ['ios/**', 'src/js/**', 'tools/build.mjs', 'assets/icons/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'src/js/**', 'src/answer.css', 'tools/build.mjs', 'assets/icons/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 concurrency:
@@ -30,6 +32,7 @@ jobs:
           npm ci
           node tools/build.mjs
           test -s ios/SnapAloud/Resources/snapspeech.js
+          test -s ios/SnapAloud/Resources/answer.html
 
       - name: Select the newest Xcode 26 (26.4 or later is required)
         run: |
@@ -77,23 +80,29 @@ jobs:
           xcodebuild test \
             -project ios/SnapAloud.xcodeproj -scheme SnapAloud \
             -destination "id=$UDID" \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_ALLOWED=NO SNAP_FEATURES=WHATSAPP \
             | xcbeautify --renderer github-actions
 
-      - name: Build the app (unsigned)
+      - name: Build the two apps (unsigned)
         run: |
-          xcodebuild archive \
-            -project ios/SnapAloud.xcodeproj -scheme SnapAloud \
-            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/SnapAloud.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""
-          mkdir -p "$RUNNER_TEMP/ipa/Payload"
-          cp -R "$RUNNER_TEMP/SnapAloud.xcarchive/Products/Applications/SnapAloud.app" "$RUNNER_TEMP/ipa/Payload/"
-          cd "$RUNNER_TEMP/ipa" && zip -qry SnapAloud.ipa Payload
+          mkdir -p "$RUNNER_TEMP/ipa"
+          make_ipa() {   # name, optional parts
+            xcodebuild archive \
+              -project ios/SnapAloud.xcodeproj -scheme SnapAloud \
+              -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+              -archivePath "$RUNNER_TEMP/$1.xcarchive" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+              SNAP_FEATURES="$2"
+            mkdir -p "$RUNNER_TEMP/$1/Payload"
+            cp -R "$RUNNER_TEMP/$1.xcarchive/Products/Applications/SnapAloud.app" "$RUNNER_TEMP/$1/Payload/"
+            (cd "$RUNNER_TEMP/$1" && zip -qry "$RUNNER_TEMP/ipa/$1.ipa" Payload)
+          }
+          make_ipa SnapAloud ""
+          make_ipa SnapAloud-WhatsApp WHATSAPP
           ls -la "$RUNNER_TEMP/ipa"
 
       - uses: actions/upload-artifact@v4
         with:
           name: SnapAloud-ipa
-          path: ${{ runner.temp }}/ipa/SnapAloud.ipa
+          path: ${{ runner.temp }}/ipa/*.ipa
           retention-days: 30

@@ -122,7 +122,7 @@ function renderNow() {
   renderTimer = 0;
   const el = $('answer');
   el.lang = S.answerLang;
-  el.innerHTML = renderMarkdown(S.text);
+  el.innerHTML = renderMarkdown(S.text, { lang: S.answerLang, arriving: S.busy });
 }
 
 function clearSpoken() {

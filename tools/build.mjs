@@ -2,6 +2,9 @@
 //   dist/index.html            the installable web app (asks Gemini with the person's key)
 //   artifact/snap-aloud.html   the claude.ai version (asks Claude, no key)
 // Everything (JS, CSS, KaTeX fonts) is inlined, so each page is a single file.
+// Also the two files the iPhone app takes from here (ios/SnapAloud/Resources/):
+//   snapspeech.js   what to ask the AI, and how the answer is read aloud
+//   answer.html     the answer as it is shown, formulas drawn (not in git: 700 KB, mostly fonts)
 
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
@@ -124,6 +127,39 @@ ${libs}
 `;
 }
 
+/** The page that shows an answer in the iPhone app: no network at all, everything inside. */
+async function answerPage() {
+  const res = await build({
+    entryPoints: [r('src/js/answer-view.js')],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    minify: true,
+    target: ['es2020', 'safari16'],
+    legalComments: 'none',
+    charset: 'utf8',
+    logLevel: 'warning',
+  });
+  const js = res.outputFiles[0].text.replace(/<\/(script)/gi, '<\\/$1');
+  const css = `${katexCss()}\n${await readFile(r('src/answer.css'), 'utf8')}`;
+  const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'";
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
+<title>${TITLE}</title>
+<style>${css}</style>
+</head>
+<body>
+<main id="answer"></main>
+<script>${js}</script>
+</body>
+</html>
+`;
+}
+
 const MANIFEST = {
   name: TITLE,
   short_name: TITLE,
@@ -169,6 +205,7 @@ async function main() {
   });
   await mkdir(r('ios/SnapAloud/Resources'), { recursive: true });
   await writeFile(r('ios/SnapAloud/Resources/snapspeech.js'), native.outputFiles[0].text);
+  await writeFile(r('ios/SnapAloud/Resources/answer.html'), await answerPage());
 
   let icons = [];
   try { icons = await readdir(r('assets/icons')); } catch { /* not generated yet */ }
@@ -186,6 +223,7 @@ async function main() {
   const kb = async (p) => `${Math.round((await stat(r(p))).size / 1024)} KB`;
   console.log(`dist/index.html            ${await kb('dist/index.html')}`);
   console.log(`artifact/snap-aloud.html   ${await kb('artifact/snap-aloud.html')}`);
+  console.log(`iPhone answer.html         ${await kb('ios/SnapAloud/Resources/answer.html')}`);
   console.log(`icons copied: ${icons.length}`);
 }
 

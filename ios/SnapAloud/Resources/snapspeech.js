@@ -946,6 +946,208 @@
     return { fr: fr2, en: en2 };
   }
 
+  // src/js/mathfix.js
+  var TEX_DOCUMENT = /\\(?:documentclass|usepackage|maketitle|section|subsection|chapter|newcommand|renewcommand|includegraphics|item|textbf|textit|begin\{(?:document|itemize|enumerate|tabular|figure|table|verbatim|center)\})(?![A-Za-z])/;
+  var TEX_COMMAND = new RegExp("\\\\(?:" + [
+    "[dt]?frac",
+    "cfrac",
+    "sqrt",
+    "[dt]?binom",
+    "sum",
+    "prod",
+    "i{0,2}int",
+    "oint",
+    "lim(?:sup|inf)?",
+    "sup",
+    "inf",
+    "max",
+    "min",
+    "log",
+    "ln",
+    "exp",
+    "sin",
+    "cos",
+    "tan",
+    "arc(?:sin|cos|tan)",
+    "det",
+    "ker",
+    "dim",
+    "times",
+    "cdot",
+    "cdots",
+    "ldots",
+    "dots",
+    "div",
+    "pm",
+    "mp",
+    "ast",
+    "circ",
+    "leq?",
+    "geq?",
+    "leqslant",
+    "geqslant",
+    "neq?",
+    "approx",
+    "equiv",
+    "sim",
+    "simeq",
+    "cong",
+    "propto",
+    "ll",
+    "gg",
+    "in",
+    "notin",
+    "ni",
+    "subset(?:eq)?",
+    "supset(?:eq)?",
+    "cup",
+    "cap",
+    "bigcup",
+    "bigcap",
+    "setminus",
+    "emptyset",
+    "varnothing",
+    "forall",
+    "exists",
+    "nexists",
+    "neg",
+    "lnot",
+    "wedge",
+    "land",
+    "vee",
+    "lor",
+    "oplus",
+    "otimes",
+    "implies",
+    "iff",
+    "to",
+    "mapsto",
+    "(?:long)?(?:left|right|leftright)arrow",
+    "(?:Long)?(?:Left|Right|Leftright)arrow",
+    "infty",
+    "partial",
+    "nabla",
+    "angle",
+    "perp",
+    "parallel",
+    "overline",
+    "underline",
+    "widehat",
+    "hat",
+    "bar",
+    "vec",
+    "overrightarrow",
+    "tilde",
+    "dot",
+    "ddot",
+    "boxed",
+    "mathbb",
+    "mathcal",
+    "mathrm",
+    "mathbf",
+    "mathfrak",
+    "operatorname",
+    "left",
+    "right",
+    "lvert",
+    "rvert",
+    "lVert",
+    "rVert",
+    "lfloor",
+    "rfloor",
+    "lceil",
+    "rceil",
+    "langle",
+    "rangle",
+    "alpha",
+    "beta",
+    "gamma",
+    "delta",
+    "varepsilon",
+    "epsilon",
+    "zeta",
+    "eta",
+    "theta",
+    "iota",
+    "kappa",
+    "lambda",
+    "mu",
+    "nu",
+    "xi",
+    "pi",
+    "rho",
+    "sigma",
+    "tau",
+    "upsilon",
+    "varphi",
+    "phi",
+    "chi",
+    "psi",
+    "omega",
+    "Gamma",
+    "Delta",
+    "Theta",
+    "Lambda",
+    "Xi",
+    "Pi",
+    "Sigma",
+    "Phi",
+    "Psi",
+    "Omega",
+    "begin\\{(?:aligned|align\\*?|cases|[pbvBV]?matrix|array|gathered|equation\\*?)\\}"
+  ].join("|") + ")(?![A-Za-z])");
+  var LONE_COMMAND = /^\\[A-Za-z]+(?:\{\})*$/;
+  var NEEDS_ARGUMENT = /^\\(?:[dt]?frac|cfrac|sqrt|[dt]?binom|overline|underline|widehat|hat|bar|vec|overrightarrow|tilde|dot|ddot|boxed|mathbb|mathcal|mathrm|mathbf|mathfrak|operatorname|left|right)\b/;
+  var LOOKS_LIKE_CODE = /[";#]|[A-Za-z]:\\|^\s*[:/~.]|\\[nt](?![A-Za-z])|\[\^?(?:a-z|A-Z|0-9)/;
+  var delimited = (s) => {
+    const m = /^\s*(?:\$\$([\s\S]+)\$\$|\$([^$]+)\$|\\\(([\s\S]+)\\\)|\\\[([\s\S]+)\\\])\s*$/.exec(s);
+    return m ? (m[1] ?? m[2] ?? m[3] ?? m[4]).trim() : null;
+  };
+  function inlineFormula(code) {
+    const inner = delimited(code);
+    if (inner != null) {
+      if (/^\s*\$/.test(code)) return /^[A-Z_][A-Z_0-9]+$/.test(inner) ? null : inner;
+      return TEX_COMMAND.test(inner) || /^[A-Za-z]\s*[=^_<>+]/.test(inner) ? inner : null;
+    }
+    if (!TEX_COMMAND.test(code) || TEX_DOCUMENT.test(code) || LOOKS_LIKE_CODE.test(code)) return null;
+    if (LONE_COMMAND.test(code.trim()) && NEEDS_ARGUMENT.test(code.trim())) return null;
+    return code.includes("$") ? null : code.trim();
+  }
+  function fencedFormulas(info, body) {
+    const lang = info.trim().toLowerCase();
+    const text = body.trim();
+    if (!text || TEX_DOCUMENT.test(text)) return null;
+    const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (!/^(?:latex|tex|math|katex|mathjax)$/.test(lang)) {
+      if (lang && !/^(?:text|plaintext|txt|markdown|md)$/.test(lang)) return null;
+      return delimited(text) != null || lines.every((l) => delimited(l) != null && TEX_COMMAND.test(l)) ? text : null;
+    }
+    if (/\$|\\\[|\\\(/.test(text)) return text;
+    if (/\\\\|\\begin\{/.test(text)) return `$$${/\\begin\{/.test(text) ? text : `\\begin{aligned}${text}\\end{aligned}`}$$`;
+    return lines.map((l) => `$$${l}$$`).join("\n");
+  }
+  var MATHS_INSIDE = /\\[a-zA-Z]+|[A-Za-z0-9)\]}]\s*[\^_=<>+]|^\s*[A-Za-z]\s*$|^\s+-?\d+(?:[.,]\d+)?\s+$/;
+  function fixMath(markdown) {
+    let s = String(markdown ?? "");
+    if (!/[`$]/.test(s)) return s;
+    const code = [];
+    const keep = (m) => {
+      code.push(m);
+      return `${code.length - 1}`;
+    };
+    s = s.replace(/```([^\n`]*)\n([\s\S]*?)```/g, (m, info, body) => {
+      const maths = fencedFormulas(info, body);
+      return maths == null ? keep(m) : maths;
+    });
+    s = s.replace(/```[\s\S]*$/, keep);
+    s = s.replace(/`([^`\n]+)`/g, (m, c) => {
+      const tex = inlineFormula(c);
+      return tex == null ? keep(m) : `$${tex}$`;
+    });
+    s = s.replace(/(^|[^\\$])\$(?!\$)([^$\n]+)\$(?!\$)/g, (m, pre, inner) => inner !== inner.trim() && MATHS_INSIDE.test(inner) ? `${pre}$${inner.trim()}$` : m);
+    return s.replace(/\uE0F0(\d+)\uE0F1/g, (_, i) => code[Number(i)]);
+  }
+
   // src/js/codespeech.js
   var VOICE = { en: "", fr: "" };
   var VOICE_ANY = /[\uE00E\uE00F]/g;
@@ -2269,6 +2471,11 @@
         continue;
       }
       if ((c === "<" || c === ">") && ctx.program && before && spaceAfter(i + 1) && operand) {
+        say(L.cmp[c]);
+        i++;
+        continue;
+      }
+      if ((c === "<" || c === ">") && !ctx.shell && /(?:^|[^\w.$-])[A-Za-z]\s*$/.test(line.slice(0, i)) && /^\s*(?:-?\d+(?:[.,]\d+)?|[A-Za-z])(?![\w./])/.test(line.slice(i + 1))) {
         say(L.cmp[c]);
         i++;
         continue;
@@ -3639,7 +3846,7 @@
     return parts;
   }
   function tidy(s) {
-    return s.replace(/\s+/g, " ").replace(/\s+([,;.:!?،؛])/g, "$1").replace(/([,;،؛])(?:\s*[,;،؛])+/g, "$1").replace(/[,;،؛]\s*([.:!?])/g, "$1").replace(/([.:])\s*[,;،؛]/g, "$1").replace(/\.(?:\s*\.)+/g, ".").replace(/^[\s,;،؛]+/, "").replace(/[\s,;،؛]+$/, "").trim();
+    return s.replace(/\s+/g, " ").replace(/\s+([,;.:!?،؛)])/g, "$1").replace(/\(\s+/g, "(").replace(/([,;،؛])(?:\s*[,;،؛])+/g, "$1").replace(/[,;،؛]\s*([.:!?])/g, "$1").replace(/([.:])\s*[,;،؛]/g, "$1").replace(/\.(?:\s*\.)+/g, ".").replace(/^[\s,;،؛]+/, "").replace(/[\s,;،؛]+$/, "").trim();
   }
   var Speaker = class {
     /**
@@ -4829,6 +5036,10 @@
     return s.split(/[./]/).every((p) => !!units[p.replace(/\^-?\d+$/, "")]);
   }
   function convertBareLatex(line, lang, caseSet, shapes = false) {
+    return mapBareMath(line, lang, (tex, punct) => " " + latexToSpeech(tex, lang, { caseSet, shapes }) + punct);
+  }
+  var OPERATOR_NEXT = /^(?:[-+*/=<>^_,;:|!)\]]|\\(?:times|cdot|div|pm|mp|in|notin|ni|neq?|leq?|geq?|l[te]qslant|geqslant|equiv|approx|sim|simeq|cong|to|mapsto|implies|iff|mid|mod|bmod|wedge|vee|land|lor|cup|cap|setminus|circ|oplus|otimes|(?:long)?(?:left|right|leftright)arrow|(?:Long)?(?:Left|Right|Leftright)arrow|q?quad|ll|gg|subset(?:eq)?|supset(?:eq)?|propto|parallel|perp)(?![A-Za-z]))/;
+  function mapBareMath(line, lang, fn) {
     if (!/\\[a-zA-Z]+|[\^_]/.test(line)) return line;
     const L = getLocale(lang);
     line = line.replace(/(\d)\s*[xX]\s*(?=10\s*\^)/g, "$1 × ");
@@ -4856,6 +5067,14 @@
         out += toks[i++];
         continue;
       }
+      if (toks[i] === "y" && toks[i + 2] === "a") {
+        out += toks[i++];
+        continue;
+      }
+      if (toks[i] === "a" && toks[i + 2] && !OPERATOR_NEXT.test(toks[i + 2])) {
+        out += toks[i++];
+        continue;
+      }
       let j = i, lastMathy = i, strong = false;
       while (j < toks.length && (isSpace(toks[j]) || mathy(toks[j]))) {
         if (!isSpace(toks[j])) {
@@ -4868,7 +5087,7 @@
       const run = toks.slice(i, lastMathy + 1).join("");
       if (strong) {
         const m = /^(.*?)([.,;:!?]*)$/s.exec(run);
-        out += " " + latexToSpeech(m[1], lang, { caseSet, shapes }) + m[2];
+        out += fn(m[1], m[2]);
       } else out += run;
       i = lastMathy + 1;
     }
@@ -4948,7 +5167,7 @@
       return PH_OPEN + String.fromCharCode(PH_BASE + stash.length - 1) + PH_CLOSE;
     };
     const voices = codeVoice;
-    let text = String(input).replace(/\r\n?/g, "\n");
+    let text = fixMath(String(input).replace(/\r\n?/g, "\n"));
     text = text.replace(/```([^\n`]*)\n?([\s\S]*?)(?:```|$)/g, (_, info, body) => {
       let language = info.trim();
       if (!body.trim() || /\s/.test(language)) {
@@ -5008,7 +5227,7 @@ ${keep(said)}
       ).split(JOIN).join("");
     }
     out = dedupeVectors(out);
-    return out.replace(/\s+/g, " ").replace(/\s+([,;.:!?،؛])/g, "$1").replace(/([,;،؛])(?:\s*[,;،؛])+/g, "$1").replace(/[,;،؛]\s*([.!?])/g, "$1").replace(/([.!?:])\s*[,;،؛]/g, "$1").replace(/([!?])\s*\./g, "$1").replace(/:\s*\./g, ":").replace(/\.(?:\s*\.)+/g, ".").trim();
+    return out.replace(/\s+/g, " ").replace(/\s+([,;.:!?،؛)])/g, "$1").replace(/\(\s+/g, "(").replace(/([,;،؛])(?:\s*[,;،؛])+/g, "$1").replace(/[,;،؛]\s*([.!?])/g, "$1").replace(/([.!?:])\s*[,;،؛]/g, "$1").replace(/([!?])\s*\./g, "$1").replace(/:\s*\./g, ":").replace(/\.(?:\s*\.)+/g, ".").trim();
   }
   function splitSpoken(text, max = 300) {
     const s = String(text || "").trim();
@@ -5175,6 +5394,7 @@ ${keep(said)}
     return math / s.trim().length;
   }
   function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = "answer", shapes = false, termVoice } = {}) {
+    md = fixMath(md);
     const said = toSpeakable(md, lang, { dictation, logic, codeVoice, shapes, termVoice });
     const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en";
     let parts;
@@ -5362,9 +5582,9 @@ ${keep(said)}
 
   // src/js/prompt.js
   var MODE_TASKS = {
-    auto: "Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, solve or answer it with the key steps. If it shows a solution, a proof or lecture notes, read them step by step and explain each step in plain words. If it shows code or a terminal, give the code exactly as shown in a fenced code block that names its language, then say in a few sentences what it does. If it mainly shows other text (a page, a letter, a sign) with no question or task about it, read that text out faithfully; when questions or a writing task follow a text, answer them in order, without reading the text out first. Otherwise, describe what matters in the photo in a few sentences.",
+    auto: "Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, solve or answer it with the steps, one question at a time, each under its own heading. If it shows a solution, a proof or lecture notes, read them step by step and explain each step in plain words. If it shows code or a terminal, give the code exactly as shown in a fenced code block that names its language, then say in a few sentences what it does. If it mainly shows other text (a page, a letter, a sign) with no question or task about it, read that text out faithfully; when questions or a writing task follow a text, answer them in order, without reading the text out first. Otherwise, describe what matters in the photo in a few sentences.",
     read: `Transcribe all the text in the photo exactly, in natural reading order, so it can be read aloud. Do not summarize, translate or comment. If a part cannot be read, write the word "illegible" in its place. Code, a terminal or a config file goes in a fenced code block that names its language, exactly as shown, without the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ's grey "title:" before an argument, "12 usages"). A table is read row by row, each value with the name of its column.`,
-    solve: "Solve the exercise or problem in the photo. Explain the steps briefly, then give the final answer clearly in its own sentence. If there are several questions, answer each one in order.",
+    solve: "Solve the exercise or problem in the photo, one question at a time. Explain the steps, then give the final answer clearly in its own sentence. If there are several questions, answer each one separately, in order, under its own heading.",
     explain: "Explain what the photo shows in simple terms, the way a patient teacher would: what it is, what it means, and anything important to notice.",
     describe: "Describe the photo for someone who cannot see it: the main subject first, then useful details (people, objects, colours, setting), and read out any visible text."
   };
@@ -5381,20 +5601,30 @@ ${keep(said)}
   var STYLE = [
     "Your answer is shown on a phone screen and read aloud by a speech engine, so write for the ear:",
     '- Start with the answer itself. No greeting, no "In this image", no offer of further help at the end.',
-    "- Use short sentences and plain paragraphs. Use a numbered list only for steps.",
-    '- No Markdown tables, no emoji, no headings, no decorative bold. A table the answer needs (a truth table, a Karnaugh map, a frequency table, a probability law, a table the sheet asks for) is given one row per line, as a sentence, each value named by its column, then the totals: "$A = 0$, $B = 1$ : $S = 1$.", "$x_2 = 3$ : $n_2 = 14$, $N_2 = 20$, $f_2 = 0{,}35$." (A <table> in HTML code is code, not a table.)',
+    "- Use short sentences and short paragraphs. Use a numbered list only for steps.",
+    '- The only headings are the names of the exercises and questions (see below). No Markdown tables, no emoji, no decorative bold. A table the answer needs (a truth table, a Karnaugh map, a frequency table, a probability law, a table the sheet asks for) is given one row per line, as a sentence, each value named by its column, then the totals: "$A = 0$, $B = 1$ : $S = 1$.", "$x_2 = 3$ : $n_2 = 14$, $N_2 = 20$, $f_2 = 0{,}35$." (A <table> in HTML code is code, not a table.)',
     "- A graph or a diagram to draw (histogram, curve, bar chart, tree, Venn diagram): say the axes and their scale, then the points or the heights of the bars; a tree path by path, with the probability of each branch and of each path.",
-    "- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer after its number. A gap to fill or a word to underline: say the word, then the whole sentence. Give an opinion only when the question asks for one.",
-    "- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. Use $...$ inside sentences and $$...$$ on its own line for key results. Never use Unicode maths symbols or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in code blocks: inside code, write the language's own arithmetic. Write \\times between two numbers that are multiplied.",
+    "- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer under its number. A gap to fill or a word to underline: say the word, then the whole sentence. Give an opinion only when the question asks for one.",
+    "- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. Use $...$ inside sentences and $$...$$ on its own line for key results. Never use Unicode maths symbols or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in backticks or code blocks (no ```latex): inside code, write the language's own arithmetic. Only standard LaTeX commands, no \\label, \\newcommand or packages. Write \\times between two numbers that are multiplied.",
     "- Put every command, piece of code, file name, path and URL in backticks: `ls -la`, `/etc/hosts`, `main.py`. Code of more than one line goes in a fenced code block that names its language (```bash, ```python). When you explain code or a terminal, say in sentences what it does; repeat code only where it helps.",
     `- Read the sheet as it is meant: leave out pen and pencil marks, ticks and crosses unless the person asks about them; in code, the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ's grey "title:" before an argument, "12 usages"); turn typographic dashes and curly or « » quotes into the plain characters code needs (— before an option is --).`,
-    '- Keep it as short as the task allows, but give every step when the sheet asks for the details, and a text in full, at the length asked, when it asks for one: a letter with its sender, "Objet" and closing formula; a summary or a synthesis without opinion. If the sheet has an obvious slip, say so in one sentence and do the sensible task.',
+    '- Say what is needed to understand and write down each answer, without padding: every step of a calculation or a proof, and a text in full, at the length asked, when it asks for one: a letter with its sender, "Objet" and closing formula; a summary or a synthesis without opinion. If the sheet has an obvious slip, say so in one sentence and do the sensible task.',
     "- If the photo is blurry or unreadable, say so in one sentence and ask for a clearer photo."
   ].join("\n");
+  var QUESTIONS = [
+    "When the photo has several exercises or questions, never answer them in one block: the person must always know which question they are hearing.",
+    "- Before writing, find every exercise, question and sub-question on the whole sheet (1, 2, a, b, i, ii…), in order. Answer all of them: never merge two, never skip one because it is short or looks obvious, and answer each one in its own place, not ahead of it in another.",
+    '- Start each one with its own heading on its own line, the exercise and the question as the sheet numbers them: "### Exercice 2, question 1 a)". If the sheet has no exercise name, just "### Question 1 a)". If the questions have no number, number them yourself in order. A question with parts a, b, c gets one heading for each part, and none for itself. A sheet with a single question needs no heading.',
+    '- Under the heading, in this order: one short sentence saying what is asked; the steps; then the result alone on its line, starting with "Réponse :" in French or "Answer:" in English (for a proof, the conclusion that was to be shown; for a program, the code is the answer and needs no such line). A question that asks for two things gets both.',
+    `- When a question uses an earlier result, say that result again in a few words ("d'après la question 1, $u_0 = 2$"), so that each part can be heard on its own.`,
+    "- A question that is cut off or cannot be read keeps its heading: say so in one sentence and go on with the next. If it can still be answered from what is visible, do so and say what you assumed.",
+    "- Check each result before giving it: put a solution back into the equation, test a formula on a simple value, count again, check the signs and the units. Give only the corrected version, never a mistake followed by its correction. Last of all, check that every question of the sheet has its heading and its answer."
+  ].join("\n");
+  var ONE_BY_ONE = 'If there are several questions, answer them one by one, in the order of the sheet: for each, its heading ("### Exercice 1, question 2 a)"), then its own steps and its own result. Leave none out.';
   var PROGRAMS = [
     'If the photo asks to write a program, a function, an algorithm, a web page, a script or Linux commands (an exercise or a lab, "TP"), the listener may be a complete beginner who will type your answer exactly as heard, so it must be impossible to get wrong:',
     '- Give the solution itself: the code and the commands, each introduced by a short sentence. Not a lab report: no "Objectif", "Introduction" or "Conclusion" sections, no screenshots to take. If the exercise also asks a question in words, answer it in one or two sentences.',
-    "- For each exercise, in order, start a new paragraph with its name (Exercice 1, Exercise 1…), say in one or two simple sentences what the program does, then give the complete code in fenced code blocks that name the language the exercise asks for (```c, ```java, ```html, ```css, ```javascript, ```bash, ```python). With several files, first say how many and in which order.",
+    "- For each exercise, in order, start with its heading (### Exercice 1, ### Exercise 1…), say in one or two simple sentences what the program does, then give the complete code in fenced code blocks that name the language the exercise asks for (```c, ```java, ```html, ```css, ```javascript, ```bash, ```python). With several files, first say how many and in which order.",
     '- Every file complete, exactly as it must be saved, its name said in a sentence just before its block (`index.html`, `style.css`, `script.js`). The program must compile and run exactly as written. Never leave anything out, never write "..." or "rest of the code", never say "same as before": repeat what is needed so each file stands alone. When the sheet builds on an earlier exercise or lab whose code is not in the photo, rebuild that file completely.',
     "- Keep exactly the names the sheet gives (files, classes, methods, functions, variables, ids, CSS classes) and the messages and output it shows, even in another language than your answer. If the sheet has an obvious typo, or its text and its figure disagree, follow the figure and the evident intent, and say so in one sentence.",
     "- When the photo gives code and asks about it (what it prints, what is wrong, what a line does, the difference between two notions), answer that question: follow the code step by step, give the exact output in a ```text block, and each error with its line and the fix. When you rewrite code the sheet gives, write it in standard form and say in one sentence what you changed and why.",
@@ -5433,7 +5663,8 @@ ${keep(said)}
     const system = [
       n > 1 ? `You are the voice of a camera app. The person took the ${n} attached photos and will listen to your answer.` : "You are the voice of a camera app. The person took the attached photo and will listen to your answer.",
       STYLE,
-      // (not when transcribing or describing: then the code is read as it is, not solved)
+      // (not when transcribing or describing: then the sheet is read as it is, not solved)
+      mode === "read" || mode === "describe" ? "" : QUESTIONS,
       mode === "read" || mode === "describe" ? "" : PROGRAMS,
       mode === "read" || mode === "describe" ? "" : ARCHITECTURE,
       mode === "read" ? TRANSCRIBE_MATHS : mode === "describe" ? "" : PROOFS,
@@ -5445,7 +5676,9 @@ There are ${n} photos, in the order they were taken. They belong together (for e
     const user = (q ? `${task}
 
 The person asks: "${q.replace(/"/g, "”")}"
-Answer that question about the photo.` : task) + together;
+Answer that question about the photo.` : task) + together + (mode === "read" || mode === "describe" ? "" : `
+
+${ONE_BY_ONE}`);
     return { system, user };
   }
 

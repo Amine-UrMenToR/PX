@@ -28,6 +28,9 @@ struct ContentView: View {
                     GlassesCard(glasses: model.glasses)
                     ListeningCard()
                     AnswerCard()
+                    #if WHATSAPP
+                    WhatsAppCard()
+                    #endif
                     SourcesCard(settings: model.settings)
                     QuickCard(settings: model.settings)
                     if !model.history.isEmpty { HistoryList() }
@@ -220,6 +223,30 @@ private struct ListeningCard: View {
 private struct AnswerCard: View {
     @EnvironmentObject private var model: AppModel
 
+    /// The answer as it is written: formulas drawn, one part per question.
+    private var written: AnswerContent {
+        AnswerContent(markdown: model.answerMarkdown,
+                      pieces: model.pieces.map { AnswerContent.Passage(id: $0.id, markdown: $0.markdown) },
+                      lang: model.pieces.last?.lang ?? L10n.language,
+                      arriving: model.busy,
+                      current: model.speaker.currentId ?? -1)
+    }
+
+    /// Every word as the voice says it ("X au carré").
+    private var spokenWords: some View {
+        ForEach(model.pieces) { piece in
+            Text(piece.text)
+                .font(.system(.body, design: .serif))
+                .fontWeight(piece.isHeading ? .semibold : .regular)
+                .padding(.top, piece.isHeading ? 10 : 4)
+                .padding(.bottom, 4)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(model.speaker.currentId == piece.id ? Color.yellow.opacity(0.35) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 12) {
@@ -264,17 +291,28 @@ private struct AnswerCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
             }
-            ForEach(model.pieces) { piece in
-                Text(piece.text)
-                    .font(.system(.body, design: .serif))
-                    .padding(.vertical, 4)
-                    .padding(.horizontal, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(model.speaker.currentId == piece.id ? Color.yellow.opacity(0.35) : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 8))
-            }
             if !model.answerMarkdown.isEmpty {
-                OriginalText(markdown: model.answerMarkdown, settings: model.settings)
+                Picker(L10n.t("answerView"), selection: Binding(
+                    get: { model.settings.answerView },
+                    set: { model.settings.answerView = $0 }
+                )) {
+                    Text(L10n.t("answerWritten")).tag(AnswerView.written)
+                    Text(L10n.t("answerSpoken")).tag(AnswerView.spoken)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                if model.settings.answerView == .written && AnswerPageController.pageURL != nil {
+                    FormattedAnswer(content: written)
+                } else {
+                    spokenWords
+                }
+                Button {
+                    UIPasteboard.general.string = model.answerMarkdown
+                } label: {
+                    Label(L10n.t("copyAnswer"), systemImage: "doc.on.doc")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
             if !model.note.isEmpty {
                 Text(model.note).font(.footnote).foregroundStyle(.secondary)
@@ -303,37 +341,6 @@ private struct AnswerCard: View {
         }
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
-    }
-}
-
-/// The answer exactly as the AI wrote it, Markdown, LaTeX and code included, under the text read
-/// aloud: to see what was said as "x au carré" written as $x^2$. Open or closed (Settings keeps it).
-private struct OriginalText: View {
-    let markdown: String
-    @ObservedObject var settings: Settings
-
-    var body: some View {
-        DisclosureGroup(isExpanded: $settings.showOriginal) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(markdown)
-                    .font(.system(.footnote, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-                    .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
-                Button {
-                    UIPasteboard.general.string = markdown
-                } label: {
-                    Label(L10n.t("copyOriginal"), systemImage: "doc.on.doc")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-            .padding(.top, 6)
-        } label: {
-            Label(L10n.t("originalTitle"), systemImage: "chevron.left.forwardslash.chevron.right")
-                .font(.subheadline.weight(.semibold))
-        }
     }
 }
 

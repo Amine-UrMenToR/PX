@@ -9,6 +9,7 @@
 
 import { getLocale, ENGLISH } from './speech-locales.js';
 import { looksFrench } from './lang-detect.js';
+import { fixMath } from './mathfix.js';
 import { codeToSpeech, CODE_IN_PROSE, stripVoices, voiceSegments, VOICE } from './codespeech.js';
 
 /* ───────────────────────────── vocabulary tables ───────────────────────────── */
@@ -642,7 +643,7 @@ function splitTop(nodes, chars) {
 export function tidy(s) {
   return s
     .replace(/\s+/g, ' ')
-    .replace(/\s+([,;.:!?،؛])/g, '$1')
+    .replace(/\s+([,;.:!?،؛)])/g, '$1').replace(/\(\s+/g, '(')
     .replace(/([,;،؛])(?:\s*[,;،؛])+/g, '$1')
     .replace(/[,;،؛]\s*([.:!?])/g, '$1')
     .replace(/([.:])\s*[,;،؛]/g, '$1')
@@ -1932,6 +1933,17 @@ function isPlainUnit(token, L) {
 }
 
 function convertBareLatex(line, lang, caseSet, shapes = false) {
+  return mapBareMath(line, lang, (tex, punct) => ' ' + latexToSpeech(tex, lang, { caseSet, shapes }) + punct);
+}
+
+// What can follow a lone letter that is a variable: "a + b", "a \times b", "a^2".
+const OPERATOR_NEXT = /^(?:[-+*/=<>^_,;:|!)\]]|\\(?:times|cdot|div|pm|mp|in|notin|ni|neq?|leq?|geq?|l[te]qslant|geqslant|equiv|approx|sim|simeq|cong|to|mapsto|implies|iff|mid|mod|bmod|wedge|vee|land|lor|cup|cap|setminus|circ|oplus|otimes|(?:long)?(?:left|right|leftright)arrow|(?:Long)?(?:Left|Right|Leftright)arrow|q?quad|ll|gg|subset(?:eq)?|supset(?:eq)?|propto|parallel|perp)(?![A-Za-z]))/;
+
+/**
+ * Hands every formula written without $ ("so x^2 + \frac{1}{2} = 0 holds") to `fn(tex, punctuation)`
+ * and puts back what it returns.
+ */
+export function mapBareMath(line, lang, fn) {
   if (!/\\[a-zA-Z]+|[\^_]/.test(line)) return line;
   const L = getLocale(lang);
   line = line.replace(/(\d)\s*[xX]\s*(?=10\s*\^)/g, '$1 × ');       // 2 x 10^-3: the x is a times sign
@@ -1954,6 +1966,9 @@ function convertBareLatex(line, lang, caseSet, shapes = false) {
   let out = '', i = 0;
   while (i < toks.length) {
     if (isSpace(toks[i]) || !mathy(toks[i]) || unitAfterNumber(i)) { out += toks[i++]; continue; }
+    // "On a \frac{1}{2}", "il y a x^2", "there is a x^2 term": words, not the variables y and a
+    if (toks[i] === 'y' && toks[i + 2] === 'a') { out += toks[i++]; continue; }
+    if (toks[i] === 'a' && toks[i + 2] && !OPERATOR_NEXT.test(toks[i + 2])) { out += toks[i++]; continue; }
     let j = i, lastMathy = i, strong = false;
     while (j < toks.length && (isSpace(toks[j]) || mathy(toks[j]))) {
       if (!isSpace(toks[j])) {
@@ -1966,7 +1981,7 @@ function convertBareLatex(line, lang, caseSet, shapes = false) {
     const run = toks.slice(i, lastMathy + 1).join('');
     if (strong) {
       const m = /^(.*?)([.,;:!?]*)$/s.exec(run);
-      out += ' ' + latexToSpeech(m[1], lang, { caseSet, shapes }) + m[2];
+      out += fn(m[1], m[2]);
     } else out += run;
     i = lastMathy + 1;
   }
@@ -2076,7 +2091,7 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
   // codeVoice 'mixed' / 'english': code words carry VOICE marks (see codespeech.js)
   const voices = codeVoice;
 
-  let text = String(input).replace(/\r\n?/g, '\n');
+  let text = fixMath(String(input).replace(/\r\n?/g, '\n'));
   // Code is read the way a developer dictates it (codespeech.js): blocks line by line, inline
   // code in the sentence. ```bash names the language; ```ls -la``` on one line is code itself.
   text = text.replace(/```([^\n`]*)\n?([\s\S]*?)(?:```|$)/g, (_, info, body) => {
@@ -2141,7 +2156,7 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
   out = dedupeVectors(out);
   return out
     .replace(/\s+/g, ' ')
-    .replace(/\s+([,;.:!?،؛])/g, '$1')
+    .replace(/\s+([,;.:!?،؛)])/g, '$1').replace(/\(\s+/g, '(')
     .replace(/([,;،؛])(?:\s*[,;،؛])+/g, '$1')
     .replace(/[,;،؛]\s*([.!?])/g, '$1')
     .replace(/([.!?:])\s*[,;،؛]/g, '$1')
@@ -2287,6 +2302,7 @@ function mathShareOf(md) {
  * `segments` [{text, lang}], read one after the other with no pause between them.
  */
 export function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = 'answer', shapes = false, termVoice } = {}) {
+  md = fixMath(md);                                                  // (a formula in a ```latex block isn't dictated as code)
   const said = toSpeakable(md, lang, { dictation, logic, codeVoice, shapes, termVoice });
   const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
   let parts;

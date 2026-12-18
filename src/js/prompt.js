@@ -3,7 +3,7 @@
 
 const MODE_TASKS = {
   auto: 'Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, ' +
-    'solve or answer it with the key steps. If it shows a solution, a proof or lecture notes, read them step by step ' +
+    'solve or answer it with the steps, one question at a time, each under its own heading. If it shows a solution, a proof or lecture notes, read them step by step ' +
     'and explain each step in plain words. If it shows code or a terminal, give the code exactly as shown in a ' +
     'fenced code block that names its language, then say in a few sentences what it does. If it mainly shows other ' +
     'text (a page, a letter, a sign) with no question or task about it, read that text out faithfully; when ' +
@@ -14,8 +14,9 @@ const MODE_TASKS = {
     'Code, a terminal or a config file goes in a fenced code block that names its language, exactly as shown, ' +
     'without the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ\'s grey ' +
     '"title:" before an argument, "12 usages"). A table is read row by row, each value with the name of its column.',
-  solve: 'Solve the exercise or problem in the photo. Explain the steps briefly, then give the final answer clearly ' +
-    'in its own sentence. If there are several questions, answer each one in order.',
+  solve: 'Solve the exercise or problem in the photo, one question at a time. Explain the steps, then give the final ' +
+    'answer clearly in its own sentence. If there are several questions, answer each one separately, in order, ' +
+    'under its own heading.',
   explain: 'Explain what the photo shows in simple terms, the way a patient teacher would: what it is, what it means, ' +
     'and anything important to notice.',
   describe: 'Describe the photo for someone who cannot see it: the main subject first, then useful details ' +
@@ -51,20 +52,22 @@ export function languageRule(mode, lang, uiLang) {
 const STYLE = [
   'Your answer is shown on a phone screen and read aloud by a speech engine, so write for the ear:',
   '- Start with the answer itself. No greeting, no "In this image", no offer of further help at the end.',
-  '- Use short sentences and plain paragraphs. Use a numbered list only for steps.',
-  '- No Markdown tables, no emoji, no headings, no decorative bold. A table the answer needs (a truth table, a ' +
+  '- Use short sentences and short paragraphs. Use a numbered list only for steps.',
+  '- The only headings are the names of the exercises and questions (see below). No Markdown tables, no emoji, no ' +
+    'decorative bold. A table the answer needs (a truth table, a ' +
     'Karnaugh map, a frequency table, a probability law, a table the sheet asks for) is given one row per line, as ' +
     'a sentence, each value named by its column, then the totals: "$A = 0$, $B = 1$ : $S = 1$.", "$x_2 = 3$ : ' +
     '$n_2 = 14$, $N_2 = 20$, $f_2 = 0{,}35$." (A <table> in HTML code is code, not a table.)',
   '- A graph or a diagram to draw (histogram, curve, bar chart, tree, Venn diagram): say the axes and their scale, ' +
     'then the points or the heights of the bars; a tree path by path, with the probability of each branch and of ' +
     'each path.',
-  '- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer after its number. A gap to fill or a word ' +
+  '- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer under its number. A gap to fill or a word ' +
     'to underline: say the word, then the whole sentence. Give an opinion only when the question asks for one.',
   '- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. ' +
     'Use $...$ inside sentences and $$...$$ on its own line for key results. Never use Unicode maths symbols ' +
-    'or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in code blocks: inside code, write ' +
-    "the language's own arithmetic. Write \\times between two numbers that are multiplied.",
+    'or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in backticks or code blocks (no ' +
+    '```latex): inside code, write ' +
+    "the language's own arithmetic. Only standard LaTeX commands, no \\label, \\newcommand or packages. Write \\times between two numbers that are multiplied.",
   '- Put every command, piece of code, file name, path and URL in backticks: `ls -la`, `/etc/hosts`, `main.py`. ' +
     'Code of more than one line goes in a fenced code block that names its language (```bash, ```python). ' +
     'When you explain code or a terminal, say in sentences what it does; repeat code only where it helps.',
@@ -72,12 +75,40 @@ const STYLE = [
     'them; in code, the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ\'s ' +
     'grey "title:" before an argument, "12 usages"); turn typographic dashes and curly or « » quotes into the plain ' +
     'characters code needs (— before an option is --).',
-  '- Keep it as short as the task allows, but give every step when the sheet asks for the details, and a text in ' +
+  '- Say what is needed to understand and write down each answer, without padding: every step of a calculation or a ' +
+    'proof, and a text in ' +
     'full, at the length asked, when it asks for one: a letter with its sender, "Objet" and closing formula; a ' +
     'summary or a synthesis without opinion. If the sheet has an obvious slip, say so in one sentence and do the ' +
     'sensible task.',
   '- If the photo is blurry or unreadable, say so in one sentence and ask for a clearer photo.',
 ].join('\n');
+
+// An exercise sheet: the listener can't see where one answer ends and the next starts, so each
+// question is a part of its own, with a heading that the app shows and the voice says.
+const QUESTIONS = [
+  'When the photo has several exercises or questions, never answer them in one block: the person must always know ' +
+    'which question they are hearing.',
+  '- Before writing, find every exercise, question and sub-question on the whole sheet (1, 2, a, b, i, ii…), in order. ' +
+    'Answer all of them: never merge two, never skip one because it is short or looks obvious, and answer each one in ' +
+    'its own place, not ahead of it in another.',
+  '- Start each one with its own heading on its own line, the exercise and the question as the sheet numbers them: ' +
+    '"### Exercice 2, question 1 a)". If the sheet has no exercise name, just "### Question 1 a)". If the questions ' +
+    'have no number, number them yourself in order. A question with parts a, b, c gets one heading for each part, and ' +
+    'none for itself. A sheet with a single question needs no heading.',
+  '- Under the heading, in this order: one short sentence saying what is asked; the steps; then the result alone on ' +
+    'its line, starting with "Réponse :" in French or "Answer:" in English (for a proof, the conclusion that was to ' +
+    'be shown; for a program, the code is the answer and needs no such line). A question that asks for two things gets both.',
+  '- When a question uses an earlier result, say that result again in a few words ("d\'après la question 1, $u_0 = 2$"), ' +
+    'so that each part can be heard on its own.',
+  '- A question that is cut off or cannot be read keeps its heading: say so in one sentence and go on with the next. ' +
+    'If it can still be answered from what is visible, do so and say what you assumed.',
+  '- Check each result before giving it: put a solution back into the equation, test a formula on a simple value, ' +
+    'count again, check the signs and the units. Give only the corrected version, never a mistake followed by its ' +
+    'correction. Last of all, check that every question of the sheet has its heading and its answer.',
+].join('\n');
+// Said again at the very end of the request, where the model weighs it most.
+const ONE_BY_ONE = 'If there are several questions, answer them one by one, in the order of the sheet: for each, its ' +
+  'heading ("### Exercice 1, question 2 a)"), then its own steps and its own result. Leave none out.';
 
 // Programming exercises and labs (C, web pages, Linux): the listener may know nothing about
 // programming and must still be able to type the answer and get a program that works. The answer
@@ -89,7 +120,7 @@ const PROGRAMS = [
   '- Give the solution itself: the code and the commands, each introduced by a short sentence. Not a lab report: no ' +
     '"Objectif", "Introduction" or "Conclusion" sections, no screenshots to take. If the exercise also asks a ' +
     'question in words, answer it in one or two sentences.',
-  '- For each exercise, in order, start a new paragraph with its name (Exercice 1, Exercise 1…), say in one or two ' +
+  '- For each exercise, in order, start with its heading (### Exercice 1, ### Exercise 1…), say in one or two ' +
     'simple sentences what the program does, then give the complete code in fenced code blocks that name the language ' +
     'the exercise asks for (```c, ```java, ```html, ```css, ```javascript, ```bash, ```python). With several files, ' +
     'first say how many and in which order.',
@@ -216,7 +247,8 @@ export function buildPrompt({ mode = 'auto', question = '', lang = 'auto', uiLan
       ? `You are the voice of a camera app. The person took the ${n} attached photos and will listen to your answer.`
       : 'You are the voice of a camera app. The person took the attached photo and will listen to your answer.',
     STYLE,
-    // (not when transcribing or describing: then the code is read as it is, not solved)
+    // (not when transcribing or describing: then the sheet is read as it is, not solved)
+    mode === 'read' || mode === 'describe' ? '' : QUESTIONS,
     mode === 'read' || mode === 'describe' ? '' : PROGRAMS,
     mode === 'read' || mode === 'describe' ? '' : ARCHITECTURE,
     mode === 'read' ? TRANSCRIBE_MATHS : mode === 'describe' ? '' : PROOFS,
@@ -230,7 +262,7 @@ export function buildPrompt({ mode = 'auto', question = '', lang = 'auto', uiLan
     : '';
   const user = (q
     ? `${task}\n\nThe person asks: "${q.replace(/"/g, '”')}"\nAnswer that question about the photo.`
-    : task) + together;
+    : task) + together + (mode === 'read' || mode === 'describe' ? '' : `\n\n${ONE_BY_ONE}`);
   return { system, user };
 }
 

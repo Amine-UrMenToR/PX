@@ -50,6 +50,24 @@ test('proofs and solutions: the idea first, one step per line with its reason, c
   assert.doesNotMatch(buildPrompt({ mode: 'describe' }).system, /one step per line/);
 });
 
+test('each question of a sheet is answered on its own, under its own heading', () => {
+  for (const mode of ['auto', 'solve', 'explain']) {
+    const { system, user } = buildPrompt({ mode, lang: 'fr', uiLang: 'fr', photos: 2 });
+    assert.match(system, /never answer them in one block/);
+    assert.match(system, /"### Exercice 2, question 1 a\)"/);
+    assert.match(system, /never merge two, never skip one/);
+    assert.match(system, /starting with "Réponse :"/);
+    assert.match(user, /answer them one by one[^\n]*Leave none out\.$/, 'and again at the very end');
+    assert.doesNotMatch(system, /no headings/);
+  }
+  for (const mode of ['read', 'describe']) {
+    const { system, user } = buildPrompt({ mode });
+    assert.doesNotMatch(system + user, /one by one|never answer them in one block/);
+  }
+  assert.match(buildPrompt({ mode: 'auto', question: 'Exercice 2 ?' }).user, /The person asks: "Exercice 2 \?"[\s\S]*one by one/);
+  assert.match(buildPrompt({ mode: 'solve' }).system, /never put maths in backticks/);
+});
+
 test('several photos sent together are answered as one document, in order', () => {
   const one = buildPrompt({ mode: 'solve', lang: 'fr', uiLang: 'fr' });
   assert.doesNotMatch(one.user, /photos/);

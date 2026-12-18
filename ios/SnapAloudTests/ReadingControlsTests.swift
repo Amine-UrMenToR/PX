@@ -94,13 +94,16 @@ final class ReadingControlsTests: XCTestCase {
         XCTAssertFalse(again.resumeOnReconnect)
     }
 
-    func testTheOriginalTextIsShownUntilHiddenAndTheChoiceIsKept() {
-        let defaults = UserDefaults(suiteName: "OriginalTextTests")!
-        defaults.removePersistentDomain(forName: "OriginalTextTests")
+    func testTheAnswerIsShownWrittenUntilChangedAndSmartAnswersFirst() {
+        let defaults = UserDefaults(suiteName: "AnswerViewTests")!
+        defaults.removePersistentDomain(forName: "AnswerViewTests")
         let settings = Settings(defaults: defaults)
-        XCTAssertTrue(settings.showOriginal)
-        settings.showOriginal = false
-        XCTAssertFalse(Settings(defaults: defaults).showOriginal)
+        XCTAssertEqual(settings.answerView, .written)
+        settings.answerView = .spoken
+        XCTAssertEqual(Settings(defaults: defaults).answerView, .spoken)
+        XCTAssertEqual(settings.tier, .smart, "the best answers unless Fast is chosen")
+        settings.tier = .fast
+        XCTAssertEqual(Settings(defaults: defaults).tier, .fast, "a choice made is kept")
     }
 
     func testSimpleSymbolsAreOffUntilChosenKeptAndDescribeEachSign() throws {

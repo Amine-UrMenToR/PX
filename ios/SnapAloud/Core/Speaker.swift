@@ -75,6 +75,8 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         let text: String
         let voice: AVSpeechSynthesisVoice?
         let rate: Float
+        /// Silence before it (a new question) and after it.
+        let lead: TimeInterval
         let delay: TimeInterval
         /// A dictation group: after a pause it is said again whole, to be written down.
         let slow: Bool
@@ -123,8 +125,9 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             chosen[part.lang] = partVoice
             let last = k == parts.count - 1
             var delay: TimeInterval = 0
-            if last { delay = piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor) : 0.08 }
-            script.append(Line(pieceId: piece.id, text: part.text, voice: partVoice, rate: Float(rateValue), delay: delay,
+            if last { delay = piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor) : piece.isHeading ? 0.45 : 0.08 }
+            let lead: TimeInterval = k == 0 && piece.isHeading && !script.isEmpty ? 0.6 : 0
+            script.append(Line(pieceId: piece.id, text: part.text, voice: partVoice, rate: Float(rateValue), lead: lead, delay: delay,
                                slow: piece.slow))
             // (paused, or about to start again after a jump: every line from the position is
             // queued when the reading goes on, this one included)
@@ -144,6 +147,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             utterance.number = lastNumber
             utterance.voice = line.voice
             utterance.rate = line.rate
+            if k == 0 && chunk.offset == 0 { utterance.preUtteranceDelay = line.lead }
             // (the time to write a dictation group is never cut short)
             let gap = Self.gap(after: chunk.text, pause: wordPause)
             utterance.postUtteranceDelay = k == chunks.count - 1 ? max(line.delay, gap) : gap

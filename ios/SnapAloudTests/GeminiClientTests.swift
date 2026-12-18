@@ -76,6 +76,14 @@ final class GeminiClientTests: XCTestCase {
         XCTAssertEqual(parts.last?["text"] as? String, "TASK")
     }
 
+    func testTheDaysFreeRequestsComeBackAtMidnightInCalifornia() throws {
+        let parse = ISO8601DateFormatter()
+        let evening = try XCTUnwrap(parse.date(from: "2026-12-18T20:30:00Z"))        // 12:30 there
+        XCTAssertEqual(GeminiClient.nextQuotaReset(after: evening), parse.date(from: "2026-12-19T08:00:00Z"))
+        let lateNight = try XCTUnwrap(parse.date(from: "2026-12-19T07:59:00Z"))      // 23:59 there
+        XCTAssertEqual(GeminiClient.nextQuotaReset(after: lateNight), parse.date(from: "2026-12-19T08:00:00Z"))
+    }
+
     func testModelNamesAreShownNicely() {
         XCTAssertEqual(AppModel.prettyModel("gemini-3.5-flash-lite"), "Gemini 3.5 Flash-Lite")
         XCTAssertEqual(AppModel.prettyModel("gemini-3.8-flash"), "Gemini 3.8 Flash")

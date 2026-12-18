@@ -93,6 +93,23 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320 } = {})
   return final && text.trim() ? n : -1;
 }
 
+/**
+ * The same pieces for a whole text, uncut: each with the spaces and line breaks around it, so that
+ * joined together they are the text again.
+ */
+export function rawPieces(text, options) {
+  const out = [];
+  let rest = String(text ?? '');
+  while (rest) {
+    const cut = findCut(rest, true, options);
+    if (cut <= 0) break;
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  if (rest) { if (out.length) out[out.length - 1] += rest; else out.push(rest); }
+  return out;
+}
+
 /** Feed it text as it streams in; it hands back finished pieces. */
 export class SpeechChunker {
   constructor(options = {}) {

@@ -17,6 +17,9 @@ enum RepeatMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// How an answer is shown: written (formulas drawn, one part per question), or the words the voice says.
+enum AnswerView: String, CaseIterable, Identifiable { case written, spoken; var id: String { rawValue } }
+
 /// How fast the listener writes during dictation: scales the pause after each group.
 enum WritingPace: String, CaseIterable, Identifiable {
     case slow, normal, fast
@@ -102,8 +105,8 @@ final class Settings: ObservableObject {
     @Published var listening: Bool { didSet { defaults.set(listening, forKey: "listening") } }
     /// Off: answers are spoken only through headphones, earbuds, glasses or other Bluetooth/wired audio.
     @Published var allowSpeaker: Bool { didSet { defaults.set(allowSpeaker, forKey: "allowSpeaker") } }
-    /// The answer exactly as the AI wrote it (Markdown, LaTeX, code), shown under the text read aloud.
-    @Published var showOriginal: Bool { didSet { defaults.set(showOriginal, forKey: "showOriginal") } }
+    /// What the answer card shows: the answer as written, or the words as they are read.
+    @Published var answerView: AnswerView { didSet { defaults.set(answerView.rawValue, forKey: "answerView") } }
     /// Maths symbols also said by what they look like ("appartient à (signe E arrondi)"), for someone
     /// who writes them down without knowing them. Also switched by Siri and Shortcuts.
     @Published var simpleSymbols: Bool { didSet { defaults.set(simpleSymbols, forKey: "simpleSymbols") } }
@@ -143,7 +146,8 @@ final class Settings: ObservableObject {
         self.defaults = defaults
         func bool(_ key: String, _ fallback: Bool) -> Bool { defaults.object(forKey: key) == nil ? fallback : defaults.bool(forKey: key) }
         lang = AnswerLanguage(rawValue: defaults.string(forKey: "lang") ?? "") ?? .auto
-        tier = ModelTier(rawValue: defaults.string(forKey: "tier") ?? "") ?? .fast
+        // The best answers first; Fast takes over by itself when the day's free Smart requests are used up.
+        tier = ModelTier(rawValue: defaults.string(forKey: "tier") ?? "") ?? .smart
         mode = AnswerMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .auto
         let savedRate = defaults.double(forKey: "rate")
         rate = savedRate == 0 ? 1.0 : savedRate
@@ -168,7 +172,7 @@ final class Settings: ObservableObject {
         // On from the first launch: open the app and new photos are answered.
         listening = bool("listening", true)
         allowSpeaker = bool("allowSpeaker", false)
-        showOriginal = bool("showOriginal", true)
+        answerView = AnswerView(rawValue: defaults.string(forKey: "answerView") ?? "") ?? .written
         simpleSymbols = bool("simpleSymbols", false)
         glassesMode = bool("glassesMode", false)
         dictation = bool("dictation", false)

@@ -115,7 +115,6 @@ struct SettingsView: View {
                     }
                     WordPauseRow(settings: settings)
                     Toggle(L10n.t("allowSpeaker"), isOn: $settings.allowSpeaker)
-                    Toggle(L10n.t("showOriginal"), isOn: $settings.showOriginal)
                     Toggle(L10n.t("simpleSymbols"), isOn: $settings.simpleSymbols)
                     Toggle(L10n.t("dictation"), isOn: $settings.dictation)
                     if settings.dictation {

@@ -7,8 +7,9 @@ struct GeminiTier: Equatable {
     let model: String
     let thinkingLevel: String?
 
-    static let fast = GeminiTier(model: "gemini-3.5-flash-lite", thinkingLevel: "low")
-    static let smart = GeminiTier(model: "gemini-3.8-flash", thinkingLevel: "medium")
+    // More thinking takes longer, but gets a whole sheet of exercises right.
+    static let fast = GeminiTier(model: "gemini-3.5-flash-lite", thinkingLevel: "medium")
+    static let smart = GeminiTier(model: "gemini-3.8-flash", thinkingLevel: "high")
     /// Only used if a model above stops existing: these aliases follow Google's newest release.
     static let lastResort = [
         GeminiTier(model: "gemini-flash-lite-latest", thinkingLevel: nil),
@@ -56,6 +57,10 @@ func jsonString(_ value: Any?) -> String {
 final class GeminiClient {
     static let base = "https://generativelanguage.googleapis.com/v1beta"
     private let session: URLSession
+    /// Models whose free requests of the day are used up, and when they come back: not asked again
+    /// until then, so the photos aren't sent twice for nothing.
+    private var usedUp: [String: Date] = [:]
+    private var usedUpKey = ""
 
     init(session: URLSession = .shared) {
         self.session = session
@@ -180,7 +185,7 @@ final class GeminiClient {
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 120
+        request.timeoutInterval = 300                                // silent while it thinks about a long sheet
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
         request.httpBody = try JSONSerialization.data(withJSONObject: Self.requestBody(
@@ -271,6 +276,11 @@ final class GeminiClient {
         var retried = Set<String>()
         var started = false
         var fellBack = false
+        if apiKey != usedUpKey { usedUp = [:]; usedUpKey = apiKey }
+        if isUsedUp(first) && !isUsedUp(other) {
+            plan = [(other, false)]
+            fellBack = true
+        }
         var lastError: Error = GeminiError(kind: .unknown, message: "no model answered")
         var i = 0
         while i < plan.count && i < 8 {
@@ -309,6 +319,7 @@ final class GeminiClient {
                         fellBack = true
                     }
                 case .quotaDaily, .rate:
+                    if error.kind == .quotaDaily { usedUp[step.model] = Self.nextQuotaReset(after: Date()) }
                     if step.model != first.model { throw error }
                     plan.append((other, lean))
                     fellBack = true
@@ -322,6 +333,16 @@ final class GeminiClient {
             }
         }
         throw lastError
+    }
+
+    private func isUsedUp(_ tier: GeminiTier) -> Bool { usedUp[tier.model].map { $0 > Date() } ?? false }
+
+    /// The free requests of the day come back at midnight in California.
+    nonisolated static func nextQuotaReset(after date: Date) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles") ?? calendar.timeZone
+        return calendar.nextDate(after: date, matching: DateComponents(hour: 0, minute: 0, second: 0), matchingPolicy: .nextTime)
+            ?? date.addingTimeInterval(86_400)
     }
 
     /// Checks a key with a tiny real request (models.get only proves the key exists, not that its
