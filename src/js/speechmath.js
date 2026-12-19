@@ -2492,10 +2492,17 @@ export function tableReader() {
     if (!body) return md;
     const first = grammar && STATE_COLUMN.test(head[0]) ? stateName(cells[0], getLocale(lang).grammar) : cells[0];
     const rest = cells.slice(1);
-    const named = rest.some((c) => EMPTY_CELL.test(c)) || (rest.length > 1 && rest.some((c) => SEVERAL.test(c.replace(/\$[^$]*\$/g, ''))));
-    if (!named) return first === cells[0] ? md : `| ${[first, ...rest].join(' | ')} |`;
-    const said = rest.map((c, k) => (EMPTY_CELL.test(c) ? '' : head[k + 1] ? `${head[k + 1]}, ${c}` : c)).filter(Boolean).join(' ; ');
-    return EMPTY_CELL.test(first) ? said : said ? `${first} : ${said}` : first;
+    // a dash is an empty cell, unless it is the minus of a sign table
+    const signs = !grammar && cells.some((c) => /^\$?[+-]\$?$/.test(c));
+    const empty = (c) => !c || (!signs && EMPTY_CELL.test(c));
+    const gaps = rest.map(empty);
+    const filled = gaps.lastIndexOf(false);
+    // only the last cells empty (the "Rapport" of a simplex row): the order still says it all
+    const named = gaps.slice(0, filled + 1).includes(true) || gaps.filter(Boolean).length * 2 > rest.length
+      || (rest.length > 1 && rest.some((c) => SEVERAL.test(c.replace(/\$[^$]*\$/g, ''))));
+    if (!named) return first === cells[0] && !gaps.includes(true) ? md : `| ${[first, ...rest.filter((_, k) => !gaps[k])].join(' | ')} |`;
+    const said = rest.map((c, k) => (gaps[k] ? '' : head[k + 1] ? `${head[k + 1]}, ${c}` : c)).filter(Boolean).join(' ; ');
+    return empty(first) ? said : said ? `${first} : ${said}` : first;
   };
 }
 

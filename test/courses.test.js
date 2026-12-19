@@ -124,7 +124,10 @@ test('tables: a row with an empty cell says which column each value is in', () =
   // full rows, decimal commas, a bar inside a formula or code: read in order, as before
   assert.deepEqual(read('| $x_i$ | 0 | 1 |\n|---|---|---|\n| $P(X = x_i)$ | $0{,}4$ | 0,6 |').slice(1),
     ['P de grand X égale X indice I, 0,4, 0,6.']);
-  assert.deepEqual(read('| A | B | C |\n|---|---|---|\n| $|x|$ | `a|b` | |').slice(1), ['la valeur absolue de X: B, A barre verticale B.']);
+  assert.deepEqual(read('| A | B | C |\n|---|---|---|\n| $|x|$ | | `a|b` |').slice(1), ['la valeur absolue de X: C, A barre verticale B.']);
+  // only the end of the row is empty: nothing to add; and the minus of a sign table is not an empty cell
+  assert.deepEqual(read('| Base | $x_1$ | $x_2$ | Rapport |\n|---|---|---|---|\n| $z$ | 3 | 4 | |').slice(1), ['Z, 3, 4.']);
+  assert.ok(!read("| $x$ | a | b |\n|---|---|---|\n| $f'(x)$ | + | - |").at(-1).includes(':'));
   // text between two tables: the second one has its own columns
   assert.equal(read('| A | B |\n|---|---|\n| 1 | |\n\nSuite.\n\n| C | D | E |\n|---|---|---|\n| 1 | | 2 |').at(-1), '1: E, 2.');
 });

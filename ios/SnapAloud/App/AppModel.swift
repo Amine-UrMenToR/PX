@@ -147,7 +147,6 @@ final class AppModel: ObservableObject {
             .merge(with: NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification))
             .sink { [weak self] _ in Task { @MainActor in self?.refreshVoices() } }
             .store(in: &bag)
-        status = L10n.t("idle")
         refreshVoices()
         applyVoiceSettings()
         applyWordPause()

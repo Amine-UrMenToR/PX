@@ -33,14 +33,14 @@ final class ScreensTests: XCTestCase {
     /// The choices are put back: the other tests, and the app the tests run in, use the same ones.
     private func withSettings(_ work: () async throws -> Void) async throws {
         let settings = model.settings
-        let before = (settings.lang, settings.course, settings.semester, settings.optionsOpen)
+        let before = (settings.lang, settings.course, settings.semester, settings.optionsOpen, settings.voiceTipHidden)
         defer {
-            (settings.lang, settings.course, settings.semester, settings.optionsOpen) = before
+            (settings.lang, settings.course, settings.semester, settings.optionsOpen, settings.voiceTipHidden) = before
             model.answerMarkdown = ""
             model.pieces = []
             model.photo = nil
             model.answerCourse = nil
-            model.status = L10n.t("idle")
+            model.status = ""
         }
         try await work()
     }
@@ -62,6 +62,7 @@ final class ScreensTests: XCTestCase {
         try await withSettings {
             model.settings.lang = .fr
             model.settings.optionsOpen = false
+            model.settings.voiceTipHidden = true              // as after the introduction
             model.settings.course = ""
             try await shoot("home-fr-empty", ContentView())
             model.settings.course = "architecture"

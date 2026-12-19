@@ -380,6 +380,8 @@ private struct SoundPage: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .card()
+                    // read here, it doesn't come back on the main page (it stays in Settings)
+                    .onDisappear { settings.voiceTipHidden = true }
             }
         }
     }

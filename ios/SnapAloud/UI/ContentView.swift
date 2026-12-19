@@ -287,7 +287,7 @@ private struct AnswerCard: View {
             NumberedLine(number: 2, text: L10n.t(model.settings.listening && model.settings.useIPhone ? "empty2Auto" : "empty2"))
             NumberedLine(number: 3, text: L10n.t("empty3"))
             // "Skipped a photo…", "2 photos received…"
-            if !model.status.isEmpty && model.status != L10n.t("idle") {
+            if !model.status.isEmpty {
                 Text(model.status).font(.footnote).foregroundStyle(.secondary)
             }
         }
