@@ -85,7 +85,7 @@ final class AnswerPageTests: XCTestCase {
         let bridge = try XCTUnwrap(SpeechBridge())
         let solve = bridge.buildPrompt(mode: "auto", lang: "fr", uiLang: "fr", photos: 2)
         XCTAssertTrue(solve.system.contains("### Exercice 2, question 1 a)"))
-        XCTAssertTrue(solve.user.hasSuffix("Leave none out."))
+        XCTAssertTrue(solve.user.contains("Leave none out."))
         XCTAssertFalse(bridge.buildPrompt(mode: "read", lang: "fr", uiLang: "fr").user.contains("one by one"))
     }
 

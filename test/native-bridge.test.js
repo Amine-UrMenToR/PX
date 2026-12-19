@@ -16,9 +16,19 @@ function load() {
 test('the bundle runs with no DOM and exposes SnapSpeech', () => {
   const S = load();
   assert.equal(S.version, 1);
-  for (const fn of ['toSpeakable', 'latexToSpeech', 'detectLang', 'buildPrompt', 'speakPieces', 'createStream']) {
+  for (const fn of ['toSpeakable', 'latexToSpeech', 'detectLang', 'buildPrompt', 'speakPieces', 'createStream', 'courses']) {
     assert.equal(typeof S[fn], 'function', fn);
   }
+});
+
+test('the iPhone app gets the courses, and what the prompt decides', () => {
+  const S = load();
+  assert.equal(S.courses('fr').length, 14);
+  assert.deepEqual({ ...S.courses('en').find((c) => c.id === 'ro') },
+    { id: 'ro', semester: 'S5', icon: 'function', name: 'Operations research' });
+  const p = S.buildPrompt({ mode: 'auto', lang: 'auto', uiLang: 'fr', question: '', photos: 1, course: 'anglais' });
+  assert.equal(p.lang, 'en');
+  assert.equal(p.compute, false);
 });
 
 test('maths is read the same as in the web app', () => {

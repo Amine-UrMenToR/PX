@@ -30,6 +30,20 @@ struct SpokenPiece: Identifiable, Equatable {
     }
 }
 
+/// A course to choose before sending a photo (src/js/courses.js): its rules go with the photos.
+struct Course: Identifiable, Hashable {
+    let id: String
+    /// "S3" or "S5".
+    let semester: String
+    /// The name of an SF Symbol.
+    let icon: String
+    let name: String
+}
+
+/// What the AI is asked. `lang`: "fr" or "en" when the language of the answer is decided already
+/// (in Settings, or by the course), else "auto". `compute`: calculations matter, let it run code.
+typealias AIPrompt = (system: String, user: String, lang: String, compute: Bool)
+
 /// One spoken part of the answer, as the JavaScript engine hands it over.
 typealias SpeechPart = (markdown: String, text: String, slow: Bool, pause: Double, segments: [VoiceSegment])
 
@@ -61,13 +75,28 @@ final class SpeechBridge {
         api.invokeMethod("detectLang", withArguments: [text, fallback])?.toString() ?? fallback
     }
 
+    /// The courses to choose from, named in the language of the interface.
+    func courses(uiLang: String) -> [Course] {
+        let items = api.invokeMethod("courses", withArguments: [uiLang])?.toArray() ?? []
+        return items.compactMap { item -> Course? in
+            guard let dict = item as? [String: Any], let id = dict["id"] as? String, let name = dict["name"] as? String,
+                  let semester = dict["semester"] as? String, let icon = dict["icon"] as? String else { return nil }
+            return Course(id: id, semester: semester, icon: icon, name: name)
+        }
+    }
+
     /// `photos`: how many photos go with the question (the last 2 or 3 can be sent together).
-    func buildPrompt(mode: String, lang: String, uiLang: String, question: String = "", photos: Int = 1) -> (system: String, user: String) {
-        let options: [String: Any] = ["mode": mode, "lang": lang, "uiLang": uiLang, "question": question, "photos": photos]
+    /// `course`: the id of the chosen course, "" for any subject.
+    func buildPrompt(mode: String, lang: String, uiLang: String, question: String = "", photos: Int = 1,
+                     course: String = "") -> AIPrompt {
+        let options: [String: Any] = ["mode": mode, "lang": lang, "uiLang": uiLang, "question": question, "photos": photos,
+                                      "course": course]
         let value = api.invokeMethod("buildPrompt", withArguments: [options])
         let system = value?.objectForKeyedSubscript("system")?.toString() ?? ""
         let user = value?.objectForKeyedSubscript("user")?.toString() ?? ""
-        return (system, user)
+        let decided = value?.objectForKeyedSubscript("lang")?.toString() ?? ""
+        let compute = value?.objectForKeyedSubscript("compute")?.toBool() ?? false
+        return (system: system, user: user, lang: ["fr", "en"].contains(decided) ? decided : "auto", compute: compute)
     }
 
     /// A splitter for an answer that is still arriving. `codeVoice`: "mixed", "answer" or "english".

@@ -46,7 +46,13 @@ This works for Linux commands, vi, C, Java, HTML, CSS, JavaScript, Python, SQL a
     - every chevron of HTML (`<p>` → « chevron ouvrant P chevron fermant »)
     - comment signs (« slash étoile … étoile slash », `<!--` → « chevron ouvrant point d'exclamation tiret tiret »)
     - the space of a command, where two spelled parts would run together (`cp a.txt` → « C P espace A point T X T »)
-- **Proofs, solutions and lecture notes:** the AI states the idea of a proof first, then gives one step per line with its reason (« définition de l'inclusion »), in standard notation. Set theory and measure theory read correctly:
+- **Choose the course before the photo** (above the photo button on iPhone, above the modes on the web): 14 courses, S3 (architecture, C, web, probability and statistics, Linux, UML, French) and S5 (compilers, Excel, Java, English, operations research, networks, UML and software engineering), or *All subjects*.
+  - Each course has its own notation, methods and way of writing an answer (`src/js/courses.js`), and only the rules it needs are sent with the photo.
+  - If you picked the wrong one, choose the right one and tap *Answer again*: the photo doesn't have to be taken again.
+  - Compilers, Excel, English, operations research and networks are written from the usual programme of such courses for now.
+- **Direct answers:** the formula, the values, the steps and the result of each question, as you would write them on paper, with no sentence about what is going to be done. *Explained* (next to the course) gives the same answer with the idea of each step in simple words.
+- **Calculations that are run, not guessed** (iPhone): for architecture, probability, operations research and networks, Gemini can do the arithmetic in Python on Google's side before it writes the answer. If Google refuses that tool, the same question is asked without it.
+- **Proofs, solutions and lecture notes:** one step per line, with its reason in brackets where it needs one (« définition de l'inclusion »), in standard notation. Set theory and measure theory read correctly:
   - $\forall x\,[x \in A \setminus B \Rightarrow x \in C]$ → « pour tout x, x appartient à A privé de B implique x appartient à C »
   - $\mathcal{C}$ → « C rond »
   - $\mathcal{L}^*(A)$ → « L rond étoile de A »
@@ -54,7 +60,7 @@ This works for Linux commands, vi, C, Java, HTML, CSS, JavaScript, Python, SQL a
   - $A^c$ → « le complémentaire de A »
   - $\sum_{i \in \mathbb{N}}$ → « la somme sur i appartenant à N »
   - $(a_1, b_1) \times (a_2, b_2)$ → « l'intervalle ouvert … croix … »
-- **Programming exercises and labs (TP):** for a sheet like "Écrire un programme en C qui…", "Créer une page HTML…" or a Linux lab, the AI gives the solution itself, not a lab report: for each exercise a short explanation, then every file complete as it must be saved, its name said first (`index.html`, `style.css`, `script.js`), or the commands one per line with a sentence for each step, then an example run to check against. Plain HTML, CSS and JavaScript; C with beginner instructions only; nothing left out.
+- **Programming exercises and labs (TP):** for a sheet like "Écrire un programme en C qui…", "Créer une page HTML…" or a Linux lab, the AI gives the solution itself, not a lab report: every file complete as it must be saved, its name said first (`index.html`, `style.css`, `script.js`), or the commands one per line. *Explained* adds what each program does and an example run. Plain HTML, CSS and JavaScript; C with beginner instructions only; nothing left out.
 - **Courses in French with English terms:** a French answer keeps the subject's technical and scientific terms in English (*thread*, *hardware*, *overriding*, *expected value*), written in italics, with the course's French term in brackets the first time (*inheritance* (héritage)). With the *Mixed* voice for code (the default), an English voice says them. A French-language course (vocabulary, grammar, writing) stays all in French.
 - **Course rules** the AI follows:
   - **Java:** one file per public class, named after it, every import, how to compile and run (`javac *.java`), Swing windows written the way the course does (`implements ActionListener`).
@@ -62,7 +68,7 @@ This works for Linux commands, vi, C, Java, HTML, CSS, JavaScript, Python, SQL a
   - **Web:** the CSS where the sheet asks for it, `function () {}` as the course writes it, the page reproduced from a screenshot.
   - **Linux:** expected output when asked to comment, no root, wildcards told apart from regular expressions, scripts with how to run them.
   - **vi:** keys in words with their mode, never in a bash block.
-  - **Number systems and logic:** the base always written; truth tables and Karnaugh maps row by row; circuits gate by gate.
+  - **Number systems and logic:** the base always written; truth tables and Karnaugh maps as tables; circuits gate by gate.
   - **Questions about given code:** "what does it print", "find the errors": the exact output and each error with its line.
   - **Read as meant:** pen marks and ticks are left out, and so are line numbers and editor hints in code screenshots.
 - **Keys, cases and permissions** are read so they can be typed: `Ctrl+D` → « Contrôle D », `<Esc>` → « Échap », `-E` → « tiret majuscule E » (not `-e`), `G` → « majuscule G », `5yy` → « 5 Y Y », `-rw-r--r--` → « tiret R W tiret … », `%Y` → « pourcent majuscule Y ».
@@ -120,7 +126,7 @@ The `ios/` folder is a real iPhone app (Swift). It does what a web page can't:
   - Keep the app open: its screen stays on while Glasses mode runs, which is how Meta's kit works most reliably.
   - Folding the glasses or taking them off pauses it. It reconnects when you put them back on.
 - **Listening mode, for other cameras:** each new photo that lands in your iPhone's Photos is answered automatically. That covers GoPro, DJI, Insta360 and any camera whose app saves to Photos.
-  - *Where photos come from* (on the main screen and in Settings) chooses which sources count, each with its own switch: photos you take with the iPhone's Camera app, smart glasses, other cameras, and *Received or saved photos*. The app tells them apart by the camera information stored in each photo.
+  - *Where photos come from* (Options on the main page, and Settings) chooses which sources count, each with its own switch: photos you take with the iPhone's Camera app, smart glasses, other cameras, and *Received or saved photos*. The app tells them apart by the camera information stored in each photo.
   - *Received or saved photos* covers photos received in WhatsApp and most other apps, downloads and screenshots: they carry no camera information. It's **off** at first, so those are never answered unless you turn it on. A scanner's pictures usually count here too.
   - A photo someone sends that kept its camera information (AirDrop, some iMessages) counts as that camera's. With *Only recent photos* on, it's answered only if it was taken within the last minutes you set.
   - Ray-Ban photos only reach Photos when the glasses are folded or in their case, so use Glasses mode for them.
@@ -130,9 +136,10 @@ The `ios/` folder is a real iPhone app (Swift). It does what a web page can't:
   - When they're back within that time, it **resumes from the word where it stopped**, then reads what came in meanwhile. Turn off *Resume when headphones reconnect* to resume it yourself. Without headphones, ▶ won't resume it on the loudspeaker unless the speaker is allowed.
 - **Taking photos with the iPhone:**
   - The **Take a photo** button always sends the photo straight to Gemini.
-  - To also answer photos taken with the iPhone's own Camera app, turn on *Photos I take with the iPhone (Camera app)* under *Where photos come from* on the main screen. It's off at first, so your personal photos aren't sent to Google by accident.
+  - To also answer photos taken with the iPhone's own Camera app, turn on *Photos I take with the iPhone (Camera app)* under *Options › Where photos come from*, or in the introduction. It's off at first, so your personal photos aren't sent to Google by accident.
   - A Settings switch allows the iPhone speaker if you ever want it. Turning it back off stops any reading through the speaker immediately.
-- **Listening is on from the first launch:** open the app, allow access to your photos, and each new photo is answered.
+- **The first launch** goes one step at a time: your course, the free Gemini key (pasted and checked), which new photos to answer, and the sound. Each step can be left for later, and Settings › *Show the introduction again* brings it back. Listening is on as soon as the access to your photos is given.
+- **The main page:** the answer first, with the course, the kind of answer and the photo buttons always at the bottom. What is set once and rarely touched (sources, waits, buttons, pause between words, connecting glasses) is folded under *Options*.
 - **A new photo while an answer is being read:** by default it waits. The answer goes on, and the new photo is not sent to Gemini. The screen shows that it came in, and one press on your earbuds or ring answers it once the reading ends. Settings › *A new photo during an answer* can make it interrupt the answer, or be answered after it instead.
 - **Photos taken one after another are answered together, with no button to press** (*Wait for more photos*, 20 seconds at first):
   - A new photo waits that long for others. Each photo taken before the time runs out joins it and starts the wait again.
@@ -163,12 +170,12 @@ The `ios/` folder is a real iPhone app (Swift). It does what a web page can't:
 - **Go back or skip ahead in the reading:**
   - The ⟲ and ⟳ buttons next to play go back or skip ahead by 10 words at first (*Go back or ahead by*: any number). Each press goes further. With nothing being read, ⟲ reads the end of the last answer again.
   - The earbud, ring and volume buttons can do it too (next item).
-- **Choose what each button does** (the *Quick settings* card on the main screen, and Settings › buttons):
+- **Choose what each button does** (*Options › Quick settings* on the main page, and Settings › buttons):
   - *1 press*: pause / resume (as above), go back, or skip ahead. When one press goes back or ahead, presses are no longer added up: each press goes a little further.
   - *2 presses or "next"* and *3 presses or "previous"*: the last 2 or 3 photos (as above), pause / resume, go back, skip ahead, or do nothing. On earbuds whose long press sends "next" (such as TOZO), that long press can go back, or be ignored.
   - *Volume down / up while reading*: volume only (as before), go back, skip ahead or pause / resume. They act only while an answer is read or paused, and the volume then goes back to where it was. Earbuds whose single tap changes the volume work the same way.
   - Limits of the volume buttons: iOS has no button event, so the app watches the volume itself. At full volume "up" changes nothing, so after an action the volume stays one step below the top. They're noticed only while the app's audio is on (Listening, Glasses mode, or a reading). A paused reading plays no sound, so when the app isn't on screen iOS may put it to sleep after a few seconds. The volume buttons then no longer reach it: resume with the earbuds' play/pause, the lock screen or the app.
-- **Any number you like:** the wait for more photos, the most photos in one question, the minutes that count as recent, how many words to go back, and how long a reading waits for headphones are typed in, or changed with − and +, in *Quick settings* on the main screen and in Settings › *Waits and amounts*.
+- **Any number you like:** the wait for more photos, the most photos in one question, the minutes that count as recent, how many words to go back, and how long a reading waits for headphones are typed in, or changed with − and +, in *Options › Quick settings* on the main page and in Settings › *Waits and amounts*.
 - **Settings are kept:** every setting is saved on the iPhone as soon as you change it, and stays after you close the app or restart the phone. Only deleting the app erases them.
 - **Siri, the Action Button or Back Tap:** "Answer my latest photo with Snap Aloud", "Answer my last two photos with Snap Aloud", "Answer my last three photos with Snap Aloud", "Start listening with Snap Aloud", "Go back with Snap Aloud", "Pause or resume Snap Aloud". In French: « Lis ma dernière photo avec Snap Aloud », « Réponds à mes deux dernières photos avec Snap Aloud », « Recule avec Snap Aloud ». In the Shortcuts app they're *Go back in the reading* and *Pause or resume the reading*, so Back Tap (Settings › Accessibility › Touch › Back Tap) can run them.
 - **Same maths reading:** maths is read exactly like the web app, using the same code inside the app.
@@ -193,10 +200,7 @@ They are the same app for the iPhone, so installing one replaces the other and k
 5. On the iPhone:
    1. Settings › Privacy & Security › **Developer Mode**: turn it on and restart.
    2. Settings › General › **VPN & Device Management**: tap your Apple ID and choose **Trust**.
-6. Open Snap Aloud, then:
-   1. Settings: add your free Gemini key.
-   2. Glasses card: tap **Connect my glasses** (see below).
-   3. Allow access to **all photos** when asked: Listening is on from the start. With Ray-Ban Meta glasses, also turn on **Glasses mode**.
+6. Open Snap Aloud and follow the introduction: your course, your free Gemini key, access to **all photos**, the sound. With Ray-Ban Meta glasses, then open *Options* and tap **Connect my glasses** (see below).
 
 With a free Apple ID the app stops opening after **7 days**. Reinstall it the same way; your key and settings stay. Sideloadly can also re-sign it automatically every few days while your PC is on.
 
@@ -216,7 +220,7 @@ When photos go to the AI, the iPhone's share sheet opens with them: tap your Wha
 ## Using it
 
 - **Take a photo** opens the camera. The picture icon on its left lets you choose an existing photo.
-- The chips choose what to do: **Auto** (it decides), **Read** (reads the text exactly), **Solve**, **Explain**, **Describe**, or **Ask…** (type your own question first).
+- **Course** tells the AI which course the photo is from. The chips under it choose what to do: **Auto** (it decides), **Read** (reads the text exactly), **Solve**, **Explain**, **Describe**, or **Ask…** (type your own question first).
 - On a computer, reading starts after the first sentence arrives. On a phone, tap ▶ to start it (see *Headphones* below). ▶ pauses and resumes, ■ stops, ↺ reads again, and **1×** changes the speed.
 - **What is read** shows exactly what the voice says, with the current sentence highlighted.
 - **Settings**: language (Auto, Français, English), Fast or Smart, voices, speed, automatic reading.

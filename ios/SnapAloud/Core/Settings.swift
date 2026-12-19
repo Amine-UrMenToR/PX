@@ -73,6 +73,14 @@ final class Settings: ObservableObject {
     @Published var lang: AnswerLanguage { didSet { defaults.set(lang.rawValue, forKey: "lang"); L10n.language = L10n.uiLanguage(for: lang) } }
     @Published var tier: ModelTier { didSet { defaults.set(tier.rawValue, forKey: "tier") } }
     @Published var mode: AnswerMode { didSet { defaults.set(mode.rawValue, forKey: "mode") } }
+    /// The course the next photos are about: the id of a course (src/js/courses.js), "" for any subject.
+    @Published var course: String { didSet { defaults.set(course, forKey: "course") } }
+    /// The semester shown when choosing a course.
+    @Published var semester: String { didSet { defaults.set(semester, forKey: "semester") } }
+    /// The introduction (a course, the key, the photos, the sound) is done.
+    @Published var welcomed: Bool { didSet { defaults.set(welcomed, forKey: "welcomed") } }
+    /// The options on the main page are unfolded.
+    @Published var optionsOpen: Bool { didSet { defaults.set(optionsOpen, forKey: "optionsOpen") } }
     @Published var rate: Double { didSet { defaults.set(rate, forKey: "rate") } }
     /// Milliseconds of silence after each word (0: normal reading). Not the speed: the words
     /// themselves are said just as fast.
@@ -149,6 +157,10 @@ final class Settings: ObservableObject {
         // The best answers first; Fast takes over by itself when the day's free Smart requests are used up.
         tier = ModelTier(rawValue: defaults.string(forKey: "tier") ?? "") ?? .smart
         mode = AnswerMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .auto
+        course = defaults.string(forKey: "course") ?? ""
+        semester = defaults.string(forKey: "semester") ?? "S3"
+        welcomed = bool("welcomed", false)
+        optionsOpen = bool("optionsOpen", false)
         let savedRate = defaults.double(forKey: "rate")
         rate = savedRate == 0 ? 1.0 : savedRate
         voiceFr = defaults.string(forKey: "voiceFr") ?? ""

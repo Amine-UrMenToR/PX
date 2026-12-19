@@ -6,6 +6,7 @@ const en = {
   code: 'en',
   decimalComma: false,
   w: {
+    many: 'many',
     plus: 'plus', minus: 'minus', neg: 'negative', equals: 'equals', times: 'times', cdot: 'times',
     div: 'divided by', over: 'over', pm: 'plus or minus', mp: 'minus or plus',
     lt: 'is less than', gt: 'is greater than', le: 'is less than or equal to', ge: 'is greater than or equal to',
@@ -47,7 +48,7 @@ const en = {
     setBuilder: 'the set of {x} such that {cond},',
     segment: 'segment {x}',
     squared: '{b} squared', cubed: '{b} cubed', power: '{b} to the power of {e}',
-    sub: '{b} sub {s}',
+    sub: '{b} sub {s}', wholeCall: '{x}, all', multiplicity: '{a} to {b}',
     sqrt: 'the square root of {x}', cbrt: 'the cube root of {x}', nroot: 'the {n} root of {x}',
     abs: 'the absolute value of {x}', norm: 'the norm of {x}', floor: 'the floor of {x}',
     ceil: 'the ceiling of {x}', det: 'the determinant of {x}', set: 'the set {x}',
@@ -144,6 +145,8 @@ const en = {
   },
   greek: {},
   // "Simple symbols": each symbol said with what it looks like ("is in (a rounded E sign)").
+  // grammars and automata (readGrammar in speechmath.js)
+  grammar: { to: 'gives', arrow: 'an arrow to the right', or: 'or', bar: 'a vertical bar', derives: 'derives', doubleArrow: 'a double arrow to the right', by: 'with', towards: 'to', dollar: 'dollar', dollarShape: 'an S with a vertical bar', open: 'open parenthesis', close: 'close parenthesis' },
   shapes: {
     w: {
       in: 'is in (a rounded E sign)', notin: 'is not in (a rounded E crossed out)', ni: 'contains (a backwards rounded E)',
@@ -206,6 +209,7 @@ const fr = {
   code: 'fr',
   decimalComma: true,
   w: {
+    many: 'plusieurs',
     plus: 'plus', minus: 'moins', neg: 'moins', equals: 'égale', times: 'fois', cdot: 'fois',
     div: 'divisé par', over: 'sur', pm: 'plus ou moins', mp: 'moins ou plus',
     lt: 'est inférieur à', gt: 'est supérieur à', le: 'est inférieur ou égal à', ge: 'est supérieur ou égal à',
@@ -247,7 +251,7 @@ const fr = {
     setBuilder: "l'ensemble des {x} tels que {cond},",
     segment: 'le segment {x}',
     squared: '{b} au carré', cubed: '{b} au cube', power: '{b} puissance {e}',
-    sub: '{b} indice {s}',
+    sub: '{b} indice {s}', wholeCall: '{x}, le tout', multiplicity: '{a} à {b}',
     sqrt: 'la racine carrée de {x}', cbrt: 'la racine cubique de {x}', nroot: 'la racine {n} de {x}',
     abs: 'la valeur absolue de {x}', norm: 'la norme de {x}', floor: 'la partie entière de {x}',
     ceil: 'la partie entière supérieure de {x}', det: 'le déterminant de {x}', set: "l'ensemble {x}",
@@ -348,6 +352,8 @@ const fr = {
   greek: { beta: 'bêta', zeta: 'zêta', eta: 'êta', theta: 'thêta', xi: 'ksi', rho: 'rhô', chi: 'khi', omega: 'oméga' },
   // "Symboles simples": each symbol said with what it looks like, for someone who writes it
   // down without knowing it ("appartient à (signe E arrondi)").
+  // grammars and automata (readGrammar in speechmath.js)
+  grammar: { to: 'donne', arrow: 'une flèche vers la droite', or: 'ou', bar: 'une barre verticale', derives: 'se dérive en', doubleArrow: 'une double flèche vers la droite', by: 'par', towards: 'vers', dollar: 'dollar', dollarShape: 'un S barré', open: 'parenthèse ouvrante', close: 'parenthèse fermante' },
   shapes: {
     w: {
       in: 'appartient à (signe E arrondi)', notin: "n'appartient pas à (signe E arrondi barré)",

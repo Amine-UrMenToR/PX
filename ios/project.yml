@@ -11,8 +11,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
-    MARKETING_VERSION: "1.6.0"
-    CURRENT_PROJECT_VERSION: "7"
+    MARKETING_VERSION: "1.7.0"
+    CURRENT_PROJECT_VERSION: "8"
     # Optional parts of the app, given to xcodebuild: SNAP_FEATURES=WHATSAPP adds "Send the photos
     # on WhatsApp" (UI/PhotoShare.swift). Without it, none of that code is in the app.
     SNAP_FEATURES: ""
@@ -76,6 +76,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.snapaloud.ios
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(SNAP_FEATURES)"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
         SUPPORTS_MACCATALYST: NO

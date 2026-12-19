@@ -1,0 +1,198 @@
+import XCTest
+import UIKit
+@testable import SnapAloud
+
+/// Choosing a course: the list, what the AI is asked, the language, and the introduction.
+@MainActor
+final class CourseTests: XCTestCase {
+    private func freshSettings(_ name: String) throws -> (Settings, UserDefaults) {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        return (Settings(defaults: defaults), defaults)
+    }
+
+    func testSevenCoursesInEachSemesterEachWithAPictureThatExists() throws {
+        let bridge = try XCTUnwrap(SpeechBridge())
+        for lang in ["fr", "en"] {
+            let courses = bridge.courses(uiLang: lang)
+            XCTAssertEqual(courses.count, 14)
+            XCTAssertEqual(courses.filter { $0.semester == "S3" }.count, 7)
+            XCTAssertEqual(courses.filter { $0.semester == "S5" }.count, 7)
+            XCTAssertEqual(Set(courses.map(\.name)).count, 14)
+            for course in courses { XCTAssertNotNil(UIImage(systemName: course.icon), course.icon) }
+        }
+        XCTAssertEqual(bridge.courses(uiLang: "fr").first { $0.id == "proba" }?.name, "Probabilités et statistiques")
+        for mode in AnswerMode.allCases { XCTAssertNotNil(UIImage(systemName: mode.icon), mode.icon) }
+        for icon in ["square.grid.2x2", "camera.viewfinder", "key.fill", "photo.badge.checkmark", "headphones", "waveform", "sparkles",
+                     "slider.horizontal.3", "arrow.up.right.square", "clock.arrow.circlepath"] {
+            XCTAssertNotNil(UIImage(systemName: icon), icon)
+        }
+    }
+
+    func testTheChosenCourseSendsItsRulesAndDecidesTheLanguage() throws {
+        let bridge = try XCTUnwrap(SpeechBridge())
+        let any = bridge.buildPrompt(mode: "auto", lang: "auto", uiLang: "fr")
+        XCTAssertFalse(any.system.contains("The photo comes from the course"))
+        XCTAssertEqual(any.lang, "auto")
+        XCTAssertFalse(any.compute)
+        let proba = bridge.buildPrompt(mode: "auto", lang: "fr", uiLang: "fr", course: "proba")
+        XCTAssertTrue(proba.system.contains("The photo comes from the course \"Probabilités et statistiques\""))
+        XCTAssertFalse(proba.system.contains("Java: one public class per file"), "only the rules it needs")
+        XCTAssertEqual(proba.lang, "fr")
+        XCTAssertTrue(proba.compute, "its calculations are run, not guessed")
+        XCTAssertEqual(bridge.buildPrompt(mode: "auto", lang: "fr", uiLang: "fr", course: "anglais").lang, "en")
+        XCTAssertEqual(bridge.buildPrompt(mode: "read", lang: "fr", uiLang: "fr", course: "anglais").lang, "auto", "read: the language of the photo")
+    }
+
+    func testAnswersAreDirectUntilExplanationsAreChosen() throws {
+        let (settings, _) = try freshSettings("KindTests")
+        XCTAssertEqual(settings.mode, .auto)
+        let bridge = try XCTUnwrap(SpeechBridge())
+        let direct = bridge.buildPrompt(mode: settings.mode.rawValue, lang: "fr", uiLang: "fr", course: "proba")
+        XCTAssertTrue(direct.system.contains("Never write what you are going to do or how to do it"))
+        let explained = bridge.buildPrompt(mode: AnswerMode.explain.rawValue, lang: "fr", uiLang: "fr", course: "proba")
+        XCTAssertTrue(explained.system.contains("Explain as a patient teacher"))
+        XCTAssertFalse(explained.system.contains("Never write what you are going to do"))
+    }
+
+    func testTheCourseIsKept() throws {
+        let (settings, defaults) = try freshSettings("CourseKeptTests")
+        XCTAssertEqual(settings.course, "", "any subject at first")
+        XCTAssertFalse(settings.welcomed)
+        XCTAssertFalse(settings.optionsOpen)
+        settings.course = "ro"
+        settings.semester = "S5"
+        settings.welcomed = true
+        settings.optionsOpen = true
+        let again = Settings(defaults: defaults)
+        XCTAssertEqual(again.course, "ro")
+        XCTAssertEqual(again.semester, "S5")
+        XCTAssertTrue(again.welcomed)
+        XCTAssertTrue(again.optionsOpen)
+    }
+
+    func testTheIntroductionShowsOnlyWhatIsLeftToDo() {
+        XCTAssertEqual(WelcomeStep.needed(hasKey: false, photosReady: false), [.hello, .course, .key, .photos, .sound])
+        XCTAssertEqual(WelcomeStep.needed(hasKey: true, photosReady: true), [.course], "someone who updates the app only chooses a course")
+        XCTAssertEqual(WelcomeStep.needed(hasKey: true, photosReady: false), [.course, .photos])
+    }
+
+    func testEveryTextIsThereInBothLanguages() {
+        XCTAssertEqual(Set(L10n.en.keys), Set(L10n.fr.keys))
+    }
+}
+
+/// Answers Gemini's requests from a list, and remembers what was asked.
+final class StubGemini: URLProtocol {
+    static var replies: [(status: Int, body: String)] = []
+    static var asked: [[String: Any]] = []
+
+    static func session(_ replies: [(status: Int, body: String)]) -> URLSession {
+        self.replies = replies
+        asked = []
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubGemini.self]
+        return URLSession(configuration: configuration)
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        var data = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream {
+            stream.open()
+            var buffer = [UInt8](repeating: 0, count: 65_536)
+            while true {
+                let read = stream.read(&buffer, maxLength: buffer.count)
+                if read <= 0 { break }
+                data.append(contentsOf: buffer[0..<read])
+            }
+            stream.close()
+        }
+        if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { Self.asked.append(json) }
+        let reply = Self.replies.isEmpty ? (status: 500, body: "") : Self.replies.removeFirst()
+        guard let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1",
+                                             headerFields: ["Content-Type": "text/event-stream"]) else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+/// The courses with calculations: Gemini may run them in Python, and the app never depends on it.
+@MainActor
+final class CodeToolTests: XCTestCase {
+    private let answer = #"data: {"candidates":[{"content":{"parts":[{"text":"Réponse"}]},"finishReason":"STOP"}]}"# + "\n\n"
+    private let refused = #"{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Tool code_execution is not supported"}}"#
+
+    private func ask(_ client: GeminiClient, compute: Bool, said: @escaping (String) -> Void = { _ in }) async throws -> GeminiResult {
+        try await client.ask(apiKey: "KEY", tier: .smart, system: "S", prompt: "P", imagesBase64: ["A"], compute: compute) { _, delta in said(delta) }
+    }
+
+    func testTheCodeToolIsOnlyAskedForWhenCalculationsMatter() {
+        func body(compute: Bool, lean: Bool) -> [String: Any] {
+            GeminiClient.requestBody(system: "S", prompt: "P", imagesBase64: ["A"], thinkingLevel: "high", lean: lean, compute: compute)
+        }
+        let tools = body(compute: true, lean: false)["tools"] as? [[String: Any]]
+        XCTAssertNotNil(tools?.first?["code_execution"])
+        XCTAssertTrue(JSONSerialization.isValidJSONObject(body(compute: true, lean: false)))
+        XCTAssertNil(body(compute: false, lean: false)["tools"])
+        XCTAssertNil(body(compute: true, lean: true)["tools"], "the stripped-down retry sends only the required fields")
+    }
+
+    func testCalculationsStayOutOfTheAnswer() throws {
+        let line = #"data: {"candidates":[{"content":{"parts":[{"text":"$P = $"},{"executableCode":{"language":"PYTHON","code":"print(1)"}},{"codeExecutionResult":{"outcome":"OUTCOME_OK","output":"1"}},{"text":"Fin"}]}}]}"#
+        let event = try XCTUnwrap(GeminiClient.readEvent(line))
+        XCTAssertEqual(event.text, "$P = $\n\nFin")
+        XCTAssertFalse(event.codeFirst)
+        XCTAssertFalse(event.codeLast)
+        let only = try XCTUnwrap(GeminiClient.readEvent(#"data: {"candidates":[{"content":{"parts":[{"executableCode":{"code":"1"}}]}}]}"#))
+        XCTAssertEqual(only.text, "")
+        XCTAssertTrue(only.codeFirst && only.codeLast)
+    }
+
+    func testAnAnswerAfterACalculationStartsCleanly() async throws {
+        let code = #"data: {"candidates":[{"content":{"parts":[{"executableCode":{"code":"1"}}]}}]}"# + "\n\n"
+        let client = GeminiClient(session: StubGemini.session([(200, code + answer + code + answer)]))
+        var deltas: [String] = []
+        let result = try await ask(client, compute: true) { deltas.append($0) }
+        XCTAssertEqual(result.text, "Réponse\n\nRéponse")
+        XCTAssertEqual(deltas, ["Réponse", "\n\nRéponse"], "no empty line before the first word")
+        XCTAssertNotNil(StubGemini.asked.first?["tools"])
+    }
+
+    func testIfGoogleRefusesTheToolTheAnswerComesWithoutIt() async throws {
+        let client = GeminiClient(session: StubGemini.session([(400, refused), (200, answer), (200, answer)]))
+        let result = try await ask(client, compute: true)
+        XCTAssertEqual(result.text, "Réponse")
+        XCTAssertFalse(result.fellBack)
+        XCTAssertEqual(StubGemini.asked.map { $0["tools"] != nil }, [true, false])
+        XCTAssertNotNil(StubGemini.asked.last?["generationConfig"], "still thinks as hard")
+        // the next photo doesn't try the tool again
+        _ = try await ask(client, compute: true)
+        XCTAssertEqual(StubGemini.asked.map { $0["tools"] != nil }, [true, false, false])
+    }
+
+    func testACalculationThatEndsWithNoAnswerIsAskedAgainWithoutTheTool() async throws {
+        let nothing = #"data: {"candidates":[{"content":{"parts":[]},"finishReason":"MALFORMED_FUNCTION_CALL"}]}"# + "\n\n"
+        let client = GeminiClient(session: StubGemini.session([(200, nothing), (200, answer)]))
+        let result = try await ask(client, compute: true)
+        XCTAssertEqual(result.text, "Réponse")
+        XCTAssertEqual(StubGemini.asked.map { $0["tools"] != nil }, [true, false])
+    }
+
+    func testARefusalIsNotAskedAgain() async throws {
+        let blocked = #"data: {"candidates":[{"finishReason":"SAFETY"}]}"# + "\n\n"
+        let client = GeminiClient(session: StubGemini.session([(200, blocked), (200, answer)]))
+        do {
+            _ = try await ask(client, compute: true)
+            XCTFail("a refusal is an error")
+        } catch {
+            XCTAssertEqual((error as? GeminiError)?.kind, .blocked)
+        }
+        XCTAssertEqual(StubGemini.asked.count, 1)
+    }
+}

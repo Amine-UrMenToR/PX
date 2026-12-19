@@ -57,6 +57,13 @@ struct NumberRow: View {
 }
 
 extension View {
+    /// The white (or dark grey) card most of the main page is made of.
+    func card() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
     /// A Done button above the number pad, which has no return key.
     func numberPadDone() -> some View {
         toolbar {

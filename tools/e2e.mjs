@@ -184,6 +184,19 @@ async function checkGeminiBuild(browser, photo) {
   await page.screenshot({ path: path.join(out, 'phone-fr-spoken-light.png') });
   await page.click('#tabAnswer');
 
+  // A course chosen before the photo: 14 in the list, its rules go with the photo, and it is remembered
+  assert.equal(await page.locator('#courseSelect optgroup').count(), 2);
+  assert.equal(await page.locator('#courseSelect optgroup option').count(), 14);
+  assert.doesNotMatch(calls[0].body.systemInstruction.parts[0].text, /The photo comes from the course/);
+  await page.selectOption('#courseSelect', 'proba');
+  calls = await routeGemini(page, [{ body: sse(...ANSWER_FR) }]);
+  await takePhoto(page, photo);
+  await page.waitForFunction(() => document.querySelectorAll('#answer .katex').length >= 3, null, { timeout: 20000 });
+  assert.match(calls[0].body.systemInstruction.parts[0].text, /The photo comes from the course "Probabilités et statistiques"/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('snapaloud.settings.v2')).course), 'proba');
+  await page.screenshot({ path: path.join(out, 'phone-fr-course.png') });
+  await page.selectOption('#courseSelect', '');
+
   // Wrong key → clear message, no retry button
   calls = await routeGemini(page, [{ status: 400, body: JSON.stringify({ error: { code: 400, status: 'INVALID_ARGUMENT', message: 'API key not valid. Please pass a valid API key.', details: [{ reason: 'API_KEY_INVALID' }] } }) }]);
   await takePhoto(page, photo);

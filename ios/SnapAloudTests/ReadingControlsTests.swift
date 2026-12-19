@@ -128,7 +128,7 @@ final class ReadingControlsTests: XCTestCase {
         XCTAssertTrue(prompt.system.contains("in italics"))
         XCTAssertTrue(prompt.system.contains("Java: one public class per file"))
         XCTAssertTrue(prompt.system.contains("vi is not bash"))
-        XCTAssertTrue(prompt.system.contains("A truth table: one row per line"))
+        XCTAssertTrue(prompt.system.contains("A truth table is a table"))
         // the English term in italics is said by the English voice, the rest by the French one
         let parts = bridge.pieces(of: "Le *thread* attend.", lang: "fr", codeVoice: "mixed")
         XCTAssertEqual(parts.first?.segments.map(\.lang), ["fr", "en", "fr"])

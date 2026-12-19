@@ -35,11 +35,11 @@ test('prompts ask for spoken-friendly answers with LaTeX maths', () => {
   assert.match(languageRule('read', 'fr', 'fr'), /original language/);
 });
 
-test('proofs and solutions: the idea first, one step per line with its reason, course notation', () => {
+test('proofs and solutions: one step per line, the reason only where it is needed, course notation', () => {
   const solve = buildPrompt({ mode: 'solve', lang: 'fr', uiLang: 'fr' }).system;
-  assert.match(solve, /one step per line/);
-  assert.match(solve, /justification in words in brackets/);
-  assert.match(solve, /what is being shown and the idea of the proof/);
+  assert.match(solve, /One step per line, in order/);
+  assert.match(solve, /only if the step needs one, its justification in a few words in brackets/);
+  assert.match(solve, /starts with what is assumed and ends with what was to be shown/);
   assert.match(solve, /\\neg \(also for a negation written ~\)/);
   assert.match(solve, /\\mathcal\{C\} for a script capital/);
   assert.match(buildPrompt({ mode: 'auto' }).user, /solution, a proof or lecture notes, read them step by step/);
@@ -47,7 +47,7 @@ test('proofs and solutions: the idea first, one step per line with its reason, c
   const read = buildPrompt({ mode: 'read' }).system;
   assert.match(read, /goes in LaTeX exactly as written/);
   assert.doesNotMatch(read, /add one short sentence/);
-  assert.doesNotMatch(buildPrompt({ mode: 'describe' }).system, /one step per line/);
+  assert.doesNotMatch(buildPrompt({ mode: 'describe' }).system, /One step per line, in order/);
 });
 
 test('each question of a sheet is answered on its own, under its own heading', () => {
@@ -56,8 +56,8 @@ test('each question of a sheet is answered on its own, under its own heading', (
     assert.match(system, /never answer them in one block/);
     assert.match(system, /"### Exercice 2, question 1 a\)"/);
     assert.match(system, /never merge two, never skip one/);
-    assert.match(system, /starting with "Réponse :"/);
-    assert.match(user, /answer them one by one[^\n]*Leave none out\.$/, 'and again at the very end');
+    assert.match(system, /starting\s+with "Réponse :"/);
+    assert.match(user, /answer them one by one[^\n]*Leave none out\./, 'and again at the very end');
     assert.doesNotMatch(system, /no headings/);
   }
   for (const mode of ['read', 'describe']) {
@@ -86,7 +86,8 @@ test('programming exercises get complete beginner programs; transcribing does no
   assert.match(solve, /compile and run exactly as written/);
   assert.match(solve, /never write "\.\.\."/);
   assert.match(solve, /no conio\.h/);
-  assert.match(solve, /example run/);
+  assert.match(buildPrompt({ mode: 'explain', lang: 'fr' }).system, /example run/);
+  assert.doesNotMatch(solve, /example run/, 'a direct answer is the program, not a lesson about it');
   // labs: the solution, not a report; web pages and Linux as a course expects them
   assert.match(solve, /Not a lab report/);
   assert.match(solve, /<!DOCTYPE html>/);

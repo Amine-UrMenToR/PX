@@ -58,13 +58,8 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                     Text(settings.tier == .smart ? L10n.t("smartHint") : L10n.t("fastHint"))
                         .font(.footnote).foregroundStyle(.secondary)
-                    Picker(L10n.t("mode"), selection: $settings.mode) {
-                        Text(L10n.t("modeAuto")).tag(AnswerMode.auto)
-                        Text(L10n.t("modeRead")).tag(AnswerMode.read)
-                        Text(L10n.t("modeSolve")).tag(AnswerMode.solve)
-                        Text(L10n.t("modeExplain")).tag(AnswerMode.explain)
-                        Text(L10n.t("modeDescribe")).tag(AnswerMode.describe)
-                    }
+                    KindPicker(settings: settings)
+                    Text(L10n.t("kindHint")).font(.footnote).foregroundStyle(.secondary)
                 }
 
                 Section {
@@ -146,6 +141,11 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Button(L10n.t("welcomeAgain")) {
+                        if keyDraft != model.apiKey { model.saveKey(keyDraft) }
+                        dismiss()
+                        model.restartWelcome()
+                    }
                     Text(L10n.t("privacy")).font(.footnote).foregroundStyle(.secondary)
                 }
             }

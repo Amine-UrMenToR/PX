@@ -14,6 +14,7 @@ export const DEFAULTS = Object.freeze({
   lang: 'auto',        // auto | fr | en
   tier: 'fast',        // fast | smart
   mode: 'auto',        // auto | read | solve | explain | describe | ask
+  course: '',          // the id of a course in courses.js, '' for any subject
   rate: 1,
   autoRead: !IS_PHONE,
   dictation: false,    // code read slowly, line by line, with indents: for typing it while listening

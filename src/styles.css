@@ -211,6 +211,11 @@ button { font: inherit; color: inherit; }
   padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
 }
 .dock-inner { max-width: 680px; margin: 0 auto; display: grid; gap: 10px; min-width: 0; }
+.course { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; font-size: 0.9rem; color: var(--muted); }
+.course select {
+  width: 100%; min-width: 0; height: 40px; padding: 0 10px; font: inherit; font-size: 16px; font-weight: 600; box-sizing: border-box;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
 .modes {
   display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 28px 2px 2px; margin: -2px; min-width: 0;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);

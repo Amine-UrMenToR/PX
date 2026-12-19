@@ -5,9 +5,10 @@
 import { translate, uiLanguage } from './i18n.js';
 import { detectLang, detectLangSure } from './lang-detect.js';
 import { SpeechChunker } from './chunker.js';
-import { toSpeakable, spokenParts, isLogicTopic } from './speechmath.js';
+import { toSpeakable, spokenParts, isLogicTopic, isGrammarTopic } from './speechmath.js';
 import { renderMarkdown } from './markdown.js';
 import { prepareImage, blobToBase64 } from './image.js';
+import { COURSES, SEMESTERS, courseById } from './courses.js';
 import { buildPrompt, singleMessage } from './prompt.js';
 import { askGemini, checkGeminiKey, cleanKey, GEMINI_TIERS } from './gemini.js';
 import { onArtifactHost, connectClaude, askClaude } from './claude.js';
@@ -61,11 +62,26 @@ function applyLanguage() {
   for (const el of document.querySelectorAll('[data-i18n-placeholder]')) el.setAttribute('placeholder', t(el.dataset.i18nPlaceholder));
   for (const b of $('modes').querySelectorAll('[data-mode]')) b.textContent = t('modes.' + b.dataset.mode);
   $('modes').setAttribute('aria-label', t('modesLabel'));
+  fillCourses();
   updateEngineChip();
   updateNotice();
   refreshStatus();
   updateTransport();
   if (S.isExample && !S.busy) showExample();
+}
+
+/** "All subjects", then the courses of each semester, named in the language of the interface. */
+function fillCourses() {
+  const sel = $('courseSelect');
+  sel.textContent = '';
+  sel.append(new Option(t('anyCourse'), ''));
+  for (const semester of SEMESTERS) {
+    const group = document.createElement('optgroup');
+    group.label = semester;
+    for (const c of COURSES.filter((x) => x.semester === semester)) group.append(new Option(S.ui === 'fr' ? c.fr : c.en, c.id));
+    sel.append(group);
+  }
+  sel.value = courseById(S.settings.course) ? S.settings.course : '';
 }
 
 function updateEngineChip() {
@@ -142,7 +158,7 @@ function addSpoken(item) {
 /** How an answer is read: dictation, logic words, the voice of code words. */
 function spokenOptions(md) {
   const codeVoice = ['mixed', 'answer', 'english'].includes(S.settings.codeVoice) ? S.settings.codeVoice : 'mixed';
-  return { dictation: S.settings.dictation, logic: isLogicTopic(md), codeVoice };
+  return { dictation: S.settings.dictation, logic: isLogicTopic(md), grammar: isGrammarTopic(md), codeVoice };
 }
 
 /** Splits a complete Markdown answer into spoken pieces. */
@@ -347,14 +363,16 @@ async function ask() {
   await S.ready;
   if (ctl.signal.aborted || gen !== S.gen) return;
 
-  const fixed = S.settings.lang === 'fr' || S.settings.lang === 'en' ? S.settings.lang : null;
   const asking = S.settings.mode === 'ask';
-  const { system, user } = buildPrompt({
+  const { system, user, lang: decided } = buildPrompt({
     mode: asking ? 'auto' : S.settings.mode,
     question: asking ? $('question').value : '',
     lang: S.settings.lang,
     uiLang: S.ui,
+    course: S.settings.course,
   });
+  // the language of the answer when it is known already: chosen in Settings, or by the course
+  const fixed = decided === 'auto' ? null : decided;
   const chunker = new SpeechChunker();
   let lang = fixed;
   let sure = !!fixed;          // decided from clear evidence (or fixed in Settings)
@@ -750,6 +768,7 @@ function wire() {
     setMode(MODES[(i + step + MODES.length) % MODES.length]);
     $('modes').querySelector(`[data-mode="${S.settings.mode}"]`).focus();
   });
+  $('courseSelect').addEventListener('change', (e) => { S.settings.course = e.target.value; save(); });
   $('question').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
   $('playBtn').addEventListener('click', () => { device.unlock(); holdScreen(); reader.toggle(); });

@@ -129,6 +129,8 @@ for (const k of [...RELATIONS]) if (NEGATED[k]) RELATIONS.add(NEGATED[k]);
 const QUANTIFIERS = new Set(['forall', 'exists', 'nexists', 'existsOne']);
 const INTERVAL_NEIGHBOURS = new Set(['in', 'notin', 'cup', 'cap', 'subset', 'subseteq', 'setminus']);
 const FUNC_LETTERS = new Set(['f', 'g', 'h', 'F', 'G', 'H', 'P', 'E', '\\phi', '\\psi']);
+// indices typed as letters that are words: x_{max}, P_{tot}
+const INDEX_WORDS = new Set(['max', 'min', 'tot', 'moy', 'obs', 'sup', 'inf', 'ref', 'init', 'abs', 'rel']);
 const ADJ_RELATIONS = new Set(['lt', 'gt', 'le', 'ge', 'ne']);
 // f⁽ⁿ⁾, y⁽⁴⁾: an order of derivation (x⁽ⁱ⁾, θ⁽ᵗ⁾ only carry a number)
 const DERIVED_LETTERS = new Set([...FUNC_LETTERS, 'u', 'v', 'w', 'y', 'z']);
@@ -627,6 +629,31 @@ export function isLogicTopic(text) {
   // (not \b: in "table de vérité" the é is not a word character for \b, so the end never matched)
   return /(?:^|[^\p{L}\p{N}])(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh|minterms?|maxterms?|de morgan)(?![\p{L}\p{N}])/iu.test(String(text || ''));
 }
+/**
+ * True when an answer is about grammars, parsing or automata, so an arrow in a rule is "donne",
+ * a bar "ou", and the end marker "dollar" (see readGrammar).
+ */
+export function isGrammarTopic(text) {
+  return /(?:^|[^\p{L}\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:e|es|on|a)|A[FD][NDA]|analyse (?:lexicale|syntaxique|descendante|ascendante)|analyseurs?|parsers?|parsing|LL\(1\)|S?LR\([01]\)|Premier\(|Suivant\(|First\(|Follow\()/iu.test(String(text || ''));
+}
+
+/** $S \to a S b \mid \varepsilon$ → "S donne a S b ou epsilon"; $q_0 \xrightarrow{a} q_1$ → "par a, vers". */
+function readGrammar(tex, L, shapes) {
+  const g = L.grammar;
+  const word = (w, shape) => ` \\text{ ${shapes ? `${w} (${shape})` : w} } `;
+  let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape));
+  if (/^\s*(?:\d+\s*[:.)]\s*)?[A-Z][A-Za-z]*(?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/.test(s)) {
+    s = s.replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow))
+      .replace(/\\(?:mid|vert)(?![A-Za-z])|(?<!\\)\|/g, () => word(g.or, g.bar))
+      // the brackets of a rule are symbols of the language, said one by one
+      .replace(/\\(?:left|right)(?![A-Za-z])/g, '').replace(/\(/g, () => word(g.open)).replace(/\)/g, () => word(g.close));
+  }
+  if (!/=|\\(?:forall|exists|in|neq?|leq?|geq?|land|lor|wedge|vee)(?![A-Za-z])/.test(s)) {
+    s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])(?:\s*\^\s*\{?\s*(?:\*|\\ast|\+)\s*\}?)?/g, () => word(g.derives, g.doubleArrow));
+  }
+  return s.replace(/\\xrightarrow\s*\{([^{}]*)\}/g, (_, by) => ` \\text{, ${g.by} } ${by} \\text{, ${g.towards} } `);
+}
+
 const isNum = (nodes, v) => !!nodes && nodes.length === 1 && nodes[0].t === 'num' && nodes[0].v === v;
 const isNegOne = (nodes) => !!nodes && nodes.length === 2 && nodes[0].t === 'sym' && (nodes[0].k === 'minus' || nodes[0].k === 'neg') && nodes[1].t === 'num' && nodes[1].v === '1';
 const isSign = (x) => x.t === 'sym' && (x.k === 'minus' || x.k === 'neg' || x.k === 'pm' || x.k === 'plus');
@@ -958,11 +985,29 @@ class Speaker {
         i++;
         continue;
       }
+      // E(X)², f(x)²: the power is on the whole call — E(X²) must not sound the same
+      if (nx && nx.t === 'script' && nx.sup && nx.sup.length && !nx.sub && !nx.primes && this.isPowerOfCall(n, nx)) {
+        out.push({ t: 'apply', f: n, arg: nx.base, sup: nx.sup });
+        i++;
+        continue;
+      }
 
       if (n.t === 'frac' && prev && prev.t === 'num' && isNumOnly(n.n) && isNumOnly(n.d)) out.push(sym('mixedAnd'));
       out.push(n);
     }
     return out;
+  }
+
+  /** E(X)², P(A)ⁿ, \\mathrm{Var}(X)²: a function that was called, then raised to a power (not a(b)², a product). */
+  isPowerOfCall(f, powered) {
+    const g = powered.base, up = powered.sup[0];
+    if (!g || g.t !== 'group' || g.open !== '(' || g.close !== ')') return false;
+    if (up.t === 'sym' && !isSign(up)) return false;                                  // a star, a degree sign
+    if (powered.sup.length === 1 && up.t === 'id' && (up.v === 'T' || up.v === 'c')) return false;
+    if (this.isNamedFunction(f)) return true;
+    const info = this.funcBase(f);
+    if (info && info.letter.startsWith('\\') && g.body.length === 1 && g.body[0].t === 'id' && /^[A-Z]$/.test(g.body[0].v)) return true;   // σ(X)²
+    return !!info && (FUNC_LETTERS.has(info.letter) || /^[A-Z]$/.test(info.letter) || this.isScriptLetter(f)) && this.isCall(f, g);
   }
 
   /** (n ; p), (μ ; σ²), (λ): parameters of a distribution — not a set like 𝒫(E), the parts of E. */
@@ -1404,9 +1449,14 @@ class Speaker {
           n.sup[0].t === 'id' && (n.sub[0].t === 'id' || n.sub[0].t === 'num') && !n.primes) {
         return this.combination(n);
       }
-      // C_5^2 = 10: two parmi cinq (C_1^2 can only be a square)
-      if (base.t === 'id' && base.v === 'C' && n.sub && n.sup && isNumOnly(n.sub) && isNumOnly(n.sup) && !n.primes && Number(n.sup[0].v) < Number(n.sub[0].v)) {
+      // C_5^2 = 10, A_5^2 = 20: from numbers (C_1^2 can only be a square)
+      if (base.t === 'id' && /^[AC]$/.test(base.v) && n.sub && n.sup && isNumOnly(n.sub) && isNumOnly(n.sup) && !n.primes && Number(n.sup[0].v) < Number(n.sub[0].v)) {
         return this.combination(n);
+      }
+      // C_3^{3-k}, C_{n-1}^{k-1}: what is below, then what is above
+      if (base.t === 'id' && /^[AC]$/.test(base.v) && n.sub && n.sup && !n.primes && this.isCount(n.sub) && this.isCount(n.sup) &&
+          (n.sub.length > 1 || n.sup.length > 1) && !(isNumOnly(n.sub) && Number(n.sub[0].v) < 2)) {
+        return this.tpl('belowAbove', { b: this.node(base), s: this.seq(n.sub), e: this.seq(n.sup) });
       }
       // (u_n)_{n ∈ ℕ}: the sequence, then where n lives — "U indice N, N appartenant à N"
       if (base.t === 'group' && base.open === '(' && n.sub && n.sub.some((x) => x.t === 'sym' && x.k === 'in') && !(n.sup && n.sup.length)) {
@@ -1437,13 +1487,28 @@ class Speaker {
     }
     if (n.primes) b = `${b} ${this.w(['prime', 'dprime', 'tprime'][Math.min(n.primes, 3) - 1])}`;
     if (n.sub && n.sub.length) {
-      const s = this.arg(n.sub, { inExp: true });
+      const s = this.indexWord(n.sub) || this.arg(n.sub, { inExp: true });
       const upright = ctx.upright || (base && (base.t === 'text' || base.t === 'word' || base.t === 'font'));
       if (upright && isNumOnly(n.sub)) b = `${b} ${s}`;                                 // H2O
       else b = this.tpl('sub', { b, s }) + this.closing(n.sub, 'endIndex');
     }
     if (n.sup && n.sup.length) b = this.sup(b, n.sup, base, ctx);
     return b.trim();
+  }
+
+  /** n, 3, 3 − k, n + p − 1: what can stand in a number of combinations. */
+  isCount(nodes) {
+    return nodes.length > 0 && nodes.length % 2 === 1 && nodes.every((x, i) => (i % 2
+      ? x.t === 'sym' && (x.k === 'plus' || x.k === 'minus')
+      : x.t === 'id' || x.t === 'num' || (x.t === 'script' && !x.sup && !x.primes && x.base && x.base.t === 'id')));
+  }
+
+  /** Z_{\max}, x_{min}: the index is a word, "Z indice max" — not "le maximum", not "M A X". */
+  indexWord(sub) {
+    const one = sub.length === 1 ? sub[0] : null;
+    if (one && one.t === 'fn' && /^(?:max|min|sup|inf)$/.test(one.k)) return one.k;
+    const run = sub.length > 1 && sub.every((x) => x.t === 'id') ? sub.map((x) => x.v).join('') : '';
+    return INDEX_WORDS.has(run) ? run : '';
   }
 
   /** A_n^p, C_n^p: "C N P" — or, to write it, what is below and what is above. */
@@ -1589,6 +1654,7 @@ class Speaker {
   }
 
   apply(n) {
+    if (n.sup) return this.sup(this.tpl('wholeCall', { x: this.apply({ ...n, sup: null }).replace(/[,\s]+$/, '') }), n.sup, null);
     const info = this.funcBase(n.f);
     const f = n.f;
     // A(1, 2) is a point with coordinates, f(1, 2) is a function call
@@ -1800,7 +1866,7 @@ export function latexToSpeech(tex, lang = 'en', opts = {}) {
   const grouped = String(tex ?? '').replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, '$1')
     // A △ B between two sets is their symmetric difference; △ABC before a name stays a triangle
     .replace(/([A-Za-z)}\]])\s*\\(?:triangle|bigtriangleup|vartriangle)(?![a-zA-Z])\s*/g, '$1 \\symdiff ');
-  const src = frenchIntervals(grouped);
+  const src = frenchIntervals(opts.grammar ? readGrammar(grouped, L, !!opts.shapes) : grouped);
   try {
     const nodes = new Parser(src, L.decimalComma, lang).parseAll();
     const caseSet = opts.caseSet || caseLetters([src]);
@@ -2026,6 +2092,8 @@ function replacePlainSymbols(line, sp, lang) {
   return s;
 }
 
+const MULTIPLICITY = /(^|[\s("'«[—–-])([`$]?)(\d{1,4}|n)\.\.(\*|\d{1,4}|n)\2(?=$|[\s)"'»\],;:.!?—–-])/gm;
+
 // Prose that quantifies the formula right after it: "Pour tout $x \in \mathbb{R}$" → "x appartenant à R".
 // "avec $C \in \mathbb{R}$", "for $x \in [0, 1]$": the formula is a phrase, not a sentence.
 const QUANT_PROSE = /(?:^|[^A-Za-zÀ-ÿ])(?:pour tout(?:es?)?|pour une?|pour|avec|for some|quel(?:le)?s? que soi(?:en)?t|soi(?:en)?t|il existe(?: une?)?(?: unique)?|for (?:all|every|any|each)|for|with|there exists?(?: an?)?(?: unique)?|let)\s*$/i;
@@ -2082,7 +2150,7 @@ const ENGLISH_TERM = /(^|[^*_\p{L}\p{N}\\])([*_])([A-Za-z](?:[A-Za-z0-9'’+#./ 
  * LaTeX and math symbols are said in words (in `lang` when we know its vocabulary),
  * emoji are dropped. Text that is already plain speech passes through unchanged.
  */
-export function toSpeakable(input, lang = 'en', { dictation = false, logic = false, codeVoice = 'answer', shapes = false, termVoice } = {}) {
+export function toSpeakable(input, lang = 'en', { dictation = false, logic = false, grammar = false, codeVoice = 'answer', shapes = false, termVoice } = {}) {
   if (input == null) return '';
   const L = getLocale(lang);
   const sp = new Speaker(L, { shapes, literal: dictation });
@@ -2100,6 +2168,10 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
     const said = codeToSpeech(body, lang, { language, dictation, voices });
     return said ? `\n${keep(said)}\n` : '\n';
   });
+  // 0..*, 1..20: the multiplicities of a class diagram
+  text = text.replace(MULTIPLICITY, (_, pre, mark, a, b) => pre + (dictation
+    ? keep(codeToSpeech(`${a}..${b}`, lang, { inline: true, dictation, voices }))
+    : sp.tpl('multiplicity', { a: a === 'n' ? 'N' : a, b: b === '*' ? sp.w('many') : b === 'n' ? 'N' : b })));
   text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation, voices })));
 
   // F and f in different formulas of one answer are still told apart ("grand F").
@@ -2110,7 +2182,7 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
   text = replaceMath(text, (tex, display, before) => {
     const q = QUANT_PROSE.exec(before.replace(/[*_\s]+$/, ' '));
     const quantified = q ? (/\blet\s*$/i.test(q[0]) ? 'let' : true) : false;
-    let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input), literal: dictation, shapes });
+    let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input), grammar: grammar || isGrammarTopic(input), literal: dictation, shapes });
     if (!said) return ' ';
     // "la norme de $\|\vec u\|$" → "de" + "la norme…" is fine, but "de" + "le module" must become "du module"
     if (L.code === 'fr' && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before) && /^(?:les?|vecteur|une?)\b/.test(said)) said = JOIN + said;
@@ -2301,9 +2373,9 @@ function mathShareOf(md) {
  * With `codeVoice` 'mixed' or 'english', a part whose code is said partly by another voice has
  * `segments` [{text, lang}], read one after the other with no pause between them.
  */
-export function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = 'answer', shapes = false, termVoice } = {}) {
+export function spokenParts(md, lang, { dictation = false, logic = false, grammar = false, codeVoice = 'answer', shapes = false, termVoice } = {}) {
   md = fixMath(md);                                                  // (a formula in a ```latex block isn't dictated as code)
-  const said = toSpeakable(md, lang, { dictation, logic, codeVoice, shapes, termVoice });
+  const said = toSpeakable(md, lang, { dictation, logic, grammar, codeVoice, shapes, termVoice });
   const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
   let parts;
   if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));

@@ -11,6 +11,8 @@ struct HistoryEntry: Identifiable {
     let markdown: String
     let pieces: [SpokenPiece]
     let model: String
+    /// The name of the course it was answered for ("" without one).
+    var course: String = ""
 }
 
 /// A photo that can be answered: a library photo (its bytes loaded when needed), or bytes that
@@ -50,6 +52,8 @@ final class AppModel: ObservableObject {
     @Published var photo: UIImage?
     /// How many photos the current answer is about.
     @Published var photoCount = 1
+    /// The course the current answer was given for (nil: any subject).
+    @Published var answerCourse: Course?
     /// New photos that arrived during the current answer and weren't sent (Settings › while busy).
     @Published var waitingPhotos = 0
     @Published var note: String = ""
@@ -72,6 +76,9 @@ final class AppModel: ObservableObject {
     private var recent: [PhotoItem] = []
     /// The photos of the current (or last) answer.
     private var answeredKeys: [String] = []
+    /// The same photos, to ask again (after an error, or with another course).
+    private var lastPhotos: [PhotoItem] = []
+    private var courseList: (lang: String, courses: [Course]) = ("", [])
     private var nextPieceID = 0
     private var bag = Set<AnyCancellable>()
     /// Answer pieces waiting for headphones: spoken automatically if they connect within
@@ -146,12 +153,44 @@ final class AppModel: ObservableObject {
         applyWordPause()
         applyButtons(settings.remoteButtons)
         applyButtonActions()
-        if settings.listening {
+        // At the very first launch, the introduction says what the photos are for before iOS asks.
+        if settings.listening && (settings.welcomed || PhotoWatcher.hasFullAccess) {
             Task { await self.setListening(true) }
         }
         if settings.glassesMode {
             Task { await self.setGlassesMode(true) }
         }
+    }
+
+    // MARK: courses and the introduction
+
+    /// The courses to choose from, named in the language of the interface.
+    var courses: [Course] {
+        let lang = L10n.language
+        if courseList.lang != lang || courseList.courses.isEmpty { courseList = (lang, bridge?.courses(uiLang: lang) ?? []) }
+        return courseList.courses
+    }
+
+    /// The chosen course (nil: any subject).
+    var course: Course? { courses.first { $0.id == settings.course } }
+
+    /// What the introduction still has to show.
+    var welcomeSteps: [WelcomeStep] {
+        showWholeWelcome ? WelcomeStep.allCases
+            : WelcomeStep.needed(hasKey: !apiKey.isEmpty, photosReady: PhotoWatcher.hasFullAccess || !settings.listening)
+    }
+    private var showWholeWelcome = false
+
+    /// Settings › show the introduction again.
+    func restartWelcome() {
+        showWholeWelcome = true
+        settings.welcomed = false
+    }
+
+    func finishWelcome() {
+        showWholeWelcome = false
+        settings.welcomed = true
+        if settings.listening { Task { await setListening(true) } }
     }
 
     // MARK: glasses
@@ -216,15 +255,17 @@ final class AppModel: ObservableObject {
         return nil
     }
 
-    /// Whether the key works, with a message for the person. A used-up daily quota still counts as working.
-    func checkKey(_ key: String) async -> (works: Bool, message: String) {
+    /// Whether the key works, with a message for the person. A used-up daily quota still counts as
+    /// working. `rejected`: Google (or its format) says it isn't a usable key, not just "no connection".
+    func checkKey(_ key: String) async -> (works: Bool, rejected: Bool, message: String) {
         do {
             switch try await gemini.checkKey(try GeminiClient.cleanKey(key)) {
-            case .ok: return (true, L10n.t("keyOk"))
-            case .quota: return (true, L10n.t("keyOkQuota"))
+            case .ok: return (works: true, rejected: false, message: L10n.t("keyOk"))
+            case .quota: return (works: true, rejected: false, message: L10n.t("keyOkQuota"))
             }
         } catch {
-            return (false, message(for: error))
+            let kind = (error as? GeminiError)?.kind
+            return (works: false, rejected: kind == .keyInvalid || kind == .keyPermission, message: message(for: error))
         }
     }
 
@@ -443,7 +484,18 @@ final class AppModel: ObservableObject {
         run { [weak self] in await self?.answer(photos: [item], automatic: false) }
     }
 
+    /// The photos of the last answer can be asked about again.
+    var canAnswerAgain: Bool { !busy && !lastPhotos.isEmpty }
+
+    /// Asks about the same photos again: after an error, or with the course chosen since.
+    func answerAgain() {
+        guard !lastPhotos.isEmpty else { return }
+        let photos = lastPhotos
+        run { [weak self] in await self?.answer(photos: photos, automatic: false) }
+    }
+
     private func answer(photos items: [PhotoItem], automatic: Bool, cue: String? = nil) async {
+        lastPhotos = items
         guard let bridge else { fail(L10n.t("errSpeechEngine")); return }
         guard !apiKey.isEmpty else { fail(L10n.t("noKey")); return }
         status = items.count > 1 ? L10n.t("preparingMany", ["n": "\(items.count)"]) : L10n.t("preparing")
@@ -458,7 +510,14 @@ final class AppModel: ObservableObject {
         PhotoShare.shared.received(prepared, keys: items.map(\.key))
         #endif
 
+        // Kept at the size they are sent in (a whole sheet of originals would fill the memory).
+        lastPhotos = prepared.enumerated().map { index, one in
+            PhotoItem(key: index < items.count ? items[index].key : UUID().uuidString, date: Date(), data: one.jpeg, asset: nil)
+        }
+
         // A fresh answer (speech still waiting from a previous one stays queued before it)
+        let course = self.course
+        answerCourse = course
         photo = prepared.last?.thumbnail
         photoCount = prepared.count
         waitingPhotos = 0
@@ -484,10 +543,9 @@ final class AppModel: ObservableObject {
         }
 
         let uiLang = L10n.language
-        let fixed = settings.lang == .auto ? "auto" : settings.lang.rawValue
         let prompt = bridge.buildPrompt(mode: settings.mode.rawValue, lang: settings.lang.rawValue, uiLang: uiLang,
-                                        photos: prepared.count)
-        guard let stream = bridge.makeStream(fixedLang: fixed, fallbackLang: uiLang, dictation: settings.dictation,
+                                        photos: prepared.count, course: course?.id ?? "")
+        guard let stream = bridge.makeStream(fixedLang: prompt.lang, fallbackLang: uiLang, dictation: settings.dictation,
                                              codeVoice: settings.codeVoice.rawValue,
                                              simpleSymbols: settings.simpleSymbols,
                                              termVoice: settings.termVoice.rawValue) else {
@@ -505,7 +563,8 @@ final class AppModel: ObservableObject {
         var firstText = true
         do {
             let result = try await gemini.ask(apiKey: apiKey, tier: settings.tier, system: prompt.system, prompt: prompt.user,
-                                              imagesBase64: prepared.map { $0.jpeg.base64EncodedString() }) { [weak self] full, delta in
+                                              imagesBase64: prepared.map { $0.jpeg.base64EncodedString() },
+                                              compute: prompt.compute) { [weak self] full, delta in
                 guard let self else { return }
                 if firstText {
                     firstText = false
@@ -529,7 +588,7 @@ final class AppModel: ObservableObject {
                 "model": Self.prettyModel(result.model),
             ])
             history.insert(HistoryEntry(date: Date(), thumbnail: photo, photoCount: prepared.count, markdown: answerMarkdown,
-                                        pieces: pieces, model: result.model), at: 0)
+                                        pieces: pieces, model: result.model, course: course?.name ?? ""), at: 0)
             if history.count > 20 { history.removeLast() }
         } catch is CancellationError {
             ticker.cancel()                  // replaced or stopped: whoever did it has set the status

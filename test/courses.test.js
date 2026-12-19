@@ -1,0 +1,121 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { COURSES, SEMESTERS, courseById, courseList } from '../src/js/courses.js';
+import { buildPrompt } from '../src/js/prompt.js';
+import { toSpeakable, isGrammarTopic, spokenParts } from '../src/js/speechmath.js';
+
+test('14 courses, 7 in each semester, each with its own name, icon and rules', () => {
+  assert.equal(COURSES.length, 14);
+  for (const s of SEMESTERS) assert.equal(COURSES.filter((c) => c.semester === s).length, 7, s);
+  // the ids are kept in the settings of installed apps: they never change
+  assert.deepEqual(COURSES.map((c) => c.id), ['architecture', 'c', 'web', 'proba', 'systeme', 'uml', 'langue',
+    'compilation', 'excel', 'java', 'anglais', 'ro', 'reseau', 'gl']);
+  assert.equal(new Set(COURSES.map((c) => c.icon)).size, 14);
+  for (const uiLang of ['fr', 'en']) {
+    const list = courseList(uiLang);
+    assert.equal(new Set(list.map((c) => c.name)).size, 14, 'two courses with one name');
+    for (const c of list) assert.ok(c.id && c.semester && c.icon && c.name, JSON.stringify(c));
+  }
+  for (const c of COURSES) {
+    assert.ok(c.rules.length, c.id);
+    const maths = c.rules.join('').replace(/`[^`]*`/g, '').replace('Put $ where', '');
+    assert.equal((maths.match(/\$/g) || []).length % 2, 0, `${c.id}: a $ without its pair`);
+  }
+  assert.equal(courseById(''), null);
+  assert.equal(courseById('unknown'), null);
+});
+
+test('a chosen course sends its own rules, and only the general rules it needs', () => {
+  const of = (course, mode = 'auto') => buildPrompt({ mode, lang: 'fr', uiLang: 'fr', course });
+  const general = of('');
+  for (const c of COURSES) {
+    const { system } = of(c.id);
+    assert.ok(system.includes(`The photo comes from the course "${c.fr}"`), c.id);
+    for (const r of c.rules) assert.ok(system.includes(r), c.id);
+    assert.ok(system.length < general.system.length, `${c.id}: longer than the rules for every subject`);
+    assert.match(system, /Write only what makes the answer correct and complete/);
+  }
+  assert.match(of('proba').system, /Variance with/);
+  assert.doesNotMatch(of('proba').system, /Java: one public class|DOCTYPE|chmod/);
+  assert.match(of('java').system, /Java: one public class/);
+  assert.doesNotMatch(of('java').system, /- C: every #include|Karnaugh/);
+  assert.match(of('gl').system, /A UML diagram is given as text[\s\S]*Java: one public class/);
+  assert.equal(of('unknown').system, general.system, 'a course that no longer exists means any subject');
+  // transcribing or describing: the sheet as it is, whatever the course
+  for (const mode of ['read', 'describe']) assert.equal(of('proba', mode).system, of('', mode).system);
+});
+
+test('a course decides the language, the words and whether calculations are run', () => {
+  const of = (course, extra = {}) => buildPrompt({ lang: 'fr', uiLang: 'fr', course, ...extra });
+  assert.equal(of('anglais').lang, 'en');
+  assert.match(of('anglais').system, /Write your answer in English\./);
+  assert.equal(of('langue', { lang: 'en' }).lang, 'fr');
+  assert.equal(of('web').lang, 'fr');
+  assert.equal(of('web', { lang: 'auto' }).lang, 'auto');
+  assert.equal(of('anglais', { mode: 'read' }).lang, 'auto');
+  // a French answer keeps the subject's technical terms in English, in every course but French
+  for (const c of COURSES.filter((x) => x.id !== 'langue' && x.id !== 'anglais')) {
+    assert.match(of(c.id).system, /keep in English the technical and scientific terms/, c.id);
+  }
+  assert.match(of('langue').system, /Use the technical words of the sheet as they are/);
+  assert.doesNotMatch(of('langue').system, /keep in English the technical/);
+  const computing = COURSES.filter((c) => of(c.id).compute).map((c) => c.id);
+  assert.deepEqual(computing, ['architecture', 'proba', 'ro', 'reseau']);
+  for (const c of COURSES) assert.equal(/Python tool/.test(of(c.id).system), computing.includes(c.id), c.id);
+  assert.equal(of('').compute, false);
+  assert.equal(of('proba', { mode: 'read' }).compute, false);
+});
+
+test('direct by default, explanations only when they are asked for', () => {
+  for (const mode of ['auto', 'solve']) {
+    const { system, user } = buildPrompt({ mode, lang: 'fr', course: 'proba' });
+    assert.match(system, /Never write what you are going to do or how to do it/);
+    assert.match(system, /directly the steps, then the result/);
+    assert.match(user, /no sentence that says what to do or explains the method\.$/, 'and again at the very end');
+    assert.doesNotMatch(system, /patient teacher/);
+  }
+  const explain = buildPrompt({ mode: 'explain', lang: 'fr', course: 'proba' });
+  assert.match(explain.system, /Explain as a patient teacher/);
+  assert.doesNotMatch(explain.system + explain.user, /Never write what you are going to do|no sentence that says what to do/);
+  for (const mode of ['auto', 'solve', 'explain']) assert.match(buildPrompt({ mode }).system, /check each result another way/);
+  for (const mode of ['read', 'describe']) assert.doesNotMatch(buildPrompt({ mode }).system, /check each result another way/);
+});
+
+test('grammars of a compilers course: letters one by one, the arrow gives, the end marker', () => {
+  const md = 'La grammaire :\n$S \\to aSb \\mid \\varepsilon$';
+  assert.ok(isGrammarTopic(md));
+  assert.equal(toSpeakable(md, 'fr'), 'La grammaire: S donne A S B ou epsilon.');
+  assert.equal(toSpeakable(md, 'en'), 'La grammaire: S gives A S B or epsilon.');
+  assert.equal(toSpeakable('$S \\Rightarrow aSb$', 'fr', { grammar: true }), 'S se dérive en A S B.');
+  assert.ok(!isGrammarTopic('$x \\to 0$ et $f(x) \\to 1$'));
+});
+
+test('statistics, optimisation and UML: what is written differently is said differently', () => {
+  const fr = (s, o) => toSpeakable(s, 'fr', o), en = (s) => toSpeakable(s, 'en');
+  assert.equal(fr('$V(X) = E(X^2) - E(X)^2$'), 'V de X égale E de X au carré, moins E de X, le tout au carré.');
+  assert.equal(en('$E(X)^2$'), 'E of X, all squared.');
+  assert.notEqual(fr('$\\sigma(X)^2$'), fr('$\\sigma(X^2)$'));
+  assert.equal(fr('$V(X) = \\sigma(X)^2$'), 'V de X égale sigma de X, le tout au carré.');
+  assert.equal(fr('$P(A)^n$'), 'P de A, le tout puissance N.');
+  assert.equal(fr('$n(n+1)^2$'), fr('$n (n+1)^2$'), 'a product stays a product');
+  assert.equal(fr('$f(x)^{-1}$'), 'F de X, le tout puissance moins 1.');
+  assert.equal(fr('$Z_{\\max} = 250$'), 'Z indice max, égale 250.');
+  assert.equal(fr('$x_{min}$'), 'X indice min.');
+  assert.equal(fr('$\\max Z$').includes('maximum'), true);
+  assert.equal(fr('$a_{ij}$'), 'A indice I J.');
+  assert.equal(fr('$C_3^{3-k}$'), 'C, 3 en bas, 3 moins K en haut.');
+  assert.equal(fr('$C_{n-1}^{k-1}$'), 'C, N moins 1 en bas, K moins 1 en haut.');
+  assert.equal(fr('$C_1^2$'), 'C indice 1 au carré.');
+  assert.equal(fr('$A_{10}^{3}$'), 'A 10 3.');
+  assert.equal(fr('Adherent 1 — effectue — 0..* Pret, de 1..20'), 'Adherent 1 — effectue — 0 à plusieurs Pret, de 1 à 20.');
+  assert.equal(fr('Multiplicité `1..*`'), 'Multiplicité 1 à plusieurs.');
+  assert.equal(en('0..* and 1..n'), '0 to many and 1 to N.');
+  // to write it down: the signs themselves
+  assert.equal(fr('0..*', { dictation: true }), '0 point point étoile.');
+  assert.match(fr('`echo {1..5}`'), /point point/, 'a range of the shell is code');
+});
+
+test('a table is heard row by row, its header first', () => {
+  const md = '| $x_i$ | $n_i$ |\n|---|---|\n| 2 | 5 |\n| 4 | 8 |';
+  assert.equal(spokenParts(md, 'fr', {}).map((p) => p.text).join(' '), 'X indice I, N indice I. 2, 5. 4, 8.');
+});

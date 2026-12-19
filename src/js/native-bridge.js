@@ -2,10 +2,11 @@
 // file into JavaScriptCore and calls SnapSpeech.* from Swift, so spoken maths is identical in
 // the web app and the iPhone app. No DOM, no network: pure functions only.
 
-import { toSpeakable, latexToSpeech, spokenParts, isLogicTopic } from './speechmath.js';
+import { toSpeakable, latexToSpeech, spokenParts, isLogicTopic, isGrammarTopic } from './speechmath.js';
 import { codeToSpeech } from './codespeech.js';
 import { SpeechChunker } from './chunker.js';
 import { detectLang, detectLangSure } from './lang-detect.js';
+import { courseList } from './courses.js';
 import { buildPrompt } from './prompt.js';
 
 /** The words a piece is read with, plus the voices of its code words (see spokenParts). */
@@ -27,7 +28,7 @@ function speakPieces(markdown, lang, dictation = false, codeVoice = 'answer', sh
   const pieces = chunker.push(String(markdown || '')).concat(chunker.flush());
   const out = [];
   for (const md of pieces) {
-    for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
+    for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), grammar: isGrammarTopic(markdown), codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
       out.push(piece(md, p));
     }
   }
@@ -52,7 +53,7 @@ function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = 'a
   const convert = (pieces) => {
     const out = [];
     for (const md of pieces) {
-      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
+      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), grammar: isGrammarTopic(seen), codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
         out.push(piece(md, p));
       }
     }
@@ -87,6 +88,7 @@ globalThis.SnapSpeech = {
   codeToSpeech,
   detectLang,
   buildPrompt,
+  courses: courseList,
   speakPieces,
   createStream,
 };

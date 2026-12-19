@@ -4,6 +4,7 @@
     code: "en",
     decimalComma: false,
     w: {
+      many: "many",
       plus: "plus",
       minus: "minus",
       neg: "negative",
@@ -139,6 +140,8 @@
       cubed: "{b} cubed",
       power: "{b} to the power of {e}",
       sub: "{b} sub {s}",
+      wholeCall: "{x}, all",
+      multiplicity: "{a} to {b}",
       sqrt: "the square root of {x}",
       cbrt: "the cube root of {x}",
       nroot: "the {n} root of {x}",
@@ -351,6 +354,8 @@
     },
     greek: {},
     // "Simple symbols": each symbol said with what it looks like ("is in (a rounded E sign)").
+    // grammars and automata (readGrammar in speechmath.js)
+    grammar: { to: "gives", arrow: "an arrow to the right", or: "or", bar: "a vertical bar", derives: "derives", doubleArrow: "a double arrow to the right", by: "with", towards: "to", dollar: "dollar", dollarShape: "an S with a vertical bar", open: "open parenthesis", close: "close parenthesis" },
     shapes: {
       w: {
         in: "is in (a rounded E sign)",
@@ -451,6 +456,7 @@
     code: "fr",
     decimalComma: true,
     w: {
+      many: "plusieurs",
       plus: "plus",
       minus: "moins",
       neg: "moins",
@@ -586,6 +592,8 @@
       cubed: "{b} au cube",
       power: "{b} puissance {e}",
       sub: "{b} indice {s}",
+      wholeCall: "{x}, le tout",
+      multiplicity: "{a} à {b}",
       sqrt: "la racine carrée de {x}",
       cbrt: "la racine cubique de {x}",
       nroot: "la racine {n} de {x}",
@@ -808,6 +816,8 @@
     greek: { beta: "bêta", zeta: "zêta", eta: "êta", theta: "thêta", xi: "ksi", rho: "rhô", chi: "khi", omega: "oméga" },
     // "Symboles simples": each symbol said with what it looks like, for someone who writes it
     // down without knowing it ("appartient à (signe E arrondi)").
+    // grammars and automata (readGrammar in speechmath.js)
+    grammar: { to: "donne", arrow: "une flèche vers la droite", or: "ou", bar: "une barre verticale", derives: "se dérive en", doubleArrow: "une double flèche vers la droite", by: "par", towards: "vers", dollar: "dollar", dollarShape: "un S barré", open: "parenthèse ouvrante", close: "parenthèse fermante" },
     shapes: {
       w: {
         in: "appartient à (signe E arrondi)",
@@ -3265,6 +3275,7 @@
   var QUANTIFIERS = /* @__PURE__ */ new Set(["forall", "exists", "nexists", "existsOne"]);
   var INTERVAL_NEIGHBOURS = /* @__PURE__ */ new Set(["in", "notin", "cup", "cap", "subset", "subseteq", "setminus"]);
   var FUNC_LETTERS = /* @__PURE__ */ new Set(["f", "g", "h", "F", "G", "H", "P", "E", "\\phi", "\\psi"]);
+  var INDEX_WORDS = /* @__PURE__ */ new Set(["max", "min", "tot", "moy", "obs", "sup", "inf", "ref", "init", "abs", "rel"]);
   var ADJ_RELATIONS = /* @__PURE__ */ new Set(["lt", "gt", "le", "ge", "ne"]);
   var DERIVED_LETTERS = /* @__PURE__ */ new Set([...FUNC_LETTERS, "u", "v", "w", "y", "z"]);
   function endsNumber(x) {
@@ -3834,6 +3845,21 @@
   function isLogicTopic(text) {
     return /(?:^|[^\p{L}\p{N}])(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh|minterms?|maxterms?|de morgan)(?![\p{L}\p{N}])/iu.test(String(text || ""));
   }
+  function isGrammarTopic(text) {
+    return /(?:^|[^\p{L}\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:e|es|on|a)|A[FD][NDA]|analyse (?:lexicale|syntaxique|descendante|ascendante)|analyseurs?|parsers?|parsing|LL\(1\)|S?LR\([01]\)|Premier\(|Suivant\(|First\(|Follow\()/iu.test(String(text || ""));
+  }
+  function readGrammar(tex, L, shapes) {
+    const g = L.grammar;
+    const word = (w, shape) => ` \\text{ ${shapes ? `${w} (${shape})` : w} } `;
+    let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape));
+    if (/^\s*(?:\d+\s*[:.)]\s*)?[A-Z][A-Za-z]*(?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/.test(s)) {
+      s = s.replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow)).replace(new RegExp("\\\\(?:mid|vert)(?![A-Za-z])|(?<!\\\\)\\|", "g"), () => word(g.or, g.bar)).replace(/\\(?:left|right)(?![A-Za-z])/g, "").replace(/\(/g, () => word(g.open)).replace(/\)/g, () => word(g.close));
+    }
+    if (!/=|\\(?:forall|exists|in|neq?|leq?|geq?|land|lor|wedge|vee)(?![A-Za-z])/.test(s)) {
+      s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])(?:\s*\^\s*\{?\s*(?:\*|\\ast|\+)\s*\}?)?/g, () => word(g.derives, g.doubleArrow));
+    }
+    return s.replace(/\\xrightarrow\s*\{([^{}]*)\}/g, (_, by) => ` \\text{, ${g.by} } ${by} \\text{, ${g.towards} } `);
+  }
   var isNum = (nodes, v) => !!nodes && nodes.length === 1 && nodes[0].t === "num" && nodes[0].v === v;
   var isNegOne = (nodes) => !!nodes && nodes.length === 2 && nodes[0].t === "sym" && (nodes[0].k === "minus" || nodes[0].k === "neg") && nodes[1].t === "num" && nodes[1].v === "1";
   var isSign = (x) => x.t === "sym" && (x.k === "minus" || x.k === "neg" || x.k === "pm" || x.k === "plus");
@@ -4126,10 +4152,26 @@
           i++;
           continue;
         }
+        if (nx && nx.t === "script" && nx.sup && nx.sup.length && !nx.sub && !nx.primes && this.isPowerOfCall(n, nx)) {
+          out.push({ t: "apply", f: n, arg: nx.base, sup: nx.sup });
+          i++;
+          continue;
+        }
         if (n.t === "frac" && prev && prev.t === "num" && isNumOnly(n.n) && isNumOnly(n.d)) out.push(sym("mixedAnd"));
         out.push(n);
       }
       return out;
+    }
+    /** E(X)², P(A)ⁿ, \\mathrm{Var}(X)²: a function that was called, then raised to a power (not a(b)², a product). */
+    isPowerOfCall(f, powered) {
+      const g = powered.base, up = powered.sup[0];
+      if (!g || g.t !== "group" || g.open !== "(" || g.close !== ")") return false;
+      if (up.t === "sym" && !isSign(up)) return false;
+      if (powered.sup.length === 1 && up.t === "id" && (up.v === "T" || up.v === "c")) return false;
+      if (this.isNamedFunction(f)) return true;
+      const info = this.funcBase(f);
+      if (info && info.letter.startsWith("\\") && g.body.length === 1 && g.body[0].t === "id" && /^[A-Z]$/.test(g.body[0].v)) return true;
+      return !!info && (FUNC_LETTERS.has(info.letter) || /^[A-Z]$/.test(info.letter) || this.isScriptLetter(f)) && this.isCall(f, g);
     }
     /** (n ; p), (μ ; σ²), (λ): parameters of a distribution — not a set like 𝒫(E), the parts of E. */
     isLawArgs(body) {
@@ -4537,8 +4579,11 @@
         if (base.t === "id" && /^[AC]$/.test(base.v) && n.sub && n.sub.length === 1 && n.sup && n.sup.length === 1 && n.sup[0].t === "id" && (n.sub[0].t === "id" || n.sub[0].t === "num") && !n.primes) {
           return this.combination(n);
         }
-        if (base.t === "id" && base.v === "C" && n.sub && n.sup && isNumOnly(n.sub) && isNumOnly(n.sup) && !n.primes && Number(n.sup[0].v) < Number(n.sub[0].v)) {
+        if (base.t === "id" && /^[AC]$/.test(base.v) && n.sub && n.sup && isNumOnly(n.sub) && isNumOnly(n.sup) && !n.primes && Number(n.sup[0].v) < Number(n.sub[0].v)) {
           return this.combination(n);
+        }
+        if (base.t === "id" && /^[AC]$/.test(base.v) && n.sub && n.sup && !n.primes && this.isCount(n.sub) && this.isCount(n.sup) && (n.sub.length > 1 || n.sup.length > 1) && !(isNumOnly(n.sub) && Number(n.sub[0].v) < 2)) {
+          return this.tpl("belowAbove", { b: this.node(base), s: this.seq(n.sub), e: this.seq(n.sup) });
         }
         if (base.t === "group" && base.open === "(" && n.sub && n.sub.some((x) => x.t === "sym" && x.k === "in") && !(n.sup && n.sup.length)) {
           return `${this.seq(base.body)}, ${this.seq(n.sub, { inSetHead: true })}`;
@@ -4564,13 +4609,24 @@
       }
       if (n.primes) b = `${b} ${this.w(["prime", "dprime", "tprime"][Math.min(n.primes, 3) - 1])}`;
       if (n.sub && n.sub.length) {
-        const s = this.arg(n.sub, { inExp: true });
+        const s = this.indexWord(n.sub) || this.arg(n.sub, { inExp: true });
         const upright = ctx.upright || base && (base.t === "text" || base.t === "word" || base.t === "font");
         if (upright && isNumOnly(n.sub)) b = `${b} ${s}`;
         else b = this.tpl("sub", { b, s }) + this.closing(n.sub, "endIndex");
       }
       if (n.sup && n.sup.length) b = this.sup(b, n.sup, base, ctx);
       return b.trim();
+    }
+    /** n, 3, 3 − k, n + p − 1: what can stand in a number of combinations. */
+    isCount(nodes) {
+      return nodes.length > 0 && nodes.length % 2 === 1 && nodes.every((x, i) => i % 2 ? x.t === "sym" && (x.k === "plus" || x.k === "minus") : x.t === "id" || x.t === "num" || x.t === "script" && !x.sup && !x.primes && x.base && x.base.t === "id");
+    }
+    /** Z_{\max}, x_{min}: the index is a word, "Z indice max" — not "le maximum", not "M A X". */
+    indexWord(sub) {
+      const one = sub.length === 1 ? sub[0] : null;
+      if (one && one.t === "fn" && /^(?:max|min|sup|inf)$/.test(one.k)) return one.k;
+      const run = sub.length > 1 && sub.every((x) => x.t === "id") ? sub.map((x) => x.v).join("") : "";
+      return INDEX_WORDS.has(run) ? run : "";
     }
     /** A_n^p, C_n^p: "C N P" — or, to write it, what is below and what is above. */
     combination(n) {
@@ -4695,6 +4751,7 @@
       return this.wrapGroup("(", inner, "argParen");
     }
     apply(n) {
+      if (n.sup) return this.sup(this.tpl("wholeCall", { x: this.apply({ ...n, sup: null }).replace(/[,\s]+$/, "") }), n.sup, null);
       const info = this.funcBase(n.f);
       const f = n.f;
       if (info && !info.primes && !info.inverse && !info.marked && !this.isScriptLetter(f) && /^[A-Z]$/.test(info.letter) && !FUNC_LETTERS.has(info.letter) && splitTop(n.arg.body, ",;").length >= 2) {
@@ -4772,10 +4829,10 @@
     env(n) {
       const rows = n.rows, name = n.name;
       const R = rows.length;
-      const C = rows.reduce((m, r) => Math.max(m, r.length), 0);
+      const C2 = rows.reduce((m, r) => Math.max(m, r.length), 0);
       const cell = (c) => this.seq(c || []);
       if (name === "cases" || name === "dcases" || name === "rcases") {
-        if (C <= 1) return `${this.tpl("system")}: ${rows.map((r) => cell(r[0])).join("; ")}.`;
+        if (C2 <= 1) return `${this.tpl("system")}: ${rows.map((r) => cell(r[0])).join("; ")}.`;
         return `${this.tpl("cases")}: ${rows.map((r) => r.map(cell).filter(Boolean).join(", ")).join("; ")}.`;
       }
       if (name === "array" || name === "tabular") {
@@ -4786,11 +4843,11 @@
       }
       if (/matrix$/.test(name)) {
         let s;
-        if (R === 1 && C === 1) s = cell(rows[0][0]);
-        else if (C === 1) s = `${this.tpl("colvec")} ${rows.map((r) => cell(r[0])).join(", ")}`;
+        if (R === 1 && C2 === 1) s = cell(rows[0][0]);
+        else if (C2 === 1) s = `${this.tpl("colvec")} ${rows.map((r) => cell(r[0])).join(", ")}`;
         else if (R === 1) s = `${this.tpl("rowvec")} ${rows[0].map(cell).join(", ")}`;
         else {
-          s = `${this.tpl("matrix", { r: R, c: C })}. ` + rows.map((r, i) => `${this.tpl("rowLabel", { i: i + 1 })}: ${r.map(cell).join(", ")}`).join(". ") + ".";
+          s = `${this.tpl("matrix", { r: R, c: C2 })}. ` + rows.map((r, i) => `${this.tpl("rowLabel", { i: i + 1 })}: ${r.map(cell).join(", ")}`).join(". ") + ".";
         }
         return name === "vmatrix" ? this.tpl("det", { x: s }) : s;
       }
@@ -4896,7 +4953,7 @@
   function latexToSpeech(tex, lang = "en", opts = {}) {
     const L = getLocale(lang);
     const grouped = String(tex ?? "").replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, "$1").replace(/([A-Za-z)}\]])\s*\\(?:triangle|bigtriangleup|vartriangle)(?![a-zA-Z])\s*/g, "$1 \\symdiff ");
-    const src = frenchIntervals(grouped);
+    const src = frenchIntervals(opts.grammar ? readGrammar(grouped, L, !!opts.shapes) : grouped);
     try {
       const nodes = new Parser(src, L.decimalComma, lang).parseAll();
       const caseSet = opts.caseSet || caseLetters([src]);
@@ -5129,6 +5186,7 @@
     s = s.replace(/ < /g, word("lt")).replace(/ > /g, word("gt"));
     return s;
   }
+  var MULTIPLICITY = /(^|[\s("'«[—–-])([`$]?)(\d{1,4}|n)\.\.(\*|\d{1,4}|n)\2(?=$|[\s)"'»\],;:.!?—–-])/gm;
   var QUANT_PROSE = /(?:^|[^A-Za-zÀ-ÿ])(?:pour tout(?:es?)?|pour une?|pour|avec|for some|quel(?:le)?s? que soi(?:en)?t|soi(?:en)?t|il existe(?: une?)?(?: unique)?|for (?:all|every|any|each)|for|with|there exists?(?: an?)?(?: unique)?|let)\s*$/i;
   function dedupeVectors(s) {
     return s.replace(/\b(vecteurs?|vectors?)\s+(?:vecteur|vector)\s+/gi, "$1 ").replace(/\b(vecteurs|vectors)\b([^.;:!?]*)/gi, (_, head, rest) => head + rest.replace(/(\s*(?:,|\bet\b|\band\b)\s+)(?:vecteur|vector)\s+/gi, "$1")).replace(/\b(angle|segment|ensemble|matrice|tableau|système)\s+(?:l'|le\s+|la\s+)\1\b/gi, "$1").replace(/\bintervalle\s+l'intervalle\b/gi, "intervalle").replace(/\b(angle|segment|set|matrix|table|system)\s+(?:the\s+)?\1\b/gi, "$1").replace(/\binterval\s+the\s+((?:closed|open)\s+)?interval\b/gi, "$1interval");
@@ -5157,7 +5215,7 @@
   }
   var JOIN = "";
   var ENGLISH_TERM = /(^|[^*_\p{L}\p{N}\\])([*_])([A-Za-z](?:[A-Za-z0-9'’+#./ -]{0,58}[A-Za-z0-9+#])?)\2(?![*_\p{L}\p{N}])/gu;
-  function toSpeakable(input, lang = "en", { dictation = false, logic = false, codeVoice = "answer", shapes = false, termVoice } = {}) {
+  function toSpeakable(input, lang = "en", { dictation = false, logic = false, grammar = false, codeVoice = "answer", shapes = false, termVoice } = {}) {
     if (input == null) return "";
     const L = getLocale(lang);
     const sp = new Speaker(L, { shapes, literal: dictation });
@@ -5180,6 +5238,7 @@ ${body}` : "");
 ${keep(said)}
 ` : "\n";
     });
+    text = text.replace(MULTIPLICITY, (_, pre, mark, a, b) => pre + (dictation ? keep(codeToSpeech(`${a}..${b}`, lang, { inline: true, dictation, voices })) : sp.tpl("multiplicity", { a: a === "n" ? "N" : a, b: b === "*" ? sp.w("many") : b === "n" ? "N" : b })));
     text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation, voices })));
     const fragments = [];
     replaceMath(text, (tex) => {
@@ -5190,7 +5249,7 @@ ${keep(said)}
     text = replaceMath(text, (tex, display, before) => {
       const q = QUANT_PROSE.exec(before.replace(/[*_\s]+$/, " "));
       const quantified = q ? /\blet\s*$/i.test(q[0]) ? "let" : true : false;
-      let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input), literal: dictation, shapes });
+      let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input), grammar: grammar || isGrammarTopic(input), literal: dictation, shapes });
       if (!said) return " ";
       if (L.code === "fr" && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before) && /^(?:les?|vecteur|une?)\b/.test(said)) said = JOIN + said;
       return display ? `
@@ -5393,9 +5452,9 @@ ${keep(said)}
     const math = (s.match(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g) || []).join("").length;
     return math / s.trim().length;
   }
-  function spokenParts(md, lang, { dictation = false, logic = false, codeVoice = "answer", shapes = false, termVoice } = {}) {
+  function spokenParts(md, lang, { dictation = false, logic = false, grammar = false, codeVoice = "answer", shapes = false, termVoice } = {}) {
     md = fixMath(md);
-    const said = toSpeakable(md, lang, { dictation, logic, codeVoice, shapes, termVoice });
+    const said = toSpeakable(md, lang, { dictation, logic, grammar, codeVoice, shapes, termVoice });
     const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en";
     let parts;
     if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
@@ -5580,95 +5639,382 @@ ${keep(said)}
     }
   };
 
+  // src/js/courses.js
+  var COURSES = [
+    {
+      id: "architecture",
+      semester: "S3",
+      icon: "cpu",
+      fr: "Architecture des ordinateurs",
+      en: "Computer architecture",
+      blocks: ["architecture"],
+      compute: true,
+      material: true,
+      rules: [
+        "Topics: number systems and conversions, binary arithmetic, signed numbers and IEEE 754, Boolean algebra, Karnaugh maps, combinational and sequential circuits, the parts of a computer.",
+        "A conversion is its calculation, then the result with its base. A simplification is one line per law."
+      ]
+    },
+    {
+      id: "c",
+      semester: "S3",
+      icon: "chevron.left.forwardslash.chevron.right",
+      fr: "Programmation C",
+      en: "C programming",
+      blocks: ["programs", "c"],
+      material: true,
+      rules: ["Every program is in C, in one ```c block per exercise."]
+    },
+    {
+      id: "web",
+      semester: "S3",
+      icon: "globe",
+      fr: "Programmation Web",
+      en: "Web programming",
+      blocks: ["programs", "web"],
+      material: true,
+      rules: ["HTML5, CSS3 and plain JavaScript: one block per file, its name just before it."]
+    },
+    {
+      id: "proba",
+      semester: "S3",
+      icon: "chart.bar.xaxis",
+      fr: "Probabilités et statistiques",
+      en: "Probability and statistics",
+      blocks: ["maths"],
+      compute: true,
+      material: true,
+      rules: [
+        'Each question is its lines of calculation: the formula, the values put into it, the result. Usually one to four lines. Name an event or a variable only when it is used: "$A$ : « les deux boules sont rouges »".',
+        "Notation: $\\text{Card}(A)$, $\\overline{A}$, $P(A \\mid B)$ (never $P_B(A)$), $C_n^p$, $A_n^p$, $X(\\Omega)$, $E(X)$, $V(X)$, $\\sigma(X)$, $F_X$, $f_X$. Statistics: $N$ the total, $n_i$, $N_i$ cumulative counts, $f_i$, $F_i$ cumulative frequencies, $c_i$ class centre, $a_i$ width, $d_i = \\frac{n_i}{a_i}$, $\\overline{X}$, $Mo$, $Me$, $Q_1$, $Q_3$, $EI = Q_3 - Q_1$, $C_v = \\frac{\\sigma_X}{|\\overline{X}|}$; classes $[a ; b[$. If the sheet writes one of them differently, write it as the sheet does.",
+        "The exact fraction first, then the decimal with a comma: up to 4 decimals for a probability, 2 for a statistic, and an exact decimal as it is ($0{,}032$, not $0{,}0320$). Keep the exact values inside the calculation and round only the result.",
+        "Median and quartiles of a list or of counts: the value at rank $N/4$ and $3N/4$, the first $x_i$ whose cumulative count reaches it (no average); the median of an even number of values is the mean of the values at ranks $N/2$ and $N/2 + 1$. Classes: linear interpolation, $Me = BI + \\frac{N/2 - N_{\\text{préc}}}{n_{Me}} \\times a_{Me}$, the same with $N/4$ and $3N/4$. If the sheet gives another method, use that one.",
+        "Modal class: the largest density $d_i$ when the widths differ, not the largest count. $Mo = BI + \\frac{L_1}{L_1 + L_2} \\times a$, $L_1$ and $L_2$ being the differences of density with the class before and the class after.",
+        "Variance with $\\frac{1}{N}$, never $\\frac{1}{N-1}$: $V = \\frac{1}{N}\\sum n_i x_i^2 - \\overline{X}^2$, with the mean not rounded. $C_v$: homogeneous under 15 %, very spread above 30 %. An interpretation is one short sentence, only where the sheet asks for it or asks to comment.",
+        '$F_X(x) = P(X \\leq x)$ and $P(a < X \\leq b) = F_X(b) - F_X(a)$. A law is given with its parameters and the reason in a few words ("$X \\sim \\mathcal{B}(10 ; 0{,}2)$ (10 tirages indépendants, avec remise)"), then used.',
+        "Geometric law: $P(X = k) = (1-p)^{k-1}p$ for $k \\geq 1$. Normal law $\\mathcal{N}(\\mu, \\sigma^2)$: the second parameter is the variance; standardize, $z$ with 2 decimals, the table $\\Phi(z)$ for $z \\geq 0$, $\\Phi(-z) = 1 - \\Phi(z)$, no continuity correction. Binomial with a large $n$ and a small $p$: $\\mathcal{P}(np)$.",
+        'Counting: say the type of draw in brackets (order or not, with or without replacement), then the formula. Conditional probabilities: total probability and Bayes written with the system of events, or the branches of the tree. Independence: compare $P(A \\cap B)$ with $P(A) \\times P(B)$, then "donc $A$ et $B$ sont indépendants" or not.',
+        "A law of probability or a frequency table is a table, with the sum checked (1, or $N$)."
+      ]
+    },
+    {
+      id: "systeme",
+      semester: "S3",
+      icon: "terminal",
+      fr: "Système (Linux)",
+      en: "Operating systems (Linux)",
+      blocks: ["programs", "linux"],
+      material: true,
+      rules: ["A question answered by a command is that command, with its options. A notion is defined in one or two sentences."]
+    },
+    {
+      id: "uml",
+      semester: "S3",
+      icon: "rectangle.connected.to.line.below",
+      fr: "UML",
+      en: "UML",
+      blocks: ["uml"],
+      material: true,
+      rules: [
+        "The answer to a diagram question is the diagram, then one to three sentences only if the sheet asks to justify.",
+        `Description textuelle of a use case, with these titles in this order: Identification (titre, résumé or objectif, acteurs, version), Préconditions, Scénario nominal (numbered steps, actor and system in turn), Enchaînements alternatifs ("A1 : … L'enchaînement A1 démarre au point 5 du scénario nominal", its steps, "Le scénario nominal reprend au point 3"), Enchaînements d'exception (E1…, the use case ends there), Postconditions. If the sheet gives its own template, use it.`,
+        "Software quality in this course is ISO 9126: fonctionnalité, fiabilité, utilisabilité, efficacité, maintenabilité, portabilité."
+      ]
+    },
+    {
+      id: "langue",
+      semester: "S3",
+      icon: "text.book.closed",
+      fr: "Langue (français)",
+      en: "French language",
+      blocks: [],
+      answer: "fr",
+      terms: "course",
+      material: true,
+      rules: [
+        "Everything is in correct, formal French, with every accent. Keep the sentence of the sheet and change only what the instruction asks.",
+        "A text with questions: each answer in one or two full sentences, taken from the text and reworded, with the quotation in « » when the sheet asks to justify. A personal opinion only when the question asks for it, with an argument.",
+        "A scientific definition: the term, a verb of definition (est, désigne, consiste à, indique), the category it belongs to, then its essential properties; neutral, no example and no opinion. A reformulation keeps the meaning with other words and another structure.",
+        "A logical connector: the connector, then what it expresses (cause, conséquence, but, opposition, concession, addition, illustration…). Check the mood it needs: afin que, pour que, bien que with the subjunctive; afin de, pour with the infinitive; grâce à, malgré with a noun.",
+        "An explanatory process (procédé explicatif): its name (définition, reformulation, exemple, comparaison, énumération…), then the words of the text that show it.",
+        "A verb to conjugate: the whole sentence with the verb in the right form. Conditional present or past: the agreement of the past participle checked.",
+        'A written text at the length the sheet asks, ready to be copied. A synthesis: an introduction (theme, texts, question, plan), a development of two or three parts that compares the ideas of the texts, a conclusion with an opening; no opinion, no quotation. A letter or an e-mail: sender, recipient, date, "Objet", formal greeting and closing.'
+      ]
+    },
+    {
+      id: "compilation",
+      semester: "S5",
+      icon: "gearshape.2",
+      fr: "Compilation",
+      en: "Compilers",
+      blocks: ["programs", "c"],
+      material: false,
+      rules: [
+        "A grammar rule is written in LaTeX, one per line: $E \\to E + T \\mid T$, the empty word $\\varepsilon$. Regular expressions, terminals and the end marker go in backticks: `(a|b)*abb`, `id`, `$`.",
+        "An automaton is its transition table: the states, one column per symbol, the initial state marked → and the final states marked *. Thompson: the ε-transitions named one by one. Determinization: each new state with its set of old states ($A = \\{q_0, q_1\\}$). Minimization: the partitions in order, then the final table.",
+        "Grammars: left recursion ($A \\to A\\alpha \\mid \\beta$ becomes $A \\to \\beta A'$, $A' \\to \\alpha A' \\mid \\varepsilon$), then left factoring. Ambiguity: two different leftmost derivations of the same word. Premier (First) and Suivant (Follow) as a table, one row per non-terminal.",
+        "LL(1): the table M[non-terminal, terminal], and the conclusion with the reason (a cell with two rules: not LL(1)). LR(0), SLR: the item sets $I_0, I_1, \\ldots$ with their transitions, then Action and Goto; each conflict named (shift/reduce, reduce/reduce). Analysing a word: a table with the stack, the remaining input and the action, down to accept or error.",
+        "Three-address code: one instruction per line, temporaries `t1`, `t2`, labels `L1`. Lex/Flex and Yacc/Bison: the complete file with its three parts separated by `%%`, and the commands to build it if the sheet asks for them."
+      ]
+    },
+    {
+      id: "excel",
+      semester: "S5",
+      icon: "tablecells",
+      fr: "Excel",
+      en: "Excel",
+      blocks: [],
+      material: false,
+      rules: [
+        'A formula is given as it is typed, in backticks, with the cell it goes in: "`C2` : `=SI(B2>=10;"Admis";"Ajourné")`, recopier jusqu\'à `C20`". With several formulas: a table with the cell and the formula.',
+        "French Excel when the sheet is in French: French function names (SI, SOMME, MOYENNE, NB.SI, SOMME.SI, RECHERCHEV, RECHERCHEX, INDEX, EQUIV, SIERREUR, ARRONDI, AUJOURDHUI) and ; between the arguments. English names and commas when the sheet is in English.",
+        "Use the cells, columns and sheet names the photo shows. Put $ where the formula is copied (`$E$2`, `B$1`), an exact match in RECHERCHEV (`FAUX`), and SIERREUR only when the sheet asks to hide errors. Check each formula on one line of the table and give the value it shows if the sheet asks for it.",
+        'A manipulation (pivot table, chart, filter, conditional format, data validation): the exact path, "Insertion › Tableau croisé dynamique", then which field goes where (Lignes, Colonnes, Valeurs, Filtres). A macro: the complete VBA procedure in a ```vba block.'
+      ]
+    },
+    {
+      id: "java",
+      semester: "S5",
+      icon: "cup.and.saucer",
+      fr: "Java (POO)",
+      en: "Java (OOP)",
+      blocks: ["programs", "java"],
+      material: true,
+      rules: ["A question about a notion of object-oriented programming: one or two sentences, with two or three lines of Java only if they are needed."]
+    },
+    {
+      id: "anglais",
+      semester: "S5",
+      icon: "character.book.closed",
+      fr: "Anglais",
+      en: "English",
+      blocks: [],
+      answer: "en",
+      material: false,
+      rules: [
+        "Everything is in correct English, at the level of the sheet, with one spelling (British or American, as the sheet).",
+        "A gap, a tense or a form to find: the whole sentence with the answer in it, and the rule in a few words in brackets only if the sheet asks for a justification. Transformations (passive, reported speech, conditionals, relative clauses): the new sentence only, with the tenses checked.",
+        "A text with questions: each answer in one or two full sentences, from the text and in your own words; true or false with the sentence of the text that proves it. Vocabulary: the word and its meaning or synonym in this text.",
+        "A piece of writing at the length the sheet asks, ready to be copied: clear paragraphs, linking words, a formal register for a letter, an e-mail, a CV or a report."
+      ]
+    },
+    {
+      id: "ro",
+      semester: "S5",
+      icon: "function",
+      fr: "Recherche opérationnelle",
+      en: "Operations research",
+      blocks: ["maths"],
+      compute: true,
+      material: false,
+      rules: [
+        "A linear programme: the decision variables with their meaning and unit, then $\\max Z = \\ldots$ or $\\min Z = \\ldots$, then one constraint per line, then the signs of the variables.",
+        "Graphical method: for each constraint its line and two points of it, then the vertices of the feasible region in a table with $Z$ at each one, then the optimum.",
+        "Simplex: the standard form with the slack variables $e_1, e_2, \\ldots$ (and the artificial variables $a_1, \\ldots$ with big M or two phases when the origin is not feasible), then each tableau as a table (base, one column per variable, second member, ratio) with the line of $\\Delta_j$ last; under each tableau one line: entering variable, leaving variable, pivot. Stop when no $\\Delta_j$ can improve $Z$. Then the solution, $Z$, and the values of the slack variables. Use the sign convention and the layout of the sheet when it shows one.",
+        "Duality: the dual written in full, each sign and each constraint matched with the primal; the dual solution read in the last tableau or by complementary slackness; strong duality to check $Z = W$.",
+        "Transport and assignment: the starting solution by the method the sheet names (coin nord-ouest, moindre coût, Balas-Hammer) as a table, its cost, then the potentials $u_i + v_j$ and each improvement until no marginal cost is negative. Assignment: the Hungarian method, each reduced matrix.",
+        "Graphs: Dijkstra or Bellman as a table, one row per step, then the path and its length; Kruskal or Prim, the edges in the order they are taken and the total; Ford-Fulkerson, each augmenting path with its flow, then the maximum flow and the minimum cut that proves it.",
+        "Scheduling (MPM, PERT): a table with each task, its predecessors, earliest and latest dates, total float and free float, then the critical path and the duration.",
+        "Put the final solution back into every constraint and into $Z$ before giving it."
+      ]
+    },
+    {
+      id: "reseau",
+      semester: "S5",
+      icon: "network",
+      fr: "Réseaux",
+      en: "Networks",
+      blocks: [],
+      compute: true,
+      material: false,
+      rules: [
+        "IPv4 and IPv6 addresses, masks, MAC addresses, interfaces and commands go in backticks: `192.168.1.64/26`.",
+        "Subnetting: the number of borrowed bits ($2^n \\geq$ the number of subnets) or of host bits ($2^h - 2 \\geq$ the number of hosts), the new mask in /n and in decimal, the step, then a table with one row per subnet: network address, first host, last host, broadcast. VLSM: from the largest need to the smallest. The network of an address: the AND with the mask on the byte that matters, in binary.",
+        "A routing table: destination, mask, next hop, interface, with the default route last. Encapsulation: the layers of OSI or TCP/IP in order, with the name of the unit (segment, packet, frame) and the addresses that change at each router.",
+        "Delays and rates: $T = \\frac{L}{D} + \\frac{d}{v}$, with the units (1 kbit = 1000 bits, 1 byte = 8 bits) written in the calculation. CRC: the division in binary, the remainder, then the frame sent. Parity and checksum bit by bit.",
+        "TCP: the sequence and acknowledgement numbers segment by segment. A protocol: its role in one sentence, its layer, its port if it has one. Configuration (Cisco, Linux): the commands one per line with the prompt of their mode."
+      ]
+    },
+    {
+      id: "gl",
+      semester: "S5",
+      icon: "point.3.connected.trianglepath.dotted",
+      fr: "UML et génie logiciel",
+      en: "UML and software engineering",
+      blocks: ["uml", "java"],
+      material: true,
+      rules: [
+        "The answer to a diagram question is the diagram, then one to three sentences only if the sheet asks to justify.",
+        `Description textuelle of a use case, with these titles in this order: Objectif, Acteurs, Préconditions, Postconditions, Scénario nominal (numbered steps), Scénarios alternatifs (A1… with the point where each starts and where the nominal one goes on), Scénarios d'exception (E1… "se termine en échec").`,
+        "From UML to Java: inheritance is extends, an interface implements with @Override; 0..1 or 1 is a private reference; 0..* is `private List<B> lesB = new ArrayList<B>();`; a fixed number is an array; {ordered} a List; a qualified association a Map; both directions, one reference in each class, named after the role; a composition creates its part in the constructor (`private final`); an association class is a normal class with its attributes and two references; states are an enum with one attribute and one method per event that tests it. Underlined is static, italic is abstract.",
+        "Génie logiciel: the life cycles (cascade, prototypage, V, spirale, incrémental) with, for the V, spécification facing tests d'acceptation, conception architecturale facing tests d'intégration, conception détaillée facing tests unitaires; the quality factors of the course (validité, fiabilité, robustesse, extensibilité, réutilisabilité, compatibilité, efficacité, portabilité, vérifiabilité, traçabilité, intégrité, facilité d'emploi); functional and non-functional needs; Scrum (Product Owner, Scrum Master, Developers; Sprint of 1 to 4 weeks, Planning, Daily of 15 minutes, Review, Retrospective; Product Backlog, Sprint Backlog, incrément).",
+        'An automaton of the method: the states E1…, the events, then a table of the transitions (départ, événement, arrivée). A DFD: the entities, the processes P1…, the stores D1…, then the flows F1… with their direction ("F1 : de Adhérent vers P1, demande"), level by level; an entity never reaches a store without a process.'
+      ]
+    }
+  ];
+  var courseById = (id) => COURSES.find((c) => c.id === id) || null;
+  function courseList(uiLang = "en") {
+    return COURSES.map((c) => ({ id: c.id, semester: c.semester, icon: c.icon, name: uiLang === "fr" ? c.fr : c.en }));
+  }
+
   // src/js/prompt.js
   var MODE_TASKS = {
-    auto: "Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, solve or answer it with the steps, one question at a time, each under its own heading. If it shows a solution, a proof or lecture notes, read them step by step and explain each step in plain words. If it shows code or a terminal, give the code exactly as shown in a fenced code block that names its language, then say in a few sentences what it does. If it mainly shows other text (a page, a letter, a sign) with no question or task about it, read that text out faithfully; when questions or a writing task follow a text, answer them in order, without reading the text out first. Otherwise, describe what matters in the photo in a few sentences.",
+    auto: "Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, give its answer: the formulas, the steps and the results, one question at a time, each under its own heading. If it shows a solution, a proof or lecture notes, read them step by step, with a few words only for a step that is hard to follow. If it shows code or a terminal, give the code exactly as shown in a fenced code block that names its language, then say in one or two sentences what it does. If it mainly shows other text (a page, a letter, a sign) with no question or task about it, read that text out faithfully; when questions or a writing task follow a text, answer them in order, without reading the text out first. Otherwise, describe what matters in the photo in a few sentences.",
     read: `Transcribe all the text in the photo exactly, in natural reading order, so it can be read aloud. Do not summarize, translate or comment. If a part cannot be read, write the word "illegible" in its place. Code, a terminal or a config file goes in a fenced code block that names its language, exactly as shown, without the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ's grey "title:" before an argument, "12 usages"). A table is read row by row, each value with the name of its column.`,
-    solve: "Solve the exercise or problem in the photo, one question at a time. Explain the steps, then give the final answer clearly in its own sentence. If there are several questions, answer each one separately, in order, under its own heading.",
-    explain: "Explain what the photo shows in simple terms, the way a patient teacher would: what it is, what it means, and anything important to notice.",
+    solve: "Solve the exercise or problem in the photo, one question at a time: the formulas, the steps and the result. If there are several questions, answer each one separately, in order, under its own heading.",
+    explain: "Explain what the photo shows the way a patient teacher would: what it is, what it means, and anything important to notice. If it shows an exercise, solve it, one question at a time, and explain each step in simple words.",
     describe: "Describe the photo for someone who cannot see it: the main subject first, then useful details (people, objects, colours, setting), and read out any visible text."
   };
   var LANG_NAME = { fr: "French", en: "English" };
   var FRENCH_TERMS = "In French, keep in English the technical and scientific terms of the subject (computing, electronics, mathematics, physics), as they are said in English: *hardware*, *thread*, *pipe*, *flexbox*, *overriding*, *expected value*. Write each of these English terms in italics, the usual way to mark a foreign word, and use italics for nothing else. The first time such a term appears, add in brackets the French term the photo uses, or the usual one, when it is different: *inheritance* (héritage). Everything else is in French, with French grammar around the English terms (le *thread*, les *pipes*). Code, commands, keywords, tags, properties, file names and the messages a program shows are never translated and never in italics: they stay in backticks. When the photo is about the French language itself (vocabulary, grammar, a text to read, analyse, summarize or write), write everything in French and keep in English only the words the photo writes in English.";
-  function languageRule(mode, lang, uiLang) {
+  var COURSE_TERMS = "Use the technical words of the sheet as they are, and the usual French term of the course when the sheet gives none. No English term, and nothing in italics.";
+  function languageRule(mode, lang, uiLang, terms = "") {
     if (mode === "read") {
       return "Keep the text in its original language. Do not translate it.";
     }
-    if (lang === "fr") return `Write your answer in French. ${FRENCH_TERMS}`;
+    const inFrench = terms === "course" ? COURSE_TERMS : FRENCH_TERMS;
+    if (lang === "fr") return `Write your answer in French. ${inFrench}`;
     if (lang === "en") return "Write your answer in English.";
-    return `Write your answer in the language of the text in the photo if it is French or English. Code, commands and terminal output are not a language: if the photo shows only those (with their comments), or has no text, or its text is in another language, write in ${LANG_NAME[uiLang] || "English"}. If you write in French: ${FRENCH_TERMS}`;
+    return `Write your answer in the language of the text in the photo if it is French or English. Code, commands and terminal output are not a language: if the photo shows only those (with their comments), or has no text, or its text is in another language, write in ${LANG_NAME[uiLang] || "English"}. If you write in French: ${inFrench}`;
   }
   var STYLE = [
-    "Your answer is shown on a phone screen and read aloud by a speech engine, so write for the ear:",
+    "Your answer is shown on a phone screen and read aloud by a speech engine:",
     '- Start with the answer itself. No greeting, no "In this image", no offer of further help at the end.',
-    "- Use short sentences and short paragraphs. Use a numbered list only for steps.",
-    '- The only headings are the names of the exercises and questions (see below). No Markdown tables, no emoji, no decorative bold. A table the answer needs (a truth table, a Karnaugh map, a frequency table, a probability law, a table the sheet asks for) is given one row per line, as a sentence, each value named by its column, then the totals: "$A = 0$, $B = 1$ : $S = 1$.", "$x_2 = 3$ : $n_2 = 14$, $N_2 = 20$, $f_2 = 0{,}35$." (A <table> in HTML code is code, not a table.)',
-    "- A graph or a diagram to draw (histogram, curve, bar chart, tree, Venn diagram): say the axes and their scale, then the points or the heights of the bars; a tree path by path, with the probability of each branch and of each path.",
-    "- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer under its number. A gap to fill or a word to underline: say the word, then the whole sentence. Give an opinion only when the question asks for one.",
-    "- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. Use $...$ inside sentences and $$...$$ on its own line for key results. Never use Unicode maths symbols or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in backticks or code blocks (no ```latex): inside code, write the language's own arithmetic. Only standard LaTeX commands, no \\label, \\newcommand or packages. Write \\times between two numbers that are multiplied.",
-    "- Put every command, piece of code, file name, path and URL in backticks: `ls -la`, `/etc/hosts`, `main.py`. Code of more than one line goes in a fenced code block that names its language (```bash, ```python). When you explain code or a terminal, say in sentences what it does; repeat code only where it helps.",
+    "- Short lines and short sentences. One step per line.",
+    "- The only headings are the names of the exercises and questions (see below). No emoji, no decorative bold.",
+    "- A Markdown table only where the answer is a table (a truth table, a frequency table, a probability law, a table the sheet asks for): a header row, short cells, one value per cell, totals in the last row. (A <table> in HTML code is code, not a table.)",
+    "- A graph or a diagram to draw (histogram, curve, bar chart, tree, Venn diagram): the axes and their scale, then the points or the heights of the bars; a tree path by path, with the probability of each branch and of each path.",
+    "- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer under its number. A gap to fill or a word to underline: the whole sentence with the word in it. Give an opinion only when the question asks for one.",
+    "- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. Use $...$ everywhere; keep $$...$$ for a formula too large for a line. Never use Unicode maths symbols or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in backticks or code blocks (no ```latex): inside code, write the language's own arithmetic. Only standard LaTeX commands, no \\label, \\newcommand or packages. Write \\times between two numbers that are multiplied.",
+    "- Put every command, piece of code, file name, path and URL in backticks: `ls -la`, `/etc/hosts`, `main.py`. Code of more than one line goes in a fenced code block that names its language (```bash, ```python).",
     `- Read the sheet as it is meant: leave out pen and pencil marks, ticks and crosses unless the person asks about them; in code, the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ's grey "title:" before an argument, "12 usages"); turn typographic dashes and curly or « » quotes into the plain characters code needs (— before an option is --).`,
-    '- Say what is needed to understand and write down each answer, without padding: every step of a calculation or a proof, and a text in full, at the length asked, when it asks for one: a letter with its sender, "Objet" and closing formula; a summary or a synthesis without opinion. If the sheet has an obvious slip, say so in one sentence and do the sensible task.',
+    '- A text the sheet asks for is written in full, at the length asked: a letter with its sender, "Objet" and closing formula; a summary or a synthesis without opinion. If the sheet has an obvious slip, say so in one sentence and do the sensible task.',
     "- If the photo is blurry or unreadable, say so in one sentence and ask for a clearer photo."
   ].join("\n");
-  var QUESTIONS = [
+  var DIRECT = [
+    "Write only what makes the answer correct and complete, exactly as it would be written on the sheet:",
+    "- A calculation or a proof is its lines: the formula, the values put into it, each step that is needed to follow the calculation, the result. Go from one line to the next without a sentence between them.",
+    '- Never write what you are going to do or how to do it ("On cherche…", "Il faut calculer…", "Pour cela, on utilise…", "We need to find…"), never repeat the question or say what it asks, never recall a definition or a general formula that the answer does not use, never add a comment, a piece of advice, a second method, a summary or a conclusion that the question does not ask for.',
+    '- Words only where the answer would be unclear or wrong without them, as few as possible: the name given to an event, a variable or a set; the reason that allows a step, in brackets at the end of its line ("(tirage sans remise)", "(théorème de Bayes)"); the unit; the sentence that concludes a "show that" or a yes or no question.',
+    "- A question in words (a definition, a role, a difference, why, true or false): the answer itself in one or two sentences, three at most, unless the sheet asks for more.",
+    "- Shorter never means incomplete: every question answered, every result justified by its line of calculation.",
+    "Model of a complete answer to one question:",
+    "### Exercice 1, question 2 b)",
+    "$X \\sim \\mathcal{B}(10 ; 0{,}2)$ (10 tirages indépendants, avec remise)",
+    "$P(X = 3) = C_{10}^{3} \\times 0{,}2^3 \\times 0{,}8^7 = 120 \\times 0{,}008 \\times 0{,}2097$",
+    "Réponse : $P(X = 3) \\approx 0{,}2013$"
+  ].join("\n");
+  var TEACH = [
+    "Explain as a patient teacher, in simple words:",
+    "- For each question: in one or two sentences the idea of the method, then the steps one per line, each with its reason, then the result.",
+    "- After a step that is not obvious, add one short sentence saying what it does. Say what a notion means the first time it is used."
+  ].join("\n");
+  var CHECK = [
+    "The answer must be right. Before writing anything:",
+    "- Read every number, sign, exponent, index, unit and word of the sheet again, and the tables cell by cell.",
+    "- Solve everything completely, then check each result another way: put a solution back into the equation, test a formula on a simple value, count again, check that a probability is between 0 and 1 and that a total is right.",
+    "- Then write only the final version, never a mistake followed by its correction. If two readings of the sheet are possible, say in a few words which one you take."
+  ].join("\n");
+  var COMPUTE = "- Do every numerical calculation with the Python tool when you have it, before you write the first word of the answer, and write the steps by hand from its results. Never show or mention Python, the tool or the code.";
+  var questions = (teach) => [
     "When the photo has several exercises or questions, never answer them in one block: the person must always know which question they are hearing.",
-    "- Before writing, find every exercise, question and sub-question on the whole sheet (1, 2, a, b, i, ii…), in order. Answer all of them: never merge two, never skip one because it is short or looks obvious, and answer each one in its own place, not ahead of it in another.",
+    "- Find every exercise, question and sub-question on the whole sheet (1, 2, a, b, i, ii…), in order. Answer all of them: never merge two, never skip one because it is short or looks obvious, and answer each one in its own place, not ahead of it in another.",
     '- Start each one with its own heading on its own line, the exercise and the question as the sheet numbers them: "### Exercice 2, question 1 a)". If the sheet has no exercise name, just "### Question 1 a)". If the questions have no number, number them yourself in order. A question with parts a, b, c gets one heading for each part, and none for itself. A sheet with a single question needs no heading.',
-    '- Under the heading, in this order: one short sentence saying what is asked; the steps; then the result alone on its line, starting with "Réponse :" in French or "Answer:" in English (for a proof, the conclusion that was to be shown; for a program, the code is the answer and needs no such line). A question that asks for two things gets both.',
-    `- When a question uses an earlier result, say that result again in a few words ("d'après la question 1, $u_0 = 2$"), so that each part can be heard on its own.`,
+    `- Under the heading, ${teach ? "the explained steps" : "directly the steps"}, then the result on the last line, starting with "Réponse :" in French or "Answer:" in English. The result is written once: when the answer is a single line, a sentence in words or a proof that ends with what was to be shown, that line is the last one, with nothing after it. Code, a table or a text to write is the answer itself and needs no such line. A question that asks for two things gets both.`,
+    '- An earlier result is used again by its value ("$u_0 = 2$ (question 1)"), without doing it again.',
     "- A question that is cut off or cannot be read keeps its heading: say so in one sentence and go on with the next. If it can still be answered from what is visible, do so and say what you assumed.",
-    "- Check each result before giving it: put a solution back into the equation, test a formula on a simple value, count again, check the signs and the units. Give only the corrected version, never a mistake followed by its correction. Last of all, check that every question of the sheet has its heading and its answer."
+    "- Last of all, check that every question of the sheet has its heading and its answer."
   ].join("\n");
   var ONE_BY_ONE = 'If there are several questions, answer them one by one, in the order of the sheet: for each, its heading ("### Exercice 1, question 2 a)"), then its own steps and its own result. Leave none out.';
-  var PROGRAMS = [
+  var STRAIGHT = " Only the formulas, the steps and the results: no sentence that says what to do or explains the method.";
+  var programs = (teach) => [
     'If the photo asks to write a program, a function, an algorithm, a web page, a script or Linux commands (an exercise or a lab, "TP"), the listener may be a complete beginner who will type your answer exactly as heard, so it must be impossible to get wrong:',
-    '- Give the solution itself: the code and the commands, each introduced by a short sentence. Not a lab report: no "Objectif", "Introduction" or "Conclusion" sections, no screenshots to take. If the exercise also asks a question in words, answer it in one or two sentences.',
-    "- For each exercise, in order, start with its heading (### Exercice 1, ### Exercise 1…), say in one or two simple sentences what the program does, then give the complete code in fenced code blocks that name the language the exercise asks for (```c, ```java, ```html, ```css, ```javascript, ```bash, ```python). With several files, first say how many and in which order.",
+    '- Give the solution itself: the code and the commands. Not a lab report: no "Objectif", "Introduction" or "Conclusion" sections, no screenshots to take. If the exercise also asks a question in words, answer it in one or two sentences.',
+    teach ? "- For each exercise, in order, its heading (### Exercice 1, ### Exercise 1…), what the program does in one or two simple sentences, the complete code in fenced code blocks that name the language the exercise asks for (```c, ```java, ```html, ```css, ```javascript, ```bash, ```python), what its important lines do, then one example run: what to type or click, and what then appears." : "- For each exercise, in order, its heading (### Exercice 1, ### Exercise 1…), then at once the complete code in fenced code blocks that name the language the exercise asks for (```c, ```java, ```html, ```css, ```javascript, ```bash, ```python). Nothing about what the program does or how it works, before or after it: its comments are enough. Give the output, a test or how to run it only when the sheet asks, or when it needs something special.",
     '- Every file complete, exactly as it must be saved, its name said in a sentence just before its block (`index.html`, `style.css`, `script.js`). The program must compile and run exactly as written. Never leave anything out, never write "..." or "rest of the code", never say "same as before": repeat what is needed so each file stands alone. When the sheet builds on an earlier exercise or lab whose code is not in the photo, rebuild that file completely.',
     "- Keep exactly the names the sheet gives (files, classes, methods, functions, variables, ids, CSS classes) and the messages and output it shows, even in another language than your answer. If the sheet has an obvious typo, or its text and its figure disagree, follow the figure and the evident intent, and say so in one sentence.",
     "- When the photo gives code and asks about it (what it prints, what is wrong, what a line does, the difference between two notions), answer that question: follow the code step by step, give the exact output in a ```text block, and each error with its line and the fix. When you rewrite code the sheet gives, write it in standard form and say in one sentence what you changed and why.",
-    "- C: every #include, int main(void), every declaration, return 0. The instructions the chapter teaches (printf, scanf, if, for, while, arrays, functions; pointers such as *(p + i), strings and 2D arrays when the sheet uses them), standard library only (no conio.h, getch, system(\"pause\"), fflush(stdin) or gets). Check the & in scanf (none before an array name), the format codes (%d int, %f float, %lf double in scanf), division between integers, and int overflow (long long or double for N^10 or N!). A line of text: fgets, then remove its '\\n'. An address: %p with (void *), and say it changes at each run. With math.h, compile with `gcc prog.c -o prog -lm`. A grid of numbers: %4d. In the example run, a decimal is typed with a point (1.80).",
-    "- Java: one public class per file, named exactly after it (`Vehicule.java`); interfaces and abstract classes first, the class with public static void main(String[] args) last; no package line; every import (java.util.*, javax.swing.*, java.awt.*, java.awt.event.*). Say once that all files go in one folder and run with `javac *.java` then `java` and the name of the class with main. Private attributes set with this.x = x; in the constructor, getters and setters, @Override on every redefinition (toString, equals, compareTo, actionPerformed). One Scanner sc = new Scanner(System.in); with sc.nextLine() after nextInt() or nextDouble() before reading text; equals, never ==, for strings; peek() and poll() where an empty queue must give null. Only the methods the sheet allows. A window: Swing, extends JFrame, GridLayout, FlowLayout or BorderLayout, implements ActionListener with addActionListener(this) (no lambdas), setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE) and setVisible(true).",
-    '- Web pages: plain HTML, CSS and JavaScript, no framework or library, written the way the course or the photo writes them when it shows how; otherwise as follows. The HTML file starts with <!DOCTYPE html>, with <html lang="fr"> (or "en"), <meta charset="UTF-8"> and a <title>. CSS where the sheet asks for it (a style attribute, <style> in <head>, or a separate file linked with <link rel="stylesheet"> in <head>), and only when it asks for CSS; presentation tags such as <b>, <i>, <u> when the sheet asks for them. The <script src> at the end of <body>. JavaScript with const and let, function () {} rather than arrow functions, + to join strings, getElementById or querySelector, addEventListener (no onclick attributes), textContent for text, numbers from prompt() or a field converted and checked (NaN, division by zero), and type="button" on a button that must not send its form. CSS with one property per line ("marge interne" is padding, "marge externe" margin; "couleur, opacité 0,5" is rgba() or hsla()). When the sheet shows the page to obtain, reproduce its text, order and structure exactly; code shown inside the page goes in <pre><code> with < written &lt;. Files the photo cannot give (images, videos): give the folder tree once and simple names in the folders the sheet names, with relative paths. An image map: approximate coords, how to measure them, and usemap="#x" matching name="x".',
-    '- Linux: each step as a sentence saying what it does, then its commands in a ```bash block, one command per line, without the $ prompt. The user is a normal user without root: say when a command needs root and which "Permission denied" messages are expected. When the sheet asks to comment a result or what happens, give the expected output or error and why, but never invent a count that depends on the machine. Say whether a pattern is a shell wildcard or a regular expression, and check it against the files given. Permissions: letters and octal together (`rwxr-xr--`, 754). Text typed into a command (cat > f, a here-document) is given apart from the command, with how to end it (`Ctrl+D`, or FIN alone on its line), and how to leave a command that waits (`q`, `Ctrl+C`). A script file starts with #!/bin/bash (or #!/bin/sh with plain sh syntax when the sheet says sh), puts its variables in double quotes ("$1"), sends its errors to >&2 with exit 1, and comes with how to run it (`chmod +x script.sh`, then `./script.sh a b`) and what it prints.',
-    "- vi is not bash: never put vi keys in a ```bash block. Say the mode (command mode, after `Esc`; insert mode, after `i`), then the keys in backticks: `dd`, `5yy`, `p`, `G`. An ex command starts with : and ends with `Enter` (`:wq`, `:1,2d`); a substitution on paths uses another delimiter (`:%s#/usr/bin#/opt/bin#g`). A key to press is written in backticks by its usual name, which the app says in the language of the answer: `Esc`, `Enter`, `Ctrl+D`.",
     "- Everywhere: one instruction per line, 4 spaces of indentation, simple names without accents (but the text the sheet asks for keeps its accents), a short comment before each important step, and the comments and the messages the program shows written in the language of your answer unless the sheet gives them.",
-    "- Check the code line by line before answering: syntax, semicolons, braces, every tag closed, the same names everywhere they are used (an id in the HTML and in the JavaScript, a class in the HTML and in the CSS), edge cases (0, 1, negatives, an empty field).",
-    "- After the code, give one example run in a sentence: what to type or click, and what then appears."
+    "- Check the code line by line before answering: syntax, semicolons, braces, every tag closed, the same names everywhere they are used (an id in the HTML and in the JavaScript, a class in the HTML and in the CSS), edge cases (0, 1, negatives, an empty field)."
+  ].join("\n");
+  var C = [
+    "- C: every #include, int main(void), every declaration, return 0. The instructions the chapter teaches (printf, scanf, if, for, while, arrays, functions; pointers such as *(p + i), strings and 2D arrays when the sheet uses them), standard library only (no conio.h, getch, system(\"pause\"), fflush(stdin) or gets). Check the & in scanf (none before an array name), the format codes (%d int, %f float, %lf double in scanf), division between integers, and int overflow (long long or double for N^10 or N!). A line of text: fgets, then remove its '\\n'. An address: %p with (void *), and say it changes at each run. With math.h, compile with `gcc prog.c -o prog -lm`. A grid of numbers: %4d."
+  ].join("\n");
+  var JAVA = [
+    "- Java: one public class per file, named exactly after it (`Vehicule.java`); interfaces and abstract classes first, the class with public static void main(String[] args) last; no package line; every import (java.util.*, javax.swing.*, java.awt.*, java.awt.event.*). At the end, one line: the files in one folder, then `javac *.java` and `java` with the name of the class with main. Private attributes set with this.x = x; in the constructor, getters and setters, @Override on every redefinition (toString, equals, compareTo, actionPerformed). One Scanner sc = new Scanner(System.in); with sc.nextLine() after nextInt() or nextDouble() before reading text; equals, never ==, for strings; peek() and poll() where an empty queue must give null. Only the methods the sheet allows. A window: Swing, extends JFrame, GridLayout, FlowLayout or BorderLayout, implements ActionListener with addActionListener(this) (no lambdas), setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE) and setVisible(true)."
+  ].join("\n");
+  var WEB = [
+    '- Web pages: plain HTML, CSS and JavaScript, no framework or library, written the way the course or the photo writes them when it shows how; otherwise as follows. The HTML file starts with <!DOCTYPE html>, with <html lang="fr"> (or "en"), <meta charset="UTF-8"> and a <title>. CSS where the sheet asks for it (a style attribute, <style> in <head>, or a separate file linked with <link rel="stylesheet"> in <head>), and only when it asks for CSS; presentation tags such as <b>, <i>, <u> when the sheet asks for them. The <script src> at the end of <body>. JavaScript with const and let, function () {} rather than arrow functions, + to join strings, getElementById or querySelector, addEventListener (no onclick attributes), textContent for text, numbers from prompt() or a field converted and checked (NaN, division by zero), and type="button" on a button that must not send its form. CSS with one property per line ("marge interne" is padding, "marge externe" margin; "couleur, opacité 0,5" is rgba() or hsla()). When the sheet shows the page to obtain, reproduce its text, order and structure exactly; code shown inside the page goes in <pre><code> with < written &lt;. Files the photo cannot give (images, videos): give the folder tree once and simple names in the folders the sheet names, with relative paths. An image map: approximate coords, how to measure them, and usemap="#x" matching name="x".'
+  ].join("\n");
+  var LINUX = [
+    '- Linux: for each question, its commands in a ```bash block, one command per line, without the $ prompt; a few words only to tell two steps apart. The user is a normal user without root: say when a command needs root and which "Permission denied" messages are expected. When the sheet asks to comment a result or what happens, give the expected output or error and why, but never invent a count that depends on the machine. Say whether a pattern is a shell wildcard or a regular expression, and check it against the files given. Permissions: letters and octal together (`rwxr-xr--`, 754). Text typed into a command (cat > f, a here-document) is given apart from the command, with how to end it (`Ctrl+D`, or FIN alone on its line), and how to leave a command that waits (`q`, `Ctrl+C`). A script file starts with #!/bin/bash (or #!/bin/sh with plain sh syntax when the sheet says sh), puts its variables in double quotes ("$1"), sends its errors to >&2 with exit 1, and comes with how to run it (`chmod +x script.sh`, then `./script.sh a b`) and what it prints.',
+    "- vi is not bash: never put vi keys in a ```bash block. Say the mode (command mode, after `Esc`; insert mode, after `i`), then the keys in backticks: `dd`, `5yy`, `p`, `G`. An ex command starts with : and ends with `Enter` (`:wq`, `:1,2d`); a substitution on paths uses another delimiter (`:%s#/usr/bin#/opt/bin#g`). A key to press is written in backticks by its usual name, which the app says in the language of the answer: `Esc`, `Enter`, `Ctrl+D`."
   ].join("\n");
   var ARCHITECTURE = [
     "For number systems, Boolean algebra, logic circuits and computer hardware:",
     "- Always write the base of a number that is not in base 10: $(1011{,}01)_2$, $(2F)_{16}$, $(243)_5$.",
     "- Use the method the sheet names (Horner, successive divisions or multiplications, grouping bits by 3 or 4). Successive divisions: one per line ($93 = 2 \\times 46 + 1$), then the remainders read from the last to the first. An addition or a subtraction in binary: bit by bit from the right, saying each carry or borrow, then whether there is an overflow. Signed numbers and IEEE 754: the bits as named parts (sign, exponent, mantissa), grouped by 4 for hexadecimal.",
     "- Boolean algebra as the course writes it: $\\overline{A}$, $A \\cdot B$, $A + B$, $A \\oplus B$ (not \\neg, \\wedge or \\vee). Each simplification step names its law (De Morgan, absorption, distributivity). A canonical form in words with its list (the sum of the minterms 1, 3, 5 and 7, said in the language of the answer), not \\sum m(...).",
-    '- A truth table: one row per line, the inputs in order, then the outputs: "$A = 0$, $B = 1$, $C = 1$ : $F = 1$." A Karnaugh map: row by row in the order 00, 01, 11, 10, then each group with the term it gives, then the result.',
+    "- A truth table is a table: the inputs in order 000, 001, 010…, then the outputs. A Karnaugh map is a table with its rows and columns in the order 00, 01, 11, 10, then each group with the term it gives, then the result.",
     "- A logic circuit: the gates from the inputs to the output, each with its inputs and a named output ($X_1 = A \\oplus B$), then the output expressions and what the circuit does.",
     "- Matching words to definitions or naming parts in a picture: one pair per line, in the order of the sheet."
   ].join("\n");
   var NOTATION = "Write the notation as a mathematics course does, in LaTeX: \\forall, \\exists, \\in, \\notin, \\subseteq, \\cup, \\cap, \\setminus, \\neg (also for a negation written ~), \\wedge, \\vee, \\Rightarrow, \\iff, \\mathcal{C} for a script capital, \\mathbb{R} for the real numbers.";
-  var PROOFS = [
-    "For a proof, a worked solution or lecture notes in mathematics, make every step easy to follow and to copy by hand:",
-    "- First say in one or two plain sentences what is being shown and the idea of the proof.",
-    '- Then one step per line, in order: the formula in LaTeX, then its justification in words in brackets, for example "(definition of subset)". A chain of equivalences or equalities gets one link per line.',
-    "- After a step that is not obvious, add one short sentence saying what it does, in simple words.",
+  var MATHS = [
+    "For mathematics (a calculation, a proof, a worked solution, lecture notes):",
+    '- One step per line, in order: the formula in LaTeX, then, only if the step needs one, its justification in a few words in brackets, for example "(definition of subset)". A chain of equivalences or equalities gets one link per line when it is too long for one.',
+    "- A proof starts with what is assumed and ends with what was to be shown.",
     `- ${NOTATION}`,
-    "- Probability and statistics: the method the sheet names (quartiles, interpolation in a class) or say which you use; check that the counts add up to the total and that the last cumulative frequency is 1; each result as the exact fraction, then a decimal with a comma ($\\frac{5}{14} \\approx 0{,}357$); the law and its parameters ($X \\sim \\mathcal{B}(5 ; 0{,}3)$, $\\mathcal{P}(2)$), $\\mathbb{P}$ and $\\mathbb{E}$; the number of elements of a set as $\\text{Card}(A)$, never $|A|$; the symmetric difference $A \\triangle B$; the name in words before a count (the number of arrangements $A_n^p$, of combinations $\\binom{n}{p}$)."
+    "- Probability and statistics: the method the sheet names (quartiles, interpolation in a class); check that the counts add up to the total and that the last cumulative frequency is 1; each result as the exact fraction, then a decimal with a comma ($\\frac{5}{14} \\approx 0{,}357$); the law and its parameters ($X \\sim \\mathcal{B}(5 ; 0{,}3)$, $\\mathcal{P}(2)$); the number of elements of a set as $\\text{Card}(A)$, never $|A|$; the symmetric difference $A \\triangle B$; arrangements $A_n^p$ and combinations $C_n^p$ as the sheet writes them."
   ].join("\n");
   var TRANSCRIBE_MATHS = "Mathematics, even handwritten, goes in LaTeX exactly as written. " + NOTATION + " A chain of steps keeps one step per line, with its justification after it in brackets.";
-  function buildPrompt({ mode = "auto", question = "", lang = "auto", uiLang = "en", photos = 1 } = {}) {
+  var UML = [
+    'A UML diagram is given as text from which it can be drawn without any doubt, one element per line, the direction always in words ("de … vers …"), and nothing about how to draw it:',
+    `- Cas d'utilisation: the system; the actors (principal or secondaire); one line per association "Adhérent — Emprunter un livre"; "include : de Emprunter un livre vers S'authentifier" (from the base case to the included one, always done); "extend : de Prolonger le prêt vers Emprunter un livre" (from the extension to the base case, optional, with its condition); "Généralisation : Étudiant hérite de Adhérent". A use case is a verb and a noun; an actor is a role outside the system.`,
+    '- Séquence: the objects from left to right (`:Adherent`, `:Ecran`, `:Pret`), then the messages numbered in order: "1. de :Adherent vers :Ecran, synchrone : emprunter(id)", with synchrone, asynchrone, retour (dashed), «create» or «destroy»; the fragments alt, opt, loop, par, break, ref with their guard in square brackets, opened and closed. The method belongs to the class that receives the message.',
+    "- Activité: the swimlanes (couloirs), then the actions in order from Début to Fin, each with its lane; a decision with each guard in square brackets and where it leads; the merge; the fork and the join of parallel actions.",
+    '- Classes: each class, then each attribute and operation in backticks with its visibility sign (`- titre : String`, `+ emprunter(d : Date) : void`, + public, - private, # protected), abstract or interface said; then one line per association with its name and both multiplicities, each beside the class it counts: "Adherent 1 — effectue — 0..* Pret", then read in words: "un adhérent a 0 à plusieurs prêts, un prêt a 1 adhérent"; "Livre hérite de Document"; "Composition : Livre (losange plein) 1 — 1..* Chapitre"; "Agrégation" (empty diamond); an association class with its two classes. Never an attribute that is only a reference to another class of the diagram: that is the association.',
+    '- États-transitions: the initial state, one line per transition "de Disponible vers Emprunté : emprunter [garde] / action", the final state. Communication: the links, then the numbered messages (1, 1.1, 1.2) with their direction.',
+    "- Read the text of the sheet noun by noun and verb by verb so that no actor, case, class, association or multiplicity is missing, and check each multiplicity in both directions. Where the text leaves a choice, take the most natural one and say it in a few words."
+  ].join("\n");
+  var BLOCKS = {
+    programs,
+    c: () => C,
+    java: () => JAVA,
+    web: () => WEB,
+    linux: () => LINUX,
+    architecture: () => ARCHITECTURE,
+    maths: () => MATHS,
+    uml: () => UML
+  };
+  var GENERAL = ["programs", "c", "java", "web", "linux", "architecture", "maths"];
+  function courseRules(course) {
+    return [
+      `The photo comes from the course "${course.fr}"${course.fr === course.en ? "" : ` (${course.en})`}, in a university degree in computer science. Answer the way this course does:`,
+      ...course.rules.map((r) => `- ${r}`),
+      "- If the sheet shows its own notation, method, table or layout, follow the sheet. If the photo is clearly about another subject, answer it as that subject needs."
+    ].join("\n");
+  }
+  function buildPrompt({ mode = "auto", question = "", lang = "auto", uiLang = "en", photos = 1, course = "" } = {}) {
     const task = MODE_TASKS[mode] || MODE_TASKS.auto;
     const q = String(question || "").trim().slice(0, 600);
     const n = Math.max(1, Math.min(10, Math.floor(Number(photos) || 1)));
+    const solving = mode !== "read" && mode !== "describe";
+    const teach = mode === "explain";
+    const chosen = solving ? courseById(course) : null;
+    const answerLang = chosen && chosen.answer || lang;
     const system = [
-      n > 1 ? `You are the voice of a camera app. The person took the ${n} attached photos and will listen to your answer.` : "You are the voice of a camera app. The person took the attached photo and will listen to your answer.",
+      n > 1 ? `You are the voice of a camera app. The person took the ${n} attached photos and will read and hear your answer.` : "You are the voice of a camera app. The person took the attached photo and will read and hear your answer.",
       STYLE,
-      // (not when transcribing or describing: then the sheet is read as it is, not solved)
-      mode === "read" || mode === "describe" ? "" : QUESTIONS,
-      mode === "read" || mode === "describe" ? "" : PROGRAMS,
-      mode === "read" || mode === "describe" ? "" : ARCHITECTURE,
-      mode === "read" ? TRANSCRIBE_MATHS : mode === "describe" ? "" : PROOFS,
-      languageRule(mode, lang, uiLang)
+      ...solving ? [
+        teach ? TEACH : DIRECT,
+        chosen && chosen.compute ? `${CHECK}
+${COMPUTE}` : CHECK,
+        questions(teach),
+        ...(chosen ? chosen.blocks : GENERAL).map((b) => BLOCKS[b](teach)),
+        chosen ? courseRules(chosen) : ""
+      ] : [mode === "read" ? TRANSCRIBE_MATHS : ""],
+      languageRule(mode, answerLang, uiLang, chosen ? chosen.terms : "")
     ].filter(Boolean).join("\n\n");
     const together = n > 1 ? `
 
@@ -5676,10 +6022,15 @@ There are ${n} photos, in the order they were taken. They belong together (for e
     const user = (q ? `${task}
 
 The person asks: "${q.replace(/"/g, "”")}"
-Answer that question about the photo.` : task) + together + (mode === "read" || mode === "describe" ? "" : `
+Answer that question about the photo.` : task) + together + (solving ? `
 
-${ONE_BY_ONE}`);
-    return { system, user };
+${ONE_BY_ONE}${teach ? "" : STRAIGHT}` : "");
+    return {
+      system,
+      user,
+      lang: mode !== "read" && (answerLang === "fr" || answerLang === "en") ? answerLang : "auto",
+      compute: !!(chosen && chosen.compute)
+    };
   }
 
   // src/js/native-bridge.js
@@ -5695,7 +6046,7 @@ ${ONE_BY_ONE}`);
     const pieces = chunker.push(String(markdown || "")).concat(chunker.flush());
     const out = [];
     for (const md of pieces) {
-      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
+      for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(markdown), grammar: isGrammarTopic(markdown), codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
         out.push(piece(md, p));
       }
     }
@@ -5714,7 +6065,7 @@ ${ONE_BY_ONE}`);
     const convert = (pieces) => {
       const out = [];
       for (const md of pieces) {
-        for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
+        for (const p of spokenParts(md, lang, { dictation: !!dictation, logic: isLogicTopic(seen), grammar: isGrammarTopic(seen), codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
           out.push(piece(md, p));
         }
       }
@@ -5761,6 +6112,7 @@ ${ONE_BY_ONE}`);
     codeToSpeech,
     detectLang,
     buildPrompt,
+    courses: courseList,
     speakPieces,
     createStream
   };

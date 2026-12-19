@@ -30,6 +30,8 @@ final class GlassesLink: ObservableObject {
     @Published private(set) var deviceName = ""
     @Published private(set) var message = ""
     @Published private(set) var enabled = false
+    /// Connected through the Meta AI app once: their card belongs on the main page, not in the options.
+    var isSetUp: Bool { ![.unavailable, .notRegistered, .registering].contains(phase) }
 
     /// Each photo's bytes (JPEG or HEIC), on the main actor.
     var onPhoto: ((Data) -> Void)?
