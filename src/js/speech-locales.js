@@ -146,7 +146,7 @@ const en = {
   greek: {},
   // "Simple symbols": each symbol said with what it looks like ("is in (a rounded E sign)").
   // grammars and automata (readGrammar in speechmath.js)
-  grammar: { to: 'gives', arrow: 'an arrow to the right', or: 'or', bar: 'a vertical bar', derives: 'derives', doubleArrow: 'a double arrow to the right', by: 'with', towards: 'to', dollar: 'dollar', dollarShape: 'an S with a vertical bar', open: 'open parenthesis', close: 'close parenthesis' },
+  grammar: { to: 'gives', arrow: 'an arrow to the right', or: 'or', bar: 'a vertical bar', derives: 'derives', doubleArrow: 'a double arrow to the right', by: 'with', towards: 'to', dollar: 'dollar', dollarShape: 'an S with a vertical bar', open: 'open parenthesis', close: 'close parenthesis', star: 'star', plus: 'to the plus', range: 'to', length: 'the length of', count: 'the number of', inWord: 'in', start: 'start state', final: 'final state', startFinal: 'start and final state' },
   shapes: {
     w: {
       in: 'is in (a rounded E sign)', notin: 'is not in (a rounded E crossed out)', ni: 'contains (a backwards rounded E)',
@@ -353,7 +353,7 @@ const fr = {
   // "Symboles simples": each symbol said with what it looks like, for someone who writes it
   // down without knowing it ("appartient à (signe E arrondi)").
   // grammars and automata (readGrammar in speechmath.js)
-  grammar: { to: 'donne', arrow: 'une flèche vers la droite', or: 'ou', bar: 'une barre verticale', derives: 'se dérive en', doubleArrow: 'une double flèche vers la droite', by: 'par', towards: 'vers', dollar: 'dollar', dollarShape: 'un S barré', open: 'parenthèse ouvrante', close: 'parenthèse fermante' },
+  grammar: { to: 'donne', arrow: 'une flèche vers la droite', or: 'ou', bar: 'une barre verticale', derives: 'se dérive en', doubleArrow: 'une double flèche vers la droite', by: 'par', towards: 'vers', dollar: 'dollar', dollarShape: 'un S barré', open: 'parenthèse ouvrante', close: 'parenthèse fermante', star: 'étoile', plus: 'exposant plus', range: 'à', length: 'la longueur de', count: 'le nombre de', inWord: 'dans', start: 'état initial', final: 'état final', startFinal: 'état initial et final' },
   shapes: {
     w: {
       in: 'appartient à (signe E arrondi)', notin: "n'appartient pas à (signe E arrondi barré)",

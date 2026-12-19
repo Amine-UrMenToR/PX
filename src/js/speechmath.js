@@ -637,16 +637,58 @@ export function isGrammarTopic(text) {
   return /(?:^|[^\p{L}\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:e|es|on|a)|A[FD][NDA]|analyse (?:lexicale|syntaxique|descendante|ascendante)|analyseurs?|parsers?|parsing|LL\(1\)|S?LR\([01]\)|Premier\(|Suivant\(|First\(|Follow\()/iu.test(String(text || ''));
 }
 
+const GRAMMAR_RULE = /^\s*(?:\(?\d+\s*[:.)]\s*)?[A-Z][A-Za-z]*(?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/;
+// (a|b)^*, a^+, \{a, b\}^*: the star and the plus of a language (not ℝ^*, nor a derivation ⇒^*)
+const KLEENE = /(?:(?:^|[^A-Za-z\\])(?:[A-Za-z0-9]|\\(?:Sigma|varepsilon|epsilon)|[A-Z]_\{?\w\}?)|[)\]]|\\\})\s*\^\s*(?:[*+]|\\(?:ast|star)(?![A-Za-z])|\{\s*(?:[*+]|\\(?:ast|star))\s*\})/;
+// a^n b^n, a^{2n} b^m: words written with powers
+const POWER_WORDS = /(?:(?:^|[^A-Za-z\\])[a-z]|[a-z0-9}]\s*[a-z])\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})\s*[a-z]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
+
+/**
+ * True when a formula writes words of a language (a rule, a regular expression, a^n b^n): letters
+ * side by side are then one after the other, not multiplied.
+ */
+function writesWords(tex) {
+  return GRAMMAR_RULE.test(tex) || KLEENE.test(tex) || POWER_WORDS.test(tex);
+}
+
+/** "a \mid b" outside of a set \{…\} is a choice between words: "ou". |w| keeps its bars. */
+function readChoices(tex, or) {
+  let depth = 0;
+  return tex.replace(/\\\{|\\\}|\|\s*[uvw]\s*\||\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, (m) => {
+    if (m === '\\{') depth++;
+    else if (m === '\\}') depth = Math.max(0, depth - 1);
+    else if (!depth && !/[uvw]\s*\|$/.test(m)) return or();
+    return m;
+  });
+}
+
 /** $S \to a S b \mid \varepsilon$ → "S donne a S b ou epsilon"; $q_0 \xrightarrow{a} q_1$ → "par a, vers". */
-function readGrammar(tex, L, shapes) {
+function readGrammar(tex, L, shapes, writing) {
   const g = L.grammar;
   const word = (w, shape) => ` \\text{ ${shapes ? `${w} (${shape})` : w} } `;
   let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape));
-  if (/^\s*(?:\d+\s*[:.)]\s*)?[A-Z][A-Za-z]*(?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/.test(s)) {
-    s = s.replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow))
-      .replace(/\\(?:mid|vert)(?![A-Za-z])|(?<!\\)\|/g, () => word(g.or, g.bar))
+  if (GRAMMAR_RULE.test(s)) {
+    s = s.replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `)
+      .replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow))
+      .replace(/\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, () => word(g.or, g.bar))
+      // * is a symbol of the language too ("étoile", not "fois"), but a^* stays a power
+      .replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => (up ? all : word(g.star)))
       // the brackets of a rule are symbols of the language, said one by one
-      .replace(/\\(?:left|right)(?![A-Za-z])/g, '').replace(/\(/g, () => word(g.open)).replace(/\)/g, () => word(g.close));
+      .replace(/\\(?:left|right)(?![A-Za-z])/g, '').replace(/(\\text\{ \(\d+\) \})|[()]/g, (c, number) => number || word(c === '(' ? g.open : g.close));
+  } else {
+    if (writesWords(s)) {
+      s = readChoices(s, () => word(g.or, g.bar))
+        .replace(/\[([^\][]*)\]/g, (_, set) => `[${set.replace(/([A-Za-z0-9])\s*-\s*([A-Za-z0-9])/g, `$1 \\text{ ${g.range} } $2`)}]`);
+    }
+    // Premier(E) = \{ (, id \}: a bracket alone between commas is a symbol
+    s = s.replace(/\\\{((?:(?!\\\}).)*)\\\}/g, (all, set) => (/(?:^|,)\s*[()]\s*(?=,|$)/.test(set)
+      ? `\\{${set.replace(/(^|,)(\s*)([()])(\s*)(?=,|$)/g, (_, before, x, c, y) => `${before}${x}${word(c === '(' ? g.open : g.close)}${y}`)}\\}` : all));
+    // |w| and |w|_a: what they mean for someone who listens, the bars for someone who writes
+    if (writing) s = s.replace(/\|\s*([uvw])\s*\|/g, (_, w) => `\\text{ ${g.bar} ${w.toUpperCase()} ${g.bar} }`);
+    else {
+      s = s.replace(/\|\s*([uvw])\s*\|\s*_\s*\{?\s*([A-Za-z0-9])\s*\}?/g, (_, w, a) => word(g.count) + a + word(g.inWord) + w)
+        .replace(/\|\s*([uvw])\s*\|/g, (_, w) => word(g.length) + w);
+    }
   }
   if (!/=|\\(?:forall|exists|in|neq?|leq?|geq?|land|lor|wedge|vee)(?![A-Za-z])/.test(s)) {
     s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])(?:\s*\^\s*\{?\s*(?:\*|\\ast|\+)\s*\}?)?/g, () => word(g.derives, g.doubleArrow));
@@ -688,12 +730,14 @@ class Speaker {
    * quantified: the formula follows "pour tout" / "for all" in the prose, so its first "∈"
    * reads "appartenant à" / "in" rather than a full clause.
    */
-  constructor(L, { caseSet = new Set(), quantified = false, logic = false, literal = false, shapes = false } = {}) {
+  constructor(L, { caseSet = new Set(), quantified = false, logic = false, literal = false, shapes = false, words = false } = {}) {
     this.L = L;
     this.caseSet = caseSet;
     this.pendingQuant = quantified;
     // Boolean algebra (logic gates, truth tables): A·B is "A et B", A + B "A ou B", Ā "non A"
     this.logic = logic;
+    // Words of a language: a^n b^n is one after the other ("A puissance N, B puissance N"), no "fois"
+    this.words = words;
     // Dictation: someone writes while listening, so brackets are said where they open and close
     this.literal = literal;
     // "Symboles simples": each symbol also said by what it looks like ("signe E arrondi"), so
@@ -1091,6 +1135,12 @@ class Speaker {
 
   // the word (if any) to say between two adjacent factors
   joiner(prev, n) {
+    const said = this.product(prev, n);
+    if (!this.words) return said;
+    return said || (prev.t === 'script' && prev.sup && prev.sup.length && this.isOperand(n)) ? ',' : '';
+  }
+
+  product(prev, n) {
     // f(x)g(x), exp(a)exp(b): without "fois" the second factor sounds like part of the first argument
     const endsWithCall = prev.t === 'apply' || (prev.t === 'fnapply' && !!prev.arg);
     const differential = (n.t === 'id' && n.v === 'd') || (n.t === 'font' && n.body.length === 1 && n.body[0].t === 'id' && n.body[0].v === 'd');
@@ -1536,7 +1586,7 @@ class Speaker {
       if (one.k === 'circ' || one.k === 'degrees') return `${b} ${this.w('degrees')}`;
       if (one.k === 'transposeMark') return `${b} ${this.w('transpose')}`;
       if (one.k === 'star' || one.k === 'times') return `${b} ${this.w('star')}`;
-      if (one.k === 'plus') return `${b} ${this.w('plus')}`;
+      if (one.k === 'plus') return `${b} ${this.words ? this.L.grammar.plus : this.w('plus')}`;
       if (one.k === 'minus') return `${b} ${this.w('minus')}`;
       if (one.k === 'dagger') return `${b} ${this.w('dagger')}`;
       if (one.k === 'perp') return `${b} ${this.w('perpSup')}`;
@@ -1866,14 +1916,15 @@ export function latexToSpeech(tex, lang = 'en', opts = {}) {
   const grouped = String(tex ?? '').replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, '$1')
     // A △ B between two sets is their symmetric difference; △ABC before a name stays a triangle
     .replace(/([A-Za-z)}\]])\s*\\(?:triangle|bigtriangleup|vartriangle)(?![a-zA-Z])\s*/g, '$1 \\symdiff ');
-  const src = frenchIntervals(opts.grammar ? readGrammar(grouped, L, !!opts.shapes) : grouped);
+  const words = !!opts.grammar && writesWords(grouped);
+  const src = frenchIntervals(opts.grammar ? readGrammar(grouped, L, !!opts.shapes, !!opts.literal || !!opts.shapes) : grouped);
   try {
     const nodes = new Parser(src, L.decimalComma, lang).parseAll();
     const caseSet = opts.caseSet || caseLetters([src]);
     // logic reading only for formulas that look Boolean, inside an answer about logic
     const logic = !!opts.logic && /\\(?:overline|bar|oplus|cdot|land|lor|neg|lnot)\b/.test(src);
     const said = tidy(new Speaker(L, { caseSet, quantified: opts.quantified || false, logic, literal: !!opts.literal,
-      shapes: !!opts.shapes }).seq(nodes));
+      shapes: !!opts.shapes, words }).seq(nodes));
     return L.code === 'fr' ? contractFrench(said) : said;
   } catch {
     return tidy(src.replace(/\\[a-zA-Z]+/g, ' ').replace(/[\\{}^_$&~]/g, ' '));
@@ -1973,7 +2024,7 @@ function stripMarkdownLine(line) {
   s = s.replace(/~~(\S(?:.*?\S)?)~~/g, '$1');
   if (s.includes('|')) {
     if (/^\s*\|.*\|\s*$/.test(s) || (s.match(/\|/g) || []).length >= 2) {
-      s = s.replace(/^\s*\|/, '').replace(/\|\s*$/, '').replace(/\s*\|\s*/g, ', ');
+      s = s.replace(/^\s*\|(?:\s*\|)*/, '').replace(/\|\s*$/, '').replace(/\s*\|\s*/g, ', ');
     }
   }
   return s.replace(/\\([*_`#~\[\]()>|-])/g, '$1');
@@ -2199,6 +2250,11 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
       (term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all));
   }
 
+  if (grammar || isGrammarTopic(input)) {                     // Premier(E) = { (, id }, written without $
+    text = text.replace(/\{([^{}\n]*)\}/g, (all, set) => (/(?:^|,)\s*[()$]\s*(?=,|$)/.test(set)
+      ? `{${set.replace(/(^|,)\s*([()$])\s*(?=,|$)/g, (_, before, c) => `${before} ${c === '(' ? L.grammar.open : c === ')' ? L.grammar.close : L.grammar.dollar}`)}}` : all));
+  }
+
   const lines = [];
   for (const raw of text.split('\n')) {
     let line = stripMarkdownLine(raw);
@@ -2373,6 +2429,76 @@ function mathShareOf(md) {
  * With `codeVoice` 'mixed' or 'english', a part whose code is said partly by another voice has
  * `segments` [{text, lang}], read one after the other with no pause between them.
  */
+/** The cells of a Markdown table row, or null. A bar inside $…$ or `…`, or written \|, stays in its cell. */
+function rowCells(line) {
+  const s = String(line || '').trim();
+  if (s.length < 3 || s[0] !== '|' || !s.endsWith('|') || s.includes('\n')) return null;
+  const cells = [];
+  let cell = '', mode = '';
+  for (let i = 1; i < s.length; i++) {
+    const c = s[i];
+    if (c === '\\' && mode !== '`' && i + 1 < s.length) { cell += c + s[++i]; continue; }
+    if (mode) { if (c === mode) mode = ''; }
+    else if (c === '`' || (c === '$' && !/\s/.test(s[i + 1] || ' '))) { if (s.indexOf(c, i + 1) > 0) mode = c; }
+    else if (c === '|') { cells.push(cell.trim()); cell = ''; continue; }
+    cell += c;
+  }
+  return cell.trim() ? null : cells;
+}
+
+const EMPTY_CELL = /^(?:[-–—]|&nbsp;)?$/;
+const TABLE_RULE = /^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/;
+// "→ q0", "$\to q_0$", "* q2", "q2 \*", "$q_2^*$": the marks of the first and the final states
+const ARROW = String.raw`(?:→|->|\\(?:long)?rightarrow(?![A-Za-z])|\\to(?![A-Za-z]))`;
+const STAR = String.raw`\\?(?:\*|ast(?![A-Za-z]))`;
+const STATE_COLUMN = /[ée]tat|state|δ|\\delta|^$/i;
+const STATE_MARKS = [
+  ['start', new RegExp(String.raw`^\$\s*${ARROW}\s*\$\s*|^${ARROW}\s*`), ''],
+  ['start', new RegExp(String.raw`^\$\s*${ARROW}\s*`), '$'],
+  ['final', new RegExp(String.raw`^\$\s*${STAR}\s*\$\s*|^${STAR}\s*`), ''],
+  ['final', new RegExp(String.raw`^\$\s*${STAR}\s*`), '$'],
+  ['final', new RegExp(String.raw`\s*\$\s*${STAR}\s*\$$|\s*${STAR}$`), ''],
+  ['final', new RegExp(String.raw`\s*\^?\s*\{?\s*${STAR}\s*\}?\s*\$$`), '$'],
+];
+
+/** The name of a state in an automaton's table, said with what its arrow and its star mean. */
+function stateName(cell, g) {
+  let s = cell.replace(/\*\*(.+?)\*\*/g, '$1');
+  if (/^\*[^*]+\*$/.test(s)) return cell;                             // italics
+  const is = {};
+  for (let round = 0; round < 2; round++) {                           // "→ *q0" and "*→ q0"
+    for (const [what, re, by] of STATE_MARKS) if (re.test(s)) { s = s.replace(re, () => by); is[what] = true; }
+  }
+  if ((!is.start && !is.final) || !/[\p{L}\d]/u.test(s)) return cell;
+  return `${is.start && is.final ? g.startFinal : is.start ? g.start : g.final} ${s}`;
+}
+
+// "(, id" in one cell and "), $" in the next: without the column names nobody hears where one stops
+const SEVERAL = /[,;](?!\d)/;
+
+/**
+ * Reads the tables of one answer, piece by piece: it remembers the column names, and a row with an
+ * empty cell, or with several values in one cell, becomes "E prime : plus, 2 ; dollar, 3" (each value
+ * with its column): an empty cell makes no sound, so "E prime, 2, 3" would not say where they go.
+ * Returns the Markdown to say; anything that is not such a row comes back as it was.
+ */
+export function tableReader() {
+  let head = null, body = false;
+  return (md, lang, { grammar = false } = {}) => {
+    const cells = rowCells(md);
+    if (!cells) { head = null; body = false; return md; }
+    if (TABLE_RULE.test(md)) { body = !!head; return md; }
+    if (!head) { head = cells; return md; }
+    if (!body) return md;
+    const first = grammar && STATE_COLUMN.test(head[0]) ? stateName(cells[0], getLocale(lang).grammar) : cells[0];
+    const rest = cells.slice(1);
+    const named = rest.some((c) => EMPTY_CELL.test(c)) || (rest.length > 1 && rest.some((c) => SEVERAL.test(c.replace(/\$[^$]*\$/g, ''))));
+    if (!named) return first === cells[0] ? md : `| ${[first, ...rest].join(' | ')} |`;
+    const said = rest.map((c, k) => (EMPTY_CELL.test(c) ? '' : head[k + 1] ? `${head[k + 1]}, ${c}` : c)).filter(Boolean).join(' ; ');
+    return EMPTY_CELL.test(first) ? said : said ? `${first} : ${said}` : first;
+  };
+}
+
 export function spokenParts(md, lang, { dictation = false, logic = false, grammar = false, codeVoice = 'answer', shapes = false, termVoice } = {}) {
   md = fixMath(md);                                                  // (a formula in a ```latex block isn't dictated as code)
   const said = toSpeakable(md, lang, { dictation, logic, grammar, codeVoice, shapes, termVoice });

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COURSES, SEMESTERS, courseById, courseList } from '../src/js/courses.js';
 import { buildPrompt } from '../src/js/prompt.js';
-import { toSpeakable, isGrammarTopic, spokenParts } from '../src/js/speechmath.js';
+import { toSpeakable, isGrammarTopic, spokenParts, tableReader } from '../src/js/speechmath.js';
 
 test('14 courses, 7 in each semester, each with its own name, icon and rules', () => {
   assert.equal(COURSES.length, 14);
@@ -88,6 +88,57 @@ test('grammars of a compilers course: letters one by one, the arrow gives, the e
   assert.equal(toSpeakable(md, 'en'), 'La grammaire: S gives A S B or epsilon.');
   assert.equal(toSpeakable('$S \\Rightarrow aSb$', 'fr', { grammar: true }), 'S se dérive en A S B.');
   assert.ok(!isGrammarTopic('$x \\to 0$ et $f(x) \\to 1$'));
+});
+
+test('languages and regular expressions: words one after the other, not products', () => {
+  const fr = (s, o) => toSpeakable(`$${s}$`, 'fr', { grammar: true, ...o });
+  assert.equal(fr("T' \\to * F T' \\mid \\varepsilon"), 'T prime donne étoile F T prime ou epsilon.');
+  assert.equal(fr("(5) E \\to T E'"), '(5) E donne T E prime.');
+  assert.equal(fr('E \\to a \\| b'), 'E donne A ou B.', 'the bar escaped in a table');
+  assert.equal(fr('(a \\mid b)^* abb'), 'entre parenthèses A ou B, étoile, A B B.');
+  assert.equal(fr('(a|b)^*abb'), fr('(a \\mid b)^* abb'));
+  assert.equal(fr('(a|b|c)^*'), 'entre parenthèses A ou B ou C, étoile.');
+  assert.equal(fr('a^+b^*'), 'A exposant plus, B étoile.');
+  assert.equal(fr('L = \\{a^n b^n \\mid n \\geq 0\\}'),
+    "L égale l'ensemble des A puissance N, B puissance N tels que N est supérieur ou égal à 0.");
+  assert.equal(fr('|w|_a = 2'), 'le nombre de A dans W égale 2.');
+  assert.equal(fr('|w|', { dictation: true }), 'une barre verticale W une barre verticale.');
+  assert.equal(fr('\\text{Premier}(E) = \\{ (, \\mathrm{id} \\}'), "Premier de E égale l'ensemble parenthèse ouvrante, id.");
+  assert.equal(toSpeakable('Suivant(E) = { ), $ }', 'fr'), 'Suivant(E) égale parenthèse fermante, dollar.');
+  // elsewhere a product stays a product, and ℝ^* is not a language
+  assert.equal(toSpeakable('$a^n b^n$', 'fr'), 'A puissance N, fois B puissance N.');
+  assert.equal(fr('\\mathbb{R}^*'), 'R étoile.');
+  assert.equal(fr('2^n 3^n'), '2 puissance N, fois 3 puissance N.');
+});
+
+test('tables: a row with an empty cell says which column each value is in', () => {
+  const read = (md, lang = 'fr', grammar = isGrammarTopic(md)) => {
+    const row = tableReader();
+    return md.split('\n').flatMap((l) => spokenParts(row(l, lang, { grammar }), lang, { grammar })).map((p) => p.text);
+  };
+  const table = read("| | `id` | `*` | `$` |\n|---|---|---|---|\n| $E$ | 1 | | |\n| $E'$ | | 5 | 3 |\n| $T$ | – | — | - |", 'fr', true);
+  assert.deepEqual(table, ['I D, étoile, dollar.', 'E: I D, 1.', 'E prime: étoile, 5; dollar, 3.', 'T.']);
+  // two values in one cell: the column names say where the next cell starts
+  assert.deepEqual(read('| N | Premier | Suivant |\n|---|---|---|\n| $E$ | `(`, `id` | `)`, `$` |').slice(1),
+    ['E: Premier, parenthèse ouvrante, I D; Suivant, parenthèse fermante, dollar.']);
+  // full rows, decimal commas, a bar inside a formula or code: read in order, as before
+  assert.deepEqual(read('| $x_i$ | 0 | 1 |\n|---|---|---|\n| $P(X = x_i)$ | $0{,}4$ | 0,6 |').slice(1),
+    ['P de grand X égale X indice I, 0,4, 0,6.']);
+  assert.deepEqual(read('| A | B | C |\n|---|---|---|\n| $|x|$ | `a|b` | |').slice(1), ['la valeur absolue de X: B, A barre verticale B.']);
+  // text between two tables: the second one has its own columns
+  assert.equal(read('| A | B |\n|---|---|\n| 1 | |\n\nSuite.\n\n| C | D | E |\n|---|---|---|\n| 1 | | 2 |').at(-1), '1: E, 2.');
+});
+
+test('automata: the arrow and the star of a state are said as what they mean', () => {
+  const state = (s, lang = 'fr') => {
+    const row = tableReader();
+    return ['| État | a | b |', '|---|---|---|', `| ${s} | 1 | 2 |`].map((l) => toSpeakable(row(l, lang, { grammar: true }), lang)).at(-1);
+  };
+  for (const s of ['→ $q_0$', '$\\to q_0$', '$\\to$ $q_0$']) assert.equal(state(s), 'état initial Q indice 0, 1, 2.', s);
+  for (const s of ['$q_2$ \\*', '$q_2^*$', '* $q_2$', '$q_2$ $*$']) assert.equal(state(s), 'état final Q indice 2, 1, 2.', s);
+  assert.equal(state('→ *$q_0$'), 'état initial et final Q indice 0, 1, 2.');
+  assert.equal(state('→ $q_0$', 'en'), 'start state Q sub 0, 1, 2.');
+  assert.equal(state('$q_1$'), 'Q indice 1, 1, 2.');
 });
 
 test('statistics, optimisation and UML: what is written differently is said differently', () => {

@@ -47,6 +47,19 @@ test('speakPieces splits a whole answer into spoken sentences', () => {
   ]);
 });
 
+test('a table read while it arrives is read like the whole table', () => {
+  const S = load();
+  const md = "Grammaire LL(1) :\n\n| | `a` | `b` | `$` |\n|---|---|---|---|\n| $S$ | 1 | | 2 |\n| $S'$ | | 3 | |\n\nFin.\n";
+  const whole = Array.from(S.speakPieces(md, 'fr'));
+  assert.deepEqual(whole.map((p) => p.text), ['Grammaire LL(1):', 'A, B, dollar.', 'S: A, 1; dollar, 2.', 'S prime: B, 3.', 'Fin.']);
+  assert.equal(whole[2].md, '| $S$ | 1 | | 2 |', 'the piece still points at its row on the screen');
+  const stream = S.createStream('fr', 'fr');
+  const got = [];
+  for (let i = 0; i < md.length; i += 7) got.push(...stream.push(md.slice(i, i + 7)));
+  got.push(...stream.finish());
+  assert.deepEqual(got.map((p) => p.text), whole.map((p) => p.text));
+});
+
 test('createStream holds pieces until it knows the language, then speaks them in order', () => {
   const S = load();
   const stream = S.createStream('auto', 'en');
