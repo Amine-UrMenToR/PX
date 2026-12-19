@@ -627,21 +627,30 @@ function digitsFitBase(digits, radix) {
  */
 export function isLogicTopic(text) {
   // (not \b: in "table de vérité" the é is not a word character for \b, so the end never matched)
-  return /(?:^|[^\p{L}\p{N}])(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh|minterms?|maxterms?|de morgan)(?![\p{L}\p{N}])/iu.test(String(text || ''));
+  return /(?:^|[^\p{L}\p{N}])(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor gates?|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh|minterms?|maxterms?|de morgan)(?![\p{L}\p{N}])/iu.test(String(text || ''))
+    || /(?:^|[^\p{L}\p{N}])NOR(?![\p{L}\p{N}])/u.test(String(text || ''));           // (not "neither… nor")
 }
 /**
  * True when an answer is about grammars, parsing or automata, so an arrow in a rule is "donne",
  * a bar "ou", and the end marker "dollar" (see readGrammar).
  */
 export function isGrammarTopic(text) {
-  return /(?:^|[^\p{L}\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:e|es|on|a)|A[FD][NDA]|analyse (?:lexicale|syntaxique|descendante|ascendante)|analyseurs?|parsers?|parsing|LL\(1\)|S?LR\([01]\)|Premier\(|Suivant\(|First\(|Follow\()/iu.test(String(text || ''));
+  const s = String(text || '');
+  // Whole words only, and the abbreviations in capitals: "méthode adaptée", "additionner" and "parser un
+  // fichier" are not about grammars, and 0,01 or p^k q^(n-k) would then be read as words of a language.
+  return GRAMMAR_WORDS.test(s) || GRAMMAR_NAMES.test(s);
 }
+const GRAMMAR_WORDS = new RegExp('(?:^|[^\\p{L}\\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:es?|on|a)' +
+  '|analyses? (?:lexicales?|syntaxiques?|descendantes?|ascendantes?)|analyseurs? (?:lexica(?:l|ux)|syntaxiques?)|(?:lexical|syntax) analy[sz](?:is|ers?)' +
+  '|pars(?:e|ing) (?:tables?|trees?)|langages? (?:réguliers?|rationnels?|reconnus?|engendrés?)|regular languages?' +
+  '|détermini[sz](?:ation|er)|determini[sz]ation)(?![\\p{L}\\p{N}])', 'iu');
+const GRAMMAR_NAMES = /(?:^|[^\p{L}\p{N}])(?:(?:AFDC?|AFN|DFA|NFA|LALR|SLR)(?![\p{L}\p{N}])|LL\(\d\)|S?LR\(\d\)|(?:Premier|Suivant|First|Follow|FIRST|FOLLOW|PREMIER|SUIVANT)\()/u;
 
 const GRAMMAR_RULE = /^\s*(?:\(?\d+\s*[:.)]\s*)?[A-Z][A-Za-z]*(?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/;
 // (a|b)^*, a^+, \{a, b\}^*: the star and the plus of a language (not ℝ^*, nor a derivation ⇒^*)
 const KLEENE = /(?:(?:^|[^A-Za-z\\])(?:[A-Za-z0-9]|\\(?:Sigma|varepsilon|epsilon)|[A-Z]_\{?\w\}?)|[)\]]|\\\})\s*\^\s*(?:[*+]|\\(?:ast|star)(?![A-Za-z])|\{\s*(?:[*+]|\\(?:ast|star))\s*\})/;
-// a^n b^n, a^{2n} b^m: words written with powers
-const POWER_WORDS = /(?:(?:^|[^A-Za-z\\])[a-z]|[a-z0-9}]\s*[a-z])\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})\s*[a-z]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
+// a^n b^n, 0^n 1^n, a^{2n} b^m: words written with powers (p^k q^{n-k} is a product)
+const POWER_WORDS = /(?:^|[^A-Za-z\\\d.,])[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})\s*[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
 
 /**
  * True when a formula writes words of a language (a rule, a regular expression, a^n b^n): letters
@@ -668,7 +677,7 @@ function readGrammar(tex, L, shapes, writing) {
   const word = (w, shape) => ` \\text{ ${shapes ? `${w} (${shape})` : w} } `;
   let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape))
     .replace(/\\(?:text|mathrm|texttt|mathtt|textit|mathit)\s*\{([abc]{2,})\}/g, (_, w) => ` ${w.split('').join(' ')} `)
-    .replace(/(^|[^\w.,{}\\])(0[01]+|[01]{4,})(?![\w.,])/g, (_, pre, w) => `${pre} ${w.split('').join(' ')} `);
+    .replace(/(^|[^\w.,{}\\])(0[01]{2,})(?![\w.,{])/g, (_, pre, w) => `${pre} ${w.split('').join(' ')} `);
   if (GRAMMAR_RULE.test(s)) {
     s = s.replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `)
       .replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow))
@@ -2255,7 +2264,7 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
 
   if (letters) {
     // "le mot abb": letter by letter (bac and ca are words of the sentence)
-    text = text.replace(/(^|[^\p{L}\p{N}_'’.-])((?!(?:bac|ca)(?!\p{L}))[abc]{2,}|0[01]+)(?![\p{L}\p{N}_'’-]|[.,]\d)/gu, (_, pre, w) => `${pre}${w.toUpperCase().split('').join(' ')}`);
+    text = text.replace(/(^|[\s(«"“])((?!(?:bac|ca)(?!\p{L}))[abc]{2,}|0[01]{2,})(?![\p{L}\p{N}_'’/:-]|[.,]\d)/gu, (_, pre, w) => `${pre}${w.toUpperCase().split('').join(' ')}`);
     // Premier(E) = { (, id }, written without $
     text = text.replace(/\{([^{}\n]*)\}/g, (all, set) => (/(?:^|,)\s*[()$]\s*(?=,|$)/.test(set)
       ? `{${set.replace(/(^|,)\s*([()$])\s*(?=,|$)/g, (_, before, c) => `${before} ${c === '(' ? L.grammar.open : c === ')' ? L.grammar.close : L.grammar.dollar}`)}}` : all));
@@ -2315,6 +2324,13 @@ export function splitSpoken(text, max = 300) {
   let start = 0, m;
   while ((m = re.exec(s))) { parts.push(s.slice(start, m.index + 1)); start = m.index + m[0].length; }
   if (start < s.length) parts.push(s.slice(start));
+  // one endless sentence (a wide row of a table): cut after a semicolon, a colon or a comma
+  for (let k = 0; max >= 100 && k < parts.length; k++) {
+    if (len(parts[k]) <= max) continue;
+    const soft = [...parts[k].slice(0, max).matchAll(/[;:,]\s+/g)].map((x) => x.index + 1);
+    const best = [/;/, /[:,]/].map((mark) => soft.filter((at) => mark.test(parts[k][at - 1])).pop() || 0).find((at) => at > max / 3);
+    if (best) parts.splice(k, 1, parts[k].slice(0, best), parts[k].slice(best).trim());
+  }
   const out = [];
   let cur = '';
   for (const p of parts) {

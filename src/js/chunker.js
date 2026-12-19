@@ -27,6 +27,7 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320 } = {})
   const n = text.length;
   let mode = null;          // null | '$' | '$$' | '\\(' | '\\[' | 'env:name' | '```' | '`'
   let lastSoft = -1, lastSpace = -1;
+  const row = /^\s*\|/.test(text);                        // a row of a table stays whole: its columns go together
   for (let i = 0; i < n; i++) {
     const c = text[i];
     if (mode === null) {
@@ -54,7 +55,7 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320 } = {})
         if (text.slice(0, i).trim()) return i + 1;
         continue;
       }
-      if (c === '.' || c === '!' || c === '?' || c === '…') {
+      if (!row && (c === '.' || c === '!' || c === '?' || c === '…')) {
         const nx = text[i + 1];
         if (nx === undefined) break;                       // can't tell yet whether the sentence ends here
         if (/\s/.test(nx) && i + 1 >= minLen) {
@@ -66,7 +67,7 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320 } = {})
       }
       if ((c === ',' || c === ';' || c === ':') && /\s/.test(text[i + 1] || '')) lastSoft = i + 1;
       else if (c === ' ') lastSpace = i + 1;
-      if (i >= maxLen) {
+      if (i >= maxLen && !row) {
         if (lastSoft > minLen) return lastSoft;
         if (lastSpace > minLen) return lastSpace;
       }

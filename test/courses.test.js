@@ -105,10 +105,22 @@ test('languages and regular expressions: words one after the other, not products
   assert.equal(fr('|w|', { dictation: true }), 'une barre verticale W une barre verticale.');
   assert.equal(fr('\\text{Premier}(E) = \\{ (, \\mathrm{id} \\}'), "Premier de E égale l'ensemble parenthèse ouvrante, id.");
   assert.equal(toSpeakable('Suivant(E) = { ), $ }', 'fr'), 'Suivant(E) égale parenthèse fermante, dollar.');
+  assert.equal(fr('0^n 1^n'), '0 puissance N, 1 puissance N.');
   // elsewhere a product stays a product, and ℝ^* is not a language
   assert.equal(toSpeakable('$a^n b^n$', 'fr'), 'A puissance N, fois B puissance N.');
   assert.equal(fr('\\mathbb{R}^*'), 'R étoile.');
   assert.equal(fr('2^n 3^n'), '2 puissance N, fois 3 puissance N.');
+});
+
+test('ordinary words do not turn an answer into one about grammars', () => {
+  for (const s of ['On additionne', 'une méthode adaptée', 'add the two numbers', "l'ADN", 'parser un fichier XML', 'automatiquement',
+    'le premier (jour)', 'a follow-up', 'expression adaptative']) assert.ok(!isGrammarTopic(s), s);
+  for (const s of ['un AFD', "l'AFN.", 'a DFA', 'LL(1)', 'SLR(1)', 'Premier(E)', 'la grammaire', 'deux automates', 'analyseur lexical',
+    'parse table', 'un langage régulier']) assert.ok(isGrammarTopic(s), s);
+  // numbers, products and pipes are the same with or without such a word, even in a compilers answer
+  const values = 'Réponse : 0,01 ; 1,01 ; $n = 1000$ ; $p = 0{,}011$ ; $p^k q^{n-k}$ ; `1000` ; `ls|wc` ; 01/10';
+  const said = toSpeakable(`Calcul. ${values}`, 'fr').replace('Calcul', '');
+  for (const word of ['Méthode adaptée', 'On additionne', 'Grammaire']) assert.equal(toSpeakable(`${word}. ${values}`, 'fr').replace(word, ''), said, word);
 });
 
 test('words of a language are spelled: abb, 0110, (a|b)*abb', () => {

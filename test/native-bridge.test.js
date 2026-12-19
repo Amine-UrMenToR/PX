@@ -60,6 +60,17 @@ test('a table read while it arrives is read like the whole table', () => {
   assert.deepEqual(got.map((p) => p.text), whole.map((p) => p.text));
 });
 
+test('a row of a table is one piece, whatever its cells hold', () => {
+  const S = load();
+  const long = Array.from({ length: 12 }, (_, k) => `une valeur assez longue numéro ${k + 1}`).join(', ');
+  const md = `| Critère | Java | C |\n|---|---|---|\n| Objet | Oui. Mais pas tout. | |\n| Types | ${long} | non |\n| Mémoire | | manuelle |\n`;
+  const pieces = Array.from(S.speakPieces(md, 'fr'));
+  assert.ok(pieces.some((p) => p.md === '| Objet | Oui. Mais pas tout. | |'));
+  assert.equal(pieces.at(-1).text, 'Mémoire: C, manuelle.');
+  for (const p of pieces) assert.ok(p.text.length <= 320, `${p.text.length} characters in one go`);
+  assert.match(pieces.map((p) => p.text).join(' '), /Types: Java, une valeur assez longue numéro 1, .* numéro 12; C, non\./);
+});
+
 test('createStream holds pieces until it knows the language, then speaks them in order', () => {
   const S = load();
   const stream = S.createStream('auto', 'en');

@@ -448,7 +448,9 @@ const SHEET_WORDS = {
 };
 
 /** abb, 0110: a word written with the letters of an exercise's alphabet, not a name nor a number. */
-export const LANGUAGE_WORD = /^(?:[abc]{2,}|0[01]+|[01]{4,})(?![\p{L}\p{N}_])/u;
+export const LANGUAGE_WORD = /^(?:[abc]{2,}|0[01]+|(?!10+(?!\d))[01]{4,})(?![\p{L}\p{N}_])/u;
+// a|b, (a|b)*abb: the bar is a choice. In any other code (ls|wc) it keeps its name
+const REGULAR = /^[\sa-d01()|*+?.ε]+$/;
 
 /** A word that is code even inside prose: TP9, innerHTML, snake_case, API. */
 const isCodeLike = (w) => /[\d_]/.test(w) || /\p{Ll}\p{Lu}/u.test(w) || (w.length >= 2 && /\p{Lu}/u.test(w) && w === w.toUpperCase());
@@ -686,8 +688,8 @@ function speakLine(line, L, ctx, out = []) {
       continue;
     }
     // (a|b)*abb, 0110: words of a language (a compilers course), letter by letter
-    if (ctx.letters && !isWordChar(line[i - 1]) && (m = LANGUAGE_WORD.exec(rest))) { say(spell(m[0]), 'word'); i += m[0].length; continue; }
-    if (ctx.letters && !ctx.dictation && c === '|' && /[^\s|]/.test(line[i - 1] || ' ') && /[^\s|]/.test(line[i + 1] || ' ')) { say(L.or); i++; continue; }
+    if (ctx.letters && !isWordChar(line[i - 1]) && !/\d[.,]$/.test(line.slice(0, i)) && (m = LANGUAGE_WORD.exec(rest))) { say(spell(m[0]), 'word'); i += m[0].length; continue; }
+    if (ctx.letters && !ctx.dictation && c === '|' && REGULAR.test(line)) { say(L.or); i++; continue; }
     // numbers (not the digits inside a name like python3), with a unit stuck to them: 10px, 0.3s
     if ((m = /^(?:0x[0-9a-f]+|0b[01]+|0o[0-7]+|\d+(?:\.\d+)*)/i.exec(rest)) && !isWordChar(line[i - 1])) {
       // chmod 755, umask 022: digit by digit

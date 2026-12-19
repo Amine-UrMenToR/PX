@@ -2160,7 +2160,8 @@
     HLOOKUP: "H lookup",
     XLOOKUP: "X lookup"
   };
-  var LANGUAGE_WORD = /^(?:[abc]{2,}|0[01]+|[01]{4,})(?![\p{L}\p{N}_])/u;
+  var LANGUAGE_WORD = /^(?:[abc]{2,}|0[01]+|(?!10+(?!\d))[01]{4,})(?![\p{L}\p{N}_])/u;
+  var REGULAR = /^[\sa-d01()|*+?.ε]+$/;
   var isCodeLike = (w) => /[\d_]/.test(w) || new RegExp("\\p{Ll}\\p{Lu}", "u").test(w) || w.length >= 2 && new RegExp("\\p{Lu}", "u").test(w) && w === w.toUpperCase();
   function langOfName(word, ctx) {
     const kind = nameKind(word);
@@ -2415,12 +2416,12 @@
         i += m[0].length;
         continue;
       }
-      if (ctx.letters && !isWordChar(line[i - 1]) && (m = LANGUAGE_WORD.exec(rest))) {
+      if (ctx.letters && !isWordChar(line[i - 1]) && !/\d[.,]$/.test(line.slice(0, i)) && (m = LANGUAGE_WORD.exec(rest))) {
         say(spell(m[0]), "word");
         i += m[0].length;
         continue;
       }
-      if (ctx.letters && !ctx.dictation && c === "|" && /[^\s|]/.test(line[i - 1] || " ") && /[^\s|]/.test(line[i + 1] || " ")) {
+      if (ctx.letters && !ctx.dictation && c === "|" && REGULAR.test(line)) {
         say(L.or);
         i++;
         continue;
@@ -3900,14 +3901,17 @@
     }));
   }
   function isLogicTopic(text) {
-    return /(?:^|[^\p{L}\p{N}])(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh|minterms?|maxterms?|de morgan)(?![\p{L}\p{N}])/iu.test(String(text || ""));
+    return /(?:^|[^\p{L}\p{N}])(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor gates?|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh|minterms?|maxterms?|de morgan)(?![\p{L}\p{N}])/iu.test(String(text || "")) || /(?:^|[^\p{L}\p{N}])NOR(?![\p{L}\p{N}])/u.test(String(text || ""));
   }
   function isGrammarTopic(text) {
-    return /(?:^|[^\p{L}\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:e|es|on|a)|A[FD][NDA]|analyse (?:lexicale|syntaxique|descendante|ascendante)|analyseurs?|parsers?|parsing|LL\(1\)|S?LR\([01]\)|Premier\(|Suivant\(|First\(|Follow\()/iu.test(String(text || ""));
+    const s = String(text || "");
+    return GRAMMAR_WORDS.test(s) || GRAMMAR_NAMES.test(s);
   }
+  var GRAMMAR_WORDS = new RegExp("(?:^|[^\\p{L}\\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:es?|on|a)|analyses? (?:lexicales?|syntaxiques?|descendantes?|ascendantes?)|analyseurs? (?:lexica(?:l|ux)|syntaxiques?)|(?:lexical|syntax) analy[sz](?:is|ers?)|pars(?:e|ing) (?:tables?|trees?)|langages? (?:réguliers?|rationnels?|reconnus?|engendrés?)|regular languages?|détermini[sz](?:ation|er)|determini[sz]ation)(?![\\p{L}\\p{N}])", "iu");
+  var GRAMMAR_NAMES = /(?:^|[^\p{L}\p{N}])(?:(?:AFDC?|AFN|DFA|NFA|LALR|SLR)(?![\p{L}\p{N}])|LL\(\d\)|S?LR\(\d\)|(?:Premier|Suivant|First|Follow|FIRST|FOLLOW|PREMIER|SUIVANT)\()/u;
   var GRAMMAR_RULE = /^\s*(?:\(?\d+\s*[:.)]\s*)?[A-Z][A-Za-z]*(?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/;
   var KLEENE = /(?:(?:^|[^A-Za-z\\])(?:[A-Za-z0-9]|\\(?:Sigma|varepsilon|epsilon)|[A-Z]_\{?\w\}?)|[)\]]|\\\})\s*\^\s*(?:[*+]|\\(?:ast|star)(?![A-Za-z])|\{\s*(?:[*+]|\\(?:ast|star))\s*\})/;
-  var POWER_WORDS = /(?:(?:^|[^A-Za-z\\])[a-z]|[a-z0-9}]\s*[a-z])\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})\s*[a-z]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
+  var POWER_WORDS = /(?:^|[^A-Za-z\\\d.,])[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})\s*[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
   function writesWords(tex) {
     return GRAMMAR_RULE.test(tex) || KLEENE.test(tex) || POWER_WORDS.test(tex);
   }
@@ -3923,7 +3927,7 @@
   function readGrammar(tex, L, shapes, writing) {
     const g = L.grammar;
     const word = (w, shape) => ` \\text{ ${shapes ? `${w} (${shape})` : w} } `;
-    let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape)).replace(/\\(?:text|mathrm|texttt|mathtt|textit|mathit)\s*\{([abc]{2,})\}/g, (_, w) => ` ${w.split("").join(" ")} `).replace(/(^|[^\w.,{}\\])(0[01]+|[01]{4,})(?![\w.,])/g, (_, pre, w) => `${pre} ${w.split("").join(" ")} `);
+    let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape)).replace(/\\(?:text|mathrm|texttt|mathtt|textit|mathit)\s*\{([abc]{2,})\}/g, (_, w) => ` ${w.split("").join(" ")} `).replace(/(^|[^\w.,{}\\])(0[01]{2,})(?![\w.,{])/g, (_, pre, w) => `${pre} ${w.split("").join(" ")} `);
     if (GRAMMAR_RULE.test(s)) {
       s = s.replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `).replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow)).replace(/\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, () => word(g.or, g.bar)).replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => up ? all : word(g.star)).replace(/\\(?:left|right)(?![A-Za-z])/g, "").replace(/(\\text\{ \(\d+\) \})|[()]/g, (c, number2) => number2 || word(c === "(" ? g.open : g.close));
     } else {
@@ -5351,7 +5355,7 @@ ${keep(said)}
       text = text.replace(ENGLISH_TERM, (all, pre, mark, term) => term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all);
     }
     if (letters) {
-      text = text.replace(new RegExp("(^|[^\\p{L}\\p{N}_'’.-])((?!(?:bac|ca)(?!\\p{L}))[abc]{2,}|0[01]+)(?![\\p{L}\\p{N}_'’-]|[.,]\\d)", "gu"), (_, pre, w) => `${pre}${w.toUpperCase().split("").join(" ")}`);
+      text = text.replace(new RegExp(`(^|[\\s(«"“])((?!(?:bac|ca)(?!\\p{L}))[abc]{2,}|0[01]{2,})(?![\\p{L}\\p{N}_'’/:-]|[.,]\\d)`, "gu"), (_, pre, w) => `${pre}${w.toUpperCase().split("").join(" ")}`);
       text = text.replace(/\{([^{}\n]*)\}/g, (all, set) => /(?:^|,)\s*[()$]\s*(?=,|$)/.test(set) ? `{${set.replace(/(^|,)\s*([()$])\s*(?=,|$)/g, (_, before, c) => `${before} ${c === "(" ? L.grammar.open : c === ")" ? L.grammar.close : L.grammar.dollar}`)}}` : all);
     }
     const lines = [];
@@ -5395,6 +5399,12 @@ ${keep(said)}
       start = m.index + m[0].length;
     }
     if (start < s.length) parts.push(s.slice(start));
+    for (let k = 0; max >= 100 && k < parts.length; k++) {
+      if (len(parts[k]) <= max) continue;
+      const soft = [...parts[k].slice(0, max).matchAll(/[;:,]\s+/g)].map((x) => x.index + 1);
+      const best = [/;/, /[:,]/].map((mark) => soft.filter((at) => mark.test(parts[k][at - 1])).pop() || 0).find((at) => at > max / 3);
+      if (best) parts.splice(k, 1, parts[k].slice(0, best), parts[k].slice(best).trim());
+    }
     const out = [];
     let cur = "";
     for (const p of parts) {
@@ -5690,6 +5700,7 @@ ${keep(said)}
     const n = text.length;
     let mode = null;
     let lastSoft = -1, lastSpace = -1;
+    const row = /^\s*\|/.test(text);
     for (let i = 0; i < n; i++) {
       const c = text[i];
       if (mode === null) {
@@ -5732,7 +5743,7 @@ ${keep(said)}
           if (text.slice(0, i).trim()) return i + 1;
           continue;
         }
-        if (c === "." || c === "!" || c === "?" || c === "…") {
+        if (!row && (c === "." || c === "!" || c === "?" || c === "…")) {
           const nx = text[i + 1];
           if (nx === void 0) break;
           if (/\s/.test(nx) && i + 1 >= minLen) {
@@ -5743,7 +5754,7 @@ ${keep(said)}
         }
         if ((c === "," || c === ";" || c === ":") && /\s/.test(text[i + 1] || "")) lastSoft = i + 1;
         else if (c === " ") lastSpace = i + 1;
-        if (i >= maxLen) {
+        if (i >= maxLen && !row) {
           if (lastSoft > minLen) return lastSoft;
           if (lastSpace > minLen) return lastSpace;
         }
