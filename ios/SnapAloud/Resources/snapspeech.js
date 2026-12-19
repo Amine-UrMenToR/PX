@@ -1338,6 +1338,7 @@
       allCaps: "en majuscules",
       oneWord: "en un seul mot",
       and: "et",
+      or: "ou",
       keys: {
         ctrl: "Contrôle",
         alt: "Alt",
@@ -1569,6 +1570,7 @@
       allCaps: "all caps",
       oneWord: "one word",
       and: "and",
+      or: "or",
       keys: {
         ctrl: "Control",
         alt: "Alt",
@@ -2030,6 +2032,8 @@
     return {
       shell,
       program,
+      // =SI(B2>=10;"Admis";"Refusé"): a formula of Excel
+      sheet: /^(?:excel|xlsx?|calc)$/.test(lang) || !lang && /^\s*=\s*[-+(]*[A-Z$\d]/.test(firstLine),
       markup: MARKUP_LANGS.has(lang) || !lang && /^\s*<\/?[a-z!][^>]*>/i.test(firstLine),
       sql: DASH_COMMENTS.has(lang) && !["lua", "haskell", "hs", "elm"].includes(lang),
       hash: HASH_COMMENTS.has(lang) || !lang && shell,
@@ -2096,7 +2100,7 @@
   function nameTokens(word, L, ctx) {
     const lang = ctx.prose && !isCodeLike(word) ? ctx.prose : langOfName(word, ctx);
     const name = nameWords(word, L);
-    if (!ctx.dictation) return [{ s: name, lang }];
+    if (!ctx.dictation || ctx.sheet && word === word.toUpperCase()) return [{ s: name, lang }];
     const tokens = [];
     const allCaps = word.length >= 2 && /[A-Z]/.test(word) && word === word.toUpperCase();
     let hint = "";
@@ -2124,6 +2128,39 @@
     else tokens.push({ s: name, lang });
     return tokens;
   }
+  var SHEET_WORDS = {
+    SI: "si",
+    ET: "et",
+    OU: "ou",
+    NON: "non",
+    SIERREUR: "si erreur",
+    ENS: "E N S",
+    RECHERCHEV: "recherche V",
+    RECHERCHEH: "recherche H",
+    RECHERCHEX: "recherche X",
+    NBVAL: "N B val",
+    SOMMEPROD: "somme prod",
+    AUJOURDHUI: "aujourd'hui",
+    STXT: "S texte",
+    NBCAR: "N B car",
+    IF: "if",
+    AND: "and",
+    OR: "or",
+    NOT: "not",
+    IFERROR: "if error",
+    SUMIF: "sum if",
+    SUMIFS: "sum ifs",
+    COUNTIF: "count if",
+    COUNTIFS: "count ifs",
+    COUNTA: "count A",
+    AVERAGEIF: "average if",
+    AVERAGEIFS: "average ifs",
+    SUMPRODUCT: "sum product",
+    VLOOKUP: "V lookup",
+    HLOOKUP: "H lookup",
+    XLOOKUP: "X lookup"
+  };
+  var LANGUAGE_WORD = /^(?:[abc]{2,}|0[01]+|[01]{4,})(?![\p{L}\p{N}_])/u;
   var isCodeLike = (w) => /[\d_]/.test(w) || new RegExp("\\p{Ll}\\p{Lu}", "u").test(w) || w.length >= 2 && new RegExp("\\p{Lu}", "u").test(w) && w === w.toUpperCase();
   function langOfName(word, ctx) {
     const kind = nameKind(word);
@@ -2378,6 +2415,16 @@
         i += m[0].length;
         continue;
       }
+      if (ctx.letters && !isWordChar(line[i - 1]) && (m = LANGUAGE_WORD.exec(rest))) {
+        say(spell(m[0]), "word");
+        i += m[0].length;
+        continue;
+      }
+      if (ctx.letters && !ctx.dictation && c === "|" && /[^\s|]/.test(line[i - 1] || " ") && /[^\s|]/.test(line[i + 1] || " ")) {
+        say(L.or);
+        i++;
+        continue;
+      }
       if ((m = /^(?:0x[0-9a-f]+|0b[01]+|0o[0-7]+|\d+(?:\.\d+)*)/i.exec(rest)) && !isWordChar(line[i - 1])) {
         const modes = ctx.shell && /^[0-7]{3,4}$/.test(m[0]) && (prevWord === "chmod" || prevWord === "umask");
         say(modes ? m[0].split("").join(" ") : number(m[0], L), "num", ctx.prose || null);
@@ -2416,6 +2463,12 @@
         continue;
       }
       if (m = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(rest)) {
+        if (ctx.sheet && has(SHEET_WORDS, m[0])) {
+          const said = SHEET_WORDS[m[0]];
+          say(ctx.dictation && said.includes(" ") ? `${said}, ${L.oneWord},` : said, "word");
+          i += m[0].length;
+          continue;
+        }
         const asmSpell = ctx.asm && (REGISTER.test(m[0]) || ASM_SPELL.has(m[0].toLowerCase()));
         if (asmSpell) say(spell(m[0]), "word");
         else if (ctx.prose && !isCodeLike(m[0])) {
@@ -2517,9 +2570,11 @@
     const plain = /^[\p{L}\p{N}\s,.!?'’:;-]*$/u.test(core) && new RegExp("\\p{L}{2,}", "u").test(core) && /\s/.test(core.trim());
     const sentence = plain || new RegExp("\\p{L}{2,}\\S*\\s+\\S*\\p{L}{2,}", "u").test(core) && !/[=<>{}()[\];]/.test(core);
     const lang = proseLang(core, ctx.base);
+    const blank = /^ +$/.test(body) ? body.length === 1 ? L.spaces1 : L.spaces.replace("{n}", String(body.length)) : "";
     if (ctx.dictation) {
       out.push({ s: L.quoteOpen[quote], lang: null });
-      if (body) speakLine(body, L, sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, out);
+      if (blank) out.push({ s: blank, lang: null });
+      else if (body) speakLine(body, L, sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, out);
       out.push({ s: `${L.quoteClose[quote]},`, lang: null });
       return;
     }
@@ -2528,7 +2583,8 @@
       return;
     }
     out.push({ s: quote === '"' ? L.quoted : quote === "'" ? L.single : L.backtick, lang: null });
-    if (core) {
+    if (blank) out.push({ s: blank, lang: null });
+    else if (core) {
       if (plain) out.push({ s: core.trim(), lang });
       else speakLine(core, L, sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, out);
     }
@@ -2621,7 +2677,7 @@
     return m[1] ? `${m[1]} ${said}` : said;
   }
   var MAX_LINES = 400;
-  function codeToSpeech(code, lang = "en", { language = "", inline = false, dictation = false, voices = "answer", onDrop = null } = {}) {
+  function codeToSpeech(code, lang = "en", { language = "", inline = false, dictation = false, voices = "answer", onDrop = null, letters = false } = {}) {
     const base = String(lang).toLowerCase().startsWith("fr") ? "fr" : "en";
     const mode = voices === "mixed" || voices === "english" ? voices : "answer";
     const L = WORDS[mode === "english" ? "en" : base];
@@ -2631,6 +2687,7 @@
       dictation: !!dictation,
       base,
       onDrop,
+      letters,
       voice: { mode, base, code: mode === "english" ? "en" : base }
     };
     if (inline) {
@@ -3866,7 +3923,7 @@
   function readGrammar(tex, L, shapes, writing) {
     const g = L.grammar;
     const word = (w, shape) => ` \\text{ ${shapes ? `${w} (${shape})` : w} } `;
-    let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape));
+    let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape)).replace(/\\(?:text|mathrm|texttt|mathtt|textit|mathit)\s*\{([abc]{2,})\}/g, (_, w) => ` ${w.split("").join(" ")} `).replace(/(^|[^\w.,{}\\])(0[01]+|[01]{4,})(?![\w.,])/g, (_, pre, w) => `${pre} ${w.split("").join(" ")} `);
     if (GRAMMAR_RULE.test(s)) {
       s = s.replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `).replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow)).replace(/\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, () => word(g.or, g.bar)).replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => up ? all : word(g.star)).replace(/\\(?:left|right)(?![A-Za-z])/g, "").replace(/(\\text\{ \(\d+\) \})|[()]/g, (c, number2) => number2 || word(c === "(" ? g.open : g.close));
     } else {
@@ -5271,7 +5328,8 @@ ${keep(said)}
 ` : "\n";
     });
     text = text.replace(MULTIPLICITY, (_, pre, mark, a, b) => pre + (dictation ? keep(codeToSpeech(`${a}..${b}`, lang, { inline: true, dictation, voices })) : sp.tpl("multiplicity", { a: a === "n" ? "N" : a, b: b === "*" ? sp.w("many") : b === "n" ? "N" : b })));
-    text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation, voices })));
+    const letters = grammar || isGrammarTopic(input);
+    text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation, voices, letters })));
     const fragments = [];
     replaceMath(text, (tex) => {
       fragments.push(tex);
@@ -5292,7 +5350,8 @@ ${keep(said)}
     if (termsInEnglish && L.code === "fr") {
       text = text.replace(ENGLISH_TERM, (all, pre, mark, term) => term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all);
     }
-    if (grammar || isGrammarTopic(input)) {
+    if (letters) {
+      text = text.replace(new RegExp("(^|[^\\p{L}\\p{N}_'’.-])((?!(?:bac|ca)(?!\\p{L}))[abc]{2,}|0[01]+)(?![\\p{L}\\p{N}_'’-]|[.,]\\d)", "gu"), (_, pre, w) => `${pre}${w.toUpperCase().split("").join(" ")}`);
       text = text.replace(/\{([^{}\n]*)\}/g, (all, set) => /(?:^|,)\s*[()$]\s*(?=,|$)/.test(set) ? `{${set.replace(/(^|,)\s*([()$])\s*(?=,|$)/g, (_, before, c) => `${before} ${c === "(" ? L.grammar.open : c === ")" ? L.grammar.close : L.grammar.dollar}`)}}` : all);
     }
     const lines = [];

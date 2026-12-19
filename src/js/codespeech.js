@@ -60,7 +60,7 @@ const WORDS = {
     indent: 'indentation de', indentElided: "indentation d'", spaces: '{n} espaces', spaces1: 'un espace', gap: 'espace',
     tabs: '{n} tabulations', tabs1: 'une tabulation',
     // dictation: everything a beginner needs to type the code exactly
-    capital: 'majuscule', allCaps: 'en majuscules', oneWord: 'en un seul mot', and: 'et',
+    capital: 'majuscule', allCaps: 'en majuscules', oneWord: 'en un seul mot', and: 'et', or: 'ou',
     keys: { ctrl: 'Contrôle', alt: 'Alt', shift: 'Maj', cmd: 'Commande', esc: 'Échap', enter: 'Entrée', tab: 'Tab',
       space: 'Espace', backspace: 'Retour arrière', del: 'Suppr' },
     capsOne: 'avec {x} en majuscule', capsMany: 'avec {x} en majuscules',
@@ -117,7 +117,7 @@ const WORDS = {
     comment: 'comment', doc: 'docstring', shebang: 'shebang', more: 'and {n} more lines',
     newLine: 'new line', blank: 'blank line',
     indent: 'indent', indentElided: '', spaces: '{n} spaces', spaces1: '1 space', gap: 'space', tabs: '{n} tabs', tabs1: '1 tab',
-    capital: 'capital', allCaps: 'all caps', oneWord: 'one word', and: 'and',
+    capital: 'capital', allCaps: 'all caps', oneWord: 'one word', and: 'and', or: 'or',
     keys: { ctrl: 'Control', alt: 'Alt', shift: 'Shift', cmd: 'Command', esc: 'Escape', enter: 'Enter', tab: 'Tab',
       space: 'Space', backspace: 'Backspace', del: 'Delete' },
     capsOne: 'with a capital {x}', capsMany: 'with capitals {x}',
@@ -316,6 +316,8 @@ function context(language, code) {
   return {
     shell,
     program,
+    // =SI(B2>=10;"Admis";"Refusé"): a formula of Excel
+    sheet: /^(?:excel|xlsx?|calc)$/.test(lang) || (!lang && /^\s*=\s*[-+(]*[A-Z$\d]/.test(firstLine)),
     markup: MARKUP_LANGS.has(lang) || (!lang && /^\s*<\/?[a-z!][^>]*>/i.test(firstLine)),
     sql: DASH_COMMENTS.has(lang) && !['lua', 'haskell', 'hs', 'elm'].includes(lang),
     hash: HASH_COMMENTS.has(lang) || (!lang && shell),
@@ -412,7 +414,8 @@ const list = (items, L) => (items.length < 2 ? items.join('') : `${items.slice(0
 function nameTokens(word, L, ctx) {
   const lang = ctx.prose && !isCodeLike(word) ? ctx.prose : langOfName(word, ctx);
   const name = nameWords(word, L);
-  if (!ctx.dictation) return [{ s: name, lang }];
+  // (Excel reads =somme(a1:a3) like =SOMME(A1:A3): its capitals are not dictated)
+  if (!ctx.dictation || (ctx.sheet && word === word.toUpperCase())) return [{ s: name, lang }];
   const tokens = [];
   const allCaps = word.length >= 2 && /[A-Z]/.test(word) && word === word.toUpperCase();
   let hint = '';
@@ -434,6 +437,18 @@ function nameTokens(word, L, ctx) {
   else tokens.push({ s: name, lang });
   return tokens;
 }
+
+// Functions of a spreadsheet formula that are not read well letter by letter nor as one word
+const SHEET_WORDS = {
+  SI: 'si', ET: 'et', OU: 'ou', NON: 'non', SIERREUR: 'si erreur', ENS: 'E N S', RECHERCHEV: 'recherche V', RECHERCHEH: 'recherche H',
+  RECHERCHEX: 'recherche X', NBVAL: 'N B val', SOMMEPROD: 'somme prod', AUJOURDHUI: "aujourd'hui", STXT: 'S texte', NBCAR: 'N B car',
+  IF: 'if', AND: 'and', OR: 'or', NOT: 'not', IFERROR: 'if error', SUMIF: 'sum if', SUMIFS: 'sum ifs', COUNTIF: 'count if',
+  COUNTIFS: 'count ifs', COUNTA: 'count A', AVERAGEIF: 'average if', AVERAGEIFS: 'average ifs', SUMPRODUCT: 'sum product',
+  VLOOKUP: 'V lookup', HLOOKUP: 'H lookup', XLOOKUP: 'X lookup',
+};
+
+/** abb, 0110: a word written with the letters of an exercise's alphabet, not a name nor a number. */
+export const LANGUAGE_WORD = /^(?:[abc]{2,}|0[01]+|[01]{4,})(?![\p{L}\p{N}_])/u;
 
 /** A word that is code even inside prose: TP9, innerHTML, snake_case, API. */
 const isCodeLike = (w) => /[\d_]/.test(w) || /\p{Ll}\p{Lu}/u.test(w) || (w.length >= 2 && /\p{Lu}/u.test(w) && w === w.toUpperCase());
@@ -670,6 +685,9 @@ function speakLine(line, L, ctx, out = []) {
       i += m[0].length;
       continue;
     }
+    // (a|b)*abb, 0110: words of a language (a compilers course), letter by letter
+    if (ctx.letters && !isWordChar(line[i - 1]) && (m = LANGUAGE_WORD.exec(rest))) { say(spell(m[0]), 'word'); i += m[0].length; continue; }
+    if (ctx.letters && !ctx.dictation && c === '|' && /[^\s|]/.test(line[i - 1] || ' ') && /[^\s|]/.test(line[i + 1] || ' ')) { say(L.or); i++; continue; }
     // numbers (not the digits inside a name like python3), with a unit stuck to them: 10px, 0.3s
     if ((m = /^(?:0x[0-9a-f]+|0b[01]+|0o[0-7]+|\d+(?:\.\d+)*)/i.exec(rest)) && !isWordChar(line[i - 1])) {
       // chmod 755, umask 022: digit by digit
@@ -715,6 +733,12 @@ function speakLine(line, L, ctx, out = []) {
     }
     // names (in assembly, registers and short mnemonics are spelled)
     if ((m = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(rest))) {
+      if (ctx.sheet && has(SHEET_WORDS, m[0])) {
+        const said = SHEET_WORDS[m[0]];
+        say(ctx.dictation && said.includes(' ') ? `${said}, ${L.oneWord},` : said, 'word');
+        i += m[0].length;
+        continue;
+      }
       const asmSpell = ctx.asm && (REGISTER.test(m[0]) || ASM_SPELL.has(m[0].toLowerCase()));
       if (asmSpell) say(spell(m[0]), 'word');
       else if (ctx.prose && !isCodeLike(m[0])) {
@@ -801,16 +825,20 @@ function stringLiteral(body, quote, L, ctx, out) {
   // a message with a value in it ("Nombre d'arguments : $#") is still a sentence: its words keep its language
   const sentence = plain || (/\p{L}{2,}\S*\s+\S*\p{L}{2,}/u.test(core) && !/[=<>{}()[\];]/.test(core));
   const lang = proseLang(core, ctx.base);
+  // " ": a string of spaces only is said, not skipped
+  const blank = /^ +$/.test(body) ? (body.length === 1 ? L.spaces1 : L.spaces.replace('{n}', String(body.length))) : '';
   // dictation: where the string starts and ends, and every sign and capital inside it
   if (ctx.dictation) {
     out.push({ s: L.quoteOpen[quote], lang: null });
-    if (body) speakLine(body, L, sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, out);
+    if (blank) out.push({ s: blank, lang: null });
+    else if (body) speakLine(body, L, sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, out);
     out.push({ s: `${L.quoteClose[quote]},`, lang: null });
     return;
   }
   if (!body) { out.push({ s: L.empty, lang: null }); return; }
   out.push({ s: quote === '"' ? L.quoted : quote === "'" ? L.single : L.backtick, lang: null });
-  if (core) {
+  if (blank) out.push({ s: blank, lang: null });
+  else if (core) {
     if (plain) out.push({ s: core.trim(), lang });
     else speakLine(core, L, sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, out);
   }
@@ -898,12 +926,12 @@ const MAX_LINES = 400;
  * indentation and the blank lines. `voices`: 'answer' (all in `lang`, the default), 'mixed'
  * (the code's English words marked for an English voice) or 'english' (the code in English).
  */
-export function codeToSpeech(code, lang = 'en', { language = '', inline = false, dictation = false, voices = 'answer', onDrop = null } = {}) {
+export function codeToSpeech(code, lang = 'en', { language = '', inline = false, dictation = false, voices = 'answer', onDrop = null, letters = false } = {}) {
   const base = String(lang).toLowerCase().startsWith('fr') ? 'fr' : 'en';
   const mode = voices === 'mixed' || voices === 'english' ? voices : 'answer';
   const L = WORDS[mode === 'english' ? 'en' : base];
   const ctx = {
-    ...context(language, code), state: { doc: null }, dictation: !!dictation, base, onDrop,
+    ...context(language, code), state: { doc: null }, dictation: !!dictation, base, onDrop, letters,
     voice: { mode, base, code: mode === 'english' ? 'en' : base },
   };
   if (inline) {

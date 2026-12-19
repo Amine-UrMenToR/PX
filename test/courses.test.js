@@ -111,6 +111,27 @@ test('languages and regular expressions: words one after the other, not products
   assert.equal(fr('2^n 3^n'), '2 puissance N, fois 3 puissance N.');
 });
 
+test('words of a language are spelled: abb, 0110, (a|b)*abb', () => {
+  const fr = (s, o) => toSpeakable(s, 'fr', { grammar: true, ...o });
+  assert.equal(fr('Le mot `abb` et le mot $\\text{aab}$.'), 'Le mot A B B et le mot A A B.');
+  assert.equal(fr('`(a|b)*abb`'), 'parenthèse ouvrante A ou B parenthèse fermante étoile A B B.');
+  assert.equal(fr('`(a|b)*abb`', { dictation: true }), 'parenthèse ouvrante A barre verticale B parenthèse fermante étoile A B B.');
+  assert.equal(fr('Le mot 0110, puis $0110$.'), 'Le mot 0 1 1 0, puis 0 1 1 0.');
+  assert.equal(fr('Après le bac, 1000 mots.'), 'Après le bac, 1000 mots.');
+  assert.equal(fr('`cat f | wc`'), toSpeakable('`cat f | wc`', 'fr'), 'a pipe between commands stays a pipe');
+  assert.equal(toSpeakable('`abb`', 'fr'), 'abb.', 'elsewhere it is a name');
+});
+
+test('Excel formulas: the functions are said as words', () => {
+  const fr = (s, o) => toSpeakable(s, 'fr', o);
+  assert.match(fr('`=SI(B2>=10;"Admis";"Refusé")`'), /^égal si parenthèse ouvrante B 2 supérieur ou égal à 10 point-virgule/);
+  assert.match(fr('`=RECHERCHEV(A2;$F$2:$G$10;2;FAUX)`'), /^égal recherche V parenthèse ouvrante A 2 point-virgule dollar F dollar 2/);
+  assert.match(fr('`=RECHERCHEV(A2;F2:G10;2;FAUX)`', { dictation: true }), /recherche V, en un seul mot, parenthèse ouvrante/);
+  assert.match(toSpeakable('`=IF(B2>=10,"Pass","Fail")`', 'en'), /^equals if open paren B 2/);
+  assert.equal(fr('`=SOMME(A1:A3)`', { dictation: true }), fr('`=SOMME(A1:A3)`'), 'no capitals to type in Excel');
+  assert.equal(fr('`=A1&" "&B1`'), 'égal A 1 et commercial entre guillemets un espace, et commercial B 1.');
+});
+
 test('tables: a row with an empty cell says which column each value is in', () => {
   const read = (md, lang = 'fr', grammar = isGrammarTopic(md)) => {
     const row = tableReader();

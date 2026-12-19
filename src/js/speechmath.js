@@ -666,7 +666,9 @@ function readChoices(tex, or) {
 function readGrammar(tex, L, shapes, writing) {
   const g = L.grammar;
   const word = (w, shape) => ` \\text{ ${shapes ? `${w} (${shape})` : w} } `;
-  let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape));
+  let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape))
+    .replace(/\\(?:text|mathrm|texttt|mathtt|textit|mathit)\s*\{([abc]{2,})\}/g, (_, w) => ` ${w.split('').join(' ')} `)
+    .replace(/(^|[^\w.,{}\\])(0[01]+|[01]{4,})(?![\w.,])/g, (_, pre, w) => `${pre} ${w.split('').join(' ')} `);
   if (GRAMMAR_RULE.test(s)) {
     s = s.replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `)
       .replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow))
@@ -2223,7 +2225,8 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
   text = text.replace(MULTIPLICITY, (_, pre, mark, a, b) => pre + (dictation
     ? keep(codeToSpeech(`${a}..${b}`, lang, { inline: true, dictation, voices }))
     : sp.tpl('multiplicity', { a: a === 'n' ? 'N' : a, b: b === '*' ? sp.w('many') : b === 'n' ? 'N' : b })));
-  text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation, voices })));
+  const letters = grammar || isGrammarTopic(input);
+  text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation, voices, letters })));
 
   // F and f in different formulas of one answer are still told apart ("grand F").
   const fragments = [];
@@ -2250,7 +2253,10 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
       (term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all));
   }
 
-  if (grammar || isGrammarTopic(input)) {                     // Premier(E) = { (, id }, written without $
+  if (letters) {
+    // "le mot abb": letter by letter (bac and ca are words of the sentence)
+    text = text.replace(/(^|[^\p{L}\p{N}_'’.-])((?!(?:bac|ca)(?!\p{L}))[abc]{2,}|0[01]+)(?![\p{L}\p{N}_'’-]|[.,]\d)/gu, (_, pre, w) => `${pre}${w.toUpperCase().split('').join(' ')}`);
+    // Premier(E) = { (, id }, written without $
     text = text.replace(/\{([^{}\n]*)\}/g, (all, set) => (/(?:^|,)\s*[()$]\s*(?=,|$)/.test(set)
       ? `{${set.replace(/(^|,)\s*([()$])\s*(?=,|$)/g, (_, before, c) => `${before} ${c === '(' ? L.grammar.open : c === ')' ? L.grammar.close : L.grammar.dollar}`)}}` : all));
   }
