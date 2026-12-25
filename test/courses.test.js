@@ -39,7 +39,7 @@ test('a chosen course sends its own rules, and only the general rules it needs',
   assert.doesNotMatch(of('proba').system, /Java: one public class|DOCTYPE|chmod/);
   assert.match(of('java').system, /Java: one public class/);
   assert.doesNotMatch(of('java').system, /- C: every #include|Karnaugh/);
-  assert.match(of('gl').system, /A UML diagram is given as text[\s\S]*Java: one public class/);
+  assert.match(of('gl').system, /A UML diagram to draw is written in PlantUML[\s\S]*Java: one public class/);
   assert.equal(of('unknown').system, general.system, 'a course that no longer exists means any subject');
   // transcribing or describing: the sheet as it is, whatever the course
   for (const mode of ['read', 'describe']) assert.equal(of('proba', mode).system, of('', mode).system);
@@ -60,9 +60,9 @@ test('a course decides the language, the words and whether calculations are run'
   assert.match(of('langue').system, /Use the technical words of the sheet as they are/);
   assert.doesNotMatch(of('langue').system, /keep in English the technical/);
   const computing = COURSES.filter((c) => of(c.id).compute).map((c) => c.id);
-  assert.deepEqual(computing, ['architecture', 'proba', 'ro', 'reseau']);
+  assert.deepEqual(computing, ['architecture', 'proba', 'compilation', 'excel', 'ro', 'reseau']);
   for (const c of COURSES) assert.equal(/Python tool/.test(of(c.id).system), computing.includes(c.id), c.id);
-  assert.equal(of('').compute, false);
+  assert.equal(of('').compute, true, 'any subject: there may be calculations');
   assert.equal(of('proba', { mode: 'read' }).compute, false);
 });
 

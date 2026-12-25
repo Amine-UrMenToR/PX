@@ -39,6 +39,8 @@ final class ScreensTests: XCTestCase {
             model.answerMarkdown = ""
             model.pieces = []
             model.photo = nil
+            model.checkedNote = ""
+            model.warning = ""
             model.answerCourse = nil
             model.status = ""
         }
@@ -93,12 +95,46 @@ final class ScreensTests: XCTestCase {
             model.pieces = bridge.pieces(of: model.answerMarkdown, lang: "fr").enumerated().map {
                 SpokenPiece(id: 9000 + $0.offset, markdown: $0.element.markdown, text: $0.element.text, lang: "fr")
             }
+            model.checkedNote = L10n.t("checkConfirmed", ["model": "Gemini 4 Hydrogen"])
             try await shoot("home-fr-answer", wait: 4, ContentView())
             try await shoot("home-fr-answer-dark", dark: true, wait: 4, ContentView())
             model.settings.course = "ro"                      // another course chosen since: offers to answer again
             try await shoot("home-fr-other-course", wait: 4, ContentView())
             model.settings.optionsOpen = true
             try await shoot("home-fr-options", height: 2600, wait: 4, ContentView())
+        }
+    }
+
+    func testAUMLAnswer() async throws {
+        try await withSettings {
+            model.settings.lang = .fr
+            model.settings.optionsOpen = false
+            model.settings.voiceTipHidden = true
+            model.settings.course = "uml"
+            model.answerCourse = model.course
+            model.photo = UIImage(systemName: "doc.text.image")
+            model.warning = L10n.t("checkDoubtful")
+            let source = """
+            ```plantuml
+            @startuml
+            actor "Client" as C
+            actor "Banque" as B <<secondaire>>
+            rectangle "Boutique" {
+              usecase "Passer une commande" as UC1
+              usecase "S'authentifier" as UC2
+              usecase "Payer" as UC3
+            }
+            C -- UC1
+            UC1 ..> UC2 : <<include>>
+            UC1 ..> UC3 : <<include>>
+            UC3 -- B
+            @enduml
+            ```
+            """
+            model.answerMarkdown = "### Exercice 1, question 1\n\n\(source)"
+            try await shoot("home-fr-uml", height: 1100, wait: 4, ContentView())
+            try await shoot("uml-full", wait: 4, DrawingSheet(drawing: Drawing(id: 0, source: source, lang: "fr", step: 4)))
+            try await shoot("uml-full-dark", dark: true, wait: 4, DrawingSheet(drawing: Drawing(id: 0, source: source, lang: "fr", step: -1)))
         }
     }
 

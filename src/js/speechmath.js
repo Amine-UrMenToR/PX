@@ -10,6 +10,7 @@
 import { getLocale, ENGLISH } from './speech-locales.js';
 import { looksFrench } from './lang-detect.js';
 import { fixMath } from './mathfix.js';
+import { umlSource, parseUml, umlSteps, umlIntro } from './uml.js';
 import { codeToSpeech, CODE_IN_PROSE, stripVoices, voiceSegments, VOICE } from './codespeech.js';
 
 /* ───────────────────────────── vocabulary tables ───────────────────────────── */
@@ -2529,6 +2530,16 @@ export function tableReader() {
 }
 
 export function spokenParts(md, lang, { dictation = false, logic = false, grammar = false, codeVoice = 'answer', shapes = false, termVoice } = {}) {
+  const drawing = umlSpeech(md, lang);
+  if (drawing) {                                                     // a UML diagram: how to draw it, a step at a time
+    return drawing.flatMap((step) => {
+      const parts = spokenParts(step, lang, { dictation: false, codeVoice, shapes, termVoice });
+      const text = parts.map((p) => p.text).join(' ');
+      const one = { text, slow: dictation, pause: dictation ? writingPause(text, {}) : 0 };
+      if (parts.some((p) => p.segments)) one.segments = parts.flatMap((p) => p.segments || [{ text: p.text, lang: String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en' }]);
+      return one;
+    });
+  }
   md = fixMath(md);                                                  // (a formula in a ```latex block isn't dictated as code)
   const said = toSpeakable(md, lang, { dictation, logic, grammar, codeVoice, shapes, termVoice });
   const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
@@ -2545,6 +2556,18 @@ export function spokenParts(md, lang, { dictation = false, logic = false, gramma
   return parts.map((p, k) => (voiced[k].segments
     ? { ...p, text: voiced[k].text, segments: voiced[k].segments }
     : { ...p, text: voiced[k].text }));
+}
+
+/** What a ```plantuml block is read as: what it is, then each step to draw it. Null for any other text. */
+function umlSpeech(md, lang) {
+  const source = umlSource(md);
+  const model = source && parseUml(source);
+  if (!model) return null;
+  const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+  // "1..*" is written as it is: the signs are said, not what they mean
+  const signs = (t) => t.replace(/`(\w+|\*)\.\.(\w+|\*)`/g, (_, a, b) => `${a} ${base === 'fr' ? 'point point' : 'dot dot'} ${b === '*' ? star : b}`).replace(/`\*`/g, star);
+  const star = base === 'fr' ? 'étoile' : 'star';
+  return [umlIntro(model, base), ...umlSteps(model, base).map((s) => signs(s.text))];
 }
 
 /** True when the text still contains something a speech engine would read badly. */

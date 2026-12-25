@@ -7,6 +7,7 @@ import { detectLang, detectLangSure } from './lang-detect.js';
 import { SpeechChunker } from './chunker.js';
 import { toSpeakable, spokenParts, tableReader, isLogicTopic, isGrammarTopic } from './speechmath.js';
 import { renderMarkdown } from './markdown.js';
+import { wireCards, showStep, fullCard, stepForPiece } from './uml-view.js';
 import { prepareImage, blobToBase64 } from './image.js';
 import { COURSES, SEMESTERS, courseById } from './courses.js';
 import { buildPrompt, singleMessage } from './prompt.js';
@@ -122,7 +123,7 @@ function refreshStatus() {
 /** "gemini-3.5-flash-lite" → "Gemini 3.5 Flash-Lite" */
 function prettyModel(id) {
   const m = /^gemini-([\d.]+)-(.+)$/.exec(id || '');
-  if (!m) return id;
+  if (!m) return /^gemini-[a-z]+$/.test(id) ? `Gemini ${id[7].toUpperCase()}${id.slice(8)}` : id;
   return `Gemini ${m[1]} ${m[2].split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('-')}`;
 }
 
@@ -138,7 +139,41 @@ function renderNow() {
   renderTimer = 0;
   const el = $('answer');
   el.lang = S.answerLang;
+  const steps = [...el.querySelectorAll('.uml-card[data-step]')].map((card) => [card.dataset.source, Number(card.dataset.step)]);
   el.innerHTML = renderMarkdown(S.text, { lang: S.answerLang, arriving: S.busy });
+  const cards = [...el.querySelectorAll('.uml-card[data-step]')];
+  steps.forEach(([source, step], k) => { if (step >= 0 && cards[k] && cards[k].dataset.source === source) showStep(cards[k], step); });
+}
+
+/** A UML drawing follows the voice, step by step, and is shown whole again after. */
+let followedCard = null;
+function followDrawing(id) {
+  const now = S.chunks.find((c) => c.id === id);
+  if (!now) return;
+  for (const card of $('answer').querySelectorAll('.uml-card[data-step]')) {
+    const source = card.dataset.source.trim();
+    if (now.md === source) { followedCard = source; showStep(card, stepForPiece(S.chunks.filter((c) => c.md === source).map((c) => c.id), id)); }
+    else if (followedCard === source) { followedCard = null; showStep(card, -1); }
+  }
+}
+
+/** The drawing on the whole screen. */
+function enlarge(card) {
+  const big = fullCard(card.dataset.source, card.dataset.lang, Number(card.dataset.step));
+  if (!big) return;
+  const d = document.createElement('dialog');
+  d.className = 'uml-dialog';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = '✕';
+  close.setAttribute('aria-label', card.dataset.lang === 'fr' ? 'Fermer' : 'Close');
+  close.addEventListener('click', () => d.close());
+  big.querySelector('.uml-nav').append(close);
+  d.append(big);
+  wireCards(d);
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
 }
 
 function clearSpoken() {
@@ -261,6 +296,7 @@ function onReaderEvent(ev) {
   $('listenGate').hidden = ev.state !== 'blocked';
   for (const li of $('spoken').querySelectorAll('li.now')) li.classList.remove('now');
   if (ev.id) {
+    followDrawing(ev.id);
     const li = $('spoken').querySelector(`li[data-id="${CSS.escape(ev.id)}"]`);
     if (li) {
       li.classList.add('now');
@@ -802,6 +838,7 @@ function wire() {
       showNote(t('copyFailed'));
     }
   });
+  wireCards($('answer'), { zoom: enlarge });
   $('thumb').addEventListener('click', () => {
     $('photoFull').src = $('thumbImg').src;
     $('photoFull').alt = S.isExample ? '' : t('photoAlt');

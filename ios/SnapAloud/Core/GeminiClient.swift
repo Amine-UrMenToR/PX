@@ -1,19 +1,34 @@
 import Foundation
 
 /// Google Gemini API (v1beta, streamGenerateContent?alt=sse), the same requests as the web app.
-/// Free tier, Nov 2026: 3.5 Flash-Lite ≈ 500 requests/day, 3.8 Flash ≈ 20/day.
-/// 3.8 Flash rejects thinkingLevel "minimal"; temperature/top_p/top_k are deprecated on Gemini 3.
+/// Each model has free requests of its own every day (Google no longer publishes how many: they are
+/// shown in AI Studio), so when one is used up the next of the list answers.
+/// temperature/top_p/top_k are ignored on these models.
 struct GeminiTier: Equatable {
     let model: String
     let thinkingLevel: String?
+    /// The small model: quick, but wrong much more often on a hard exercise.
+    var weak = false
 
     // More thinking takes longer, but gets a whole sheet of exercises right.
-    static let fast = GeminiTier(model: "gemini-3.5-flash-lite", thinkingLevel: "medium")
-    static let smart = GeminiTier(model: "gemini-3.8-flash", thinkingLevel: "high")
+    static let helium = GeminiTier(model: "gemini-helium", thinkingLevel: "high")
+    static let hydrogen = GeminiTier(model: "gemini-4-hydrogen", thinkingLevel: "high")
+    static let flash = GeminiTier(model: "gemini-3.8-flash", thinkingLevel: "high")
+    static let lite = GeminiTier(model: "gemini-3.5-flash-lite", thinkingLevel: "high", weak: true)
+
+    /// "Precise": the strongest free models first; the small one only when nothing else is left.
+    static let smart = [helium, hydrogen, flash, lite]
+    /// "Fast": the small model, which has many more free requests.
+    static let fast = [GeminiTier(model: "gemini-3.5-flash-lite", thinkingLevel: "medium", weak: true), flash, helium]
+    /// The second look: another model than the one that answered, and never the small one.
+    static func checkers(of model: String) -> [GeminiTier] { [hydrogen, flash, helium].filter { $0.model != model } }
+    /// Settles a disagreement, with all the thinking there is.
+    static let judges = [GeminiTier(model: "gemini-helium", thinkingLevel: "xhigh"),
+                         GeminiTier(model: "gemini-4-hydrogen", thinkingLevel: "xhigh"), flash]
     /// Only used if a model above stops existing: these aliases follow Google's newest release.
     static let lastResort = [
-        GeminiTier(model: "gemini-flash-lite-latest", thinkingLevel: nil),
         GeminiTier(model: "gemini-flash-latest", thinkingLevel: nil),
+        GeminiTier(model: "gemini-flash-lite-latest", thinkingLevel: nil, weak: true),
     ]
 }
 
@@ -41,6 +56,8 @@ struct GeminiResult {
     let finishReason: String?
     let model: String
     let fellBack: Bool
+    /// The small model answered.
+    var weak = false
 }
 
 /// JSON text of a value, or "" — never raises (JSONSerialization throws an Objective-C exception,
@@ -61,8 +78,9 @@ final class GeminiClient {
     /// until then, so the photos aren't sent twice for nothing.
     private var usedUp: [String: Date] = [:]
     private var usedUpKey = ""
-    /// Google refused a request with the code tool: the next ones go without it.
+    /// Google refused a request with the code tool, or with the sharpest photos: the next ones go without.
     private var codeRejected = false
+    private var ultraRejected = false
 
     init(session: URLSession = .shared) {
         self.session = session
@@ -74,10 +92,10 @@ final class GeminiClient {
     /// inside that limit, so a cap could leave a hard problem with no answer at all. The default is
     /// the model's own limit.
     static func requestBody(system: String, prompt: String, imagesBase64: [String], mimeType: String = "image/jpeg",
-                            thinkingLevel: String?, lean: Bool, compute: Bool = false) -> [String: Any] {
+                            thinkingLevel: String?, lean: Bool, compute: Bool = false, ultra: Bool = false) -> [String: Any] {
         var parts: [[String: Any]] = imagesBase64.map { image in
             var part: [String: Any] = ["inlineData": ["mimeType": mimeType, "data": image]]
-            if !lean { part["mediaResolution"] = ["level": "MEDIA_RESOLUTION_HIGH"] }
+            if !lean { part["mediaResolution"] = ["level": ultra ? "MEDIA_RESOLUTION_ULTRA_HIGH" : "MEDIA_RESOLUTION_HIGH"] }
             return part
         }
         parts.append(["text": prompt])
@@ -202,8 +220,8 @@ final class GeminiClient {
     /// wrong, for example) are worth asking again.
     private static let refusals: Set<String> = ["SAFETY", "RECITATION", "LANGUAGE", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]
 
-    func streamOnce(apiKey: String, tier: GeminiTier, lean: Bool, compute: Bool = false, system: String, prompt: String,
-                    imagesBase64: [String], onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
+    func streamOnce(apiKey: String, tier: GeminiTier, lean: Bool, compute: Bool = false, ultra: Bool = false,
+                    system: String, prompt: String, imagesBase64: [String], onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
         if apiKey.unicodeScalars.contains(where: { $0.value < 0x21 || $0.value > 0x7E }) {
             throw GeminiError(kind: .keyInvalid, message: "invalid characters in key")
         }
@@ -217,7 +235,7 @@ final class GeminiClient {
         request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
         request.httpBody = try JSONSerialization.data(withJSONObject: Self.requestBody(
             system: system, prompt: prompt, imagesBase64: imagesBase64, thinkingLevel: tier.thinkingLevel, lean: lean,
-            compute: compute))
+            compute: compute, ultra: ultra))
 
         let bytes: URLSession.AsyncBytes
         let response: URLResponse
@@ -292,89 +310,92 @@ final class GeminiClient {
             if let f = finish, f != "STOP" { throw GeminiError(kind: compute && !Self.refusals.contains(f) ? .empty : .blocked, message: f) }
             throw GeminiError(kind: .empty, message: "empty")
         }
-        return GeminiResult(text: text, finishReason: finish, model: tier.model, fellBack: false)
+        return GeminiResult(text: text, finishReason: finish, model: tier.model, fellBack: false, weak: tier.weak)
     }
 
     // MARK: with fallbacks
 
-    /// Smart → Fast when Smart's quota is used up or it is overloaded; one quick retry on overload;
-    /// without the code tool if Google rejects it or it ends with no answer; a stripped-down request
-    /// if Google rejects an optional field; "-latest" aliases if a model is gone. Never retries once
-    /// text has started arriving (it would repeat words already spoken).
-    func ask(apiKey: String, tier: ModelTier, system: String, prompt: String, imagesBase64: [String], compute: Bool = false,
+    /// Asks the first model of `route` that has free requests left today; the next one when it is used
+    /// up, missing, still overloaded after one more try, or gives no answer. A request Google refuses is
+    /// sent again with less: the usual sharpness, then without the code tool, then only the required
+    /// fields. `canRestart`: nothing has been read aloud, so an answer cut in the middle can start again.
+    func ask(apiKey: String, route: [GeminiTier], system: String, prompt: String, imagesBase64: [String],
+             compute: Bool = false, canRestart: Bool = false,
              onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
-        let first: GeminiTier = tier == .smart ? .smart : .fast
-        let other: GeminiTier = tier == .smart ? .fast : .smart
-        var withCode = compute && !codeRejected
-        var plan: [(GeminiTier, Bool)] = [(first, false)]
-        var tried = Set<String>()
-        var retried = Set<String>()
-        var started = false
-        var fellBack = false
         if apiKey != usedUpKey { usedUp = [:]; usedUpKey = apiKey }
-        if isUsedUp(first) && !isUsedUp(other) {
-            plan = [(other, false)]
-            fellBack = true
-        }
+        let left = route.filter { !isUsedUp($0) }
+        var models = left.isEmpty ? Array(route.prefix(1)) : left
         var lastError: Error = GeminiError(kind: .unknown, message: "no model answered")
-        var i = 0
-        while i < plan.count && i < 10 {
-            let (step, lean) = plan[i]
-            i += 1
-            let code = withCode && !lean
-            let key = "\(step.model)|\(lean)|\(code)"
-            if tried.contains(key) { continue }
-            tried.insert(key)
-            do {
-                let result = try await streamOnce(apiKey: apiKey, tier: step, lean: lean, compute: code, system: system,
-                                                  prompt: prompt, imagesBase64: imagesBase64) { full, delta in
-                    started = true
-                    onText(full, delta)
-                }
-                return GeminiResult(text: result.text, finishReason: result.finishReason, model: result.model,
-                                    fellBack: fellBack || step.model != first.model)
-            } catch let error as GeminiError {
-                lastError = error
-                if started { throw error }
-                let retryable = error.kind == .overloaded || error.kind == .server
-                    || (error.kind == .rate && step.model == first.model)
-                switch error.kind {
-                case .badRequest where code, .empty where code:
-                    // the same question without the code tool (not asked for again if Google refused it)
-                    withCode = false
-                    if error.kind == .badRequest { codeRejected = true }
-                    plan.insert((step, lean), at: i)
-                case .badRequest where !lean:
-                    plan.insert((step, true), at: i)
-                case _ where retryable:
-                    // A short wait often clears these; only then try the other model (whose free
-                    // quota is separate, and for Smart much smaller).
-                    if !retried.contains(step.model) {
-                        retried.insert(step.model)
+        var withCode = compute && !codeRejected
+        var aliasesAdded = false
+        var n = 0
+        while n < models.count {
+            let step = models[n]
+            n += 1
+            var level = step.thinkingLevel
+            var ultra = !ultraRejected
+            var lean = step.thinkingLevel == nil
+            var ultraRefused = false, codeRefused = false, retried = false
+            attempts: for _ in 0..<8 {
+                let code = withCode && !lean
+                let sharp = ultra && !lean
+                var started = false
+                do {
+                    let result = try await streamOnce(apiKey: apiKey, tier: GeminiTier(model: step.model, thinkingLevel: level, weak: step.weak),
+                                                      lean: lean, compute: code, ultra: sharp, system: system,
+                                                      prompt: prompt, imagesBase64: imagesBase64) { full, delta in
+                        started = true
+                        onText(full, delta)
+                    }
+                    // remembered only once the request without it went through
+                    if codeRefused && !lean { codeRejected = true } else if ultraRefused && !lean { ultraRejected = true }
+                    return GeminiResult(text: result.text, finishReason: result.finishReason, model: result.model,
+                                        fellBack: step.model != route.first?.model, weak: step.weak)
+                } catch let error as GeminiError {
+                    lastError = error
+                    if started && !canRestart { throw error }
+                    switch error.kind {
+                    case .badRequest where level == "xhigh" && !lean:
+                        level = "high"
+                    case .badRequest where sharp:
+                        ultra = false
+                        ultraRefused = true
+                    case .badRequest where code:
+                        withCode = false
+                        codeRefused = true
+                    case .badRequest where !lean:
+                        lean = true
+                    case .empty where code:
+                        withCode = false                             // the same question without the code tool
+                    case .overloaded, .server, .rate:
+                        // a short wait often clears these; only then the next model
+                        if retried { break attempts }
+                        retried = true
                         let wait = min(max(error.retryAfter ?? 1.5, 0.5), 8)
                         try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-                        tried.remove(key)
-                        plan.insert((step, lean), at: i)
-                    } else if step.model == first.model {
-                        plan.append((other, lean))
-                        fellBack = true
+                    case .network where started:
+                        if retried { throw error }
+                        retried = true
+                    case .quotaDaily:
+                        usedUp[step.model] = Self.nextQuotaReset(after: Date())
+                        break attempts
+                    case .modelMissing:
+                        if !aliasesAdded && route.contains(where: \.weak) { models += GeminiTier.lastResort }
+                        aliasesAdded = true
+                        break attempts
+                    case .empty:
+                        break attempts
+                    default:
+                        throw error
                     }
-                case .quotaDaily, .rate:
-                    if error.kind == .quotaDaily { usedUp[step.model] = Self.nextQuotaReset(after: Date()) }
-                    if step.model != first.model { throw error }
-                    plan.append((other, lean))
-                    fellBack = true
-                case .modelMissing:
-                    if step.model == first.model { plan.append((other, lean)) }
-                    for alias in GeminiTier.lastResort { plan.append((alias, true)) }
-                    fellBack = true
-                default:
-                    throw error
                 }
             }
         }
         throw lastError
     }
+
+    /// Whether one of these models still has free requests today, as far as this app knows.
+    func canAsk(_ route: [GeminiTier]) -> Bool { route.contains { !isUsedUp($0) } }
 
     private func isUsedUp(_ tier: GeminiTier) -> Bool { usedUp[tier.model].map { $0 > Date() } ?? false }
 
@@ -392,7 +413,7 @@ final class GeminiClient {
         if apiKey.isEmpty || apiKey.unicodeScalars.contains(where: { $0.value < 0x21 || $0.value > 0x7E }) {
             throw GeminiError(kind: .keyInvalid, message: "invalid key")
         }
-        guard let url = URL(string: "\(Self.base)/models/\(GeminiTier.fast.model):generateContent") else { return .ok }
+        guard let url = URL(string: "\(Self.base)/models/\(GeminiTier.lite.model):generateContent") else { return .ok }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 30

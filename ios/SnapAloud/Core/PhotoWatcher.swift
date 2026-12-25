@@ -36,7 +36,7 @@ struct PreparedPhoto {
 
 enum PhotoLoader {
     /// Camera make/model and a JPEG no larger than `maxEdge`, with orientation applied.
-    static func prepare(imageData: Data, maxEdge: Int = 2048) -> PreparedPhoto? {
+    static func prepare(imageData: Data, maxEdge: Int = 3072) -> PreparedPhoto? {
         guard let source = CGImageSourceCreateWithData(imageData as CFData, nil) else { return nil }
         var make = "", model = ""
         if let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],

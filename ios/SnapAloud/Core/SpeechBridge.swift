@@ -42,7 +42,8 @@ struct Course: Identifiable, Hashable {
 
 /// What the AI is asked. `lang`: "fr" or "en" when the language of the answer is decided already
 /// (in Settings, or by the course), else "auto". `compute`: calculations matter, let it run code.
-typealias AIPrompt = (system: String, user: String, lang: String, compute: Bool)
+/// `check`: the answer can be right or wrong (it isn't a transcription), so it is worth a second look.
+typealias AIPrompt = (system: String, user: String, lang: String, compute: Bool, check: Bool)
 
 /// One spoken part of the answer, as the JavaScript engine hands it over.
 typealias SpeechPart = (markdown: String, text: String, slow: Bool, pause: Double, segments: [VoiceSegment])
@@ -51,6 +52,22 @@ typealias SpeechPart = (markdown: String, text: String, slow: Bool, pause: Doubl
 /// so maths is spoken exactly the same way in the iPhone app. Use from the main actor only.
 @MainActor
 final class SpeechBridge {
+    /// What is asked about the photos.
+    struct Request {
+        var mode = "auto"
+        var lang = "auto"
+        var uiLang = "en"
+        var question = ""
+        /// How many photos go with it.
+        var photos = 1
+        /// The id of the chosen course, "" for any subject.
+        var course = ""
+
+        fileprivate var options: [String: Any] {
+            ["mode": mode, "lang": lang, "uiLang": uiLang, "question": question, "photos": photos, "course": course]
+        }
+    }
+
     private let context: JSContext
     private let api: JSValue
 
@@ -89,14 +106,40 @@ final class SpeechBridge {
     /// `course`: the id of the chosen course, "" for any subject.
     func buildPrompt(mode: String, lang: String, uiLang: String, question: String = "", photos: Int = 1,
                      course: String = "") -> AIPrompt {
-        let options: [String: Any] = ["mode": mode, "lang": lang, "uiLang": uiLang, "question": question, "photos": photos,
-                                      "course": course]
-        let value = api.invokeMethod("buildPrompt", withArguments: [options])
+        buildPrompt(Request(mode: mode, lang: lang, uiLang: uiLang, question: question, photos: photos, course: course))
+    }
+
+    func buildPrompt(_ request: Request) -> AIPrompt {
+        prompt(from: api.invokeMethod("buildPrompt", withArguments: [request.options]))
+    }
+
+    /// The second look at an answer: another model solves the same photos and compares.
+    func buildCheck(draft: String, request: Request) -> AIPrompt {
+        prompt(from: api.invokeMethod("buildCheck", withArguments: [request.options.merging(["draft": draft]) { $1 }]))
+    }
+
+    /// What the second look said. Neither right nor any remark: it said nothing usable.
+    func readCheck(_ reply: String) -> (isRight: Bool, remarks: String) {
+        let value = api.invokeMethod("readCheck", withArguments: [reply])
+        return (isRight: value?.objectForKeyedSubscript("verdict")?.toString() == "ok",
+                remarks: value?.objectForKeyedSubscript("remarks")?.toString() ?? "")
+    }
+
+    /// They disagree: the same request again, with the first answer and the remarks about it.
+    func buildDecision(draft: String, remarks: String, request: Request) -> AIPrompt {
+        prompt(from: api.invokeMethod("buildDecision", withArguments: [
+            request.options.merging(["draft": draft, "remarks": remarks]) { $1 },
+        ]))
+    }
+
+    private func prompt(from value: JSValue?) -> AIPrompt {
         let system = value?.objectForKeyedSubscript("system")?.toString() ?? ""
         let user = value?.objectForKeyedSubscript("user")?.toString() ?? ""
         let decided = value?.objectForKeyedSubscript("lang")?.toString() ?? ""
         let compute = value?.objectForKeyedSubscript("compute")?.toBool() ?? false
-        return (system: system, user: user, lang: ["fr", "en"].contains(decided) ? decided : "auto", compute: compute)
+        let check = value?.objectForKeyedSubscript("check")?.toBool() ?? false
+        return (system: system, user: user, lang: ["fr", "en"].contains(decided) ? decided : "auto", compute: compute,
+                check: check)
     }
 
     /// A splitter for an answer that is still arriving. `codeVoice`: "mixed", "answer" or "english".

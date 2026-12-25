@@ -29,17 +29,21 @@ struct AnswerContent: Equatable {
 struct FormattedAnswer: View {
     let content: AnswerContent
     @State private var height: CGFloat = 40
+    /// A UML drawing shown on the whole screen.
+    @State private var enlarged: Drawing?
 
     var body: some View {
-        AnswerPage(content: content, height: $height)
+        AnswerPage(content: content, height: $height, enlarged: $enlarged)
             .frame(maxWidth: .infinity)
             .frame(height: height)
+            .fullScreenCover(item: $enlarged) { DrawingSheet(drawing: $0) }
     }
 }
 
 private struct AnswerPage: UIViewRepresentable {
     let content: AnswerContent
     @Binding var height: CGFloat
+    @Binding var enlarged: Drawing?
 
     func makeCoordinator() -> AnswerPageController { AnswerPageController() }
 
@@ -49,6 +53,11 @@ private struct AnswerPage: UIViewRepresentable {
         let binding = $height
         context.coordinator.onHeight = { newHeight in
             if abs(binding.wrappedValue - newHeight) >= 1 { binding.wrappedValue = newHeight }
+        }
+        let drawing = $enlarged
+        context.coordinator.onEnlarge = { drawing.wrappedValue = $0 }
+        context.coordinator.onStep = { number, step in                   // the voice went on to another step
+            if drawing.wrappedValue?.id == number { drawing.wrappedValue?.step = step }
         }
         context.coordinator.show(content)
     }
@@ -63,6 +72,8 @@ final class AnswerPageController: NSObject, WKNavigationDelegate, WKScriptMessag
     static var pageURL: URL? { Bundle.main.url(forResource: "answer", withExtension: "html") }
 
     var onHeight: ((CGFloat) -> Void)?
+    var onEnlarge: ((Drawing) -> Void)?
+    var onStep: ((Int, Int) -> Void)?
     private(set) weak var webView: WKWebView?
     private var wanted = AnswerContent()
     private var shown: AnswerContent?
@@ -90,6 +101,8 @@ final class AnswerPageController: NSObject, WKNavigationDelegate, WKScriptMessag
         view.configuration.userContentController.removeScriptMessageHandler(forName: "answer")
         view.navigationDelegate = nil
         onHeight = nil
+        onEnlarge = nil
+        onStep = nil
     }
 
     func show(_ content: AnswerContent) {
@@ -142,6 +155,13 @@ final class AnswerPageController: NSObject, WKNavigationDelegate, WKScriptMessag
             update()
         }
         if let height = body["height"] as? NSNumber { onHeight?(max(CGFloat(height.doubleValue), 24)) }
+        if let number = (body["drawing"] as? NSNumber)?.intValue, let step = (body["step"] as? NSNumber)?.intValue {
+            if let source = body["zoom"] as? String {
+                onEnlarge?(Drawing(id: number, source: source, lang: body["lang"] as? String ?? "en", step: step))
+            } else {
+                onStep?(number, step)
+            }
+        }
     }
 
     // MARK: navigation

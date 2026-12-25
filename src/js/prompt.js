@@ -69,7 +69,7 @@ const STYLE = [
   '- A Markdown table only where the answer is a table (a truth table, a frequency table, a probability law, a table the ' +
     'sheet asks for): a header row, short cells, one value per cell, totals in the last row. (A <table> in HTML code is ' +
     'code, not a table.)',
-  '- A graph or a diagram to draw (histogram, curve, bar chart, tree, Venn diagram): the axes and their scale, ' +
+  '- A graph to draw (not UML: histogram, curve, bar chart, tree, Venn diagram): the axes and their scale, ' +
     'then the points or the heights of the bars; a tree path by path, with the probability of each branch and of ' +
     'each path.',
   '- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer under its number. A gap to fill or a word ' +
@@ -299,41 +299,48 @@ const MATHS = [
 const TRANSCRIBE_MATHS = 'Mathematics, even handwritten, goes in LaTeX exactly as written. ' + NOTATION +
   ' A chain of steps keeps one step per line, with its justification after it in brackets.';
 
-// UML: a diagram as lines that leave nothing to guess when it is drawn, or heard.
+// UML: a diagram is written in PlantUML, which the app draws, and turns into steps to draw it by hand
+// (uml.js). Only the notation that uml.js reads.
 const UML = [
-  'A UML diagram is given as text from which it can be drawn without any doubt, one element per line, the direction always ' +
-    'in words ("de … vers …"), and nothing about how to draw it:',
-  '- Cas d\'utilisation: the system; the actors (principal or secondaire); one line per association "Adhérent — Emprunter un ' +
-    'livre"; "include : de Emprunter un livre vers S\'authentifier" (from the base case to the included one, always done); ' +
-    '"extend : de Prolonger le prêt vers Emprunter un livre" (from the extension to the base case, optional, with its ' +
-    'condition); "Généralisation : Étudiant hérite de Adhérent". A use case is a verb and a noun; an actor is a role outside ' +
-    'the system.',
-  '- Séquence: the objects from left to right (`:Adherent`, `:Ecran`, `:Pret`), then the messages numbered in order: ' +
-    '"1. de :Adherent vers :Ecran, synchrone : emprunter(id)", with synchrone, asynchrone, retour (dashed), «create» or ' +
-    '«destroy»; the fragments alt, opt, loop, par, break, ref with their guard in square brackets, opened and closed. The ' +
-    'method belongs to the class that receives the message.',
-  '- Activité: the swimlanes (couloirs), then the actions in order from Début to Fin, each with its lane; a decision with each ' +
-    'guard in square brackets and where it leads; the merge; the fork and the join of parallel actions.',
-  '- Classes: each class, then each attribute and operation in backticks with its visibility sign (`- titre : String`, ' +
-    '`+ emprunter(d : Date) : void`, ' +
-    '+ public, - private, # protected), abstract or interface said; then one line per association with its name and both ' +
-    'multiplicities, each beside the class it counts: "Adherent 1 — effectue — 0..* Pret", then read in words: "un adhérent ' +
-    'a 0 à plusieurs prêts, un prêt a 1 adhérent"; "Livre hérite de Document"; "Composition : Livre (losange plein) 1 — 1..* ' +
-    'Chapitre"; "Agrégation" (empty diamond); an association class with its two classes. Never an attribute that is only a ' +
-    'reference to another class of the diagram: that is the association.',
-  '- États-transitions: the initial state, one line per transition "de Disponible vers Emprunté : emprunter [garde] / action", ' +
-    'the final state. Communication: the links, then the numbered messages (1, 1.1, 1.2) with their direction.',
-  '- Read the text of the sheet noun by noun and verb by verb so that no actor, case, class, association or multiplicity is ' +
-    'missing, and check each multiplicity in both directions. Where the text leaves a choice, take the most natural one and ' +
-    'say it in a few words.',
+  'A UML diagram to draw is written in PlantUML, in a ```plantuml block of its own under its heading, one block per diagram, ' +
+    'complete, from @startuml to @enduml. The app draws it and explains how to draw it by hand: never describe the diagram ' +
+    'again in words, and no "Réponse :" line for it. No skinparam, colour, theme, note, direction or layout ' +
+    'instruction, no !include. Names as the sheet writes them, with their accents. Exactly this notation:',
+  '- Classes: `class Livre {` then one attribute or operation per line with its visibility (`- titre : String`, ' +
+    '`+ emprunter(d : Date) : void`, `{static}` before a static one), `}`; `abstract class`, `interface`, `enum`. Links: ' +
+    '`Document <|-- Livre` (Livre inherits from Document), `Notifiable <|.. Livre` (implements), `Livre "1" *-- "1..*" Chapitre` ' +
+    '(composition, the whole on the left), `o--` (aggregation), `Adherent "1" -- "0..*" Pret : effectue` (association: its name, ' +
+    'and each multiplicity beside the class it counts), `-->` (navigable), `..>` (dependency), `(Etudiant, Module) .. Note` ' +
+    '(Note is the association class). Both multiplicities on every association. Never an attribute that is only a reference to ' +
+    'another class of the diagram: that is the association.',
+  '- Cas d\'utilisation: `actor "Client" as C`, `actor "Banque" as B <<secondaire>>` for a secondary actor; the system as ' +
+    '`rectangle "Boutique" {` with its `usecase "Passer une commande" as UC1`, `}`; then `C -- UC1`, `UC1 ..> UC2 : <<include>>` ' +
+    '(from the base case to the one always done), `UC4 ..> UC1 : <<extend>> [condition]` (from the optional case to the base ' +
+    'case), `Etudiant --|> Adherent` (inherits). A use case is a verb and its object; an actor is a role outside the system.',
+  '- Séquence: `actor`, `participant ":Pret" as P`, `database`, from left to right in the order they act; `A -> B : emprunter(id)` ' +
+    '(synchronous), `A ->> B : …` (asynchronous), `B --> A : …` (reply), `activate B` right after the message it receives and ' +
+    '`deactivate B` after its reply; `alt condition`, `else condition`, `opt`, `loop`, `par`, each closed by `end`; ' +
+    '`ref over A, B : …`; `create participant ":Ticket" as T` just before the message that creates it; `destroy T`. The method ' +
+    'belongs to the class that receives the message.',
+  '- Activité: `|Client|` for each swimlane, `start`, `:Action;`, `if (Stock disponible ?) then (oui)`, `else (non)`, `endif`, ' +
+    '`while (Encore ?) is (oui)`, `endwhile (non)`, `repeat`, `repeat while (Erreur ?) is (oui) not (non)`, `fork`, `fork again`, ' +
+    '`end fork`, `stop`.',
+  '- États-transitions: `[*] --> Disponible`, `Disponible --> Emprunte : emprunter [garde] / action`, `Rendu --> [*]`, ' +
+    '`state Actif {` … `}` for a composite state, `Disponible : entry / afficher()` for what a state does. Objets: ' +
+    '`object "p1 : Pret" as p1 {`, `date = 12/03`, `}`, `p1 -- l1 : concerne`; communication: the same links with ' +
+    '`: 1: emprunter()`.',
+  '- Read the text of the sheet noun by noun and verb by verb so that no actor, case, class, attribute, association or ' +
+    'multiplicity is missing and nothing is invented, and check each multiplicity in both directions. Where the text leaves a ' +
+    'choice, take the most natural one and say it in one short sentence after the block. A question about a diagram that is ' +
+    'given, or in words, is answered in words.',
 ].join('\n');
 
-// What each block name of courses.js stands for. With no course, all of them but the last.
+// What each block name of courses.js stands for. With no course, all of them.
 const BLOCKS = {
   programs, c: () => C, java: () => JAVA, web: () => WEB, linux: () => LINUX,
   architecture: () => ARCHITECTURE, maths: () => MATHS, uml: () => UML,
 };
-const GENERAL = ['programs', 'c', 'java', 'web', 'linux', 'architecture', 'maths'];
+const GENERAL = ['programs', 'c', 'java', 'web', 'linux', 'architecture', 'maths', 'uml'];
 
 function courseRules(course) {
   return [
@@ -346,11 +353,12 @@ function courseRules(course) {
 }
 
 /**
- * Returns {system, user, lang, compute}. `question` is the person's optional question; it takes
+ * Returns {system, user, lang, compute, check}. `question` is the person's optional question; it takes
  * priority over the mode's default task. `photos` is how many photos are attached (the iPhone app
  * can send several together). `course`: the id of a course in courses.js, or '' for any subject.
  * `lang` comes back as the language the answer will be in when that is decided ('fr', 'en', else
- * 'auto'); `compute`: calculations matter, so let the model run code.
+ * 'auto'); `compute`: calculations matter, so let the model run code; `check`: an answer that can be right
+ * or wrong (not a transcription), so worth a second look (buildCheck).
  */
 export function buildPrompt({ mode = 'auto', question = '', lang = 'auto', uiLang = 'en', photos = 1, course = '' } = {}) {
   const task = MODE_TASKS[mode] || MODE_TASKS.auto;
@@ -361,6 +369,7 @@ export function buildPrompt({ mode = 'auto', question = '', lang = 'auto', uiLan
   const teach = mode === 'explain';
   const chosen = solving ? courseById(course) : null;
   const answerLang = (chosen && chosen.answer) || lang;
+  const compute = solving && (chosen ? !!chosen.compute : true);
   const system = [
     n > 1
       ? `You are the voice of a camera app. The person took the ${n} attached photos and will read and hear your answer.`
@@ -369,7 +378,7 @@ export function buildPrompt({ mode = 'auto', question = '', lang = 'auto', uiLan
     ...(solving
       ? [
         teach ? TEACH : DIRECT,
-        chosen && chosen.compute ? `${CHECK}\n${COMPUTE}` : CHECK,
+        compute ? `${CHECK}\n${COMPUTE}` : CHECK,
         questions(teach),
         ...(chosen ? chosen.blocks : GENERAL).map((b) => BLOCKS[b](teach)),
         chosen ? courseRules(chosen) : '',
@@ -389,7 +398,66 @@ export function buildPrompt({ mode = 'auto', question = '', lang = 'auto', uiLan
   return {
     system, user,
     lang: mode !== 'read' && (answerLang === 'fr' || answerLang === 'en') ? answerLang : 'auto',
-    compute: !!(chosen && chosen.compute),
+    compute,
+    check: solving,
+  };
+}
+
+/**
+ * The second look: another model gets the same photos and the answer, solves the sheet by itself and
+ * says whether it agrees. Its reply starts with "CHECK: OK" or "CHECK: DIFFERENT" (see readCheck).
+ */
+export function buildCheck({ draft = '', photos = 1, course = '' } = {}) {
+  const chosen = courseById(course);
+  const compute = chosen ? !!chosen.compute : true;
+  const system = [
+    'You check the answers to exercises. You get photos of a sheet and an answer written by someone else. The answer may be ' +
+      'right or wrong; many are entirely right. Find every real mistake, and nothing else.',
+    [
+      '1. Read the sheet yourself first: every number, sign, exponent, unit, word and table cell. Do not trust how the answer ' +
+        'read it.',
+      '2. Solve every question yourself, completely, before you look at the result the answer gives.' +
+        (compute ? ' Do every numerical calculation with the Python tool.' : ''),
+      '3. Compare, question by question: the final results, the values copied from the sheet, the steps, the questions left ' +
+        'out. For code: follow it line by line, does it compile, does it do exactly what the sheet asks. For UML (```plantuml): ' +
+        'elements of the text that are missing or invented, direction of include, extend and inheritance, each multiplicity ' +
+        'on the right side. For a text or a definition: only what is false or missing.',
+      '4. Two forms of the same result are not a difference (1/2 and 0.5, another valid method, another order, another name, a ' +
+        'rounding at the last digit). Nor is style, layout, length or wording. Where you are not sure that the answer is ' +
+        'wrong, do the calculation again.',
+    ].join('\n'),
+    'Reply in this exact form, and nothing before it. If everything is right, the single line:\nCHECK: OK\nOtherwise:\n' +
+      'CHECK: DIFFERENT\nthen one line for each question that is wrong or missing: its number, what the answer says, what you ' +
+      'find, and the calculation or the reason that proves it.',
+    chosen ? courseRules(chosen) : '',
+  ].filter(Boolean).join('\n\n');
+  const user = `${photos > 1 ? `The ${photos} photos are one sheet` : 'The photo is the sheet'}. The answer to check, between the ` +
+    `lines of equals signs:\n\n==========\n${String(draft).trim()}\n==========\n\nSolve the sheet, compare, then reply ` +
+    'with CHECK: OK or CHECK: DIFFERENT and the list.';
+  return { system, user, compute };
+}
+
+/** What the check said: { verdict: 'ok' | 'different' | '', remarks }. '' when it said neither. */
+export function readCheck(reply) {
+  const text = String(reply || '').replace(/[*`#]+(?=\s*CHECK\b)/gi, '');
+  const m = /CHECK\s*:\**\s*(OK|DIFFERENT)\b\**/i.exec(text);
+  if (!m) return { verdict: '', remarks: '' };
+  const remarks = text.slice(m.index + m[0].length).trim();
+  if (/^ok$/i.test(m[1])) return { verdict: 'ok', remarks: '' };
+  return remarks ? { verdict: 'different', remarks } : { verdict: '', remarks: '' };
+}
+
+/** When they disagree: the request of the first answer again, with both views. The reply is the final answer. */
+export function buildDecision({ draft = '', remarks = '', ...request } = {}) {
+  const first = buildPrompt(request);
+  return {
+    ...first,
+    user: `${first.user}\n\nA first answer was written, then someone else checked it and disagrees on some points. Either of ` +
+      `them may be wrong.\n\nTHE FIRST ANSWER:\n==========\n${String(draft).trim()}\n==========\n\nTHE REMARKS:\n==========\n` +
+      `${String(remarks).trim()}\n==========\n\nFor each remark, read that part of the sheet again and redo the question from ` +
+      'the beginning yourself, without relying on either of them, and keep what your own work proves. Then write the complete ' +
+      'final answer to the whole sheet, every question, in the form asked above, keeping what was already right word for word. ' +
+      'Never mention the first answer, the remarks or this check.',
   };
 }
 

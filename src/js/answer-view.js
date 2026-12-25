@@ -5,6 +5,7 @@
 import 'katex/contrib/mhchem';                                       // \ce{H2O}
 import { renderMarkdown, PIECE_MARK } from './markdown.js';
 import { rawPieces } from './chunker.js';
+import { wireCards, showStep, fullCard, stepForPiece } from './uml-view.js';
 
 const root = document.getElementById('answer');
 const post = (message) => {
@@ -14,6 +15,12 @@ const post = (message) => {
 /** id of a piece read aloud → the number of the passage it belongs to on the page */
 let passages = new Map();
 let current = -1;
+/** number of a passage that is a UML drawing → the ids of the pieces it is read in */
+let drawings = new Map();
+let last = '';
+/** The step shown on each drawing: it stays when the answer is shown again. */
+const steps = new Map();
+const cards = () => [...root.querySelectorAll('.uml-card[data-step]')];
 
 /** Puts each passage in elements carrying its number, where renderMarkdown left its marks. */
 function numberPassages() {
@@ -37,7 +44,7 @@ function numberPassages() {
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     // drawn formulas, code blocks and tables are passages as a whole
-    if (node.matches('.katex, .katex-display, .said, pre, table')) {
+    if (node.matches('.katex, .katex-display, .said, pre, table, .uml-card')) {
       if (n >= 0) node.dataset.n = n;
       return;
     }
@@ -51,8 +58,24 @@ function numberPassages() {
 function showCurrent() {
   for (const el of root.querySelectorAll('.now')) el.classList.remove('now');
   const n = passages.get(current);
-  if (n === undefined) return;
-  for (const el of root.querySelectorAll(`[data-n="${n}"]`)) el.classList.add('now');
+  if (n !== undefined) for (const el of root.querySelectorAll(`[data-n="${n}"]`)) el.classList.add('now');
+}
+
+/** The drawing being read follows the voice; the one that has just been read is shown whole. */
+let followed = -1;
+function followVoice() {
+  const n = passages.get(current);
+  cards().forEach((card, k) => {
+    const mine = Number(card.dataset.n);
+    if (n !== undefined && mine === n && drawings.has(n)) { followed = k; go(card, k, stepForPiece(drawings.get(n), current)); }
+    else if (followed === k && n !== undefined) { followed = -1; go(card, k, -1); }
+  });
+}
+function go(card, k, step) {
+  if (Number(card.dataset.step) === step) return;
+  steps.set(k, step);
+  showStep(card, step);
+  post({ step, drawing: k });
 }
 
 /**
@@ -82,16 +105,26 @@ export function matchPassages(markdown, pieces) {
 
 function show(markdown, pieces, lang, arriving, now) {
   document.documentElement.lang = lang === 'fr' ? 'fr' : 'en';
+  if (!markdown.startsWith(last.slice(0, 60)) || !markdown) { steps.clear(); followed = -1; }     // another answer
+  last = markdown;
   root.innerHTML = renderMarkdown(markdown, { lang, arriving, marks: true });
   numberPassages();
   passages = matchPassages(markdown, pieces || []);
+  drawings = new Map();
+  for (const card of cards()) {
+    const n = Number(card.dataset.n);
+    drawings.set(n, [...passages].filter(([, at]) => at === n).map(([id]) => id));
+  }
+  cards().forEach((card, k) => { if ((steps.get(k) ?? -1) >= 0) showStep(card, steps.get(k)); });
   mark(now);
   size();
 }
 
 function mark(id) {
+  const before = current;
   current = id;
   showCurrent();
+  if (id !== before) followVoice();
 }
 
 let sent = -1;
@@ -102,7 +135,21 @@ function size() {
   post({ height });
 }
 
-window.SnapAnswer = { show, mark };
+/** This page as a sheet of its own: one drawing on the whole screen. */
+let sheet = null;
+function zoom(source, lang, step) {
+  document.documentElement.lang = lang === 'fr' ? 'fr' : 'en';
+  sheet = fullCard(source, lang === 'fr' ? 'fr' : 'en', step);
+  document.body.classList.add('full');
+  root.replaceChildren(...(sheet ? [sheet] : []));
+}
+
+wireCards(root, {
+  zoom: (card) => post({ zoom: card.dataset.source, lang: card.dataset.lang, step: Number(card.dataset.step), drawing: cards().indexOf(card) }),
+  moved: (card) => { if (!sheet) steps.set(cards().indexOf(card), Number(card.dataset.step)); },
+});
+
+window.SnapAnswer = { show, mark, zoom, step: (k) => { if (sheet) showStep(sheet, k); } };
 new ResizeObserver(size).observe(root);
 // the fonts of the formulas load a moment after the first one is drawn
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(size);

@@ -34,7 +34,10 @@ final class CourseTests: XCTestCase {
         let any = bridge.buildPrompt(mode: "auto", lang: "auto", uiLang: "fr")
         XCTAssertFalse(any.system.contains("The photo comes from the course"))
         XCTAssertEqual(any.lang, "auto")
-        XCTAssertFalse(any.compute)
+        XCTAssertTrue(any.compute)
+        XCTAssertTrue(any.check)
+        XCTAssertFalse(bridge.buildPrompt(mode: "read", lang: "fr", uiLang: "fr").check, "a transcription is not right or wrong")
+        XCTAssertFalse(bridge.buildPrompt(mode: "auto", lang: "fr", uiLang: "fr", course: "web").compute)
         let proba = bridge.buildPrompt(mode: "auto", lang: "fr", uiLang: "fr", course: "proba")
         XCTAssertTrue(proba.system.contains("The photo comes from the course \"Probabilités et statistiques\""))
         XCTAssertFalse(proba.system.contains("Java: one public class per file"), "only the rules it needs")
@@ -86,10 +89,12 @@ final class CourseTests: XCTestCase {
 final class StubGemini: URLProtocol {
     static var replies: [(status: Int, body: String)] = []
     static var asked: [[String: Any]] = []
+    static var models: [String] = []
 
     static func session(_ replies: [(status: Int, body: String)]) -> URLSession {
         self.replies = replies
         asked = []
+        models = []
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubGemini.self]
         return URLSession(configuration: configuration)
@@ -112,6 +117,8 @@ final class StubGemini: URLProtocol {
             stream.close()
         }
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { Self.asked.append(json) }
+        // ".../models/gemini-helium:streamGenerateContent"
+        Self.models.append(String(request.url?.lastPathComponent.split(separator: ":").first ?? ""))
         let reply = Self.replies.isEmpty ? (status: 500, body: "") : Self.replies.removeFirst()
         guard let url = request.url,
               let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1",
@@ -129,7 +136,7 @@ final class CodeToolTests: XCTestCase {
     private let refused = #"{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Tool code_execution is not supported"}}"#
 
     private func ask(_ client: GeminiClient, compute: Bool, said: @escaping (String) -> Void = { _ in }) async throws -> GeminiResult {
-        try await client.ask(apiKey: "KEY", tier: .smart, system: "S", prompt: "P", imagesBase64: ["A"], compute: compute) { _, delta in said(delta) }
+        try await client.ask(apiKey: "KEY", route: GeminiTier.smart, system: "S", prompt: "P", imagesBase64: ["A"], compute: compute) { _, delta in said(delta) }
     }
 
     func testTheCodeToolIsOnlyAskedForWhenCalculationsMatter() {
@@ -165,15 +172,15 @@ final class CodeToolTests: XCTestCase {
     }
 
     func testIfGoogleRefusesTheToolTheAnswerComesWithoutIt() async throws {
-        let client = GeminiClient(session: StubGemini.session([(400, refused), (200, answer), (200, answer)]))
+        let client = GeminiClient(session: StubGemini.session([(400, refused), (400, refused), (200, answer), (200, answer)]))
         let result = try await ask(client, compute: true)
         XCTAssertEqual(result.text, "Réponse")
         XCTAssertFalse(result.fellBack)
-        XCTAssertEqual(StubGemini.asked.map { $0["tools"] != nil }, [true, false])
+        XCTAssertEqual(StubGemini.asked.map { $0["tools"] != nil }, [true, true, false], "the sharpest photos are given up first")
         XCTAssertNotNil(StubGemini.asked.last?["generationConfig"], "still thinks as hard")
         // the next photo doesn't try the tool again
         _ = try await ask(client, compute: true)
-        XCTAssertEqual(StubGemini.asked.map { $0["tools"] != nil }, [true, false, false])
+        XCTAssertEqual(StubGemini.asked.map { $0["tools"] != nil }, [true, true, false, false])
     }
 
     func testACalculationThatEndsWithNoAnswerIsAskedAgainWithoutTheTool() async throws {

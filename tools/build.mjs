@@ -141,7 +141,7 @@ async function answerPage() {
     logLevel: 'warning',
   });
   const js = res.outputFiles[0].text.replace(/<\/(script)/gi, '<\\/$1');
-  const css = `${katexCss()}\n${await readFile(r('src/answer.css'), 'utf8')}`;
+  const css = `${katexCss()}\n${await readFile(r('src/answer.css'), 'utf8')}\n${await readFile(r('src/uml.css'), 'utf8')}`;
   const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'";
   return `<!doctype html>
 <html lang="en">
@@ -180,7 +180,7 @@ async function main() {
   const [js, jsCdn, appCss, markup] = await Promise.all([
     bundleJs(),
     bundleJs({ cdn: true }),
-    readFile(r('src/styles.css'), 'utf8'),
+    Promise.all(['src/styles.css', 'src/uml.css'].map((f) => readFile(r(f), 'utf8'))).then((all) => all.join('\n')),
     readFile(r('src/page.html'), 'utf8'),
   ]);
   const css = `${katexCss()}\n${appCss}`;

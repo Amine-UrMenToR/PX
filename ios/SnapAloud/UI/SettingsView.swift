@@ -58,6 +58,10 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                     Text(settings.tier == .smart ? L10n.t("smartHint") : L10n.t("fastHint"))
                         .font(.footnote).foregroundStyle(.secondary)
+                    if settings.tier == .smart {
+                        Toggle(L10n.t("doubleCheck"), isOn: $settings.doubleCheck)
+                        Text(L10n.t("doubleCheckHint")).font(.footnote).foregroundStyle(.secondary)
+                    }
                     KindPicker(settings: settings)
                     Text(L10n.t("kindHint")).font(.footnote).foregroundStyle(.secondary)
                 }

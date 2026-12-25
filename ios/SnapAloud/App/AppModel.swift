@@ -57,6 +57,10 @@ final class AppModel: ObservableObject {
     /// New photos that arrived during the current answer and weren't sent (Settings › while busy).
     @Published var waitingPhotos = 0
     @Published var note: String = ""
+    /// The answer is to be read with care: the small model wrote it, or a second one disagrees.
+    @Published var warning: String = ""
+    /// A second model agrees, or corrected it.
+    @Published var checkedNote: String = ""
     @Published var errorText: String = ""
     @Published var busy = false
     @Published var photosDenied = false
@@ -80,6 +84,8 @@ final class AppModel: ObservableObject {
     private var lastPhotos: [PhotoItem] = []
     private var courseList: (lang: String, courses: [Course]) = ("", [])
     private var nextPieceID = 0
+    /// Which answer is on the screen: a stopped one doesn't touch the next.
+    private var answerNumber = 0
     private var bag = Set<AnyCancellable>()
     /// Answer pieces waiting for headphones: spoken automatically if they connect within
     /// Settings › resume if back within.
@@ -501,7 +507,8 @@ final class AppModel: ObservableObject {
         if let cue { sayCue(cue) }
         let datas = items.compactMap(\.data)
         let prepared = await Task.detached(priority: .userInitiated) {
-            datas.compactMap { PhotoLoader.prepare(imageData: $0) }
+            // small print stays readable; many photos together are sent a little smaller
+            datas.compactMap { PhotoLoader.prepare(imageData: $0, maxEdge: datas.count > 3 ? 2048 : 3072) }
         }.value
         if Task.isCancelled { return }
         guard !prepared.isEmpty else { fail(L10n.t("errPhoto")); return }
@@ -525,8 +532,12 @@ final class AppModel: ObservableObject {
         answerMarkdown = ""
         pieces = []
         note = ""
+        warning = ""
+        checkedNote = ""
         errorText = ""
         busy = true
+        answerNumber += 1
+        let number = answerNumber
         dropRepeatTimer()
         repeatsLeft = settings.repeatMode.count
         repeatList = nil
@@ -542,8 +553,11 @@ final class AppModel: ObservableObject {
         }
 
         let uiLang = L10n.language
-        let prompt = bridge.buildPrompt(mode: settings.mode.rawValue, lang: settings.lang.rawValue, uiLang: uiLang,
-                                        photos: prepared.count, course: course?.id ?? "")
+        let request = SpeechBridge.Request(mode: settings.mode.rawValue, lang: settings.lang.rawValue, uiLang: uiLang,
+                                           photos: prepared.count, course: course?.id ?? "")
+        let prompt = bridge.buildPrompt(request)
+        // read aloud only once a second model has looked at it
+        let checking = settings.doubleCheck && settings.tier == .smart && prompt.check
         guard let stream = bridge.makeStream(fixedLang: prompt.lang, fallbackLang: uiLang, dictation: settings.dictation,
                                              codeVoice: settings.codeVoice.rawValue,
                                              simpleSymbols: settings.simpleSymbols,
@@ -552,18 +566,15 @@ final class AppModel: ObservableObject {
             return
         }
         let started = Date()
-        let ticker = Task { [weak self] in
-            while !Task.isCancelled {
-                let seconds = Int(Date().timeIntervalSince(started))
-                self?.status = L10n.t("thinking", ["s": "\(seconds)"])
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-            }
-        }
+        var ticker = countSeconds("thinking", since: started)
+        defer { ticker.cancel() }
         var firstText = true
+        var draft = ""
+        let images = prepared.map { $0.jpeg.base64EncodedString() }
         do {
-            let result = try await gemini.ask(apiKey: apiKey, tier: settings.tier, system: prompt.system, prompt: prompt.user,
-                                              imagesBase64: prepared.map { $0.jpeg.base64EncodedString() },
-                                              compute: prompt.compute) { [weak self] full, delta in
+            let result = try await gemini.ask(apiKey: apiKey, route: settings.tier == .smart ? GeminiTier.smart : GeminiTier.fast,
+                                              system: prompt.system, prompt: prompt.user, imagesBase64: images,
+                                              compute: prompt.compute, canRestart: checking) { [weak self] full, delta in
                 guard let self else { return }
                 if firstText {
                     firstText = false
@@ -571,13 +582,31 @@ final class AppModel: ObservableObject {
                     self.status = L10n.t("writing")
                 }
                 self.answerMarkdown = full
-                for piece in stream.push(delta) { self.say(piece, lang: stream.language) }
+                if checking { draft = full } else { for piece in stream.push(delta) { self.say(piece, lang: stream.language) } }
             }
             ticker.cancel()
+            if checking {
+                draft = result.text
+                let check = AnswerCheck(client: gemini, bridge: bridge, apiKey: apiKey, request: request, images: images)
+                let (text, outcome) = try await check.run(on: result) { [weak self] stage in
+                    guard let self else { return }
+                    ticker.cancel()
+                    ticker = self.countSeconds(stage == .checking ? "checking" : "correcting", since: Date())
+                    if stage == .checking { self.sayCue(L10n.t("cueChecking")) }
+                }
+                ticker.cancel()
+                try Task.checkCancellation()
+                show(outcome, weak: result.weak)
+                draft = ""
+                answerMarkdown = text
+                for piece in stream.push(text) { say(piece, lang: stream.language) }
+            }
             for piece in stream.finish() { say(piece, lang: stream.language) }
             var notes: [String] = []
             if !pendingSpeech.isEmpty { notes.append(L10n.t("needHeadphones")) }
-            if result.fellBack { notes.append(L10n.t("fellBackTo", ["model": Self.prettyModel(result.model)])) }
+            if result.weak && settings.tier == .smart {
+                warning = L10n.t("weakAnswer", ["model": Self.prettyModel(result.model)])
+            } else if result.fellBack { notes.append(L10n.t("fellBackTo", ["model": Self.prettyModel(result.model)])) }
             if result.finishReason == "MAX_TOKENS" { notes.append(L10n.t("truncated")) }
             note = notes.joined(separator: " ")
             let seconds = Date().timeIntervalSince(started)
@@ -590,22 +619,51 @@ final class AppModel: ObservableObject {
                                         pieces: pieces, model: result.model, course: course?.name ?? ""), at: 0)
             if history.count > 20 { history.removeLast() }
         } catch is CancellationError {
-            ticker.cancel()                  // replaced or stopped: whoever did it has set the status
+            // Replaced or stopped: whoever did it has set the status. Stopped during the second look:
+            // the answer on the screen can still be read.
+            keep(draft, of: number, in: stream)
         } catch {
             ticker.cancel()
-            if Task.isCancelled { return }
+            if Task.isCancelled { keep(draft, of: number, in: stream); return }
+            keep(draft, of: number, in: stream)
             answeredKeys = []                // a press on the buttons asks again instead of re-reading
             for piece in stream.finish() { say(piece, lang: stream.language) }
             fail(message(for: error))
         }
     }
 
-    private func say(_ piece: SpeechPart, lang: String) {
+    /// The status, with the seconds that go by.
+    private func countSeconds(_ key: String, since start: Date) -> Task<Void, Never> {
+        Task { [weak self] in
+            while !Task.isCancelled {
+                self?.status = L10n.t(key, ["s": "\(Int(Date().timeIntervalSince(start)))"])
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
+    }
+
+    private func show(_ outcome: CheckOutcome, weak: Bool) {
+        switch outcome {
+        case .confirmed(let model): checkedNote = L10n.t("checkConfirmed", ["model": Self.prettyModel(model)])
+        case .corrected(let model): checkedNote = L10n.t("checkCorrected", ["model": Self.prettyModel(model)])
+        case .doubtful: warning = L10n.t("checkDoubtful")
+        case .unchecked: if !weak { warning = L10n.t("checkNone") }
+        }
+    }
+
+    /// An answer that was never read aloud: its pieces are there for the play button.
+    private func keep(_ draft: String, of number: Int, in stream: SpeechStream) {
+        guard !draft.isEmpty, number == answerNumber, pieces.isEmpty else { return }
+        warning = L10n.t("checkNone")
+        for piece in stream.push(draft) + stream.finish() { say(piece, lang: stream.language, aloud: false) }
+    }
+
+    private func say(_ piece: SpeechPart, lang: String, aloud: Bool = true) {
         nextPieceID += 1
         let spoken = SpokenPiece(id: nextPieceID, markdown: piece.markdown, text: piece.text, lang: lang, slow: piece.slow,
                                  pause: piece.pause, segments: piece.segments)
         pieces.append(spoken)
-        speak([spoken])
+        if aloud { speak([spoken]) }
     }
 
     /// A word to confirm a button press ("Last 2 photos") while the answer is on its way.
@@ -951,6 +1009,7 @@ final class AppModel: ObservableObject {
     static func prettyModel(_ id: String) -> String {
         guard id.hasPrefix("gemini-") else { return id }
         let parts = id.dropFirst("gemini-".count).split(separator: "-").map(String.init)
+        if parts.count == 1 { return "Gemini \(parts[0].prefix(1).uppercased() + parts[0].dropFirst())" }     // gemini-helium
         guard let version = parts.first, version.first?.isNumber == true else { return id }
         let rest = parts.dropFirst().map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: "-")
         return "Gemini \(version) \(rest)"

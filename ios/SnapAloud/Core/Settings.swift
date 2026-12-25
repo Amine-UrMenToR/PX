@@ -72,6 +72,8 @@ final class Settings: ObservableObject {
 
     @Published var lang: AnswerLanguage { didSet { defaults.set(lang.rawValue, forKey: "lang"); L10n.language = L10n.uiLanguage(for: lang) } }
     @Published var tier: ModelTier { didSet { defaults.set(tier.rawValue, forKey: "tier") } }
+    /// Another model solves the sheet too before an answer is read ("Precise" only).
+    @Published var doubleCheck: Bool { didSet { defaults.set(doubleCheck, forKey: "doubleCheck") } }
     @Published var mode: AnswerMode { didSet { defaults.set(mode.rawValue, forKey: "mode") } }
     /// The course the next photos are about: the id of a course (src/js/courses.js), "" for any subject.
     @Published var course: String { didSet { defaults.set(course, forKey: "course") } }
@@ -154,8 +156,9 @@ final class Settings: ObservableObject {
         self.defaults = defaults
         func bool(_ key: String, _ fallback: Bool) -> Bool { defaults.object(forKey: key) == nil ? fallback : defaults.bool(forKey: key) }
         lang = AnswerLanguage(rawValue: defaults.string(forKey: "lang") ?? "") ?? .auto
-        // The best answers first; Fast takes over by itself when the day's free Smart requests are used up.
+        // The best answers first; the small model only when the free requests of all the others are used up.
         tier = ModelTier(rawValue: defaults.string(forKey: "tier") ?? "") ?? .smart
+        doubleCheck = bool("doubleCheck", true)
         mode = AnswerMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .auto
         course = defaults.string(forKey: "course") ?? ""
         semester = defaults.string(forKey: "semester") ?? "S3"

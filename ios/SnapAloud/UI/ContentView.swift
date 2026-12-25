@@ -381,6 +381,12 @@ private struct AnswerCard: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
+            if !model.warning.isEmpty {
+                Label(model.warning, systemImage: "exclamationmark.triangle.fill").font(.footnote.weight(.medium)).foregroundStyle(.orange)
+            }
+            if !model.checkedNote.isEmpty {
+                Label(model.checkedNote, systemImage: "checkmark.seal.fill").font(.footnote).foregroundStyle(.green)
+            }
             if !model.note.isEmpty {
                 Text(model.note).font(.footnote).foregroundStyle(.secondary)
             }

@@ -7,7 +7,7 @@ import { codeToSpeech } from './codespeech.js';
 import { SpeechChunker } from './chunker.js';
 import { detectLang, detectLangSure } from './lang-detect.js';
 import { courseList } from './courses.js';
-import { buildPrompt } from './prompt.js';
+import { buildPrompt, buildCheck, readCheck, buildDecision } from './prompt.js';
 
 /** The words a piece is read with, plus the voices of its code words (see spokenParts). */
 const VOICES = new Set(['answer', 'mixed', 'english']);
@@ -92,6 +92,9 @@ globalThis.SnapSpeech = {
   codeToSpeech,
   detectLang,
   buildPrompt,
+  buildCheck,
+  readCheck,
+  buildDecision,
   courses: courseList,
   speakPieces,
   createStream,

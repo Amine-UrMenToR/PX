@@ -9,6 +9,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { findBrowser } from './icons.mjs';
 import { SpeechChunker } from '../src/js/chunker.js';
+import { DIAGRAMS } from '../test/fixtures/diagrams.js';
+import '../src/js/native-bridge.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'test-output');
@@ -154,6 +156,41 @@ try {
   await page.evaluate(() => window.SnapAnswer.show('On a $\\truc{x} + 1$ et $\\ce{H2O}$ et $a &= b \\\\ c &= d$.', [], 'fr', false, -1));
   assert.equal(await page.evaluate(rawCode), '');
   assert.equal(await page.locator('.said').count(), 1);
+
+  // 6. UML: each diagram drawn, and its steps following the voice
+  await page.setViewportSize({ width: 350, height: 900 });
+  for (const [name, source] of Object.entries(DIAGRAMS)) {
+    const md = `### Question 1\n\n\`\`\`plantuml\n${source}\n\`\`\`\n\nFin de la question.`;
+    const spoken = globalThis.SnapSpeech.speakPieces(md, 'fr').map((x, k) => ({ id: k + 1, md: x.md }));
+    const steps = await page.evaluate(([m, p]) => {
+      window.SnapAnswer.show(m, p, 'fr', false, -1);
+      const card = document.querySelector('.uml-card');
+      return p.map(({ id }) => { window.SnapAnswer.mark(id); return `${card.dataset.step}${card.classList.contains('now') ? '*' : ''}`; });
+    }, [md, spoken]);
+    const n = spoken.length - 3;                                       // the heading, what it is, …, the last sentence
+    assert.deepEqual(steps, ['-1', '-1*', ...Array.from({ length: n }, (_, k) => `${k}*`), '-1'], name);
+    // nothing written over a box it doesn't belong to: every text is inside the picture
+    const outside = await page.evaluate(() => {
+      const svg = document.querySelector('svg.uml'), all = svg.getBoundingClientRect();
+      return [...svg.querySelectorAll('text')].filter((t) => { const r = t.getBoundingClientRect(); return r.left < all.left - 1 || r.right > all.right + 1 || r.top < all.top - 1 || r.bottom > all.bottom + 1; }).map((t) => t.textContent);
+    });
+    assert.deepEqual(outside, [], `${name}: text cut at the border`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name}: sticks out`);
+  }
+  // by hand, then on the whole screen
+  await page.evaluate(() => window.SnapAnswer.mark(-1));
+  await page.click('[data-uml="next"]');
+  await page.click('[data-uml="next"]');
+  assert.equal(await page.textContent('.uml-count'), 'Étape 2 sur ' + await page.locator('.uml-steps > li').count());
+  assert.equal(await page.locator('.uml-steps > li:visible').count(), 1);
+  await page.click('[data-uml="zoom"]');
+  const asked = await page.evaluate(() => window.__posted.filter((m) => m.zoom).pop());
+  assert.equal(asked.step, 1);
+  await page.evaluate((a) => window.SnapAnswer.zoom(a.zoom, a.lang, a.step), asked);
+  await page.evaluate(() => window.SnapAnswer.step(3));
+  assert.match(await page.textContent('.uml-count'), /Étape 4/);
+  await page.click('[data-uml="in"]');
+  assert.ok(await page.evaluate(() => document.querySelector('.uml-nav').getBoundingClientRect().bottom <= window.innerHeight), 'the buttons stay on the screen');
 
   assert.deepEqual(problems, []);
   console.log(`answer.html: ${seen.formulas} formulas drawn, ${list.length} pieces marked, nothing left as code`);

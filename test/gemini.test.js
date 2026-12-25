@@ -96,14 +96,13 @@ test('streams text to onText and uses the fast model and key header', async () =
   assert.equal(call.body.generationConfig.thinkingConfig.thinkingLevel, GEMINI_TIERS.fast.thinkingLevel);
 });
 
-test('Smart falls back to Fast when its daily quota is used up', async () => {
+test('Smart goes to the next strong model when one has no free requests left, and to the small one last', async () => {
   const quota = JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded, limit: 20 per day' } });
-  const fetchImpl = fakeFetch([{ status: 429, body: quota }, { stream: [sse(chunk('ok', { finishReason: 'STOP' }))] }]);
+  const fetchImpl = fakeFetch([{ status: 429, body: quota }, { status: 404, body: '{"error":{"code":404,"status":"NOT_FOUND"}}' }, { status: 429, body: quota }, { stream: [sse(chunk('ok', { finishReason: 'STOP' }))] }]);
   const out = await askGemini({ apiKey: 'K', tier: 'smart', system: 's', prompt: 'p', imageBase64: 'A', fetchImpl });
   assert.equal(out.text, 'ok');
   assert.equal(out.fellBack, true);
-  assert.match(fetchImpl.calls[0].url, /gemini-3\.8-flash:/);
-  assert.match(fetchImpl.calls[1].url, /gemini-3\.5-flash-lite:/);
+  assert.deepEqual(fetchImpl.calls.map((c) => /models\/([^:]+):/.exec(c.url)[1]), ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
 });
 
 test('a rejected optional field is retried without it', async () => {
@@ -124,7 +123,8 @@ test('an invalid key is reported, not retried', async () => {
 test('a blocked photo and an empty answer are reported', async () => {
   const blocked = fakeFetch([{ stream: [sse({ promptFeedback: { blockReason: 'SAFETY' } })] }]);
   await assert.rejects(askGemini({ apiKey: 'K', system: 's', prompt: 'p', imageBase64: 'A', fetchImpl: blocked }), (e) => e.kind === 'blocked');
-  const empty = fakeFetch([{ stream: [sse({ candidates: [{ content: { parts: [] }, finishReason: 'STOP' }] })] }]);
+  const nothing = { stream: [sse({ candidates: [{ content: { parts: [] }, finishReason: 'STOP' }] })] };
+  const empty = fakeFetch([nothing, nothing, nothing]);
   await assert.rejects(askGemini({ apiKey: 'K', system: 's', prompt: 'p', imageBase64: 'A', fetchImpl: empty }), (e) => e.kind === 'empty');
 });
 

@@ -123,7 +123,7 @@ export const COURSES = [
   {
     id: 'compilation', semester: 'S5', icon: 'gearshape.2',
     fr: 'Compilation', en: 'Compilers',
-    blocks: ['programs', 'c'], material: false,
+    blocks: ['programs', 'c'], compute: true, material: false,
     rules: [
       'A grammar rule is written in LaTeX, one per line: $E \\to E + T \\mid T$, the empty word $\\varepsilon$. Regular ' +
         'expressions, terminals and the end marker go in backticks: `(a|b)*abb`, `id`, `$`.',
@@ -144,7 +144,7 @@ export const COURSES = [
   {
     id: 'excel', semester: 'S5', icon: 'tablecells',
     fr: 'Excel', en: 'Excel',
-    blocks: [], material: false,
+    blocks: [], compute: true, material: false,
     rules: [
       'A formula is given as it is typed, in backticks, with the cell it goes in: "`C2` : `=SI(B2>=10;"Admis";"Ajourné")`, ' +
         'recopier jusqu\'à `C20`". With several formulas: a table with the cell and the formula.',

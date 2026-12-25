@@ -8,6 +8,7 @@ import katex from 'katex';
 import { replaceMath, mapBareMath, latexToSpeech } from './speechmath.js';
 import { fixMath, openMathAt } from './mathfix.js';
 import { rawPieces } from './chunker.js';
+import { umlCard } from './uml-view.js';
 
 const MACROS = {
   '\\R': '\\mathbb{R}', '\\N': '\\mathbb{N}', '\\Z': '\\mathbb{Z}', '\\Q': '\\mathbb{Q}', '\\C': '\\mathbb{C}',
@@ -102,7 +103,7 @@ const isTableRow = (s) => /^\s*\|/.test(s);
 function markPiece(text, previous) {
   if (!text.trim()) return text;
   if (isTableRow(text)) return isTableRow(previous) ? text : `${PIECE_MARK}\n\n${text}`;     // a table: one mark, before it
-  if (/^\s*@@KCODE\d+@@\s*$/.test(text)) return /^[ \t]/.test(text) ? text : `${PIECE_MARK}\n\n${text}`;
+  if (/^\s*@@K(?:CODE|UMLN)\d+@@\s*$/.test(text)) return /^[ \t]/.test(text) ? text : `${PIECE_MARK}\n\n${text}`;
   if (/^\s*(?:[-*_]\s*){3,}$/.test(text)) return text;                                        // a rule
   const [, prefix, rest] = BLOCK_PREFIX.exec(text);
   return `${prefix}${PIECE_MARK}${rest}`;
@@ -126,6 +127,7 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
   }
   const code = [];
   const maths = [];
+  const drawings = [];
   const keepCode = (m) => { code.push(m); return `@@KCODE${code.length - 1}@@`; };
   const cutMaths = (s) => replaceMath(s, (tex, display) => {
     maths.push({ tex, display });
@@ -135,6 +137,12 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
   const cutOut = (s) => {
     // 1. formulas wrapped in code marks become formulas; keep real code out of the maths scan
     const plain = fixMath(s)
+      .replace(/^[ \t]*```[ \t]*(?:plantuml|puml|uml)\b[\s\S]*?(?:```|$(?![\s\S]))/gim, (m) => {
+        const card = umlCard(m, wordsLang, arriving && !/```\s*$/.test(m));
+        if (!card) return keepCode(m);
+        drawings.push(card);
+        return `@@KUMLN${drawings.length - 1}@@`;
+      })
       .replace(/```[\s\S]*?(?:```|$)/g, keepCode)
       .replace(/`[^`\n]+`/g, keepCode);
     // 2. cut out the maths, then the formulas written without dollars
@@ -164,6 +172,8 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
     ALLOWED_ATTR: ['href', 'title', 'start', 'align', 'colspan', 'rowspan'],
     ALLOW_DATA_ATTR: false,
   });
+  // the diagrams, drawn by uml-draw.js (every text in them escaped)
+  html = html.replace(/<p>@@KUMLN(\d+)@@<\/p>|@@KUMLN(\d+)@@/g, (_, a, b) => drawings[Number(a ?? b)] || '');
   // 5. maths back in, rendered. A short inline formula stays on the same line as the
   //    punctuation after it (otherwise "x = 0" and its full stop can wrap apart).
   return html.replace(/@@KMATH(\d+)@@([.,;:!?)\]»”%]*)/g, (_, i, punct) => {

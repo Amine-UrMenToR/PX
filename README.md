@@ -101,7 +101,7 @@ The `dist` folder is a complete web app you can put on your Home Screen. It asks
 2. Click **Create API key**, then copy it.
 3. In the app, open **Settings** (the sliders icon), paste the key, and tap **Save**. Tap **Check key** to make sure it works: it sends one tiny request, and keeps the key if it works. "Works, but today's free requests are used up" also means the key is fine.
 
-Free limits as of November 2026: about **500 photos a day** with *Fast* (Gemini 3.5 Flash-Lite), and about **20 a day** with *Smart* (Gemini 3.8 Flash).
+*Smart* asks Gemini Helium, 4 Hydrogen, then 3.8 Flash; *Fast* asks 3.5 Flash-Lite. Each model has its own free requests every day (Google shows how many in AI Studio). In the iPhone app, *Smart* also has a second model check each answer before it is read.
 When *Smart* runs out, the app answers with *Fast* and says which model answered. Limits reset at midnight Pacific time.
 The iPhone app starts on *Smart*, which gives the best answers but thinks longer; the web app starts on *Fast*. A model you chose yourself is kept.
 

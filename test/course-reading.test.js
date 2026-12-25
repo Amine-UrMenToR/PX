@@ -227,7 +227,7 @@ test('a text followed by questions is answered; tables, graphs and statistics ha
   const auto = buildPrompt({ mode: 'auto', lang: 'fr', uiLang: 'fr' });
   assert.match(auto.user, /when questions or a writing task follow a text, answer them in order, without reading the text out first/);
   assert.match(auto.system, /one value per cell, totals in the last row/);
-  assert.match(auto.system, /A graph or a diagram to draw/);
+  assert.match(auto.system, /A graph to draw/);
   assert.match(auto.system, /a tree path by path/);
   assert.match(auto.system, /a letter with its sender, "Objet" and closing formula/);
   assert.match(auto.system, /Give an opinion only when the question asks for one/);

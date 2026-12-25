@@ -170,7 +170,7 @@ async function checkGeminiBuild(browser, photo) {
   await page.waitForTimeout(3500);
   assert.equal((await heardFr()).filter((s) => s === 'Je relis.').length, 1, 'read again exactly once');
   assert.equal(calls.length, 1);
-  assert.match(calls[0].url, /gemini-3\.5-flash-lite:streamGenerateContent\?alt=sse/);
+  assert.match(calls[0].url, /gemini-helium:streamGenerateContent\?alt=sse/);
   assert.equal(calls[0].headers['x-goog-api-key'], 'TEST-KEY-123');
   const part = calls[0].body.contents[0].parts[0];
   assert.equal(part.inlineData.mimeType, 'image/jpeg');
@@ -205,18 +205,18 @@ async function checkGeminiBuild(browser, photo) {
   assert.ok(await page.isHidden('#retryBtn'));
   await page.screenshot({ path: path.join(out, 'phone-fr-error.png') });
 
-  // Smart model out of quota → Fast answers, and the app says so
+  // The strong models out of quota → Fast answers, and the app says so
   await page.click('#settingsBtn');
   await page.check('input[name="tier"][value="smart"]', { force: true });
   await page.keyboard.press('Escape');
-  calls = await routeGemini(page, [
-    { status: 429, body: JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded for metric: generate_content_free_tier_requests, limit: 20', details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] } }) },
+  const usedUp = { status: 429, body: JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded for metric: generate_content_free_tier_requests, limit: 20', details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] } }) };
+  calls = await routeGemini(page, [usedUp, usedUp, usedUp,
     { body: sse('Réponse courte.') },
   ]);
   await takePhoto(page, photo, '#libraryBtn');
   await page.waitForFunction(() => /Réponse en/.test(document.getElementById('status').textContent));
-  assert.match(calls[0].url, /gemini-3\.8-flash:/);
-  assert.match(calls[1].url, /gemini-3\.5-flash-lite:/);
+  assert.match(calls[0].url, /gemini-helium:/);
+  assert.match(calls[3].url, /gemini-3\.5-flash-lite:/);
   assert.match(await page.textContent('#note'), /Gemini 3\.5 Flash-Lite a répondu/);
 
   // Raw HTML in an answer (e.g. text in the photo) must not create elements with the app's ids.
@@ -364,7 +364,7 @@ async function checkClaudeBuild(browser, photo, { withTts }) {
   const server = await startServer({ dir: out, port: 0, host: '127.0.0.1' });
   await page.goto(`http://127.0.0.1:${server.address().port}/artifact-host.html`);
   await page.waitForFunction(() => document.getElementById('engineChip').dataset.state === 'claude');
-  assert.match(await page.textContent('#engineLabel'), /Claude · Fast/);
+  assert.match(await page.textContent('#engineLabel'), /Claude · Smart/);
   assert.ok(await page.isHidden('#notice'), 'no key needed on claude.ai');
   await page.click('#settingsBtn');
   assert.ok(await page.isHidden('#keyField'), 'no key field on claude.ai');
@@ -374,7 +374,7 @@ async function checkClaudeBuild(browser, photo, { withTts }) {
   await takePhoto(page, photo);
   await page.waitForFunction(() => /Answered in/.test(document.getElementById('status').textContent));
   const call = await page.evaluate(() => window.__claudeCalls[0]);
-  assert.equal(call.modelTier, 'quick');
+  assert.equal(call.modelTier, 'default');
   assert.equal(call.images, 1);
   assert.equal(call.imageType, 'image/jpeg');
   assert.equal(call.cache, false);

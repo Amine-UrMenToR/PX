@@ -5,17 +5,22 @@
 
 export const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
-// Free tier (Nov 2026): 3.5 Flash-Lite ≈ 500 requests/day, 3.8 Flash ≈ 20/day.
-// 3.8 Flash rejects thinkingLevel "minimal"; Flash-Lite defaults to it. Both accept low, medium and
-// high (docs checked 2026-12-18): more thinking takes longer but gets a sheet of exercises right.
-export const GEMINI_TIERS = {
-  fast: { model: 'gemini-3.5-flash-lite', thinkingLevel: 'medium' },
-  smart: { model: 'gemini-3.8-flash', thinkingLevel: 'high' },
+// Every model has free requests of its own each day (how many is only shown in AI Studio), so when
+// one is used up, missing or overloaded, the next of the list answers (docs checked 2026-12-25).
+// More thinking takes longer but gets a sheet of exercises right.
+const HELIUM = { model: 'gemini-helium', thinkingLevel: 'high' };
+const HYDROGEN = { model: 'gemini-4-hydrogen', thinkingLevel: 'high' };
+const FLASH = { model: 'gemini-3.8-flash', thinkingLevel: 'high' };
+const LITE = { model: 'gemini-3.5-flash-lite', thinkingLevel: 'medium' };
+export const GEMINI_CHAINS = {
+  fast: [LITE, FLASH, HELIUM],
+  smart: [HELIUM, HYDROGEN, FLASH, { ...LITE, thinkingLevel: 'high' }],
 };
+export const GEMINI_TIERS = { fast: GEMINI_CHAINS.fast[0], smart: GEMINI_CHAINS.smart[0] };
 // Used only if a model above stops existing. Aliases point at whatever Google ships next.
 const LAST_RESORT = [
-  { model: 'gemini-flash-lite-latest', thinkingLevel: null },
   { model: 'gemini-flash-latest', thinkingLevel: null },
+  { model: 'gemini-flash-lite-latest', thinkingLevel: null },
 ];
 
 export class GeminiError extends Error {
@@ -199,63 +204,43 @@ const sleep = (ms, signal) => new Promise((resolve, reject) => {
 });
 
 /**
- * Asks Gemini, falling back sensibly: Smart → Fast when Smart's quota is used up or it is
- * overloaded; one quick retry on overload; a stripped-down request if Google rejects an
- * optional field; "-latest" aliases if a model no longer exists. Never retries once text has
+ * Asks the first model of the tier's list; the next one when its daily quota is used up, it is
+ * missing, or it is still overloaded after one more try. A stripped-down request if Google rejects
+ * an optional field; "-latest" aliases if a model no longer exists. Never retries once text has
  * started arriving (that would repeat words already read aloud).
  * Resolves {text, finishReason, model, fellBack}.
  */
 export async function askGemini({ apiKey, tier = 'fast', system, prompt, imageBase64, mimeType = 'image/jpeg', signal, onText, fetchImpl, onAttempt }) {
-  const first = GEMINI_TIERS[tier] || GEMINI_TIERS.fast;
-  const other = tier === 'smart' ? GEMINI_TIERS.fast : GEMINI_TIERS.smart;
-  const plan = [{ ...first, lean: false }];
+  const models = [...(GEMINI_CHAINS[tier] || GEMINI_CHAINS.fast)];
+  const first = models[0].model;
   let started = false;
-  const tried = new Set();
   let lastError = null;
-  let fellBack = false;
-
-  for (let i = 0; i < plan.length && i < 7; i++) {
-    const step = plan[i];
-    const key = `${step.model}|${step.lean}`;
-    if (tried.has(key)) continue;
-    tried.add(key);
-    if (onAttempt) onAttempt(step.model);
-    try {
-      const out = await streamOnce({
-        apiKey, model: step.model, thinkingLevel: step.thinkingLevel, system, prompt, imageBase64, mimeType,
-        lean: step.lean, signal, fetchImpl,
-        onText: (full, delta) => { started = true; if (onText) onText(full, delta); },
-      });
-      return { ...out, fellBack: fellBack || step.model !== first.model };
-    } catch (e) {
-      if (e && e.name === 'AbortError') throw e;
-      lastError = e;
-      if (started) throw e;                                  // words are already on screen / being read
-      const kind = e && e.kind;
-      if (kind === 'bad_request' && !step.lean) {
-        plan.splice(i + 1, 0, { ...step, lean: true });     // drop the optional fields and try again
-      } else if (kind === 'overloaded' || kind === 'server' || (kind === 'rate' && step.model === first.model)) {
-        // A short wait often clears these; only then try the other model (whose free quota
-        // is separate, and for Smart much smaller).
-        if (!tried.has(`${step.model}|retry`)) {
-          tried.add(`${step.model}|retry`);
+  let aliases = false;
+  for (let n = 0; n < models.length; n++) {
+    const step = models[n];
+    let lean = !step.thinkingLevel, retried = false;
+    for (let tries = 0; tries < 4; tries++) {
+      if (onAttempt) onAttempt(step.model);
+      try {
+        const out = await streamOnce({
+          apiKey, model: step.model, thinkingLevel: step.thinkingLevel, system, prompt, imageBase64, mimeType, lean, signal, fetchImpl,
+          onText: (full, delta) => { started = true; if (onText) onText(full, delta); },
+        });
+        return { ...out, fellBack: step.model !== first };
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw e;
+        lastError = e;
+        if (started) throw e;                                // words are already on screen / being read
+        const kind = e && e.kind;
+        if (kind === 'bad_request' && !lean) { lean = true; continue; }       // drop the optional fields and try again
+        if ((kind === 'overloaded' || kind === 'server' || kind === 'rate') && !retried) {
+          retried = true;                                    // a short wait often clears these
           await sleep(Math.min(Math.max(e.retryAfterMs || 1500, 500), 8000), signal);
-          tried.delete(key);
-          plan.splice(i + 1, 0, step);
-        } else if (step.model === first.model) {
-          plan.push({ ...other, lean: step.lean });
-          fellBack = true;
+          continue;
         }
-      } else if (kind === 'quota_daily' || kind === 'rate') {
-        if (step.model !== first.model) throw e;             // both models are out of quota
-        plan.push({ ...other, lean: step.lean });            // the two models have separate quotas
-        fellBack = true;
-      } else if (kind === 'model_missing') {
-        if (step.model === first.model) plan.push({ ...other, lean: step.lean });
-        for (const alias of LAST_RESORT) plan.push({ ...alias, lean: true });
-        fellBack = true;
-      } else {
-        throw e;                                           // key, quota, location, blocked… nothing to retry
+        if (kind === 'model_missing' && !aliases) { aliases = true; models.push(...LAST_RESORT); }
+        if (['overloaded', 'server', 'rate', 'quota_daily', 'model_missing', 'empty'].includes(kind)) break;    // the next model
+        throw e;                                             // key, quota, location, blocked… nothing to retry
       }
     }
   }

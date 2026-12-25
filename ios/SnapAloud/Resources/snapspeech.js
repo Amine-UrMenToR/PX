@@ -1113,15 +1113,15 @@
     const m = /^\s*(?:\$\$([\s\S]+)\$\$|\$([^$]+)\$|\\\(([\s\S]+)\\\)|\\\[([\s\S]+)\\\])\s*$/.exec(s);
     return m ? (m[1] ?? m[2] ?? m[3] ?? m[4]).trim() : null;
   };
-  function inlineFormula(code) {
-    const inner = delimited(code);
+  function inlineFormula(code2) {
+    const inner = delimited(code2);
     if (inner != null) {
-      if (/^\s*\$/.test(code)) return /^[A-Z_][A-Z_0-9]+$/.test(inner) ? null : inner;
+      if (/^\s*\$/.test(code2)) return /^[A-Z_][A-Z_0-9]+$/.test(inner) ? null : inner;
       return TEX_COMMAND.test(inner) || /^[A-Za-z]\s*[=^_<>+]/.test(inner) ? inner : null;
     }
-    if (!TEX_COMMAND.test(code) || TEX_DOCUMENT.test(code) || LOOKS_LIKE_CODE.test(code)) return null;
-    if (LONE_COMMAND.test(code.trim()) && NEEDS_ARGUMENT.test(code.trim())) return null;
-    return code.includes("$") ? null : code.trim();
+    if (!TEX_COMMAND.test(code2) || TEX_DOCUMENT.test(code2) || LOOKS_LIKE_CODE.test(code2)) return null;
+    if (LONE_COMMAND.test(code2.trim()) && NEEDS_ARGUMENT.test(code2.trim())) return null;
+    return code2.includes("$") ? null : code2.trim();
   }
   function fencedFormulas(info, body) {
     const lang = info.trim().toLowerCase();
@@ -1140,10 +1140,10 @@
   function fixMath(markdown) {
     let s = String(markdown ?? "");
     if (!/[`$]/.test(s)) return s;
-    const code = [];
+    const code2 = [];
     const keep = (m) => {
-      code.push(m);
-      return `${code.length - 1}`;
+      code2.push(m);
+      return `${code2.length - 1}`;
     };
     s = s.replace(/```([^\n`]*)\n([\s\S]*?)```/g, (m, info, body) => {
       const maths = fencedFormulas(info, body);
@@ -1155,7 +1155,880 @@
       return tex == null ? keep(m) : `$${tex}$`;
     });
     s = s.replace(/(^|[^\\$])\$(?!\$)([^$\n]+)\$(?!\$)/g, (m, pre, inner) => inner !== inner.trim() && MATHS_INSIDE.test(inner) ? `${pre}$${inner.trim()}$` : m);
-    return s.replace(/\uE0F0(\d+)\uE0F1/g, (_, i) => code[Number(i)]);
+    return s.replace(/\uE0F0(\d+)\uE0F1/g, (_, i) => code2[Number(i)]);
+  }
+
+  // src/js/uml.js
+  var FENCE = /^\s*```[ \t]*(?:plantuml|puml|uml)\b[^\n]*\n([\s\S]*?)(?:```\s*)?$/i;
+  function umlSource(md) {
+    const m = FENCE.exec(String(md || ""));
+    return m ? m[1] : null;
+  }
+  var unquote = (s) => String(s || "").trim().replace(/^"([\s\S]*)"$/, "$1").trim();
+  var clean = (s) => String(s || "").replace(/\\n/g, " ").replace(/<\/?[bui]>/gi, "").replace(/\s+/g, " ").trim();
+  var same = (s) => clean(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  var NAME = String.raw`"[^"]+"|\([^()]+\)|:[^:]+:|\[\*\]|\[[^\]]+\]|[\p{L}\p{N}_.$@]+(?:<[^<>]*>)?`;
+  var ARROW = String.raw`(?:<\||[<*o+#x^}])?[-.=]+(?:\[[^\]]*\])?(?:left|right|up|down|le|ri|do|[lrud])?[-.=]*(?:\|>|[>*o+#x^{])?`;
+  var LINK = new RegExp(`^(${NAME})\\s*("[^"]*")?\\s*(${ARROW})\\s*("[^"]*")?\\s*(${NAME})\\s*(<<[^>]+>>)?\\s*(?::\\s*(.*))?$`, "u");
+  var PAIR = String.raw`\(\s*([\p{L}\p{N}_."]+)\s*,\s*([\p{L}\p{N}_."]+)\s*\)`;
+  var ASSOC_CLASS = [new RegExp(`^${PAIR}\\s*[.-]+>?\\s*(${NAME})`, "u"), new RegExp(`^(${NAME})\\s*<?[.-]+\\s*${PAIR}`, "u")];
+  function sourceLines(source) {
+    return String(source || "").replace(/\r\n?/g, "\n").replace(/\/'[\s\S]*?'\//g, "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("'") && !/^@(?:start|end)uml/i.test(l) && !/^(?:skinparam|hide|show|scale|left to right|top to bottom|!|autonumber|center|header|footer|legend|endlegend|allowmixing|allow_mixing|set )/i.test(l));
+  }
+  function kindOf(lines) {
+    const has2 = (re) => lines.some((l) => re.test(l));
+    if (has2(/^(?:start|stop)$/i) || has2(/^:.*;$/) || has2(/^\|[^|]+\|$/)) return "activity";
+    if (has2(/^(?:abstract\s+class|abstract|class|interface|enum)\s+\S/i)) return "class";
+    if (has2(/\[\*\]/) || has2(/^state\s+\S/i)) return "state";
+    if (has2(/^object\s+\S/i)) return "object";
+    if (has2(/^usecase\s+\S/i) || has2(/^\(.+\)/) || has2(/(?:--|\.\.|->|\.>)\s*\(.+\)/)) return "usecase";
+    if (has2(/^(?:participant|boundary|control|entity|collections|activate|alt|loop|opt)\b/i)) return "sequence";
+    if (has2(/^(?:rectangle|node|component|database|package|cloud|storage|artifact)\b/i)) return "object";
+    if (has2(new RegExp(`^(?:${NAME})\\s*<?-{1,2}>{0,2}\\s*(?:${NAME})\\s*:`, "u"))) return "sequence";
+    if (has2(LINK)) return "class";
+    return "";
+  }
+  function parseUml(source) {
+    const lines = sourceLines(source);
+    const type = kindOf(lines);
+    if (!type) return null;
+    let title = "";
+    const rest = lines.filter((l) => {
+      const m = /^title\s+(.+)$/i.exec(l);
+      if (m) title = clean(m[1]);
+      return !m;
+    });
+    const model = type === "sequence" ? parseSequence(rest) : type === "activity" ? parseActivity(rest) : parseGraph(rest, type);
+    return model && { type, title, ...model };
+  }
+  function member(line) {
+    let s = line.replace(/;$/, "").trim();
+    const isStatic = /\{(?:static|classifier)\}/i.test(s);
+    const isAbstract = /\{abstract\}/i.test(s);
+    s = s.replace(/\{(?:static|classifier|abstract|field|method)\}/gi, "").trim();
+    const v = /^([-+#~])\s*/.exec(s);
+    const text = clean(v ? s.slice(v[0].length) : s);
+    return { visibility: v ? v[1] : "", text, isStatic, isAbstract, method: /\(/.test(text) };
+  }
+  function parseGraph(lines, type) {
+    const nodes = [], edges = [], groups = [], notes = [];
+    const byKey = /* @__PURE__ */ new Map();
+    const open = [];
+    const group = () => {
+      for (let k = open.length - 1; k >= 0; k--) if (open[k].group !== void 0) return open[k].group;
+      return -1;
+    };
+    const add = (name, { id = "", kind, stereo = "" } = {}) => {
+      const label = clean(unquote(name));
+      const known = byKey.get(same(id || label));
+      if (known) {
+        if (kind && known.implied) {
+          known.kind = kind;
+          known.implied = false;
+          known.group = group();
+        }
+        if (stereo) known.stereo = stereo;
+        return known;
+      }
+      const node = { id: `${nodes.length}`, label, kind: kind || type, stereo, group: group(), fields: [], methods: [], implied: !kind };
+      nodes.push(node);
+      byKey.set(same(id || label), node);
+      if (!byKey.has(same(label))) byKey.set(same(label), node);
+      return node;
+    };
+    const end = (raw, side) => {
+      const s = raw.trim();
+      if (s === "[*]") {
+        const g = group();
+        const key = `[*]${side}${g}`;
+        if (byKey.has(key)) return byKey.get(key);
+        const node = { id: `${nodes.length}`, label: "", kind: side === "from" ? "initial" : "final", stereo: "", group: g, fields: [], methods: [] };
+        nodes.push(node);
+        byKey.set(key, node);
+        return node;
+      }
+      if (/^\(.*\)$/.test(s)) return add(s.slice(1, -1), { kind: "usecase" });
+      if (/^:.*:$/.test(s)) return add(s.slice(1, -1), { kind: "actor" });
+      if (/^\[.*\]$/.test(s)) return add(s.slice(1, -1), { kind: "box" });
+      return add(s);
+    };
+    const groupAsNode = (raw) => groups.findIndex((g) => g.key === same(unquote(raw)));
+    let note = null;
+    for (const line of lines) {
+      if (note) {
+        if (/^end ?note$/i.test(line)) {
+          note.text = clean(note.text);
+          note = null;
+        } else note.text += ` ${line}`;
+        continue;
+      }
+      const top = open[open.length - 1];
+      if (line === "}" || /^}\s*$/.test(line)) {
+        open.pop();
+        continue;
+      }
+      if (top && top.node) {
+        if (/^(?:--|\.\.|==|__)/.test(line)) continue;
+        const m2 = member(line);
+        if (m2.text) (m2.method ? top.node.methods : top.node.fields).push(m2);
+        continue;
+      }
+      let m = /^note\s+(?:(?:left|right|top|bottom|over)(?:\s+of)?\s+([^:]+?)|(?:on|"[^"]*")[^:]*?|as\s+\S+)\s*(?::\s*(.*))?$/i.exec(line);
+      if (m || /^note\b/i.test(line)) {
+        const quoted = /^note\s+"([^"]*)"/i.exec(line);
+        const one = { text: clean(quoted ? quoted[1] : m && m[2] || ""), on: m && m[1] ? same(unquote(m[1])) : "" };
+        notes.push(one);
+        if (!one.text) note = one;
+        continue;
+      }
+      m = /^(abstract\s+class|abstract|class|interface|enum|object|state|usecase|actor|rectangle|package|namespace|node|component|database|cloud|storage|frame|folder|artifact|boundary|control|entity)\s+(.+)$/i.exec(line);
+      if (m) {
+        let kind = m[1].toLowerCase().replace(/\s+/g, " ");
+        let rest = m[2].trim();
+        const opens = /\{\s*$/.test(rest);
+        const inline = /\{(.*)\}\s*$/.exec(rest);
+        rest = rest.replace(/\{[^{}]*\}?\s*$/, "").trim();
+        const stereo = [...rest.matchAll(/<<\s*([^>]+?)\s*>>/g)].map((x) => x[1]).join(", ");
+        rest = rest.replace(/<<[^>]+>>/g, "").replace(/#\w+/g, "").trim();
+        const parents = [];
+        rest = rest.replace(/\s+(extends|implements)\s+([\p{L}\p{N}_,\s]+?)(?=\s+(?:extends|implements)\s|$)/giu, (_, how, who) => {
+          for (const p of who.split(",")) if (p.trim()) parents.push([how.toLowerCase(), p.trim()]);
+          return "";
+        }).trim();
+        let extra = "";
+        rest = rest.replace(new RegExp(`^(${NAME}(?:\\s+as\\s+\\S+)?)\\s*:\\s*(.+)$`, "u"), (_, a, b) => {
+          extra = b;
+          return a;
+        });
+        const as = /^(.+?)\s+as\s+(.+)$/i.exec(rest);
+        let name = as ? as[1] : rest, id = as ? as[2] : "";
+        if (as && /^["(:]/.test(as[2]) && !/^["(:]/.test(as[1])) {
+          name = as[2];
+          id = as[1];
+        }
+        name = name.trim().replace(/^\(([\s\S]*)\)$/, "$1").replace(/^:([\s\S]*):$/, "$1");
+        id = unquote(id).replace(/^\((.*)\)$/, "$1");
+        const frame = /^(?:rectangle|package|namespace|node|component|cloud|storage|frame|folder)$/.test(kind);
+        if (opens && (frame || kind === "state")) {
+          const label = clean(unquote(name));
+          groups.push({ label, key: same(id || label), kind: kind === "state" ? "state" : frame ? kind : "frame", parent: group() });
+          open.push({ group: groups.length - 1 });
+          continue;
+        }
+        let isAbstract = false;
+        if (kind.startsWith("abstract")) {
+          kind = "class";
+          isAbstract = true;
+        }
+        if (frame || ["artifact", "boundary", "control", "entity"].includes(kind)) kind = "box";
+        if (kind === "state" && /^(?:choice|fork|join|start|end)$/i.test(stereo)) {
+          kind = { choice: "choice", fork: "bar", join: "bar", start: "initial", end: "final" }[stereo.toLowerCase()];
+        }
+        const node = add(name, { id, kind, stereo: /^(?:choice|fork|join|start|end)$/i.test(stereo) ? "" : stereo });
+        if (isAbstract) node.isAbstract = true;
+        if (extra) {
+          const one = member(extra);
+          (one.method && type !== "state" ? node.methods : node.fields).push(one);
+        }
+        if (inline) {
+          for (const part of inline[1].split(/[;\n]/)) if (part.trim()) {
+            const one = member(part);
+            (one.method ? node.methods : node.fields).push(one);
+          }
+        }
+        if (opens && !inline) open.push({ node });
+        for (const [how, who] of parents) {
+          edges.push({ from: node.id, to: add(who).id, kind: how === "extends" && node.kind !== "interface" ? "inherit" : how === "extends" ? "inherit" : "realize", label: "", multFrom: "", multTo: "", dashed: how !== "extends" });
+        }
+        continue;
+      }
+      let pair = null;
+      m = ASSOC_CLASS[0].exec(line);
+      if (m) pair = [m[1], m[2], m[3]];
+      else if (m = ASSOC_CLASS[1].exec(line)) pair = [m[2], m[3], m[1]];
+      if (pair && type === "class") {
+        edges.push({ kind: "assocclass", pair: [end(pair[0]).id, end(pair[1]).id], from: "", to: end(pair[2]).id, label: "", multFrom: "", multTo: "", dashed: true });
+        continue;
+      }
+      m = LINK.exec(line);
+      if (m) {
+        const gFrom = groupAsNode(m[1]), gTo = groupAsNode(m[5]);
+        const from = gFrom >= 0 ? null : end(m[1], "from");
+        const to = gTo >= 0 ? null : end(m[5], "to");
+        edges.push(link({ from: from ? from.id : `g${gFrom}`, to: to ? to.id : `g${gTo}`, arrow: m[3], multFrom: unquote(m[2]), multTo: unquote(m[4]), label: `${m[6] || ""} ${m[7] || ""}`.trim() }, type));
+        continue;
+      }
+      m = /^\(([^()]+)\)(?:\s+as\s+\(?([^()]+?)\)?)?$/.exec(line);
+      if (m) {
+        add(m[1], { id: m[2] || "", kind: "usecase" });
+        continue;
+      }
+      m = /^:([^:]+):(?:\s+as\s+(\S+))?$/.exec(line);
+      if (m) {
+        add(m[1], { id: m[2] || "", kind: "actor" });
+        continue;
+      }
+      m = new RegExp(`^(${NAME})\\s*:\\s*(.+)$`, "u").exec(line);
+      if (m && (type === "class" || type === "state" || type === "object")) {
+        const node = end(m[1], "from");
+        const one = member(m[2]);
+        (one.method && type === "class" ? node.methods : node.fields).push(one);
+      }
+    }
+    for (const n of nodes) {
+      if (!n.implied) continue;
+      n.kind = type === "usecase" ? n.group >= 0 ? "usecase" : "actor" : type;
+    }
+    const ids = /* @__PURE__ */ new Map(), kept = [];
+    for (const n of nodes) {
+      const g = n.kind === "actor" ? -1 : groups.findIndex((x) => byKey.get(x.key) === n);
+      if (g >= 0) {
+        ids.set(n.id, `g${g}`);
+        groups[g].fields = n.fields;
+        continue;
+      }
+      ids.set(n.id, `${kept.length}`);
+      kept.push(n);
+    }
+    const linked = notes.map((n) => ({ text: n.text, on: n.on && byKey.get(n.on) ? ids.get(byKey.get(n.on).id) : "" })).filter((n) => n.text);
+    for (const n of kept) n.id = ids.get(n.id);
+    const moved = (id) => ids.get(id) || id;
+    for (const e of edges) {
+      e.from = moved(e.from);
+      e.to = moved(e.to);
+      if (e.pair) e.pair = e.pair.map(moved);
+    }
+    if (!kept.length) return null;
+    return { nodes: kept, edges, groups, notes: linked };
+  }
+  function link({ from, to, arrow, multFrom, multTo, label }, type) {
+    const left = /^(<\||[<*o+#x^}])/.exec(arrow)?.[1] || "";
+    const right = /(\|>|[>*o+#x^{])$/.exec(arrow)?.[1] || "";
+    const dashed = /\./.test(arrow);
+    let text = clean(label).replace(/^[<>]\s+|\s+[<>]$/g, "");
+    const stereo = /<<\s*(include|extends?|includes?|uses?)\s*>>/i.exec(text) || /^\s*(include|extend)s?\b/i.exec(text);
+    const e = { from, to, multFrom, multTo, label: text, dashed, kind: "assoc" };
+    const swap = () => {
+      [e.from, e.to] = [e.to, e.from];
+      [e.multFrom, e.multTo] = [e.multTo, e.multFrom];
+    };
+    if (type === "usecase" && stereo && !/\|/.test(left + right)) {
+      e.kind = /^ext/i.test(stereo[1]) ? "extend" : "include";
+      e.label = text.replace(/<<[^>]*>>/g, "").replace(/^\s*(?:include|extend)s?\b/i, "").replace(/^[\s:,]+/, "").trim();
+      e.dashed = true;
+      if (left === "<" && right !== ">") swap();
+      return e;
+    }
+    if (/^(?:<\||\^)$/.test(left) || /^(?:\|>|\^)$/.test(right)) {
+      e.kind = dashed ? "realize" : "inherit";
+      if (/^(?:<\||\^)$/.test(left)) swap();
+      return e;
+    }
+    if (type === "state") {
+      e.kind = "transition";
+      e.dashed = false;
+      if (left === "<" && right !== ">") swap();
+      return e;
+    }
+    if (left === "*" || right === "*" || left === "o" || right === "o") {
+      e.kind = left === "*" || right === "*" ? "compose" : "aggregate";
+      if (right === "*" || right === "o") swap();
+      e.dashed = false;
+      return e;
+    }
+    if (left === "<" && right !== ">") swap();
+    const arrowed = left === "<" || right === ">";
+    if (arrowed) e.kind = dashed ? "depend" : "directed";
+    if (type === "usecase" && e.kind === "directed") e.kind = "assoc";
+    return e;
+  }
+  function parseSequence(lines) {
+    const heads = [], events = [];
+    const byKey = /* @__PURE__ */ new Map();
+    const add = (name, id = "", kind = "object") => {
+      const label = clean(unquote(name));
+      const key = same(unquote(id) || label);
+      if (byKey.has(key)) return byKey.get(key);
+      const k = heads.length;
+      heads.push({ label, kind, created: -1 });
+      byKey.set(key, k);
+      if (!byKey.has(same(label))) byKey.set(same(label), k);
+      return k;
+    };
+    const who = String.raw`"[^"]+"|:?[\p{L}\p{N}_.$@]+(?:\s*:\s*[\p{L}\p{N}_]+(?=\s*[<-]))?`;
+    const message = new RegExp(`^(${who}|\\[)\\s*(<{0,2}[-]{1,2}(?:\\[[^\\]]*\\])?>{0,2}[ox\\\\/]?)\\s*(${who}|\\])\\s*((?:\\+\\+|--|\\*\\*|!!)\\s*)*(?:#\\w+\\s*)?(?::\\s*(.*))?$`, "u");
+    let depth = 0, last = null, skipping = false;
+    let creating = -1;
+    for (const line of lines) {
+      if (skipping) {
+        if (/^end ?note$/i.test(line)) skipping = false;
+        continue;
+      }
+      let m = /^(?:create\s+)?(participant|actor|boundary|control|entity|database|collections|queue)\s+(.+)$/i.exec(line);
+      if (m) {
+        const rest = m[2].replace(/<<[^>]*>>|#\w+|order\s+\d+/gi, "").trim();
+        const as = /^(.+?)\s+as\s+(.+)$/i.exec(rest);
+        const flip = as && /^"/.test(as[2]) && !/^"/.test(as[1]);
+        const k = add(as ? flip ? as[2] : as[1] : rest, as ? flip ? as[1] : as[2] : "", m[1].toLowerCase() === "participant" ? "object" : m[1].toLowerCase());
+        if (/^create/i.test(line)) creating = k;
+        continue;
+      }
+      if (m = /^create\s+(.+)$/i.exec(line)) {
+        creating = add(m[1]);
+        continue;
+      }
+      if (m = /^(activate|deactivate|destroy)\s+(.+?)(?:\s+#\w+)?$/i.exec(line)) {
+        events.push({ t: m[1].toLowerCase(), at: add(m[2]) });
+        continue;
+      }
+      if (m = /^(alt|opt|loop|par|break|critical|group|neg|strict|seq)\b\s*(.*)$/i.exec(line)) {
+        depth++;
+        events.push({ t: "open", op: m[1].toLowerCase(), guard: guardOf(m[2]) });
+        continue;
+      }
+      if (m = /^(?:else|also|and)\b\s*(.*)$/i.exec(line)) {
+        if (depth) events.push({ t: "else", guard: guardOf(m[1]) });
+        continue;
+      }
+      if (/^end$/i.test(line)) {
+        if (depth) {
+          depth--;
+          events.push({ t: "close" });
+        }
+        continue;
+      }
+      if (m = /^ref\s+over\s+([^:]+?)(?:\s*:\s*(.*))?$/i.exec(line)) {
+        events.push({ t: "ref", over: m[1].split(",").map((x) => add(x)), text: clean(m[2]) });
+        continue;
+      }
+      if (m = /^note\b/i.exec(line)) {
+        const text2 = /:\s*(.+)$/.exec(line);
+        const over = /(?:of|over)\s+([^:]+?)(?:\s*:|$)/i.exec(line);
+        if (!text2) {
+          skipping = true;
+          continue;
+        }
+        events.push({ t: "note", at: over ? add(over[1].split(",")[0]) : last ? last.to : 0, text: clean(text2[1]) });
+        continue;
+      }
+      if ((m = /^return\b\s*(.*)$/i.exec(line)) && last) {
+        last = { t: "message", from: last.to, to: last.from, kind: "reply", text: clean(m[1]) };
+        events.push(last);
+        continue;
+      }
+      if (/^(?:==|\.\.\.|\|\|)/.test(line)) continue;
+      m = message.exec(line);
+      if (!m) continue;
+      let [, a, arrow, b] = m;
+      const suffix = line.slice(m[1].length).match(/(\+\+|\*\*|!!)/g) || [];
+      if (/^</.test(arrow)) {
+        [a, b] = [b, a];
+      }
+      const from = a === "[" || a === "]" ? -1 : add(a), to = b === "[" || b === "]" ? -1 : add(b);
+      if (from < 0 && to < 0) continue;
+      let text = unquote(clean(m[5])).replace(/<<\s*([^<>]+?)\s*>>/g, "«$1»");
+      const create = creating === to && to >= 0 ? true : suffix.includes("**") || /«\s*create\s*»/i.test(text);
+      if (create && to >= 0) heads[to].created = events.length;
+      creating = -1;
+      last = { t: "message", from: from < 0 ? to : from, to: to < 0 ? from : to, found: from < 0, kind: create ? "create" : /--/.test(arrow) ? "reply" : />>|<</.test(arrow) ? "async" : "sync", text };
+      if (suffix.includes("++")) last.activates = true;
+      events.push(last);
+      if (last.activates) events.push({ t: "activate", at: last.to });
+      if (suffix.includes("!!")) events.push({ t: "destroy", at: last.to });
+    }
+    while (depth-- > 0) events.push({ t: "close" });
+    if (!heads.length || !events.some((e) => e.t === "message" || e.t === "ref")) return null;
+    let n = 0;
+    for (const e of events) if (e.t === "message") e.n = ++n;
+    return { heads, events };
+  }
+  var guardOf = (s) => {
+    const t = clean(s).replace(/^\[([\s\S]*)\]$/, "$1").trim();
+    return t ? `[${t}]` : "";
+  };
+  function parseActivity(lines) {
+    const lanes = [], shapes = [];
+    let lane = "";
+    const setLane = (name) => {
+      lane = clean(name.replace(/^#\w+\|/, ""));
+      if (!lanes.includes(lane)) lanes.push(lane);
+    };
+    const shape = (kind, text = "") => {
+      const s = { k: shapes.length, kind, text: clean(text), lane };
+      shapes.push(s);
+      return s;
+    };
+    const joined = [];
+    for (const l of lines) {
+      const prev = joined[joined.length - 1];
+      if (prev && /^:/.test(prev) && !/[;|<>/\]}]$/.test(prev)) joined[joined.length - 1] = `${prev} ${l}`;
+      else joined.push(l);
+    }
+    const root = [];
+    const stack = [{ list: root }];
+    const top = () => stack[stack.length - 1];
+    const push = (b) => top().list.push(b);
+    let label = "";
+    const labelled = (b) => {
+      if (label) {
+        b.label = label;
+        label = "";
+      }
+      return b;
+    };
+    const par = (s) => clean(s || "").replace(/^\(([\s\S]*)\)$/, "$1").trim();
+    for (const line of joined) {
+      let m;
+      if (m = /^\|(?:#\w+\|)?([^|]+)\|$/.exec(line)) {
+        setLane(m[1]);
+        continue;
+      }
+      if (/^start$/i.test(line)) {
+        push(labelled({ t: "start", s: shape("start") }));
+        continue;
+      }
+      if (m = /^(stop|end|kill|detach)$/i.exec(line)) {
+        push(labelled({ t: "stop", s: shape(/^(?:kill|detach)$/i.test(m[1]) ? "flowend" : "stop") }));
+        continue;
+      }
+      if ((m = /^:([\s\S]*?)[;|<>/\]}]?$/.exec(line)) && line.startsWith(":")) {
+        push(labelled({ t: "action", s: shape("action", m[1]) }));
+        continue;
+      }
+      if (m = /^->\s*(.*?);?$/.exec(line)) {
+        label = clean(m[1]);
+        continue;
+      }
+      if (m = /^if\s*\((.*?)\)\s*(?:then|is|equals)?\s*(\(.*\))?\s*(?:then)?$/i.exec(line)) {
+        const b = labelled({ t: "if", s: shape("decision", m[1]), branches: [{ guard: par(m[2]), list: [] }] });
+        push(b);
+        stack.push({ block: b, list: b.branches[0].list, lane });
+        continue;
+      }
+      if ((m = /^(?:\(.*?\)\s*)?else\s*if\s*\((.*?)\)\s*(?:then)?\s*(\(.*\))?$/i.exec(line)) && top().block?.t === "if") {
+        const outer = stack.pop();
+        const branch = { guard: "", list: [] };
+        outer.block.branches.push(branch);
+        lane = outer.lane;
+        const b = { t: "if", s: shape("decision", m[1]), branches: [{ guard: par(m[2]), list: [] }] };
+        branch.list.push(b);
+        stack.push({ block: b, list: b.branches[0].list, lane, chained: outer });
+        continue;
+      }
+      if ((m = /^else\s*(\(.*\))?$/i.exec(line)) && top().block?.t === "if") {
+        const branch = { guard: par(m[1]), list: [] };
+        top().block.branches.push(branch);
+        top().list = branch.list;
+        continue;
+      }
+      if (/^endif$/i.test(line)) {
+        let ended = top();
+        while (ended && ended.block?.t === "if") {
+          stack.pop();
+          if (ended.block.branches.length === 1) ended.block.branches.push({ guard: "", list: [] });
+          ended.block.merge = null;
+          ended = ended.chained ? ended.chained : null;
+          if (ended) stack.push(ended);
+        }
+        continue;
+      }
+      if (m = /^switch\s*\((.*?)\)$/i.exec(line)) {
+        const b = labelled({ t: "if", s: shape("decision", m[1]), branches: [] });
+        push(b);
+        stack.push({ block: b, list: [], lane });
+        continue;
+      }
+      if ((m = /^case\s*(\(.*\))?$/i.exec(line)) && top().block) {
+        const branch = { guard: par(m[1]), list: [] };
+        top().block.branches.push(branch);
+        top().list = branch.list;
+        continue;
+      }
+      if (/^endswitch$/i.test(line)) {
+        stack.pop();
+        continue;
+      }
+      if (m = /^while\s*\((.*?)\)\s*(?:is|equals)?\s*(\(.*\))?$/i.exec(line)) {
+        const b = labelled({ t: "while", s: shape("decision", m[1]), guard: par(m[2]), out: "", list: [] });
+        push(b);
+        stack.push({ block: b, list: b.list });
+        continue;
+      }
+      if (m = /^end\s*while\s*(\(.*\))?$/i.exec(line)) {
+        if (top().block?.t === "while") {
+          top().block.out = par(m[1]);
+          stack.pop();
+        }
+        continue;
+      }
+      if (/^repeat$/i.test(line) || (m = /^repeat\s*:(.*);$/i.exec(line))) {
+        const b = labelled({ t: "repeat", first: shape("merge"), list: [], s: null, guard: "", out: "" });
+        push(b);
+        stack.push({ block: b, list: b.list });
+        if (m && m[1]) push({ t: "action", s: shape("action", m[1]) });
+        continue;
+      }
+      if (m = /^repeat\s*while\s*\((.*?)\)\s*(?:is|equals)?\s*(\([^()]*\))?\s*(?:not\s*(\(.*\)))?$/i.exec(line)) {
+        const b = top().block;
+        if (b?.t === "repeat") {
+          b.s = shape("decision", m[1]);
+          b.guard = par(m[2]);
+          b.out = par(m[3]);
+          stack.pop();
+        }
+        continue;
+      }
+      if (/^(?:fork|split)$/i.test(line)) {
+        const b = labelled({ t: "fork", s: shape("fork"), branches: [{ list: [] }], join: null });
+        push(b);
+        stack.push({ block: b, list: b.branches[0].list });
+        continue;
+      }
+      if (/^(?:fork|split)\s+again$/i.test(line) && top().block?.t === "fork") {
+        const branch = { list: [] };
+        top().block.branches.push(branch);
+        top().list = branch.list;
+        continue;
+      }
+      if (/^end\s*(?:fork|merge|split)\b/i.test(line) && top().block?.t === "fork") {
+        top().block.join = shape("join");
+        stack.pop();
+        continue;
+      }
+    }
+    if (!shapes.some((s) => s.kind === "action")) return null;
+    for (const s of shapes) if (lanes.length && !s.lane) s.lane = lanes[0];
+    const flow = flowOf(root, shapes);
+    return { lanes, shapes, root, arrows: flow };
+  }
+  function flowOf(root, shapes) {
+    const arrows = [];
+    const connect = (exits, to, extra = "") => {
+      for (const x of exits) arrows.push({ from: x.from, to, label: x.label || extra || "", ...x.branch && { branch: x.branch }, ...x.out && { out: x.out } });
+    };
+    const walk = (list2, exits) => {
+      for (const b of list2) {
+        if (b.t === "start" || b.t === "action") {
+          connect(exits, b.s.k, b.label);
+          exits = [{ from: b.s.k }];
+        } else if (b.t === "stop") {
+          connect(exits, b.s.k, b.label);
+          exits = [];
+        } else if (b.t === "if") {
+          connect(exits, b.s.k, b.label);
+          let outs = [];
+          for (const br of b.branches) outs = outs.concat(walk(br.list, [{ from: b.s.k, label: br.guard ? `[${br.guard}]` : "", branch: br }]));
+          if (outs.length > 1) {
+            b.merge = { k: shapes.length, kind: "merge", text: "", lane: b.s.lane };
+            shapes.push(b.merge);
+            connect(outs, b.merge.k);
+            exits = [{ from: b.merge.k }];
+          } else exits = outs;
+        } else if (b.t === "while") {
+          connect(exits, b.s.k, b.label);
+          const outs = walk(b.list, [{ from: b.s.k, label: b.guard ? `[${b.guard}]` : "" }]);
+          const first = arrows.length;
+          connect(outs, b.s.k);
+          for (const a of arrows.slice(first)) a.back = b;
+          exits = [{ from: b.s.k, label: b.out ? `[${b.out}]` : "", out: b }];
+        } else if (b.t === "repeat") {
+          connect(exits, b.first.k, b.label);
+          const outs = walk(b.list, [{ from: b.first.k }]);
+          if (b.s) {
+            connect(outs, b.s.k);
+            arrows.push({ from: b.s.k, to: b.first.k, label: b.guard ? `[${b.guard}]` : "", back: b });
+            exits = [{ from: b.s.k, label: b.out ? `[${b.out}]` : "" }];
+          } else exits = outs;
+        } else if (b.t === "fork") {
+          connect(exits, b.s.k, b.label);
+          let outs = [];
+          for (const br of b.branches) outs = outs.concat(walk(br.list, [{ from: b.s.k }]));
+          if (b.join) {
+            connect(outs, b.join.k);
+            exits = outs.length ? [{ from: b.join.k }] : [];
+          } else exits = outs;
+        }
+      }
+      return exits;
+    };
+    walk(root, []);
+    return arrows;
+  }
+  var FR = {
+    quote: (s) => `« ${s} »`,
+    and: "et",
+    none: "rien",
+    kinds: { class: "Diagramme de classes", usecase: "Diagramme de cas d'utilisation", sequence: "Diagramme de séquence", state: "Diagramme d'états-transitions", activity: "Diagramme d'activité", object: "Diagramme d'objets" }
+  };
+  var EN = {
+    quote: (s) => `“${s}”`,
+    and: "and",
+    none: "nothing",
+    kinds: { class: "Class diagram", usecase: "Use case diagram", sequence: "Sequence diagram", state: "State diagram", activity: "Activity diagram", object: "Object diagram" }
+  };
+  var wordsOf = (lang) => lang === "fr" ? FR : EN;
+  var from_ = (s) => s.startsWith("le ") ? `du ${s.slice(3)}` : `de ${s}`;
+  var inWords = (items, w) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${w.and} ${items[items.length - 1]}`;
+  var code = (s) => `\`${String(s).replace(/`/g, "'")}\``;
+  var chunks = (list2, n) => {
+    const out = [];
+    for (let k = 0; k < list2.length; k += n) out.push(list2.slice(k, k + n));
+    return out;
+  };
+  function howMany(m, fr2) {
+    const s = String(m || "").trim().replace(/\s+/g, "");
+    const many = fr2 ? "plusieurs" : "many";
+    const word = (x) => /^(?:\*|n|m)$/i.test(x) ? many : x;
+    const r = /^(\w+)\.\.(\w+|\*)$/.exec(s);
+    if (r) return `${word(r[1])} ${fr2 ? "à" : "to"} ${word(r[2])}`;
+    if (/^(?:\*|n)$/i.test(s)) return `0 ${fr2 ? "à" : "to"} ${many}`;
+    return /^\d+$/.test(s) ? s : "";
+  }
+  var umlKind = (model, lang) => wordsOf(lang).kinds[model.type] || "UML";
+  function umlIntro(model, lang) {
+    const n = umlSteps(model, lang).length;
+    const title = model.title ? ` ${model.title}${/[.!?]$/.test(model.title) ? "" : "."}` : "";
+    return `${umlKind(model, lang)}.${title} ${n} ${lang === "fr" ? n > 1 ? "étapes" : "étape" : n > 1 ? "steps" : "step"}.`;
+  }
+  function umlSteps(model, lang = "fr") {
+    const fr2 = lang === "fr";
+    const w = wordsOf(lang);
+    const steps = [];
+    const step = (text, show) => steps.push({ text: text.replace(/\s+/g, " ").trim(), show });
+    if (model.type === "sequence") sequenceSteps(model, fr2, w, step);
+    else if (model.type === "activity") activitySteps(model, fr2, w, step);
+    else graphSteps(model, fr2, w, step);
+    return steps;
+  }
+  function graphSteps(model, fr2, w, step) {
+    const { nodes, edges, groups, notes, type } = model;
+    const node = (id) => String(id).startsWith("g") ? groups[Number(String(id).slice(1))] : nodes[Number(id)];
+    const isCode = type === "class" || type === "object";
+    const name = (id) => {
+      const n = node(id);
+      if (n.kind === "initial") return fr2 ? "le point de départ" : "the start point";
+      if (n.kind === "final") return fr2 ? "le point final" : "the end point";
+      if (n.kind === "bar") return fr2 ? "la barre" : "the bar";
+      if (n.kind === "choice" && !n.label) return fr2 ? "le losange" : "the diamond";
+      return isCode && /^[\w:.]+$/.test(n.label) ? code(n.label) : w.quote(n.label);
+    };
+    const of = (...kinds) => nodes.filter((n) => kinds.includes(n.kind));
+    if (type === "usecase") {
+      groups.forEach((g, k) => step(fr2 ? `Au milieu, dessinez un grand rectangle : le système. Écrivez ${w.quote(g.label)} en haut, à l'intérieur.` : `In the middle, draw a large rectangle: the system. Write ${w.quote(g.label)} at the top, inside.`, [`g:${k}`]));
+      const actors = of("actor");
+      const sides = actorSides(model);
+      for (const side of ["left", "right"]) {
+        const list2 = actors.filter((a) => sides.get(a.id) === side);
+        if (!list2.length) continue;
+        const many = list2.length > 1;
+        const where = fr2 ? side === "left" ? "À gauche" : "À droite" : side === "left" ? "On the left" : "On the right";
+        step(
+          fr2 ? `${where}, hors du rectangle, dessinez ${many ? `${list2.length} bonshommes, un sous l'autre, avec leur nom dessous` : "un bonhomme, avec son nom dessous"} : ${inWords(list2.map((a) => w.quote(a.label)), w)}.` : `${where}, outside the rectangle, draw ${many ? `${list2.length} stick figures, one below the other, each with its name underneath` : "a stick figure with its name underneath"}: ${inWords(list2.map((a) => w.quote(a.label)), w)}.`,
+          list2.map((a) => `n:${a.id}`)
+        );
+      }
+      for (const part of chunks(of("usecase"), 5)) {
+        step(
+          fr2 ? `Dans le rectangle, dessinez ${part.length > 1 ? `${part.length} ovales, avec un nom dans chacun` : "un ovale, avec son nom dedans"} : ${inWords(part.map((n) => w.quote(n.label)), w)}.` : `Inside the rectangle, draw ${part.length > 1 ? `${part.length} ovals, with a name in each` : "an oval with its name in it"}: ${inWords(part.map((n) => w.quote(n.label)), w)}.`,
+          part.map((n) => `n:${n.id}`)
+        );
+      }
+    } else {
+      groups.forEach((g, k) => {
+        if (g.kind !== "state") step(fr2 ? `Dessinez un grand cadre nommé ${w.quote(g.label)}.` : `Draw a large frame named ${w.quote(g.label)}.`, [`g:${k}`]);
+      });
+    }
+    if (type === "class") {
+      for (const n of of("class", "interface", "enum", "box")) {
+        const what = n.kind === "interface" ? fr2 ? ", avec «interface» écrit au-dessus" : ", with «interface» written above it" : n.kind === "enum" ? fr2 ? ", avec «enumeration» écrit au-dessus" : ", with «enumeration» written above it" : n.isAbstract ? fr2 ? ", en italique car la classe est abstraite" : ", in italics because the class is abstract" : "";
+        const parts = n.fields.length && n.methods.length ? 3 : n.fields.length || n.methods.length ? 2 : 1;
+        const list2 = (ms) => ms.map((m) => code(`${m.visibility ? `${m.visibility} ` : ""}${m.text}`)).join(", ");
+        const caps = (ms) => ms.every((m) => m.text === m.text.toUpperCase());
+        const under = [...n.fields, ...n.methods].filter((m) => m.isStatic).map((m) => code(m.text));
+        step(fr2 ? `Classe ${code(n.label)} : un rectangle${parts > 1 ? ` coupé en ${parts} parties` : ""}. En haut, le nom ${code(n.label)}${what}.` : `Class ${code(n.label)}: a rectangle${parts > 1 ? ` cut into ${parts} parts` : ""}. At the top, the name ${code(n.label)}${what}.`, [`n:${n.id}`]);
+        chunks(n.fields, 4).forEach((ms, k) => step(n.kind === "enum" ? fr2 ? `Dans ${code(n.label)}, les valeurs${caps(ms) ? ", en majuscules" : ""} : ${list2(ms)}.` : `In ${code(n.label)}, the values${caps(ms) ? ", in capitals" : ""}: ${list2(ms)}.` : fr2 ? `Dans ${code(n.label)}, ${k ? "les attributs suivants" : n.methods.length ? "au milieu, les attributs" : "en bas, les attributs"} : ${list2(ms)}.` : `In ${code(n.label)}, ${k ? "the next attributes" : n.methods.length ? "in the middle, the attributes" : "at the bottom, the attributes"}: ${list2(ms)}.`, [`n:${n.id}`]));
+        chunks(n.methods, 4).forEach((ms, k) => step(fr2 ? `Dans ${code(n.label)}, ${k ? "les opérations suivantes" : "en bas, les opérations"} : ${list2(ms)}.` : `In ${code(n.label)}, ${k ? "the next operations" : "at the bottom, the operations"}: ${list2(ms)}.`, [`n:${n.id}`]));
+        if (under.length) step(fr2 ? `Soulignez ${inWords(under, w)} : c'est statique.` : `Underline ${inWords(under, w)}: static.`, [`n:${n.id}`]);
+      }
+    } else if (type === "state") {
+      const inside = (n) => n.group >= 0 ? w.quote(groups[n.group].label) : "";
+      for (const n of of("initial")) step(inside(n) ? fr2 ? `Dans ${inside(n)}, un petit rond noir plein : son départ.` : `In ${inside(n)}, a small solid black dot: its start.` : fr2 ? "Le départ : un petit rond noir plein." : "The start: a small solid black dot.", [`n:${n.id}`]);
+      const does = (g) => g.fields && g.fields.length ? ` ${fr2 ? "Sous son nom" : "Under its name"} : ${g.fields.map((m) => w.quote(m.text)).join(", ")}.` : "";
+      groups.forEach((g, k) => step(fr2 ? `L'état composite ${w.quote(g.label)} : un grand rectangle aux coins arrondis, son nom en haut. Les états qu'il contient vont dedans.${does(g)}` : `The composite state ${w.quote(g.label)}: a large rounded rectangle, its name at the top. The states it contains go inside.${does(g)}`, [`g:${k}`]));
+      const states = of("state", "box", "class");
+      for (const part of chunks(states, 5)) {
+        step(
+          fr2 ? `${part.length > 1 ? `${part.length} états : un rectangle aux coins arrondis pour chacun` : "Un état : un rectangle aux coins arrondis"}, avec son nom : ${inWords(part.map((n) => w.quote(n.label)), w)}.` : `${part.length > 1 ? `${part.length} states: a rounded rectangle for each` : "One state: a rounded rectangle"}, with its name: ${inWords(part.map((n) => w.quote(n.label)), w)}.`,
+          part.map((n) => `n:${n.id}`)
+        );
+      }
+      for (const n of states) {
+        if (n.fields.length) step(fr2 ? `Dans ${w.quote(n.label)}, sous un trait : ${n.fields.map((m) => w.quote(m.text)).join(", ")}.` : `In ${w.quote(n.label)}, under a line: ${n.fields.map((m) => w.quote(m.text)).join(", ")}.`, [`n:${n.id}`]);
+      }
+      if (of("choice").length) step(fr2 ? "Un petit losange pour le choix." : "A small diamond for the choice.", of("choice").map((n) => `n:${n.id}`));
+      if (of("bar").length) step(fr2 ? "Une barre épaisse pour ce qui se passe en parallèle." : "A thick bar for what happens in parallel.", of("bar").map((n) => `n:${n.id}`));
+      for (const n of of("final")) step(inside(n) ? fr2 ? `Dans ${inside(n)}, un rond noir entouré d'un cercle : sa fin.` : `In ${inside(n)}, a black dot inside a circle: its end.` : fr2 ? "La fin : un rond noir entouré d'un cercle." : "The end: a black dot inside a circle.", [`n:${n.id}`]);
+    } else if (type === "object") {
+      for (const n of nodes) {
+        const extra = [...n.fields, ...n.methods].map((m) => code(m.text)).join(", ");
+        const what = n.kind === "actor" ? fr2 ? "un bonhomme nommé" : "a stick figure named" : n.kind === "database" ? fr2 ? "un cylindre nommé" : "a cylinder named" : n.kind === "object" ? fr2 ? "un rectangle, avec le nom souligné" : "a rectangle, with the underlined name" : fr2 ? "un rectangle nommé" : "a rectangle named";
+        step(`${fr2 ? "Dessinez" : "Draw"} ${what} ${name(n.id)}${extra ? fr2 ? `. Dessous, sous un trait : ${extra}` : `. Below, under a line: ${extra}` : ""}.`, [`n:${n.id}`]);
+      }
+    }
+    const done = /* @__PURE__ */ new Set();
+    if (type === "usecase") {
+      for (const a of of("actor")) {
+        const mine = edges.map((e, k) => ({ e, k })).filter(({ e }) => e.kind === "assoc" && (e.from === a.id || e.to === a.id) && node(e.from === a.id ? e.to : e.from).kind === "usecase");
+        for (const part of chunks(mine, 5)) {
+          for (const { k } of part) done.add(k);
+          step(fr2 ? `Reliez ${w.quote(a.label)} par un trait simple à ${inWords(part.map(({ e }) => name(e.from === a.id ? e.to : e.from)), w)}.` : `Join ${w.quote(a.label)} with a plain line to ${inWords(part.map(({ e }) => name(e.from === a.id ? e.to : e.from)), w)}.`, part.map(({ k }) => `e:${k}`));
+        }
+      }
+    }
+    edges.forEach((e, k) => {
+      if (done.has(k)) return;
+      const show = [`e:${k}`];
+      if (e.kind === "assocclass") {
+        const [a, b] = e.pair;
+        step(fr2 ? `Du milieu du trait entre ${name(a)} et ${name(b)}, tracez un trait en pointillés jusqu'à ${name(e.to)} : c'est la classe d'association.` : `From the middle of the line between ${name(a)} and ${name(b)}, draw a dashed line to ${name(e.to)}: it is the association class.`, show);
+        return;
+      }
+      const A = name(e.from), B = name(e.to);
+      const label = e.label ? isCode && type === "class" ? w.quote(e.label) : w.quote(e.label) : "";
+      const above = label ? fr2 ? `, avec ${label} écrit dessus` : `, with ${label} written on it` : "";
+      const near = [e.multFrom && (fr2 ? `${code(e.multFrom)} à côté de ${A}` : `${code(e.multFrom)} next to ${A}`), e.multTo && (fr2 ? `${code(e.multTo)} à côté de ${B}` : `${code(e.multTo)} next to ${B}`)].filter(Boolean);
+      const mults = near.length ? fr2 ? ` Écrivez ${inWords(near, w)}.` : ` Write ${inWords(near, w)}.` : "";
+      const ab = howMany(e.multTo, fr2), ba = howMany(e.multFrom, fr2);
+      const read = ab && ba && type === "class" ? fr2 ? ` Cela veut dire : pour un ${A}, ${ab} ${B} ; pour un ${B}, ${ba} ${A}.` : ` It means: for one ${A}, ${ab} ${B}; for one ${B}, ${ba} ${A}.` : "";
+      if (e.kind === "inherit") {
+        step(fr2 ? `Trait plein de ${A} vers ${B}, terminé par un triangle vide du côté de ${B} : ${A} hérite de ${B}.` : `Solid line from ${A} to ${B}, ending in an empty triangle on the side of ${B}: ${A} inherits from ${B}.`, show);
+      } else if (e.kind === "realize") {
+        step(fr2 ? `Trait en pointillés de ${A} vers ${B}, terminé par un triangle vide du côté de ${B} : ${A} réalise l'interface ${B}.` : `Dashed line from ${A} to ${B}, ending in an empty triangle on the side of ${B}: ${A} implements ${B}.`, show);
+      } else if (e.kind === "compose" || e.kind === "aggregate") {
+        const full = e.kind === "compose";
+        step((fr2 ? `Trait plein entre ${A} et ${B}${above}, avec un losange ${full ? "noir" : "vide"} du côté de ${A} : ${full ? "composition" : "agrégation"}, ${A} est le tout et ${B} la partie.` : `Solid line between ${A} and ${B}${above}, with ${full ? "a black" : "an empty"} diamond on the side of ${A}: ${full ? "composition" : "aggregation"}, ${A} is the whole and ${B} the part.`) + mults + read, show);
+      } else if (e.kind === "include") {
+        step(fr2 ? `Flèche en pointillés de ${A} vers ${B}, avec «include» écrit dessus : ${A} fait toujours ${B}.` : `Dashed arrow from ${A} to ${B}, with «include» written on it: ${A} always does ${B}.`, show);
+      } else if (e.kind === "extend") {
+        step(fr2 ? `Flèche en pointillés de ${A} vers ${B}, avec «extend» écrit dessus${e.label ? ` et la condition ${w.quote(e.label)}` : ""} : ${A} s'ajoute à ${B}, mais pas toujours.` : `Dashed arrow from ${A} to ${B}, with «extend» written on it${e.label ? ` and the condition ${w.quote(e.label)}` : ""}: ${A} adds to ${B}, but not always.`, show);
+      } else if (e.kind === "transition") {
+        step(e.from === e.to ? fr2 ? `Flèche qui part ${from_(A)} et revient à ${A}${above}.` : `Arrow that leaves ${A} and comes back to ${A}${above}.` : fr2 ? `Flèche ${from_(A)} vers ${B}${above}.` : `Arrow from ${A} to ${B}${above}.`, show);
+      } else if (e.kind === "depend" || e.kind === "directed") {
+        step((fr2 ? `Flèche ${e.kind === "depend" ? "en pointillés " : ""}de ${A} vers ${B}${above}.` : `${e.kind === "depend" ? "Dashed arrow" : "Arrow"} from ${A} to ${B}${above}.`) + mults + read, show);
+      } else if (e.from === e.to) {
+        step((fr2 ? `Trait qui part de ${A} et revient à ${A}${above}.` : `Line that leaves ${A} and comes back to ${A}${above}.`) + (near.length ? fr2 ? ` Écrivez ${inWords([e.multFrom, e.multTo].filter(Boolean).map(code), w)} aux deux bouts.` : ` Write ${inWords([e.multFrom, e.multTo].filter(Boolean).map(code), w)} at its ends.` : ""), show);
+      } else {
+        step((fr2 ? `Trait simple entre ${A} et ${B}${above}.` : `Plain line between ${A} and ${B}${above}.`) + mults + read, show);
+      }
+    });
+    notes.forEach((n, k) => step(fr2 ? `Une note (rectangle au coin plié)${n.on ? `, reliée à ${name(n.on)} par des pointillés` : ""} : ${w.quote(n.text)}.` : `A note (rectangle with a folded corner)${n.on ? `, joined to ${name(n.on)} by a dashed line` : ""}: ${w.quote(n.text)}.`, [`t:${k}`]));
+  }
+  function actorSides(model) {
+    const sides = /* @__PURE__ */ new Map();
+    const actors = model.nodes.filter((n) => n.kind === "actor");
+    for (const a of actors) sides.set(a.id, /second|system|syst[eè]me|externe|external/i.test(a.stereo) ? "right" : "left");
+    for (const e of model.edges) if (e.kind === "inherit" && sides.has(e.from) && sides.has(e.to)) sides.set(e.from, sides.get(e.to));
+    return sides;
+  }
+  function sequenceSteps(model, fr2, w, step) {
+    const { heads, events } = model;
+    const shown = heads.map((h, k) => ({ h, k })).filter(({ h }) => h.created < 0);
+    const name = (k) => /^[\w:. ]+$/.test(heads[k].label) && /[:_]|[a-z][A-Z]/.test(heads[k].label) ? code(heads[k].label) : w.quote(heads[k].label);
+    step(fr2 ? `En haut, de gauche à droite, ${shown.length} ${shown.length > 1 ? "participants" : "participant"} : ${inWords(shown.map(({ h, k }) => `${name(k)}${h.kind === "actor" ? " (un bonhomme)" : ""}`), w)}. Sous chacun, une longue ligne verticale en pointillés : sa ligne de vie.` : `At the top, from left to right, ${shown.length} participant${shown.length > 1 ? "s" : ""}: ${inWords(shown.map(({ h, k }) => `${name(k)}${h.kind === "actor" ? " (a stick figure)" : ""}`), w)}. Under each one, a long vertical dashed line: its lifeline.`, ["heads"]);
+    let bars = false;
+    const ops = [];
+    events.forEach((e, k) => {
+      const show = [`m:${k}`];
+      if (e.t === "activate") {
+        bars = true;
+        return;
+      }
+      if (e.t === "message") {
+        const way = e.to > e.from ? fr2 ? "vers la droite" : "to the right" : fr2 ? "vers la gauche" : "to the left";
+        const text = e.text ? /[()]/.test(e.text) ? code(e.text) : w.quote(e.text) : "";
+        const above = text ? fr2 ? `, avec ${text} écrit dessus` : `, with ${text} written on it` : "";
+        if (e.from === e.to) step(fr2 ? `Message ${e.n} : une flèche qui part de ${name(e.from)} et revient sur sa propre ligne${above}.` : `Message ${e.n}: an arrow that leaves ${name(e.from)} and comes back to its own line${above}.`, show);
+        else if (e.kind === "create") step(fr2 ? `Message ${e.n} : flèche en pointillés de ${name(e.from)} vers le rectangle ${name(e.to)}, dessiné seulement à cette hauteur : cet objet est créé ici${above}.` : `Message ${e.n}: dashed arrow from ${name(e.from)} to the box ${name(e.to)}, drawn only at this height: the object is created here${above}.`, show);
+        else if (e.kind === "reply") step(fr2 ? `Message ${e.n} : réponse, flèche en pointillés de ${name(e.from)} vers ${name(e.to)}, ${way}${above}.` : `Message ${e.n}: a reply, dashed arrow from ${name(e.from)} to ${name(e.to)}, ${way}${above}.`, show);
+        else step(fr2 ? `Message ${e.n} : flèche pleine de ${name(e.from)} vers ${name(e.to)}, ${way}, à pointe ${e.kind === "async" ? "ouverte (asynchrone)" : "noire (synchrone)"}${above}.` : `Message ${e.n}: solid arrow from ${name(e.from)} to ${name(e.to)}, ${way}, with ${e.kind === "async" ? "an open head (asynchronous)" : "a black head (synchronous)"}${above}.`, show);
+      } else if (e.t === "open") {
+        ops.push({ op: e.op, k });
+        const why = { alt: fr2 ? "un choix" : "a choice", opt: fr2 ? "facultatif" : "optional", loop: fr2 ? "une boucle" : "a loop", par: fr2 ? "en parallèle" : "in parallel", break: fr2 ? "une interruption" : "an interruption" }[e.op];
+        step(fr2 ? `Commencez un cadre autour des messages qui suivent. Dans son coin en haut à gauche : ${code(e.op)}${why ? ` (${why})` : ""}${e.guard ? `, puis la condition ${w.quote(e.guard)}` : ""}.` : `Start a frame around the next messages. In its top left corner: ${code(e.op)}${why ? ` (${why})` : ""}${e.guard ? `, then the condition ${w.quote(e.guard)}` : ""}.`, show);
+      } else if (e.t === "else") {
+        step(fr2 ? `Dans le cadre, une ligne horizontale en pointillés, puis l'autre cas${e.guard ? ` : ${w.quote(e.guard)}` : ""}.` : `Inside the frame, a horizontal dashed line, then the other case${e.guard ? `: ${w.quote(e.guard)}` : ""}.`, show);
+      } else if (e.t === "close") {
+        const { op, k: opened } = ops.pop();
+        step(fr2 ? `Fermez le cadre ${code(op)}.` : `Close the ${code(op)} frame.`, [`m:${opened}`]);
+      } else if (e.t === "ref") step(fr2 ? `Un cadre ${code("ref")} sur ${inWords(e.over.map(name), w)} : ${w.quote(e.text)}.` : `A ${code("ref")} frame over ${inWords(e.over.map(name), w)}: ${w.quote(e.text)}.`, show);
+      else if (e.t === "note") step(fr2 ? `Une note à côté de ${name(e.at)} : ${w.quote(e.text)}.` : `A note next to ${name(e.at)}: ${w.quote(e.text)}.`, show);
+      else if (e.t === "destroy") step(fr2 ? `Une grande croix en bas de la ligne de ${name(e.at)} : l'objet est détruit.` : `A large cross at the bottom of the line of ${name(e.at)}: the object is destroyed.`, show);
+    });
+    if (bars) step(fr2 ? "Pour finir, un rectangle étroit sur la ligne de vie de chaque objet, du message qu'il reçoit jusqu'à sa réponse : il est actif." : "Last, a narrow rectangle on the lifeline of each object, from the message it receives to its reply: it is active.", ["bars"]);
+  }
+  function activitySteps(model, fr2, w, step) {
+    const { lanes, shapes, arrows } = model;
+    if (lanes.length) {
+      step(fr2 ? `Tracez ${lanes.length} ${lanes.length > 1 ? "colonnes côte à côte, les couloirs" : "colonne, le couloir"}, avec en haut : ${inWords(lanes.map(w.quote), w)}.` : `Draw ${lanes.length} column${lanes.length > 1 ? "s side by side, the swimlanes" : ", the swimlane"}, headed: ${inWords(lanes.map(w.quote), w)}.`, ["lanes"]);
+    }
+    const lane = (s) => lanes.length > 1 ? fr2 ? `, dans le couloir ${w.quote(s.lane)}` : `, in the lane ${w.quote(s.lane)}` : "";
+    const name = (s) => {
+      if (s.kind === "action" || s.kind === "decision" && s.text) return w.quote(s.text);
+      const words = fr2 ? { start: "le départ", stop: "la fin", flowend: "la fin du flux", merge: "le losange de fusion", fork: "la barre", join: "la barre de fin", decision: "le losange" } : { start: "the start", stop: "the end", flowend: "the end of the flow", merge: "the merge diamond", fork: "the bar", join: "the closing bar", decision: "the diamond" };
+      return words[s.kind];
+    };
+    const order = [...shapes].sort((a, b) => orderOf(model, a.k) - orderOf(model, b.k));
+    const placed = /* @__PURE__ */ new Set();
+    const inTo = (k) => arrows.map((a, n) => ({ ...a, n })).filter((a) => a.to === k);
+    const pending = [];
+    for (const s of order) {
+      const coming = inTo(s.k);
+      const now = coming.filter((a) => placed.has(a.from));
+      for (const a of coming) if (!placed.has(a.from)) pending.push(a);
+      placed.add(s.k);
+      const from = now.map((a) => `${name(shapes[a.from])}${a.label ? fr2 ? ` (avec ${w.quote(a.label)} écrit dessus)` : ` (with ${w.quote(a.label)} written on it)` : ""}`);
+      const arrow = now.length ? fr2 ? `${now.length > 1 ? "Flèches" : "Flèche"} depuis ${inWords(from, w)}, vers ` : `${now.length > 1 ? "Arrows" : "Arrow"} from ${inWords(from, w)}, to ` : "";
+      const what = {
+        start: fr2 ? "un rond noir plein, le départ" : "a solid black dot, the start",
+        stop: fr2 ? "un rond noir entouré d'un cercle, la fin" : "a black dot inside a circle, the end",
+        flowend: fr2 ? "un cercle barré, la fin de ce flux" : "a crossed circle, the end of this flow",
+        action: fr2 ? `un rectangle aux coins arrondis, ${w.quote(s.text)}` : `a rounded rectangle, ${w.quote(s.text)}`,
+        decision: fr2 ? `un losange, la décision${s.text ? ` ${w.quote(s.text)}` : ""}` : `a diamond, the decision${s.text ? ` ${w.quote(s.text)}` : ""}`,
+        merge: fr2 ? "un losange vide, où les chemins se rejoignent" : "an empty diamond, where the paths meet",
+        fork: fr2 ? "une barre noire épaisse : la suite se fait en parallèle" : "a thick black bar: what follows happens in parallel",
+        join: fr2 ? "une barre noire épaisse : on attend que tout soit fini" : "a thick black bar: everything must be finished"
+      }[s.kind];
+      const text = `${arrow}${what}${lane(s)}.`;
+      step(text[0].toUpperCase() + text.slice(1), [`a:${s.k}`, ...now.map((a) => `e:${a.n}`)]);
+    }
+    for (const a of pending) {
+      step(fr2 ? `Flèche qui remonte ${from_(name(shapes[a.from]))}${a.label ? ` (avec ${w.quote(a.label)} écrit dessus)` : ""} vers ${name(shapes[a.to])} : on recommence.` : `Arrow back up from ${name(shapes[a.from])}${a.label ? ` (with ${w.quote(a.label)} written on it)` : ""} to ${name(shapes[a.to])}: it starts again.`, [`e:${a.n}`]);
+    }
+  }
+  function activityOrder(model) {
+    const out = [];
+    const walk = (list2) => {
+      for (const b of list2) {
+        if (b.t === "repeat") {
+          out.push(b.first.k);
+          walk(b.list);
+          if (b.s) out.push(b.s.k);
+          continue;
+        }
+        out.push(b.s.k);
+        if (b.branches) for (const br of b.branches) walk(br.list);
+        if (b.list) walk(b.list);
+        if (b.merge) out.push(b.merge.k);
+        if (b.join) out.push(b.join.k);
+      }
+    };
+    walk(model.root);
+    return out;
+  }
+  var orders = /* @__PURE__ */ new WeakMap();
+  function orderOf(model, k) {
+    if (!orders.has(model)) orders.set(model, activityOrder(model));
+    return orders.get(model).indexOf(k);
   }
 
   // src/js/codespeech.js
@@ -2022,11 +2895,11 @@
   var SHORT_WORDS = new Set("by and or not as on in is set asc top all add end for if key max min sum avg row use new get put let var try out off due day may can has but own one two six ten yes no ok go do to of at up who why how".split(" "));
   var OP_LIST = Object.keys(WORDS.en.ops).sort((a, b) => b.length - a.length);
   var has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  function context(language, code) {
+  function context(language, code2) {
     const lang = String(language || "").toLowerCase().replace(/^\{?\.?/, "").replace(/[}\s].*$/, "");
-    const firstLine = String(code || "").split("\n").map((l) => stripPrompt(l).text).find((l) => l.trim()) || "";
+    const firstLine = String(code2 || "").split("\n").map((l) => stripPrompt(l).text).find((l) => l.trim()) || "";
     const firstWord = (firstLine.trim().match(/^[\w.+-]+/) || [""])[0].toLowerCase();
-    const prompted = /^\s*(?:\$|PS [^>]*>|[\w.-]+@[\w.-]+:[^\s$#]*[$#]|>>>)\s/m.test(String(code || ""));
+    const prompted = /^\s*(?:\$|PS [^>]*>|[\w.-]+@[\w.-]+:[^\s$#]*[$#]|>>>)\s/m.test(String(code2 || ""));
     const shell = SHELL_LANGS.has(lang) || !lang && (SHELL_COMMANDS.has(firstWord) || prompted);
     const program = PROGRAM_LANGS.has(lang);
     return {
@@ -2194,7 +3067,7 @@
   });
   function proseNatural(text, L, ctx) {
     const plain = { ...ctx, voice: null, prose: null };
-    return String(text).replace(/&(#?\w+);/g, (_, e) => ` ${L.entities[e.toLowerCase()] || ""} `).replace(/<(\/?)([a-z][a-z0-9]*)\s*\/?>/gi, (_, end, name) => ` ${end ? L.endTag : L.tag} ${nameWords(name, L)} `).replace(CODE_IN_PROSE, (_, pre, code) => `${pre}${render(speakLine(code, L, { ...plain, program: false, markup: false }, []), plain)}`).replace(/\s+/g, " ").trim();
+    return String(text).replace(/&(#?\w+);/g, (_, e) => ` ${L.entities[e.toLowerCase()] || ""} `).replace(/<(\/?)([a-z][a-z0-9]*)\s*\/?>/gi, (_, end, name) => ` ${end ? L.endTag : L.tag} ${nameWords(name, L)} `).replace(CODE_IN_PROSE, (_, pre, code2) => `${pre}${render(speakLine(code2, L, { ...plain, program: false, markup: false }, []), plain)}`).replace(/\s+/g, " ").trim();
   }
   function speakLine(line, L, ctx, out = []) {
     const n = line.length;
@@ -2243,12 +3116,12 @@
       }
       if (st.embedded && !new RegExp(`^<\\/${st.embedded}\\b`, "i").test(rest)) {
         const close = rest.search(new RegExp(`<\\/${st.embedded}\\b`, "i"));
-        const code = close < 0 ? rest : rest.slice(0, close);
-        if (code.trim()) {
+        const code2 = close < 0 ? rest : rest.slice(0, close);
+        if (code2.trim()) {
           const inner = st.inner || (st.inner = { ...context(st.embedded === "script" ? "javascript" : "css", ""), state: {} });
-          speakLine(code, L, { ...ctx, ...inner, prose: null, state: inner.state }, out);
+          speakLine(code2, L, { ...ctx, ...inner, prose: null, state: inner.state }, out);
         }
-        i += code.length;
+        i += code2.length;
         spaced = true;
         if (close < 0) break;
         continue;
@@ -2654,8 +3527,8 @@
     suppr: "del"
   };
   var LONE_KEYS = /* @__PURE__ */ new Set(["esc", "escape", "échap", "echap", "entrée", "entree", "enter"]);
-  function keyName(code, L) {
-    const s = String(code).trim();
+  function keyName(code2, L) {
+    const s = String(code2).trim();
     const caret = /^\^([A-Z])$/.exec(s);
     if (caret) return `${L.keys.ctrl} ${caret[1]}`;
     const angle = /^<([^<>\s]+)>$/.exec(s);
@@ -2671,19 +3544,19 @@
     if (!mods.length && (angle ? low === "del" : !LONE_KEYS.has(low))) return null;
     return [...mods.map((k) => L.keys[k]), key].join(" ");
   }
-  function capitalKey(code, L) {
-    const m = /^(\d*)([A-Z])(\2?)$/.exec(String(code).trim());
+  function capitalKey(code2, L) {
+    const m = /^(\d*)([A-Z])(\2?)$/.exec(String(code2).trim());
     if (!m) return null;
     const said = m[3] ? `${m[2]} ${m[2]} ${L.allCaps}` : `${L.capital} ${m[2]}`;
     return m[1] ? `${m[1]} ${said}` : said;
   }
   var MAX_LINES = 400;
-  function codeToSpeech(code, lang = "en", { language = "", inline = false, dictation = false, voices = "answer", onDrop = null, letters = false } = {}) {
+  function codeToSpeech(code2, lang = "en", { language = "", inline = false, dictation = false, voices = "answer", onDrop = null, letters = false } = {}) {
     const base = String(lang).toLowerCase().startsWith("fr") ? "fr" : "en";
     const mode = voices === "mixed" || voices === "english" ? voices : "answer";
     const L = WORDS[mode === "english" ? "en" : base];
     const ctx = {
-      ...context(language, code),
+      ...context(language, code2),
       state: { doc: null },
       dictation: !!dictation,
       base,
@@ -2692,11 +3565,11 @@
       voice: { mode, base, code: mode === "english" ? "en" : base }
     };
     if (inline) {
-      const key = keyName(code, L) || capitalKey(code, L);
+      const key = keyName(code2, L) || capitalKey(code2, L);
       if (key) return render([{ s: key, lang: null }], ctx);
-      if (/^--?[A-Za-z][\w-]*$/.test(String(code).trim())) ctx.shell = true;
+      if (/^--?[A-Za-z][\w-]*$/.test(String(code2).trim())) ctx.shell = true;
     }
-    const lines = String(code || "").replace(/\r\n?/g, "\n").split("\n");
+    const lines = String(code2 || "").replace(/\r\n?/g, "\n").split("\n");
     const said = [];
     let count = 0;
     let blank = false;
@@ -5300,10 +6173,10 @@
       [new RegExp("(^|[^\\p{L}])w\\.r\\.t\\.(?!\\p{L})", "giu"), "$1with respect to"]
     ]
   };
-  function expandAbbreviations(line, code) {
+  function expandAbbreviations(line, code2) {
     let s = line;
-    for (const [re, by] of ABBREVIATIONS[code] || []) s = s.replace(re, by);
-    if (code === "fr") s = s.replace(/(^|[^\d.,])(\d{1,3})((?:[   ]\d{3})+)(?!\d)/g, (_, pre, a, rest) => pre + a + rest.replace(/[   ]/g, ""));
+    for (const [re, by] of ABBREVIATIONS[code2] || []) s = s.replace(re, by);
+    if (code2 === "fr") s = s.replace(/(^|[^\d.,])(\d{1,3})((?:[   ]\d{3})+)(?!\d)/g, (_, pre, a, rest) => pre + a + rest.replace(/[   ]/g, ""));
     return s;
   }
   var JOIN = "";
@@ -5333,7 +6206,7 @@ ${keep(said)}
     });
     text = text.replace(MULTIPLICITY, (_, pre, mark, a, b) => pre + (dictation ? keep(codeToSpeech(`${a}..${b}`, lang, { inline: true, dictation, voices })) : sp.tpl("multiplicity", { a: a === "n" ? "N" : a, b: b === "*" ? sp.w("many") : b === "n" ? "N" : b })));
     const letters = grammar || isGrammarTopic(input);
-    text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation, voices, letters })));
+    text = text.replace(/`([^`\n]+)`/g, (_, code2) => keep(codeToSpeech(code2, lang, { inline: true, dictation, voices, letters })));
     const fragments = [];
     replaceMath(text, (tex) => {
       fragments.push(tex);
@@ -5362,9 +6235,9 @@ ${keep(said)}
     for (const raw of text.split("\n")) {
       let line = stripMarkdownLine(raw);
       line = expandAbbreviations(line, L.code);
-      line = line.replace(CODE_IN_PROSE, (_, pre, code) => {
-        const trail = /[.,;:!?]+$/.exec(code);
-        const core = trail ? code.slice(0, -trail[0].length) : code;
+      line = line.replace(CODE_IN_PROSE, (_, pre, code2) => {
+        const trail = /[.,;:!?]+$/.exec(code2);
+        const core = trail ? code2.slice(0, -trail[0].length) : code2;
         return `${pre}${keep(codeToSpeech(core, lang, { inline: true, dictation, voices }))}${trail ? trail[0] : ""}`;
       });
       line = convertBareLatex(line, lang, caseSet, shapes);
@@ -5544,9 +6417,9 @@ ${keep(said)}
     }
     return out;
   }
-  function writingPause(text, { code = false, mathShare = 0 } = {}) {
+  function writingPause(text, { code: code2 = false, mathShare = 0 } = {}) {
     const words = String(text || "").split(/\s+/).filter(Boolean).length;
-    if (code) return Math.min(10, Math.max(1.5, Math.round(words * 5) / 10));
+    if (code2) return Math.min(10, Math.max(1.5, Math.round(words * 5) / 10));
     const perWord = 2 - 1.5 * Math.min(1, Math.max(0, mathShare));
     return Math.min(20, Math.max(1.5, Math.round(words * perWord * 10) / 10));
   }
@@ -5582,12 +6455,12 @@ ${keep(said)}
   }
   var EMPTY_CELL = /^(?:[-–—]|&nbsp;)?$/;
   var TABLE_RULE = /^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/;
-  var ARROW = String.raw`(?:→|->|\\(?:long)?rightarrow(?![A-Za-z])|\\to(?![A-Za-z]))`;
+  var ARROW2 = String.raw`(?:→|->|\\(?:long)?rightarrow(?![A-Za-z])|\\to(?![A-Za-z]))`;
   var STAR = String.raw`\\?(?:\*|ast(?![A-Za-z]))`;
   var STATE_COLUMN = /[ée]tat|state|δ|\\delta|^$/i;
   var STATE_MARKS = [
-    ["start", new RegExp(String.raw`^\$\s*${ARROW}\s*\$\s*|^${ARROW}\s*`), ""],
-    ["start", new RegExp(String.raw`^\$\s*${ARROW}\s*`), "$"],
+    ["start", new RegExp(String.raw`^\$\s*${ARROW2}\s*\$\s*|^${ARROW2}\s*`), ""],
+    ["start", new RegExp(String.raw`^\$\s*${ARROW2}\s*`), "$"],
     ["final", new RegExp(String.raw`^\$\s*${STAR}\s*\$\s*|^${STAR}\s*`), ""],
     ["final", new RegExp(String.raw`^\$\s*${STAR}\s*`), "$"],
     ["final", new RegExp(String.raw`\s*\$\s*${STAR}\s*\$$|\s*${STAR}$`), ""],
@@ -5638,6 +6511,16 @@ ${keep(said)}
     };
   }
   function spokenParts(md, lang, { dictation = false, logic = false, grammar = false, codeVoice = "answer", shapes = false, termVoice } = {}) {
+    const drawing = umlSpeech(md, lang);
+    if (drawing) {
+      return drawing.flatMap((step) => {
+        const parts2 = spokenParts(step, lang, { dictation: false, codeVoice, shapes, termVoice });
+        const text = parts2.map((p) => p.text).join(" ");
+        const one = { text, slow: dictation, pause: dictation ? writingPause(text, {}) : 0 };
+        if (parts2.some((p) => p.segments)) one.segments = parts2.flatMap((p) => p.segments || [{ text: p.text, lang: String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en" }]);
+        return one;
+      });
+    }
     md = fixMath(md);
     const said = toSpeakable(md, lang, { dictation, logic, grammar, codeVoice, shapes, termVoice });
     const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en";
@@ -5652,6 +6535,15 @@ ${keep(said)}
     if (!/[]/.test(said)) return parts;
     const voiced = voiceSegments(parts.map((p) => p.text), base);
     return parts.map((p, k) => voiced[k].segments ? { ...p, text: voiced[k].text, segments: voiced[k].segments } : { ...p, text: voiced[k].text });
+  }
+  function umlSpeech(md, lang) {
+    const source = umlSource(md);
+    const model = source && parseUml(source);
+    if (!model) return null;
+    const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en";
+    const signs = (t) => t.replace(/`(\w+|\*)\.\.(\w+|\*)`/g, (_, a, b) => `${a} ${base === "fr" ? "point point" : "dot dot"} ${b === "*" ? star : b}`).replace(/`\*`/g, star);
+    const star = base === "fr" ? "étoile" : "star";
+    return [umlIntro(model, base), ...umlSteps(model, base).map((s) => signs(s.text))];
   }
 
   // src/js/chunker.js
@@ -5934,6 +6826,7 @@ ${keep(said)}
       fr: "Compilation",
       en: "Compilers",
       blocks: ["programs", "c"],
+      compute: true,
       material: false,
       rules: [
         "A grammar rule is written in LaTeX, one per line: $E \\to E + T \\mid T$, the empty word $\\varepsilon$. Regular expressions, terminals and the end marker go in backticks: `(a|b)*abb`, `id`, `$`.",
@@ -5950,6 +6843,7 @@ ${keep(said)}
       fr: "Excel",
       en: "Excel",
       blocks: [],
+      compute: true,
       material: false,
       rules: [
         'A formula is given as it is typed, in backticks, with the cell it goes in: "`C2` : `=SI(B2>=10;"Admis";"Ajourné")`, recopier jusqu\'à `C20`". With several formulas: a table with the cell and the formula.',
@@ -6069,7 +6963,7 @@ ${keep(said)}
     "- Short lines and short sentences. One step per line.",
     "- The only headings are the names of the exercises and questions (see below). No emoji, no decorative bold.",
     "- A Markdown table only where the answer is a table (a truth table, a frequency table, a probability law, a table the sheet asks for): a header row, short cells, one value per cell, totals in the last row. (A <table> in HTML code is code, not a table.)",
-    "- A graph or a diagram to draw (histogram, curve, bar chart, tree, Venn diagram): the axes and their scale, then the points or the heights of the bars; a tree path by path, with the probability of each branch and of each path.",
+    "- A graph to draw (not UML: histogram, curve, bar chart, tree, Venn diagram): the axes and their scale, then the points or the heights of the bars; a tree path by path, with the probability of each branch and of each path.",
     "- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer under its number. A gap to fill or a word to underline: the whole sentence with the word in it. Give an opinion only when the question asks for one.",
     "- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. Use $...$ everywhere; keep $$...$$ for a formula too large for a line. Never use Unicode maths symbols or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in backticks or code blocks (no ```latex): inside code, write the language's own arithmetic. Only standard LaTeX commands, no \\label, \\newcommand or packages. Write \\times between two numbers that are multiplied.",
     "- Put every command, piece of code, file name, path and URL in backticks: `ls -la`, `/etc/hosts`, `main.py`. Code of more than one line goes in a fenced code block that names its language (```bash, ```python).",
@@ -6155,13 +7049,13 @@ ${keep(said)}
   ].join("\n");
   var TRANSCRIBE_MATHS = "Mathematics, even handwritten, goes in LaTeX exactly as written. " + NOTATION + " A chain of steps keeps one step per line, with its justification after it in brackets.";
   var UML = [
-    'A UML diagram is given as text from which it can be drawn without any doubt, one element per line, the direction always in words ("de … vers …"), and nothing about how to draw it:',
-    `- Cas d'utilisation: the system; the actors (principal or secondaire); one line per association "Adhérent — Emprunter un livre"; "include : de Emprunter un livre vers S'authentifier" (from the base case to the included one, always done); "extend : de Prolonger le prêt vers Emprunter un livre" (from the extension to the base case, optional, with its condition); "Généralisation : Étudiant hérite de Adhérent". A use case is a verb and a noun; an actor is a role outside the system.`,
-    '- Séquence: the objects from left to right (`:Adherent`, `:Ecran`, `:Pret`), then the messages numbered in order: "1. de :Adherent vers :Ecran, synchrone : emprunter(id)", with synchrone, asynchrone, retour (dashed), «create» or «destroy»; the fragments alt, opt, loop, par, break, ref with their guard in square brackets, opened and closed. The method belongs to the class that receives the message.',
-    "- Activité: the swimlanes (couloirs), then the actions in order from Début to Fin, each with its lane; a decision with each guard in square brackets and where it leads; the merge; the fork and the join of parallel actions.",
-    '- Classes: each class, then each attribute and operation in backticks with its visibility sign (`- titre : String`, `+ emprunter(d : Date) : void`, + public, - private, # protected), abstract or interface said; then one line per association with its name and both multiplicities, each beside the class it counts: "Adherent 1 — effectue — 0..* Pret", then read in words: "un adhérent a 0 à plusieurs prêts, un prêt a 1 adhérent"; "Livre hérite de Document"; "Composition : Livre (losange plein) 1 — 1..* Chapitre"; "Agrégation" (empty diamond); an association class with its two classes. Never an attribute that is only a reference to another class of the diagram: that is the association.',
-    '- États-transitions: the initial state, one line per transition "de Disponible vers Emprunté : emprunter [garde] / action", the final state. Communication: the links, then the numbered messages (1, 1.1, 1.2) with their direction.',
-    "- Read the text of the sheet noun by noun and verb by verb so that no actor, case, class, association or multiplicity is missing, and check each multiplicity in both directions. Where the text leaves a choice, take the most natural one and say it in a few words."
+    'A UML diagram to draw is written in PlantUML, in a ```plantuml block of its own under its heading, one block per diagram, complete, from @startuml to @enduml. The app draws it and explains how to draw it by hand: never describe the diagram again in words, and no "Réponse :" line for it. No skinparam, colour, theme, note, direction or layout instruction, no !include. Names as the sheet writes them, with their accents. Exactly this notation:',
+    '- Classes: `class Livre {` then one attribute or operation per line with its visibility (`- titre : String`, `+ emprunter(d : Date) : void`, `{static}` before a static one), `}`; `abstract class`, `interface`, `enum`. Links: `Document <|-- Livre` (Livre inherits from Document), `Notifiable <|.. Livre` (implements), `Livre "1" *-- "1..*" Chapitre` (composition, the whole on the left), `o--` (aggregation), `Adherent "1" -- "0..*" Pret : effectue` (association: its name, and each multiplicity beside the class it counts), `-->` (navigable), `..>` (dependency), `(Etudiant, Module) .. Note` (Note is the association class). Both multiplicities on every association. Never an attribute that is only a reference to another class of the diagram: that is the association.',
+    '- Cas d\'utilisation: `actor "Client" as C`, `actor "Banque" as B <<secondaire>>` for a secondary actor; the system as `rectangle "Boutique" {` with its `usecase "Passer une commande" as UC1`, `}`; then `C -- UC1`, `UC1 ..> UC2 : <<include>>` (from the base case to the one always done), `UC4 ..> UC1 : <<extend>> [condition]` (from the optional case to the base case), `Etudiant --|> Adherent` (inherits). A use case is a verb and its object; an actor is a role outside the system.',
+    '- Séquence: `actor`, `participant ":Pret" as P`, `database`, from left to right in the order they act; `A -> B : emprunter(id)` (synchronous), `A ->> B : …` (asynchronous), `B --> A : …` (reply), `activate B` right after the message it receives and `deactivate B` after its reply; `alt condition`, `else condition`, `opt`, `loop`, `par`, each closed by `end`; `ref over A, B : …`; `create participant ":Ticket" as T` just before the message that creates it; `destroy T`. The method belongs to the class that receives the message.',
+    "- Activité: `|Client|` for each swimlane, `start`, `:Action;`, `if (Stock disponible ?) then (oui)`, `else (non)`, `endif`, `while (Encore ?) is (oui)`, `endwhile (non)`, `repeat`, `repeat while (Erreur ?) is (oui) not (non)`, `fork`, `fork again`, `end fork`, `stop`.",
+    '- États-transitions: `[*] --> Disponible`, `Disponible --> Emprunte : emprunter [garde] / action`, `Rendu --> [*]`, `state Actif {` … `}` for a composite state, `Disponible : entry / afficher()` for what a state does. Objets: `object "p1 : Pret" as p1 {`, `date = 12/03`, `}`, `p1 -- l1 : concerne`; communication: the same links with `: 1: emprunter()`.',
+    "- Read the text of the sheet noun by noun and verb by verb so that no actor, case, class, attribute, association or multiplicity is missing and nothing is invented, and check each multiplicity in both directions. Where the text leaves a choice, take the most natural one and say it in one short sentence after the block. A question about a diagram that is given, or in words, is answered in words."
   ].join("\n");
   var BLOCKS = {
     programs,
@@ -6173,7 +7067,7 @@ ${keep(said)}
     maths: () => MATHS,
     uml: () => UML
   };
-  var GENERAL = ["programs", "c", "java", "web", "linux", "architecture", "maths"];
+  var GENERAL = ["programs", "c", "java", "web", "linux", "architecture", "maths", "uml"];
   function courseRules(course) {
     return [
       `The photo comes from the course "${course.fr}"${course.fr === course.en ? "" : ` (${course.en})`}, in a university degree in computer science. Answer the way this course does:`,
@@ -6189,12 +7083,13 @@ ${keep(said)}
     const teach = mode === "explain";
     const chosen = solving ? courseById(course) : null;
     const answerLang = chosen && chosen.answer || lang;
+    const compute = solving && (chosen ? !!chosen.compute : true);
     const system = [
       n > 1 ? `You are the voice of a camera app. The person took the ${n} attached photos and will read and hear your answer.` : "You are the voice of a camera app. The person took the attached photo and will read and hear your answer.",
       STYLE,
       ...solving ? [
         teach ? TEACH : DIRECT,
-        chosen && chosen.compute ? `${CHECK}
+        compute ? `${CHECK}
 ${COMPUTE}` : CHECK,
         questions(teach),
         ...(chosen ? chosen.blocks : GENERAL).map((b) => BLOCKS[b](teach)),
@@ -6215,7 +7110,60 @@ ${ONE_BY_ONE}${teach ? "" : STRAIGHT}` : "");
       system,
       user,
       lang: mode !== "read" && (answerLang === "fr" || answerLang === "en") ? answerLang : "auto",
-      compute: !!(chosen && chosen.compute)
+      compute,
+      check: solving
+    };
+  }
+  function buildCheck({ draft = "", photos = 1, course = "" } = {}) {
+    const chosen = courseById(course);
+    const compute = chosen ? !!chosen.compute : true;
+    const system = [
+      "You check the answers to exercises. You get photos of a sheet and an answer written by someone else. The answer may be right or wrong; many are entirely right. Find every real mistake, and nothing else.",
+      [
+        "1. Read the sheet yourself first: every number, sign, exponent, unit, word and table cell. Do not trust how the answer read it.",
+        "2. Solve every question yourself, completely, before you look at the result the answer gives." + (compute ? " Do every numerical calculation with the Python tool." : ""),
+        "3. Compare, question by question: the final results, the values copied from the sheet, the steps, the questions left out. For code: follow it line by line, does it compile, does it do exactly what the sheet asks. For UML (```plantuml): elements of the text that are missing or invented, direction of include, extend and inheritance, each multiplicity on the right side. For a text or a definition: only what is false or missing.",
+        "4. Two forms of the same result are not a difference (1/2 and 0.5, another valid method, another order, another name, a rounding at the last digit). Nor is style, layout, length or wording. Where you are not sure that the answer is wrong, do the calculation again."
+      ].join("\n"),
+      "Reply in this exact form, and nothing before it. If everything is right, the single line:\nCHECK: OK\nOtherwise:\nCHECK: DIFFERENT\nthen one line for each question that is wrong or missing: its number, what the answer says, what you find, and the calculation or the reason that proves it.",
+      chosen ? courseRules(chosen) : ""
+    ].filter(Boolean).join("\n\n");
+    const user = `${photos > 1 ? `The ${photos} photos are one sheet` : "The photo is the sheet"}. The answer to check, between the lines of equals signs:
+
+==========
+${String(draft).trim()}
+==========
+
+Solve the sheet, compare, then reply with CHECK: OK or CHECK: DIFFERENT and the list.`;
+    return { system, user, compute };
+  }
+  function readCheck(reply) {
+    const text = String(reply || "").replace(/[*`#]+(?=\s*CHECK\b)/gi, "");
+    const m = /CHECK\s*:\**\s*(OK|DIFFERENT)\b\**/i.exec(text);
+    if (!m) return { verdict: "", remarks: "" };
+    const remarks = text.slice(m.index + m[0].length).trim();
+    if (/^ok$/i.test(m[1])) return { verdict: "ok", remarks: "" };
+    return remarks ? { verdict: "different", remarks } : { verdict: "", remarks: "" };
+  }
+  function buildDecision({ draft = "", remarks = "", ...request } = {}) {
+    const first = buildPrompt(request);
+    return {
+      ...first,
+      user: `${first.user}
+
+A first answer was written, then someone else checked it and disagrees on some points. Either of them may be wrong.
+
+THE FIRST ANSWER:
+==========
+${String(draft).trim()}
+==========
+
+THE REMARKS:
+==========
+${String(remarks).trim()}
+==========
+
+For each remark, read that part of the sheet again and redo the question from the beginning yourself, without relying on either of them, and keep what your own work proves. Then write the complete final answer to the whole sheet, every question, in the form asked above, keeping what was already right word for word. Never mention the first answer, the remarks or this check.`
     };
   }
 
@@ -6302,6 +7250,9 @@ ${ONE_BY_ONE}${teach ? "" : STRAIGHT}` : "");
     codeToSpeech,
     detectLang,
     buildPrompt,
+    buildCheck,
+    readCheck,
+    buildDecision,
     courses: courseList,
     speakPieces,
     createStream

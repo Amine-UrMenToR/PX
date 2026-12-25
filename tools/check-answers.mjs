@@ -1,0 +1,111 @@
+// How often are the answers right, with the real Gemini? Sends exercises written for this test (as
+// pictures of a sheet) with the app's own instructions, and compares the results with the known ones.
+//
+//   GEMINI_API_KEY=… node tools/check-answers.mjs            the first answer, then the double check
+//   GEMINI_API_KEY=… node tools/check-answers.mjs --once     only the first answer
+//
+// The key is read from the environment and never written anywhere. Each exercise uses 2 or 3 free requests.
+
+import { chromium } from 'playwright-core';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { findBrowser } from './icons.mjs';
+import { buildPrompt, buildCheck, readCheck, buildDecision } from '../src/js/prompt.js';
+import { classifyGeminiError, GEMINI_BASE } from '../src/js/gemini.js';
+import { parseUml, umlSource } from '../src/js/uml.js';
+
+const has = (...res) => (a) => res.filter((r) => !r.test(a)).map(String);
+const uml = (type, test) => (a) => {
+  const blocks = a.match(/```plantuml[\s\S]*?```/g) || [];
+  const models = blocks.map((b) => parseUml(umlSource(b))).filter(Boolean);
+  const m = models.find((x) => x.type === type);
+  return m ? test(m) : [`no ${type} diagram that can be drawn`];
+};
+const n = (s) => new RegExp(s.replace(/[.,]/g, '(?:[.,]|\\{,\\})'));       // 0,345 · 0{,}345 · 0.345
+
+const EXERCISES = [
+  { course: 'proba', sheet: 'Une urne contient 5 boules rouges, 4 vertes et 3 bleues. On tire 3 boules simultanément.<br>a) Probabilité d\'obtenir 3 boules de la même couleur.<br>b) Probabilité d\'obtenir au moins une boule rouge.', check: has(/3\}\{44|3\/44|0(?:,|\{,\}|\.)068/, /37\}\{44|37\/44|0(?:,|\{,\}|\.)84/) },
+  { course: 'proba', sheet: 'Trois machines A, B et C produisent 50 %, 30 % et 20 % des pièces, avec 2 %, 3 % et 5 % de pièces défectueuses.<br>a) Probabilité qu\'une pièce soit défectueuse ?<br>b) Une pièce est défectueuse : probabilité qu\'elle vienne de C ?', check: has(n('0,029'), /0(?:,|\{,\}|\.)34[45]|10\}\{29/) },
+  { course: 'proba', sheet: 'P(X=0)=0,1 ; P(X=1)=0,3 ; P(X=2)=0,4 ; P(X=3)=0,2.<br>a) Calculer E(X). b) Calculer V(X).', check: has(n('1,7'), n('0,81')) },
+  { course: 'architecture', sheet: 'a) Convertir (2024)<sub>10</sub> en binaire puis en hexadécimal.<br>b) Donner (-45)<sub>10</sub> en complément à 2 sur 8 bits.<br>c) Simplifier F = A\'B + AB + AB\'.', check: has(/11111101000|111(?:\\[ ,;!]|\s)*1110(?:\\[ ,;!]|\s)*1000/, /7E8/, /1101(?:\\[ ,;!]|\s)*0011/, /A\s*\+\s*B|B\s*\+\s*A/) },
+  { course: 'architecture', sheet: 'Coder -13,625 au format IEEE 754 simple précision ; donner le résultat en hexadécimal.', check: has(/C15A(?:\s|\\[ ,;!])*0000/i) },
+  { course: 'ro', sheet: 'Maximiser Z = 5x + 4y sous les contraintes 6x + 4y ≤ 24 ; x + 2y ≤ 6 ; x, y ≥ 0. Résoudre par la méthode du simplexe.', check: has(/x[^=\n]*=\s*3/, /y[^=\n]*=\s*(?:1(?:,|\{,\}|\.)5|\\frac\{3\}\{2\})/, /21/) },
+  { course: 'reseau', sheet: 'On découpe le réseau 192.168.10.0/24 en 6 sous-réseaux de même taille.<br>a) Quel est le nouveau masque ? b) Combien d\'hôtes par sous-réseau ? c) Adresse de diffusion du 3e sous-réseau ?', check: has(/255\.255\.255\.224|\/27/, /\b30\b/, /192\.168\.10\.95/) },
+  { course: 'c', sheet: 'Qu\'affiche ce programme ?<pre>int main(void) {\n    int t[5] = {3, 1, 4, 1, 5}, i, s = 0;\n    int *p = t;\n    for (i = 0; i &lt; 5; i += 2) s += *(p + i);\n    printf("%d %d\\n", s, *p + 1);\n    return 0;\n}</pre>', check: has(/12 4/) },
+  { course: 'uml', sheet: 'Un cours est animé par un seul coach ; un coach anime zéro ou plusieurs cours. Coachs et adhérents sont des personnes. Une salle contient un ou plusieurs équipements, qui n\'existent pas sans elle. Donner le diagramme de classes.', check: uml('class', (m) => {
+    const name = (id) => m.nodes[Number(id)].label.toLowerCase();
+    const wrong = [];
+    if (m.edges.filter((e) => e.kind === 'inherit' && name(e.to).startsWith('person')).length !== 2) wrong.push('two classes inherit from Personne');
+    if (!m.edges.some((e) => e.kind === 'compose' && name(e.from).startsWith('salle'))) wrong.push('Salle is composed of Equipement');
+    const a = m.edges.find((e) => /cours/.test(name(e.from) + name(e.to)) && /coach/.test(name(e.from) + name(e.to)));
+    const at = (w) => (name(a.from).startsWith(w) ? a.multFrom : a.multTo);
+    if (!a || !/^1(\.\.1)?$/.test(at('coach')) || !/^(0\.\.)?\*$/.test(at('cours'))) wrong.push('Coach 1 — 0..* Cours');
+    return wrong;
+  }) },
+  { course: '', sheet: 'Résoudre dans R : a) x² - 7x + 12 = 0 ; b) ln(x) + ln(x - 3) = ln(10).<br>c) Calculer l\'intégrale de 0 à 1 de x·e<sup>x</sup> dx.', check: has(/3/, /4/, /x\s*=\s*5|\\\{\s*5\s*\\\}/, /=\s*1\b/) },
+];
+
+const key = process.env.GEMINI_API_KEY;
+if (!key) { console.error('Set GEMINI_API_KEY first.'); process.exit(2); }
+const once = process.argv.includes('--once');
+const SMART = [['gemini-helium', 'high'], ['gemini-4-hydrogen', 'high'], ['gemini-3.8-flash', 'high']];
+const out = 'test-output/answers';
+
+async function ask(route, { system, user, compute }, image) {
+  let last = '';
+  for (const [model, level] of route) {
+    for (const [sharp, code] of [['MEDIA_RESOLUTION_ULTRA_HIGH', compute], ['MEDIA_RESOLUTION_HIGH', compute], ['MEDIA_RESOLUTION_HIGH', false]]) {
+      const res = await fetch(`${GEMINI_BASE}/models/${model}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, signal: AbortSignal.timeout(300_000),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: image }, mediaResolution: { level: sharp } }, { text: user }] }],
+          generationConfig: { thinkingConfig: { thinkingLevel: level } }, ...(code ? { tools: [{ code_execution: {} }] } : {}),
+        }),
+      });
+      const body = await res.text();
+      if (res.ok) {
+        const parts = JSON.parse(body).candidates?.[0]?.content?.parts || [];
+        const text = parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('\n\n');
+        if (text) return { text, model };
+        last = `${model}: empty`;
+        continue;
+      }
+      const e = classifyGeminiError(res.status, body);
+      last = `${model} (${sharp}${code ? ', code' : ''}): ${e.kind} ${e.message.slice(0, 160)}`;
+      console.log(`    ${last}`);
+      if (e.kind !== 'bad_request') break;
+    }
+  }
+  throw new Error(last);
+}
+
+const browser = await chromium.launch({ executablePath: findBrowser(), headless: true });
+await mkdir(out, { recursive: true });
+let first = 0, final = 0, asked = 0;
+for (const [k, x] of EXERCISES.entries()) {
+  const page = await browser.newPage({ viewport: { width: 900, height: 300 }, deviceScaleFactor: 2 });
+  await page.setContent(`<body style="font:20px/1.5 'Times New Roman';margin:40px;background:#fdfcf8"><b>Exercice 1.</b> ${x.sheet}`);
+  const image = (await page.screenshot({ fullPage: true, type: 'jpeg', quality: 85 })).toString('base64');
+  await page.close();
+  const request = { lang: 'fr', uiLang: 'fr', course: x.course };
+  try {
+    const draft = await ask(SMART, buildPrompt(request), image);
+    let answer = draft, how = 'not checked';
+    const before = x.check(draft.text);
+    if (!once) {
+      const other = SMART.filter(([m]) => m !== draft.model).sort(([a]) => (a === 'gemini-4-hydrogen' ? -1 : 1));
+      const said = readCheck((await ask(other, buildCheck({ ...request, draft: draft.text }), image)).text);
+      how = said.verdict || 'no verdict';
+      if (said.verdict === 'different') {
+        answer = await ask([['gemini-helium', 'xhigh'], ...SMART], buildDecision({ ...request, draft: draft.text, remarks: said.remarks }), image);
+        await writeFile(`${out}/${k + 1}-remarks.md`, said.remarks);
+      }
+    }
+    const after = x.check(answer.text);
+    asked++; first += !before.length; final += !after.length;
+    await writeFile(`${out}/${k + 1}.md`, answer.text);
+    console.log(`${k + 1}. ${x.course || 'any'}: first ${before.length ? 'WRONG' : 'right'} (${draft.model}), check: ${how}, final ${after.length ? `WRONG, missing ${after.join(' ; ')}` : 'right'}`);
+  } catch (e) { console.log(`${k + 1}. ${x.course || 'any'}: no answer (${e.message})`); }
+}
+await browser.close();
+console.log(`\nRight at first: ${first}/${asked}. After the check: ${final}/${asked}. The answers are in ${out}/ (a different way to write a result can count as wrong: read them).`);
