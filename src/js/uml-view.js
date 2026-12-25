@@ -49,7 +49,8 @@ function makeCard(md, lang, w) {
   } catch { return ''; }
   if (!(picture.width > 0 && picture.height > 0) || /NaN|Infinity|undefined/.test(picture.svg.replace(/<text[\s\S]*?<\/text>/g, '').replace(/aria-label="[^"]*"/, ''))) return '';
   const words = (s) => esc(s).replace(/`([^`]*)`/g, '<code>$1</code>');
-  const svg = picture.svg.replace('<svg ', `<svg data-w="${picture.width}" style="width:100%;min-width:${Math.min(picture.width, Math.round(picture.width * 0.8))}px;max-width:${picture.width}px" `);
+  // the whole drawing fits the width, down to 40 % of its size; below that it scrolls
+  const svg = picture.svg.replace('<svg ', `<svg data-w="${picture.width}" style="width:100%;min-width:${Math.round(picture.width * 0.4)}px;max-width:${picture.width}px" `);
   return `<div class="uml-card" data-step="-1" data-lang="${lang === 'fr' ? 'fr' : 'en'}" data-source="${esc(md)}">`
     + (model.skipped.length ? `<p class="uml-lost">${esc(umlSkipped(model, lang))} ${model.skipped.map((l) => `<code>${esc(l)}</code>`).join(' ')}</p>` : '')
     + `<div class="uml-scroll">${svg}</div>`
@@ -127,6 +128,9 @@ export function fullCard(md, lang, step = -1) {
   const card = holder.firstElementChild;
   if (!card || !card.dataset.source) return null;
   card.classList.add('uml-full');
+  const svg = card.querySelector('svg.uml'), natural = Number(svg.dataset.w);
+  svg.style.minWidth = `${Math.round(natural * 0.4)}px`;               // seen whole first, then larger with + or two fingers
+  svg.style.maxWidth = `${Math.round(natural * 1.5)}px`;
   const zoom = card.querySelector('[data-uml="zoom"]');
   zoom.outerHTML = `<span class="uml-sizes"><button type="button" data-uml="out" aria-label="${w.smaller}">−</button><button type="button" data-uml="in" aria-label="${w.bigger}">+</button></span>`;
   // two fingers (Safari); elsewhere the buttons do it
