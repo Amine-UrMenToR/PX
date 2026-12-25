@@ -239,8 +239,9 @@ export async function askGemini({ apiKey, tier = 'fast', system, prompt, imageBa
           continue;
         }
         if (kind === 'model_missing' && !aliases) { aliases = true; models.push(...LAST_RESORT); }
-        if (['overloaded', 'server', 'rate', 'quota_daily', 'model_missing', 'empty'].includes(kind)) break;    // the next model
-        throw e;                                             // key, quota, location, blocked… nothing to retry
+        // a wrong key, a country, a refusal, no connection: the same for every model
+        if (!kind || ['key_invalid', 'location', 'blocked', 'network'].includes(kind)) throw e;
+        break;                                               // the next model may answer
       }
     }
   }

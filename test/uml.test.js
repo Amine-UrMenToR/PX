@@ -15,6 +15,7 @@ test('every kind of diagram is drawn, and its steps draw each element and nothin
   for (const [name, source] of Object.entries(DIAGRAMS)) {
     const model = parseUml(source);
     assert.equal(model.type, types[name], name);
+    assert.deepEqual(model.skipped, [], name);
     const { svg, width, height } = drawUml(model);
     assert.ok(width > 80 && height > 80 && width < 1200, `${name}: ${width} x ${height}`);
     assert.doesNotMatch(svg, /NaN|Infinity|undefined/, name);
@@ -80,6 +81,27 @@ test('the voice reads what the diagram is, then exactly one piece per step', () 
   }
   assert.equal(umlIntro(parseUml(DIAGRAMS.class), 'fr'), "Diagramme de classes. Gestion d'une bibliothèque. 26 étapes.");
   assert.ok(spokenParts(fence(DIAGRAMS.class), 'fr').some((p) => /1 point point étoile à côté de Exemplaire/.test(p.text)), 'the signs to write, not their meaning');
+});
+
+test('other ways to write the same thing are read, and a line that is not is never dropped in silence', () => {
+  const read = (s) => { const m = parseUml(s); assert.deepEqual(m.skipped, [], s); return m; };
+  const seq = read('participant A\nparticipant B\nA -> B ++ : x()\nB --> A -- : ok\nA -> "Base de données" : lire()\nreturn fini\n== Fin ==\nA->B: i++\nnote right of B\n  deux\n  lignes\nend note');
+  assert.deepEqual(seq.events.filter((e) => e.t === 'message').map((e) => e.text), ['x()', 'ok', 'lire()', 'fini', 'i++']);
+  assert.equal(seq.events.find((e) => e.t === 'note').text, 'deux lignes');
+  assert.deepEqual(seq.events.filter((e) => /activate/.test(e.t)).map((e) => e.t), ['activate', 'deactivate']);
+  const act = read('start\npartition "Client" {\n:Payer;\n}\npartition Banque {\nif (Montant ?) then (< 10)\n:A;\nelseif (Montant ?) then (< 100)\n:B;\nelse (sinon)\n:C;\nendif\n}\nstop');
+  assert.deepEqual(act.lanes, ['Client', 'Banque']);
+  assert.equal(act.shapes.filter((s) => s.kind === 'decision').length, 2);
+  const cls = read("class Porte-monnaie\nclass Compte\nPorte-monnaie \"1\" -- \"*\" Compte : contient >\nPorte-monnaie-->Compte\nclass Classe<T> implements Liste, Suite {\n}\nskinparam class {\n  BackgroundColor White\n}\nhide circle\nCompte : - solde : double\nCompte -[hidden]- Classe");
+  assert.equal(cls.edges[0].label, 'contient');
+  assert.equal(cls.nodes.find((n) => n.label === 'Compte').fields.length, 1);
+  read('actor Client\nClient --> (Payer)\n(Payer) ..> (S\'identifier) : include\n(Payer) <.. (Bon d\'achat) : <<extend>>\nusecase Aide\nClient -- Aide');
+  read('state "En cours" as EC\n[*] --> EC\nEC --> EC : relancer\nEC -down-> [*] : fin');
+
+  const lost = parseUml('class A\nclass B\nA -- B\nA <=weird=> many things here');
+  assert.deepEqual(lost.skipped, ['A <=weird=> many things here']);
+  assert.match(umlIntro(lost, 'fr'), /Attention, il manque quelque chose à ce dessin : 1 ligne/);
+  assert.match(umlCard(fence('class A\nclass B\nA -- B\nA <=weird=> <b>x'), 'en'), /something is missing[\s\S]*<code>A &lt;=weird=&gt; &lt;b&gt;x<\/code>/);
 });
 
 test('text of a photo never becomes HTML, and a broken block never breaks the page', () => {

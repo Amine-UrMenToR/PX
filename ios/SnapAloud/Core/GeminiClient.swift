@@ -316,7 +316,7 @@ final class GeminiClient {
     // MARK: with fallbacks
 
     /// Asks the first model of `route` that has free requests left today; the next one when it is used
-    /// up, missing, still overloaded after one more try, or gives no answer. A request Google refuses is
+    /// up, missing, refused to this key, still overloaded after one more try, or gives no answer. A request Google refuses is
     /// sent again with less: the usual sharpness, then without the code tool, then only the required
     /// fields. `canRestart`: nothing has been read aloud, so an answer cut in the middle can start again.
     func ask(apiKey: String, route: [GeminiTier], system: String, prompt: String, imagesBase64: [String],
@@ -383,10 +383,10 @@ final class GeminiClient {
                         if !aliasesAdded && route.contains(where: \.weak) { models += GeminiTier.lastResort }
                         aliasesAdded = true
                         break attempts
-                    case .empty:
-                        break attempts
-                    default:
-                        throw error
+                    case .keyInvalid, .location, .blocked, .network:
+                        throw error                                 // the same for every model
+                    case .empty, .badRequest, .keyPermission, .verify, .payment, .unknown:
+                        break attempts                              // this model refuses: another one may answer
                     }
                 }
             }

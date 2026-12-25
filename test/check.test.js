@@ -18,6 +18,11 @@ test('what the second look said', () => {
   assert.deepEqual(readCheck('**CHECK: OK**\n'), { verdict: 'ok', remarks: '' });
   assert.deepEqual(readCheck('CHECK: DIFFERENT\n- Question 2: 0,3, not 0,2'), { verdict: 'different', remarks: '- Question 2: 0,3, not 0,2' });
   assert.deepEqual(readCheck('# CHECK : different\nQ1: 5'), { verdict: 'different', remarks: 'Q1: 5' });
+  assert.equal(readCheck('I solved every question.\n\nCHECK: OK').verdict, 'ok');
+  assert.equal(readCheck('I will reply CHECK: OK or CHECK: DIFFERENT.\nCHECK: DIFFERENT\nQ1: 5').remarks, 'Q1: 5');
+  assert.deepEqual(readCheck('CHECK: OK\nWait, question 2.\nCHECK: DIFFERENT\nQ2: 7'), { verdict: 'different', remarks: 'Q2: 7' });
+  assert.equal(readCheck('I will reply CHECK: OK or CHECK: DIFFERENT and the list.').verdict, '');
+  assert.equal(readCheck('CHECK: OK, except question 2').verdict, '');
   // nothing usable: neither "right" nor something to correct
   for (const s of ['', 'The answer looks fine.', 'CHECK: DIFFERENT', 'CHECK:']) assert.equal(readCheck(s).verdict, '', s);
 });

@@ -439,8 +439,10 @@ export function buildCheck({ draft = '', photos = 1, course = '' } = {}) {
 
 /** What the check said: { verdict: 'ok' | 'different' | '', remarks }. '' when it said neither. */
 export function readCheck(reply) {
-  const text = String(reply || '').replace(/[*`#]+(?=\s*CHECK\b)/gi, '');
-  const m = /CHECK\s*:\**\s*(OK|DIFFERENT)\b\**/i.exec(text);
+  // a verdict is alone on its line ("I will reply CHECK: OK or…" is not one), and a disagreement wins
+  const text = String(reply || '');
+  const found = [...text.matchAll(/^[ \t>*`#]*CHECK[ \t]*:[ \t*]*(OK|DIFFERENT)[ \t*`.]*$/gim)];
+  const m = found.find((x) => /^different$/i.test(x[1])) || found[0];
   if (!m) return { verdict: '', remarks: '' };
   const remarks = text.slice(m.index + m[0].length).trim();
   if (/^ok$/i.test(m[1])) return { verdict: 'ok', remarks: '' };

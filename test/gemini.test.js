@@ -113,6 +113,20 @@ test('a rejected optional field is retried without it', async () => {
   assert.equal(fetchImpl.calls[1].body.contents[0].parts[0].mediaResolution, undefined);
 });
 
+test('a model that refuses this key or this request leaves the question to the next one', async () => {
+  const ok = { stream: [sse(chunk('ok', { finishReason: 'STOP' }))] };
+  for (const refusals of [
+    [{ status: 403, body: '{"error":{"code":403,"status":"PERMISSION_DENIED","message":"Permission denied on the model."}}' }],
+    [{ status: 402, body: '{"error":{"code":402,"message":"payment_required"}}' }],
+    Array(2).fill({ status: 400, body: '{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Unsupported"}}' }),
+  ]) {
+    const fetchImpl = fakeFetch([...refusals, ok]);
+    const out = await askGemini({ apiKey: 'K', tier: 'smart', system: 's', prompt: 'p', imageBase64: 'A', fetchImpl });
+    assert.equal(out.model, 'gemini-4-hydrogen');
+    assert.equal(out.fellBack, true);
+  }
+});
+
 test('an invalid key is reported, not retried', async () => {
   const bad = JSON.stringify({ error: { code: 400, status: 'INVALID_ARGUMENT', message: 'API key not valid. Please pass a valid API key.' } });
   const fetchImpl = fakeFetch([{ status: 400, body: bad }]);

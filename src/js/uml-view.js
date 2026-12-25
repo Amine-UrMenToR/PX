@@ -2,7 +2,7 @@
 // step adds its elements to the picture (in colour) while what comes later stays a faint trace.
 // The voice moves it along (stepForPiece); the arrows do it by hand.
 
-import { umlSource, parseUml, umlSteps, umlKind } from './uml.js';
+import { umlSource, parseUml, umlSteps, umlKind, umlSkipped } from './uml.js';
 import { drawUml } from './uml-draw.js';
 
 const WORDS = {
@@ -51,6 +51,7 @@ function makeCard(md, lang, w) {
   const words = (s) => esc(s).replace(/`([^`]*)`/g, '<code>$1</code>');
   const svg = picture.svg.replace('<svg ', `<svg data-w="${picture.width}" style="width:100%;min-width:${Math.min(picture.width, Math.round(picture.width * 0.8))}px;max-width:${picture.width}px" `);
   return `<div class="uml-card" data-step="-1" data-lang="${lang === 'fr' ? 'fr' : 'en'}" data-source="${esc(md)}">`
+    + (model.skipped.length ? `<p class="uml-lost">${esc(umlSkipped(model, lang))} ${model.skipped.map((l) => `<code>${esc(l)}</code>`).join(' ')}</p>` : '')
     + `<div class="uml-scroll">${svg}</div>`
     + `<div class="uml-nav"><button type="button" data-uml="prev" aria-label="${w.prev}">‹</button><button type="button" data-uml="full" class="uml-count">${w.full}</button><button type="button" data-uml="next" aria-label="${w.next}">›</button>`
     + `<button type="button" data-uml="zoom" class="uml-zoom">${w.zoom}</button></div>`

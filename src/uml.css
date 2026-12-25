@@ -7,6 +7,8 @@
 @media (prefers-color-scheme: dark) { .uml-card { --uml-bg: var(--surface, #1c1c1e); } }
 .uml-card.now { background: var(--uml-bg); border-color: var(--uml-hot); box-shadow: 0 0 0 1px var(--uml-hot); }
 .uml-wait { padding: 18px 14px; color: var(--muted); }
+.uml-card .uml-lost { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); color: #b25000; font-size: 0.9rem; }
+@media (prefers-color-scheme: dark) { .uml-card .uml-lost { color: #ffb340; } }
 .uml-scroll { overflow: auto; padding: 8px; -webkit-overflow-scrolling: touch; }
 .uml-nav { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--line); }
 .uml-nav button { min-width: 44px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--sunken); color: var(--uml-ink); font: 600 0.94rem/1.2 -apple-system, system-ui, "Segoe UI", sans-serif; cursor: pointer; }

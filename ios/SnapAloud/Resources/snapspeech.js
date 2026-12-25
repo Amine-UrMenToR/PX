@@ -1167,13 +1167,13 @@
   var unquote = (s) => String(s || "").trim().replace(/^"([\s\S]*)"$/, "$1").trim();
   var clean = (s) => String(s || "").replace(/\\n/g, " ").replace(/<\/?[bui]>/gi, "").replace(/\s+/g, " ").trim();
   var same = (s) => clean(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  var NAME = String.raw`"[^"]+"|\([^()]+\)|:[^:]+:|\[\*\]|\[[^\]]+\]|[\p{L}\p{N}_.$@]+(?:<[^<>]*>)?`;
+  var NAME = String.raw`"[^"]+"|\([^()]+\)|:[^:]+:|\[\*\]|\[[^\]]+\]|[\p{L}\p{N}_.$@]+(?:['’-][\p{L}\p{N}_]+)*(?:<[^<>]*>)?`;
   var ARROW = String.raw`(?:<\||[<*o+#x^}])?[-.=]+(?:\[[^\]]*\])?(?:left|right|up|down|le|ri|do|[lrud])?[-.=]*(?:\|>|[>*o+#x^{])?`;
   var LINK = new RegExp(`^(${NAME})\\s*("[^"]*")?\\s*(${ARROW})\\s*("[^"]*")?\\s*(${NAME})\\s*(<<[^>]+>>)?\\s*(?::\\s*(.*))?$`, "u");
   var PAIR = String.raw`\(\s*([\p{L}\p{N}_."]+)\s*,\s*([\p{L}\p{N}_."]+)\s*\)`;
   var ASSOC_CLASS = [new RegExp(`^${PAIR}\\s*[.-]+>?\\s*(${NAME})`, "u"), new RegExp(`^(${NAME})\\s*<?[.-]+\\s*${PAIR}`, "u")];
   function sourceLines(source) {
-    return String(source || "").replace(/\r\n?/g, "\n").replace(/\/'[\s\S]*?'\//g, "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("'") && !/^@(?:start|end)uml/i.test(l) && !/^(?:skinparam|hide|show|scale|left to right|top to bottom|!|autonumber|center|header|footer|legend|endlegend|allowmixing|allow_mixing|set )/i.test(l));
+    return String(source || "").replace(/\r\n?/g, "\n").replace(/\/'[\s\S]*?'\//g, "").replace(/^[ \t]*skinparam\b[^\n]*\{[^}]*\}/gim, "").replace(/^[ \t]*legend\b[\s\S]*?^[ \t]*end ?legend/gim, "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("'") && !/^@(?:start|end)uml/i.test(l) && !/^(?:skinparam|hide|show|scale|left to right|top to bottom|!|autonumber|center|header|footer|legend|endlegend|allowmixing|allow_mixing|set )/i.test(l));
   }
   function kindOf(lines) {
     const has2 = (re) => lines.some((l) => re.test(l));
@@ -1211,7 +1211,7 @@
     return { visibility: v ? v[1] : "", text, isStatic, isAbstract, method: /\(/.test(text) };
   }
   function parseGraph(lines, type) {
-    const nodes = [], edges = [], groups = [], notes = [];
+    const nodes = [], edges = [], groups = [], notes = [], skipped = [];
     const byKey = /* @__PURE__ */ new Map();
     const open = [];
     const group = () => {
@@ -1373,7 +1373,9 @@
         const node = end(m[1], "from");
         const one = member(m[2]);
         (one.method && type === "class" ? node.methods : node.fields).push(one);
+        continue;
       }
+      skipped.push(line);
     }
     for (const n of nodes) {
       if (!n.implied) continue;
@@ -1399,7 +1401,7 @@
       if (e.pair) e.pair = e.pair.map(moved);
     }
     if (!kept.length) return null;
-    return { nodes: kept, edges, groups, notes: linked };
+    return { nodes: kept, edges, groups, notes: linked, skipped };
   }
   function link({ from, to, arrow, multFrom, multTo, label }, type) {
     const left = /^(<\||[<*o+#x^}])/.exec(arrow)?.[1] || "";
@@ -1443,7 +1445,7 @@
     return e;
   }
   function parseSequence(lines) {
-    const heads = [], events = [];
+    const heads = [], events = [], skipped = [];
     const byKey = /* @__PURE__ */ new Map();
     const add = (name, id = "", kind = "object") => {
       const label = clean(unquote(name));
@@ -1456,12 +1458,15 @@
       return k;
     };
     const who = String.raw`"[^"]+"|:?[\p{L}\p{N}_.$@]+(?:\s*:\s*[\p{L}\p{N}_]+(?=\s*[<-]))?`;
-    const message = new RegExp(`^(${who}|\\[)\\s*(<{0,2}[-]{1,2}(?:\\[[^\\]]*\\])?>{0,2}[ox\\\\/]?)\\s*(${who}|\\])\\s*((?:\\+\\+|--|\\*\\*|!!)\\s*)*(?:#\\w+\\s*)?(?::\\s*(.*))?$`, "u");
-    let depth = 0, last = null, skipping = false;
+    const message = new RegExp(`^(${who}|\\[)\\s*(<{0,2}[-]{1,2}(?:\\[[^\\]]*\\])?>{0,2}[ox\\\\/]?)\\s*(${who}|\\])\\s*((?:(?:\\+\\+|--|\\*\\*|!!)\\s*)*)(?:#\\w+\\s*)?(?::\\s*(.*))?$`, "u");
+    let depth = 0, last = null, note = null;
     let creating = -1;
     for (const line of lines) {
-      if (skipping) {
-        if (/^end ?note$/i.test(line)) skipping = false;
+      if (note) {
+        if (/^end ?note$/i.test(line)) {
+          note.text = clean(note.text);
+          note = null;
+        } else note.text += ` ${line}`;
         continue;
       }
       let m = /^(?:create\s+)?(participant|actor|boundary|control|entity|database|collections|queue)\s+(.+)$/i.exec(line);
@@ -1504,11 +1509,9 @@
       if (m = /^note\b/i.exec(line)) {
         const text2 = /:\s*(.+)$/.exec(line);
         const over = /(?:of|over)\s+([^:]+?)(?:\s*:|$)/i.exec(line);
-        if (!text2) {
-          skipping = true;
-          continue;
-        }
-        events.push({ t: "note", at: over ? add(over[1].split(",")[0]) : last ? last.to : 0, text: clean(text2[1]) });
+        const one = { t: "note", at: over ? add(over[1].split(",")[0]) : last ? last.to : 0, text: text2 ? clean(text2[1]) : "" };
+        events.push(one);
+        if (!text2) note = one;
         continue;
       }
       if ((m = /^return\b\s*(.*)$/i.exec(line)) && last) {
@@ -1518,14 +1521,20 @@
       }
       if (/^(?:==|\.\.\.|\|\|)/.test(line)) continue;
       m = message.exec(line);
-      if (!m) continue;
+      if (!m) {
+        skipped.push(line);
+        continue;
+      }
       let [, a, arrow, b] = m;
-      const suffix = line.slice(m[1].length).match(/(\+\+|\*\*|!!)/g) || [];
+      const suffix = m[4].match(/\+\+|--|\*\*|!!/g) || [];
       if (/^</.test(arrow)) {
         [a, b] = [b, a];
       }
       const from = a === "[" || a === "]" ? -1 : add(a), to = b === "[" || b === "]" ? -1 : add(b);
-      if (from < 0 && to < 0) continue;
+      if (from < 0 && to < 0) {
+        skipped.push(line);
+        continue;
+      }
       let text = unquote(clean(m[5])).replace(/<<\s*([^<>]+?)\s*>>/g, "«$1»");
       const create = creating === to && to >= 0 ? true : suffix.includes("**") || /«\s*create\s*»/i.test(text);
       if (create && to >= 0) heads[to].created = events.length;
@@ -1534,21 +1543,23 @@
       if (suffix.includes("++")) last.activates = true;
       events.push(last);
       if (last.activates) events.push({ t: "activate", at: last.to });
+      if (suffix.includes("--")) events.push({ t: "deactivate", at: last.from });
       if (suffix.includes("!!")) events.push({ t: "destroy", at: last.to });
     }
     while (depth-- > 0) events.push({ t: "close" });
     if (!heads.length || !events.some((e) => e.t === "message" || e.t === "ref")) return null;
     let n = 0;
     for (const e of events) if (e.t === "message") e.n = ++n;
-    return { heads, events };
+    return { heads, events, skipped };
   }
   var guardOf = (s) => {
     const t = clean(s).replace(/^\[([\s\S]*)\]$/, "$1").trim();
     return t ? `[${t}]` : "";
   };
   function parseActivity(lines) {
-    const lanes = [], shapes = [];
+    const lanes = [], shapes = [], skipped = [];
     let lane = "";
+    const partitions = [];
     const setLane = (name) => {
       lane = clean(name.replace(/^#\w+\|/, ""));
       if (!lanes.includes(lane)) lanes.push(lane);
@@ -1581,6 +1592,16 @@
       let m;
       if (m = /^\|(?:#\w+\|)?([^|]+)\|$/.exec(line)) {
         setLane(m[1]);
+        continue;
+      }
+      if (m = /^(?:partition|group)\s+(.+?)\s*\{$/i.exec(line)) {
+        partitions.push(lane);
+        setLane(unquote(m[1]));
+        continue;
+      }
+      if (line === "}" && partitions.length) {
+        const back = partitions.pop();
+        if (back) lane = back;
         continue;
       }
       if (/^start$/i.test(line)) {
@@ -1658,7 +1679,7 @@
         if (top().block?.t === "while") {
           top().block.out = par(m[1]);
           stack.pop();
-        }
+        } else skipped.push(line);
         continue;
       }
       if (/^repeat$/i.test(line) || (m = /^repeat\s*:(.*);$/i.exec(line))) {
@@ -1675,7 +1696,7 @@
           b.guard = par(m[2]);
           b.out = par(m[3]);
           stack.pop();
-        }
+        } else skipped.push(line);
         continue;
       }
       if (/^(?:fork|split)$/i.test(line)) {
@@ -1695,11 +1716,12 @@
         stack.pop();
         continue;
       }
+      skipped.push(line);
     }
     if (!shapes.some((s) => s.kind === "action")) return null;
     for (const s of shapes) if (lanes.length && !s.lane) s.lane = lanes[0];
     const flow = flowOf(root, shapes);
-    return { lanes, shapes, root, arrows: flow };
+    return { lanes, shapes, root, arrows: flow, skipped };
   }
   function flowOf(root, shapes) {
     const arrows = [];
@@ -1785,10 +1807,17 @@
     return /^\d+$/.test(s) ? s : "";
   }
   var umlKind = (model, lang) => wordsOf(lang).kinds[model.type] || "UML";
+  function umlSkipped(model, lang) {
+    const n = model.skipped.length;
+    if (!n) return "";
+    if (lang === "fr") return `Attention, il manque quelque chose à ce dessin : ${n} ${n > 1 ? "lignes n'ont pas pu être lues" : "ligne n'a pas pu être lue"}.`;
+    return `Careful, something is missing from this drawing: ${n} ${n > 1 ? "lines" : "line"} could not be read.`;
+  }
   function umlIntro(model, lang) {
     const n = umlSteps(model, lang).length;
     const title = model.title ? ` ${model.title}${/[.!?]$/.test(model.title) ? "" : "."}` : "";
-    return `${umlKind(model, lang)}.${title} ${n} ${lang === "fr" ? n > 1 ? "étapes" : "étape" : n > 1 ? "steps" : "step"}.`;
+    const lost = model.skipped.length ? ` ${umlSkipped(model, lang)}` : "";
+    return `${umlKind(model, lang)}.${title} ${n} ${lang === "fr" ? n > 1 ? "étapes" : "étape" : n > 1 ? "steps" : "step"}.${lost}`;
   }
   function umlSteps(model, lang = "fr") {
     const fr2 = lang === "fr";
@@ -7138,8 +7167,9 @@ Solve the sheet, compare, then reply with CHECK: OK or CHECK: DIFFERENT and the 
     return { system, user, compute };
   }
   function readCheck(reply) {
-    const text = String(reply || "").replace(/[*`#]+(?=\s*CHECK\b)/gi, "");
-    const m = /CHECK\s*:\**\s*(OK|DIFFERENT)\b\**/i.exec(text);
+    const text = String(reply || "");
+    const found = [...text.matchAll(/^[ \t>*`#]*CHECK[ \t]*:[ \t*]*(OK|DIFFERENT)[ \t*`.]*$/gim)];
+    const m = found.find((x) => /^different$/i.test(x[1])) || found[0];
     if (!m) return { verdict: "", remarks: "" };
     const remarks = text.slice(m.index + m[0].length).trim();
     if (/^ok$/i.test(m[1])) return { verdict: "ok", remarks: "" };

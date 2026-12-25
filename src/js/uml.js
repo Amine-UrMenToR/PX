@@ -22,14 +22,15 @@ const clean = (s) => String(s || '').replace(/\\n/g, ' ').replace(/<\/?[bui]>/gi
 /** Accents and spaces count for nothing when a name is used again. */
 const same = (s) => clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-const NAME = String.raw`"[^"]+"|\([^()]+\)|:[^:]+:|\[\*\]|\[[^\]]+\]|[\p{L}\p{N}_.$@]+(?:<[^<>]*>)?`;
+const NAME = String.raw`"[^"]+"|\([^()]+\)|:[^:]+:|\[\*\]|\[[^\]]+\]|[\p{L}\p{N}_.$@]+(?:['’-][\p{L}\p{N}_]+)*(?:<[^<>]*>)?`;
 const ARROW = String.raw`(?:<\||[<*o+#x^}])?[-.=]+(?:\[[^\]]*\])?(?:left|right|up|down|le|ri|do|[lrud])?[-.=]*(?:\|>|[>*o+#x^{])?`;
 const LINK = new RegExp(`^(${NAME})\\s*("[^"]*")?\\s*(${ARROW})\\s*("[^"]*")?\\s*(${NAME})\\s*(<<[^>]+>>)?\\s*(?::\\s*(.*))?$`, 'u');
 const PAIR = String.raw`\(\s*([\p{L}\p{N}_."]+)\s*,\s*([\p{L}\p{N}_."]+)\s*\)`;
 const ASSOC_CLASS = [new RegExp(`^${PAIR}\\s*[.-]+>?\\s*(${NAME})`, 'u'), new RegExp(`^(${NAME})\\s*<?[.-]+\\s*${PAIR}`, 'u')];
 
 function sourceLines(source) {
-  return String(source || '').replace(/\r\n?/g, '\n').replace(/\/'[\s\S]*?'\//g, '').split('\n')
+  return String(source || '').replace(/\r\n?/g, '\n').replace(/\/'[\s\S]*?'\//g, '')
+    .replace(/^[ \t]*skinparam\b[^\n]*\{[^}]*\}/gim, '').replace(/^[ \t]*legend\b[\s\S]*?^[ \t]*end ?legend/gim, '').split('\n')
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("'") && !/^@(?:start|end)uml/i.test(l)
       && !/^(?:skinparam|hide|show|scale|left to right|top to bottom|!|autonumber|center|header|footer|legend|endlegend|allowmixing|allow_mixing|set )/i.test(l));
@@ -49,6 +50,10 @@ function kindOf(lines) {
   return '';
 }
 
+/**
+ * `skipped`: the lines that could not be read. The picture and the steps lack them, so they are shown
+ * and said: a diagram with something missing must never look complete.
+ */
 export function parseUml(source) {
   const lines = sourceLines(source);
   const type = kindOf(lines);
@@ -76,7 +81,7 @@ function member(line) {
 }
 
 function parseGraph(lines, type) {
-  const nodes = [], edges = [], groups = [], notes = [];
+  const nodes = [], edges = [], groups = [], notes = [], skipped = [];
   const byKey = new Map();
   const open = [];                       // what the next "}" closes
   const group = () => { for (let k = open.length - 1; k >= 0; k--) if (open[k].group !== undefined) return open[k].group; return -1; };
@@ -206,7 +211,9 @@ function parseGraph(lines, type) {
       const node = end(m[1], 'from');
       const one = member(m[2]);
       (one.method && type === 'class' ? node.methods : node.fields).push(one);
+      continue;
     }
+    skipped.push(line);
   }
   // a name only met in links: what it is depends on the diagram
   for (const n of nodes) {
@@ -226,7 +233,7 @@ function parseGraph(lines, type) {
   const moved = (id) => ids.get(id) || id;
   for (const e of edges) { e.from = moved(e.from); e.to = moved(e.to); if (e.pair) e.pair = e.pair.map(moved); }
   if (!kept.length) return null;
-  return { nodes: kept, edges, groups, notes: linked };
+  return { nodes: kept, edges, groups, notes: linked, skipped };
 }
 
 /** What a link is, from its arrow. The parent, the whole and the target of an arrow are always `to`, except for a diamond (`from`). */
@@ -267,7 +274,7 @@ function link({ from, to, arrow, multFrom, multTo, label }, type) {
 /* ───────────────────────────────────── sequence ───────────────────────────────────── */
 
 function parseSequence(lines) {
-  const heads = [], events = [];
+  const heads = [], events = [], skipped = [];
   const byKey = new Map();
   const add = (name, id = '', kind = 'object') => {
     const label = clean(unquote(name));
@@ -280,11 +287,14 @@ function parseSequence(lines) {
     return k;
   };
   const who = String.raw`"[^"]+"|:?[\p{L}\p{N}_.$@]+(?:\s*:\s*[\p{L}\p{N}_]+(?=\s*[<-]))?`;
-  const message = new RegExp(`^(${who}|\\[)\\s*(<{0,2}[-]{1,2}(?:\\[[^\\]]*\\])?>{0,2}[ox\\\\/]?)\\s*(${who}|\\])\\s*((?:\\+\\+|--|\\*\\*|!!)\\s*)*(?:#\\w+\\s*)?(?::\\s*(.*))?$`, 'u');
-  let depth = 0, last = null, skipping = false;
+  const message = new RegExp(`^(${who}|\\[)\\s*(<{0,2}[-]{1,2}(?:\\[[^\\]]*\\])?>{0,2}[ox\\\\/]?)\\s*(${who}|\\])\\s*((?:(?:\\+\\+|--|\\*\\*|!!)\\s*)*)(?:#\\w+\\s*)?(?::\\s*(.*))?$`, 'u');
+  let depth = 0, last = null, note = null;
   let creating = -1;
   for (const line of lines) {
-    if (skipping) { if (/^end ?note$/i.test(line)) skipping = false; continue; }
+    if (note) {
+      if (/^end ?note$/i.test(line)) { note.text = clean(note.text); note = null; } else note.text += ` ${line}`;
+      continue;
+    }
     let m = /^(?:create\s+)?(participant|actor|boundary|control|entity|database|collections|queue)\s+(.+)$/i.exec(line);
     if (m) {
       const rest = m[2].replace(/<<[^>]*>>|#\w+|order\s+\d+/gi, '').trim();
@@ -313,8 +323,9 @@ function parseSequence(lines) {
     if ((m = /^note\b/i.exec(line))) {
       const text = /:\s*(.+)$/.exec(line);
       const over = /(?:of|over)\s+([^:]+?)(?:\s*:|$)/i.exec(line);
-      if (!text) { skipping = true; continue; }
-      events.push({ t: 'note', at: over ? add(over[1].split(',')[0]) : last ? last.to : 0, text: clean(text[1]) });
+      const one = { t: 'note', at: over ? add(over[1].split(',')[0]) : last ? last.to : 0, text: text ? clean(text[1]) : '' };
+      events.push(one);
+      if (!text) note = one;
       continue;
     }
     if ((m = /^return\b\s*(.*)$/i.exec(line)) && last) {
@@ -324,13 +335,13 @@ function parseSequence(lines) {
     }
     if (/^(?:==|\.\.\.|\|\|)/.test(line)) continue;
     m = message.exec(line);
-    if (!m) continue;
+    if (!m) { skipped.push(line); continue; }
     let [, a, arrow, b] = m;
-    const suffix = line.slice(m[1].length).match(/(\+\+|\*\*|!!)/g) || [];
+    const suffix = m[4].match(/\+\+|--|\*\*|!!/g) || [];      // only what stands before the colon: "B : i++" is text
     if (/^</.test(arrow)) { [a, b] = [b, a]; }
     // a message from outside the picture ("[-> A"): from the first object's left
     const from = a === '[' || a === ']' ? -1 : add(a), to = b === '[' || b === ']' ? -1 : add(b);
-    if (from < 0 && to < 0) continue;
+    if (from < 0 && to < 0) { skipped.push(line); continue; }
     let text = unquote(clean(m[5])).replace(/<<\s*([^<>]+?)\s*>>/g, '«$1»');
     const create = creating === to && to >= 0 ? true : suffix.includes('**') || /«\s*create\s*»/i.test(text);
     if (create && to >= 0) heads[to].created = events.length;
@@ -339,13 +350,14 @@ function parseSequence(lines) {
     if (suffix.includes('++')) last.activates = true;
     events.push(last);
     if (last.activates) events.push({ t: 'activate', at: last.to });
+    if (suffix.includes('--')) events.push({ t: 'deactivate', at: last.from });
     if (suffix.includes('!!')) events.push({ t: 'destroy', at: last.to });
   }
   while (depth-- > 0) events.push({ t: 'close' });
   if (!heads.length || !events.some((e) => e.t === 'message' || e.t === 'ref')) return null;
   let n = 0;
   for (const e of events) if (e.t === 'message') e.n = ++n;
-  return { heads, events };
+  return { heads, events, skipped };
 }
 
 const guardOf = (s) => { const t = clean(s).replace(/^\[([\s\S]*)\]$/, '$1').trim(); return t ? `[${t}]` : ''; };
@@ -357,8 +369,9 @@ const guardOf = (s) => { const t = clean(s).replace(/^\[([\s\S]*)\]$/, '$1').tri
  * Each one drawn as a shape gets a number `k` and its swimlane.
  */
 function parseActivity(lines) {
-  const lanes = [], shapes = [];
+  const lanes = [], shapes = [], skipped = [];
   let lane = '';
+  const partitions = [];                           // the lanes to come back to after "partition X { … }"
   const setLane = (name) => { lane = clean(name.replace(/^#\w+\|/, '')); if (!lanes.includes(lane)) lanes.push(lane); };
   const shape = (kind, text = '') => { const s = { k: shapes.length, kind, text: clean(text), lane }; shapes.push(s); return s; };
   // several lines of one action: ":Remplir\nle formulaire;"
@@ -378,6 +391,8 @@ function parseActivity(lines) {
   for (const line of joined) {
     let m;
     if ((m = /^\|(?:#\w+\|)?([^|]+)\|$/.exec(line))) { setLane(m[1]); continue; }
+    if ((m = /^(?:partition|group)\s+(.+?)\s*\{$/i.exec(line))) { partitions.push(lane); setLane(unquote(m[1])); continue; }
+    if (line === '}' && partitions.length) { const back = partitions.pop(); if (back) lane = back; continue; }
     if (/^start$/i.test(line)) { push(labelled({ t: 'start', s: shape('start') })); continue; }
     if ((m = /^(stop|end|kill|detach)$/i.exec(line))) { push(labelled({ t: 'stop', s: shape(/^(?:kill|detach)$/i.test(m[1]) ? 'flowend' : 'stop') })); continue; }
     if ((m = /^:([\s\S]*?)[;|<>/\]}]?$/.exec(line)) && line.startsWith(':')) { push(labelled({ t: 'action', s: shape('action', m[1]) })); continue; }
@@ -435,7 +450,7 @@ function parseActivity(lines) {
       stack.push({ block: b, list: b.list });
       continue;
     }
-    if ((m = /^end\s*while\s*(\(.*\))?$/i.exec(line))) { if (top().block?.t === 'while') { top().block.out = par(m[1]); stack.pop(); } continue; }
+    if ((m = /^end\s*while\s*(\(.*\))?$/i.exec(line))) { if (top().block?.t === 'while') { top().block.out = par(m[1]); stack.pop(); } else skipped.push(line); continue; }
     if (/^repeat$/i.test(line) || (m = /^repeat\s*:(.*);$/i.exec(line))) {
       const b = labelled({ t: 'repeat', first: shape('merge'), list: [], s: null, guard: '', out: '' });
       push(b);
@@ -445,7 +460,7 @@ function parseActivity(lines) {
     }
     if ((m = /^repeat\s*while\s*\((.*?)\)\s*(?:is|equals)?\s*(\([^()]*\))?\s*(?:not\s*(\(.*\)))?$/i.exec(line))) {
       const b = top().block;
-      if (b?.t === 'repeat') { b.s = shape('decision', m[1]); b.guard = par(m[2]); b.out = par(m[3]); stack.pop(); }
+      if (b?.t === 'repeat') { b.s = shape('decision', m[1]); b.guard = par(m[2]); b.out = par(m[3]); stack.pop(); } else skipped.push(line);
       continue;
     }
     if (/^(?:fork|split)$/i.test(line)) {
@@ -461,11 +476,12 @@ function parseActivity(lines) {
       continue;
     }
     if (/^end\s*(?:fork|merge|split)\b/i.test(line) && top().block?.t === 'fork') { top().block.join = shape('join'); stack.pop(); continue; }
+    skipped.push(line);
   }
   if (!shapes.some((s) => s.kind === 'action')) return null;
   for (const s of shapes) if (lanes.length && !s.lane) s.lane = lanes[0];
   const flow = flowOf(root, shapes);
-  return { lanes, shapes, root, arrows: flow };
+  return { lanes, shapes, root, arrows: flow, skipped };
 }
 
 /** The arrows of an activity: [{from, to, label}], and the diamond that closes each decision. */
@@ -545,11 +561,20 @@ function howMany(m, fr) {
 
 export const umlKind = (model, lang) => wordsOf(lang).kinds[model.type] || 'UML';
 
+/** What to say when a part of the diagram could not be read; '' when nothing is missing. */
+export function umlSkipped(model, lang) {
+  const n = model.skipped.length;
+  if (!n) return '';
+  if (lang === 'fr') return `Attention, il manque quelque chose à ce dessin : ${n} ${n > 1 ? "lignes n'ont pas pu être lues" : "ligne n'a pas pu être lue"}.`;
+  return `Careful, something is missing from this drawing: ${n} ${n > 1 ? 'lines' : 'line'} could not be read.`;
+}
+
 /** One sentence before the steps: "Diagramme de classes. Gestion de stock. 12 étapes." */
 export function umlIntro(model, lang) {
   const n = umlSteps(model, lang).length;
   const title = model.title ? ` ${model.title}${/[.!?]$/.test(model.title) ? '' : '.'}` : '';
-  return `${umlKind(model, lang)}.${title} ${n} ${lang === 'fr' ? (n > 1 ? 'étapes' : 'étape') : n > 1 ? 'steps' : 'step'}.`;
+  const lost = model.skipped.length ? ` ${umlSkipped(model, lang)}` : '';
+  return `${umlKind(model, lang)}.${title} ${n} ${lang === 'fr' ? (n > 1 ? 'étapes' : 'étape') : n > 1 ? 'steps' : 'step'}.${lost}`;
 }
 
 export function umlSteps(model, lang = 'fr') {

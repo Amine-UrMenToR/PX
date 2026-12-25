@@ -570,6 +570,7 @@ final class AppModel: ObservableObject {
         defer { ticker.cancel() }
         var firstText = true
         var draft = ""
+        var checked = false                          // a second model had its say
         let images = prepared.map { $0.jpeg.base64EncodedString() }
         do {
             let result = try await gemini.ask(apiKey: apiKey, route: settings.tier == .smart ? GeminiTier.smart : GeminiTier.fast,
@@ -596,7 +597,7 @@ final class AppModel: ObservableObject {
                 }
                 ticker.cancel()
                 try Task.checkCancellation()
-                show(outcome, weak: result.weak)
+                checked = show(outcome)
                 draft = ""
                 answerMarkdown = text
                 for piece in stream.push(text) { say(piece, lang: stream.language) }
@@ -604,7 +605,7 @@ final class AppModel: ObservableObject {
             for piece in stream.finish() { say(piece, lang: stream.language) }
             var notes: [String] = []
             if !pendingSpeech.isEmpty { notes.append(L10n.t("needHeadphones")) }
-            if result.weak && settings.tier == .smart {
+            if result.weak && settings.tier == .smart && !checked {
                 warning = L10n.t("weakAnswer", ["model": Self.prettyModel(result.model)])
             } else if result.fellBack { notes.append(L10n.t("fellBackTo", ["model": Self.prettyModel(result.model)])) }
             if result.finishReason == "MAX_TOKENS" { notes.append(L10n.t("truncated")) }
@@ -642,13 +643,17 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func show(_ outcome: CheckOutcome, weak: Bool) {
+    /// Says what became of the answer; false when nobody could check it.
+    private func show(_ outcome: CheckOutcome) -> Bool {
         switch outcome {
         case .confirmed(let model): checkedNote = L10n.t("checkConfirmed", ["model": Self.prettyModel(model)])
         case .corrected(let model): checkedNote = L10n.t("checkCorrected", ["model": Self.prettyModel(model)])
         case .doubtful: warning = L10n.t("checkDoubtful")
-        case .unchecked: if !weak { warning = L10n.t("checkNone") }
+        case .unchecked:
+            warning = L10n.t("checkNone")
+            return false
         }
+        return true
     }
 
     /// An answer that was never read aloud: its pieces are there for the play button.

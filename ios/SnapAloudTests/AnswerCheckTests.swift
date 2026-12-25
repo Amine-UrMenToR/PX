@@ -5,7 +5,10 @@ import XCTest
 @MainActor
 final class AnswerCheckTests: XCTestCase {
     private func reply(_ text: String) -> (status: Int, body: String) {
-        let json = jsonString(["candidates": [["content": ["parts": [["text": text]]], "finishReason": "STOP"]]])
+        let content: [String: Any] = ["parts": [["text": text]]]
+        let candidate: [String: Any] = ["content": content, "finishReason": "STOP"]
+        let answer: [String: Any] = ["candidates": [candidate]]
+        let json = jsonString(answer)
         return (200, "data: \(json)\n\n")
     }
 
@@ -64,6 +67,17 @@ final class AnswerCheckTests: XCTestCase {
         _ = try await client.ask(apiKey: "K", route: GeminiTier.smart, system: "S", prompt: "P", imagesBase64: ["A"]) { _, _ in }
         XCTAssertEqual(StubGemini.models.last, "gemini-3.5-flash-lite")
         XCTAssertEqual(StubGemini.models.count, 5)
+    }
+
+    func testAModelThatRefusesLeavesTheQuestionToTheNext() async throws {
+        let forbidden = (status: 403, body: #"{"error":{"code":403,"status":"PERMISSION_DENIED","message":"Permission denied on the model."}}"#)
+        let refused = (status: 400, body: #"{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Unsupported"}}"#)
+        for refusals in [[forbidden], [refused, refused, refused]] {     // sharp, usual, only the required fields
+            let client = GeminiClient(session: StubGemini.session(refusals + [reply("ok")]))
+            let result = try await client.ask(apiKey: "K", route: GeminiTier.smart, system: "S", prompt: "P", imagesBase64: ["A"]) { _, _ in }
+            XCTAssertEqual(result.model, "gemini-4-hydrogen")
+            XCTAssertTrue(result.fellBack)
+        }
     }
 
     func testPhotosAreSentAsSharpAsGoogleAccepts() async throws {
