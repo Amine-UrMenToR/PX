@@ -43,6 +43,8 @@ struct GeminiError: Error, LocalizedError {
     var partial: String = ""
     /// Google's suggested wait ("retryDelay": "7s"), when it sends one.
     var retryAfter: TimeInterval? = nil
+    /// It said nothing for too long: asking the same model again would only wait as long.
+    var stalled = false
     var errorDescription: String? { message }
 }
 
@@ -78,6 +80,10 @@ final class GeminiClient {
     /// until then, so the photos aren't sent twice for nothing.
     private var usedUp: [String: Date] = [:]
     private var usedUpKey = ""
+    /// Models that were too busy to answer a moment ago: the others are asked first for a few minutes,
+    /// so that each request doesn't wait for them again.
+    private var resting: [String: Date] = [:]
+    static let rest: TimeInterval = 180
     /// Google refused a request with the code tool, or with the sharpest photos: the next ones go without.
     private var codeRejected = false
     private var ultraRejected = false
@@ -103,7 +109,10 @@ final class GeminiClient {
             "systemInstruction": ["parts": [["text": system]]],
             "contents": [["role": "user", "parts": parts]],
         ]
-        if !lean, let level = thinkingLevel { body["generationConfig"] = ["thinkingConfig": ["thinkingLevel": level]] }
+        if !lean, let level = thinkingLevel {
+            // Its thoughts are never shown: they are the sign that it is working (see `silence`).
+            body["generationConfig"] = ["thinkingConfig": ["thinkingLevel": level, "includeThoughts": true] as [String: Any]]
+        }
         // Google's code tool: the model does its calculations in Python, on their side, and gets exact results.
         if compute && !lean { body["tools"] = [["code_execution": [String: Any]()]] }
         return body
@@ -216,6 +225,18 @@ final class GeminiClient {
 
     // MARK: one request
 
+    /// How long a model may send nothing before the next one is asked. While it thinks it sends its
+    /// thoughts, the first ones within a minute; a busy one can stay silent for good.
+    static let silence: TimeInterval = 90
+
+    /// The error Google writes after the last event, without "data:", when a model gives up in the middle.
+    static func streamError(_ tail: String) -> GeminiError? {
+        guard let start = tail.firstIndex(of: "{"),
+              let json = try? JSONSerialization.jsonObject(with: Data(tail[start...].utf8)) as? [String: Any],
+              let error = json["error"] as? [String: Any] else { return nil }
+        return classify(status: (error["code"] as? Int) ?? 500, body: jsonString(["error": error]))
+    }
+
     /// Why an answer can stop without a word: these are refusals. The others (a calculation that went
     /// wrong, for example) are worth asking again.
     private static let refusals: Set<String> = ["SAFETY", "RECITATION", "LANGUAGE", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]
@@ -230,7 +251,7 @@ final class GeminiClient {
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 300                                // silent while it thinks about a long sheet
+        request.timeoutInterval = lean ? 300 : Self.silence           // (without its thoughts, it is silent while it thinks)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
         request.httpBody = try JSONSerialization.data(withJSONObject: Self.requestBody(
@@ -245,6 +266,8 @@ final class GeminiClient {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
+        } catch let error as URLError where error.code == .timedOut {
+            throw GeminiError(kind: .overloaded, message: "silent", stalled: true)
         } catch {
             throw GeminiError(kind: .network, message: error.localizedDescription)
         }
@@ -272,10 +295,14 @@ final class GeminiClient {
         var finish: String?
         var block: String?
         var afterCode = false
+        var tail = ""
         do {
             for try await line in bytes.lines {
                 try Task.checkCancellation()
-                guard let event = Self.readEvent(line) else { continue }
+                guard let event = Self.readEvent(line) else {
+                    if !line.hasPrefix("data:") && tail.count < 20_000 { tail += line + "\n" }
+                    continue
+                }
                 if let error = event.error {
                     let status = (error["code"] as? Int) ?? 500
                     let body = jsonString(["error": error])
@@ -300,8 +327,20 @@ final class GeminiClient {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
+        } catch let error as URLError where error.code == .timedOut {
+            throw GeminiError(kind: .overloaded, message: "silent", partial: text, stalled: true)
         } catch {
             throw GeminiError(kind: .network, message: error.localizedDescription, partial: text)
+        }
+
+        // Every complete answer says why it ended. Without that, it was cut: never give half an answer
+        // as if it were whole.
+        if finish == nil && block == nil {
+            if var error = Self.streamError(tail) {
+                error.partial = text
+                throw error
+            }
+            if !text.isEmpty { throw GeminiError(kind: .overloaded, message: "cut", partial: text) }
         }
 
         if text.isEmpty {
@@ -322,8 +361,9 @@ final class GeminiClient {
     func ask(apiKey: String, route: [GeminiTier], system: String, prompt: String, imagesBase64: [String],
              compute: Bool = false, canRestart: Bool = false,
              onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
-        if apiKey != usedUpKey { usedUp = [:]; usedUpKey = apiKey }
-        let left = route.filter { !isUsedUp($0) }
+        if apiKey != usedUpKey { usedUp = [:]; resting = [:]; usedUpKey = apiKey }
+        let fresh = route.filter { !isUsedUp($0) }
+        let left = fresh.filter { !isResting($0) } + fresh.filter { isResting($0) }
         var models = left.isEmpty ? Array(route.prefix(1)) : left
         var lastError: Error = GeminiError(kind: .unknown, message: "no model answered")
         var withCode = compute && !codeRejected
@@ -340,6 +380,7 @@ final class GeminiClient {
                 let code = withCode && !lean
                 let sharp = ultra && !lean
                 var started = false
+                let began = Date()
                 do {
                     let result = try await streamOnce(apiKey: apiKey, tier: GeminiTier(model: step.model, thinkingLevel: level, weak: step.weak),
                                                       lean: lean, compute: code, ultra: sharp, system: system,
@@ -368,8 +409,12 @@ final class GeminiClient {
                     case .empty where code:
                         withCode = false                             // the same question without the code tool
                     case .overloaded, .server, .rate:
-                        // a short wait often clears these; only then the next model
-                        if retried { break attempts }
+                        // a short wait often clears these; only then the next model. One that took long to
+                        // say it is busy would take as long again.
+                        if retried || error.stalled || Date().timeIntervalSince(began) > 15 {
+                            if error.kind != .rate { resting[step.model] = Date().addingTimeInterval(Self.rest) }
+                            break attempts
+                        }
                         retried = true
                         let wait = min(max(error.retryAfter ?? 1.5, 0.5), 8)
                         try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
@@ -394,8 +439,11 @@ final class GeminiClient {
         throw lastError
     }
 
-    /// Whether one of these models still has free requests today, as far as this app knows.
-    func canAsk(_ route: [GeminiTier]) -> Bool { route.contains { !isUsedUp($0) } }
+    /// Whether one of these models can answer now, as far as this app knows: free requests left today,
+    /// and not too busy a moment ago.
+    func canAsk(_ route: [GeminiTier]) -> Bool { route.contains { !isUsedUp($0) && !isResting($0) } }
+
+    private func isResting(_ tier: GeminiTier) -> Bool { resting[tier.model].map { $0 > Date() } ?? false }
 
     private func isUsedUp(_ tier: GeminiTier) -> Bool { usedUp[tier.model].map { $0 > Date() } ?? false }
 

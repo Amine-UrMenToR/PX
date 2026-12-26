@@ -103,6 +103,7 @@
       congruent: "is congruent to",
       equilibrium: "is in equilibrium with",
       hook: "injects into",
+      leadsto: "leads to",
       dotProduct: "dot",
       crossProduct: "cross",
       yields: "gives",
@@ -194,6 +195,12 @@
       lawE: "the exponential distribution with parameter {args}",
       lawP: "the Poisson distribution with parameter {args}",
       lawG: "the geometric distribution with parameter {args}",
+      lawBern: "the Bernoulli distribution with parameter {args}",
+      lawH: "the hypergeometric distribution with parameters {args}",
+      lawPascal: "the Pascal distribution with parameters {args}",
+      lawUon: "the uniform distribution on {args}",
+      minterms: "the sum of the minterms {args}",
+      maxterms: "the product of the maxterms {args}",
       mapsFromTo: "from {a} to {b}",
       angleOf: "angle {x}",
       modulus: "the modulus of {x}",
@@ -555,6 +562,7 @@
       congruent: "est congru à",
       equilibrium: "est en équilibre avec",
       hook: "s'injecte dans",
+      leadsto: "suit",
       dotProduct: "scalaire",
       crossProduct: "vectoriel",
       yields: "donne",
@@ -646,6 +654,12 @@
       lawE: "la loi exponentielle de paramètre {args}",
       lawP: "la loi de Poisson de paramètre {args}",
       lawG: "la loi géométrique de paramètre {args}",
+      lawBern: "la loi de Bernoulli de paramètre {args}",
+      lawH: "la loi hypergéométrique de paramètres {args}",
+      lawPascal: "la loi de Pascal de paramètres {args}",
+      lawUon: "la loi uniforme sur {args}",
+      minterms: "la somme des mintermes {args}",
+      maxterms: "le produit des maxtermes {args}",
       mapsFromTo: "de {a} dans {b}",
       angleOf: "l'angle {x}",
       modulus: "le module de {x}",
@@ -3800,6 +3814,8 @@
     leftrightharpoons: "equilibrium",
     rightleftarrows: "equilibrium",
     hookrightarrow: "hook",
+    leadsto: "leadsto",
+    rightsquigarrow: "leadsto",
     Rightarrow: "implies",
     implies: "implies",
     Longrightarrow: "implies",
@@ -3924,6 +3940,8 @@
     "≫": "gg",
     "→": "to",
     "⟶": "to",
+    "⇝": "leadsto",
+    "↝": "leadsto",
     "←": "gets",
     "⟵": "gets",
     "↔": "leftrightarrow",
@@ -4200,6 +4218,17 @@
     "parallel",
     "perp"
   ]) NEGATED[k] = "n." + k;
+  var LAW_NAMES = [
+    [/^Bern?(?:oulli)?$/i, "Bern"],
+    [/^(?:Bin(?:om(?:iale?|ial)?)?)$/i, "B"],
+    [/^Pois(?:s(?:on)?)?$/i, "P"],
+    [/^G[eé]om?(?:[eé]tri(?:que|c))?$/i, "G"],
+    [/^Exp(?:onentiel(?:le)?|onential)?$/i, "E"],
+    [/^Unif(?:orme?)?$/i, "U"],
+    [/^Hyp(?:er)?(?:g[eé]o(?:m[eé]trique|metric)?)?$/i, "H"],
+    [/^Norm(?:ale?)?$/i, "N"],
+    [/^Pascal$/i, "Pascal"]
+  ];
   var NOUN_SYMS = /* @__PURE__ */ new Set(["infty", "emptyset", "dots", "degrees", "percent", "factorial", "prime", "hbar", "ell", "star", "dagger"]);
   var ADDITIVE = /* @__PURE__ */ new Set(["plus", "minus", "pm", "mp"]);
   var RELATIONS = /* @__PURE__ */ new Set([
@@ -5033,7 +5062,18 @@
     /** X ∼ B(n, p), X ↪ N(μ, σ²): the probability-distribution notation. */
     lawLetter(n) {
       const base = n && n.t === "font" && n.body.length === 1 && n.body[0].t === "id" ? n.body[0] : n;
-      return base && base.t === "id" && "BNUEPG".includes(base.v) && base.v.length === 1 ? base.v : null;
+      return base && base.t === "id" && "BNUEPGH".includes(base.v) && base.v.length === 1 ? base.v : null;
+    }
+    /** The law after ∼ or ⇝: a letter, or its name in short (\text{Bin}, \text{Poiss}, \mathrm{Bern}). */
+    lawName(n) {
+      if (!n) return null;
+      const name = n.t === "text" || n.t === "word" ? n.v.trim() : n.t === "font" && n.body.length > 1 && n.body.every((x) => x.t === "id") ? n.body.map((x) => x.v).join("") : "";
+      const known = name && LAW_NAMES.find(([re]) => re.test(name));
+      return known ? known[1] : this.lawLetter(n);
+    }
+    /** 1, 4, 5: only whole numbers (the minterms of a Boolean function). */
+    isNumberList(g) {
+      return !!g && g.t === "group" && g.open === "(" && g.close === ")" && g.body.length > 0 && splitTop(g.body, ",;").every((p) => p.length === 1 && p[0].t === "num" && /^\d+$/.test(p[0].v));
     }
     restructure(nodes) {
       const merged = [];
@@ -5079,18 +5119,34 @@
         if (n.t === "font" && (n.k === "mathcal" || n.k === "mathscr")) {
           const law = this.lawLetter(n);
           const g = nodes[i + 1];
-          if (law && g && g.t === "group" && (g.open === "(" || g.open === "[") && this.isLawArgs(g.body)) {
+          if (law && g && g.t === "group" && (g.open === "(" || g.open === "[") && this.isLawArgs(g.body, law === "H" ? 3 : 2)) {
             out.push({ t: "law", letter: law, args: g, bare: true });
             i += 1;
             continue;
           }
         }
-        if (n.t === "sym" && (n.k === "sim" || n.k === "hook")) {
-          const law = this.lawLetter(nodes[i + 1]);
-          const g = nodes[i + 2];
-          if (law && g && g.t === "group" && (g.open === "(" || g.open === "[")) {
+        if (n.t === "sym" && (n.k === "sim" || n.k === "hook" || n.k === "leadsto")) {
+          const next = nodes[i + 1];
+          const under = next && next.t === "script" && next.sub && next.sub.length === 1 && !next.sup && this.lawName(next.base) === "U" ? next.sub[0] : null;
+          const law = under ? "U" : this.lawName(next);
+          const g = under || nodes[i + 2];
+          if (law && g && g.t === "group" && (g.open === "(" || g.open === "[" || law === "U" && (g.open === "{" || g.open === "⟦" || g.open === "]"))) {
             out.push({ t: "law", letter: law, args: g });
+            i += under ? 1 : 2;
+            continue;
+          }
+        }
+        const total = n.t === "bigop" ? n.k : n.t === "greek" && n.k === "sigma" && n.up ? "sum" : n.t === "greek" && n.k === "pi" && n.up ? "prod" : "";
+        if (total === "sum" || total === "prod") {
+          const letter = nodes[i + 1] && nodes[i + 1].t === "id" ? nodes[i + 1].v : "";
+          if (letter === (total === "sum" ? "m" : "M") && this.isNumberList(nodes[i + 2])) {
+            out.push({ t: "terms", k: total, letter, args: nodes[i + 2] });
             i += 2;
+            continue;
+          }
+          if (n.t === "bigop" && this.isNumberList(nodes[i + 1]) && splitTop(nodes[i + 1].body, ",;").length > 1) {
+            out.push({ t: "terms", k: total, letter: "", args: nodes[i + 1] });
+            i += 1;
             continue;
           }
         }
@@ -5162,9 +5218,9 @@
       return !!info && (FUNC_LETTERS.has(info.letter) || /^[A-Z]$/.test(info.letter) || this.isScriptLetter(f)) && this.isCall(f, g);
     }
     /** (n ; p), (μ ; σ²), (λ): parameters of a distribution — not a set like 𝒫(E), the parts of E. */
-    isLawArgs(body) {
+    isLawArgs(body, most = 2) {
       const parts = splitTop(body, ",;");
-      if (!parts.length || parts.length > 2 || parts.some((p) => !p.length)) return false;
+      if (!parts.length || parts.length > most || parts.some((p) => !p.length)) return false;
       const setLike = (x) => !!x && (x.t === "id" && /^[A-Z]$/.test(x.v) || x.t === "accent" || x.t === "font" && ["mathbb", "Bbb", "mathds", "mathcal", "mathscr"].includes(x.k) || x.t === "script" && setLike(x.base));
       return !parts.some((p) => p.some(setLike));
     }
@@ -5317,10 +5373,22 @@
         }
         case "law": {
           const parts = splitTop(n.args.body, ",;").map((p) => this.seq(p)).filter(Boolean);
-          const args = parts.join(` ${this.w("and")} `);
+          let args = parts.length > 2 ? `${parts.slice(0, -1).join(", ")} ${this.w("and")} ${parts[parts.length - 1]}` : parts.join(` ${this.w("and")} `);
+          let law = n.letter === "B" && parts.length === 1 ? "Bern" : n.letter;
+          const inner = n.args.body.length === 1 && n.args.body[0].t === "group" ? n.args.body[0] : n.args;
+          if (law === "U" && inner.open !== "(") {
+            law = "Uon";
+            args = this.group(inner).replace(/,\s*$/, "");
+          }
           if (n.bare) return `${n.letter} ${this.tpl(parts.length > 1 ? "lawParams" : "lawParam", { args })},`;
           const verb = !ctx.inSetHead ? "follows" : ctx.inSetHead === "let" && this.L.code === "en" ? "letFollow" : "following";
-          return `${this.w(verb)} ${this.tpl("law" + n.letter, { args })},`;
+          return `${this.w(verb)} ${this.tpl("law" + law, { args })},`;
+        }
+        case "terms": {
+          const args = splitTop(n.args.body, ",;").map((p) => this.seq(p)).join(", ");
+          const op = this.tpl("opOf", { op: this.op(n.k) });
+          if (!n.letter) return `${op} ${args},`;
+          return this.writing ? `${op} ${n.letter === "M" ? `${this.w("capital")} M` : "m"} ${this.w("openParen")} ${args} ${this.w("closeParen")},` : `${this.tpl(n.k === "sum" ? "minterms" : "maxterms", { args })},`;
         }
         case "signature":
           return `, ${this.tpl("mapsFromTo", { a: this.seq(n.from), b: this.seq(n.to) })}`;
@@ -6758,8 +6826,13 @@ ${keep(said)}
       compute: true,
       material: true,
       rules: [
-        "Topics: number systems and conversions, binary arithmetic, signed numbers and IEEE 754, Boolean algebra, Karnaugh maps, combinational and sequential circuits, the parts of a computer.",
-        "A conversion is its calculation, then the result with its base. A simplification is one line per law."
+        "Topics: number systems and conversions, binary arithmetic, signed numbers and IEEE 754, Boolean algebra, Karnaugh maps, combinational and sequential circuits, the parts of a computer, memory, Von Neumann and Harvard.",
+        "The result alone is not enough in this course: a conversion is its calculation (every weight, division or multiplication), then the result with its base. Only the sentences are left out.",
+        "A simplification is one line per law, its name in brackets: élément neutre ($A + 0 = A$), invariance ($A + 1 = 1$), idempotence ($A + A = A$), complémentarité ($A + \\overline{A} = 1$), involution ($\\overline{\\overline{A}} = A$), distributivité, absorption ($A + A \\cdot B = A$, $A + \\overline{A} \\cdot B = A + B$), De Morgan. Go on until nothing can be simplified. (For yourself, without writing it: the expression of the sheet and the result must have the same value for every combination of 0 and 1.)",
+        "First canonical form: from a table, the rows at 1; from an expression, each term multiplied by $(X + \\overline{X})$ for the variable it lacks. Second: from a table, the rows at 0; from an expression, $\\overline{F}$ in its first form, then De Morgan. A Karnaugh map keeps the variables of its rows and columns as the sheet draws them.",
+        "Memory: capacity in bits $C = 2^n \\times m$ ($n$ address lines, $m$ bits per word), divided by 8 for octets, then by 1024 for Ko, again for Mo. Number of words $= 2^n =$ capacity divided by the size of a word. From a number of words, $n$ by $2^n \\geq$ this number. Addresses from 0 to $2^n - 1$, in hexadecimal when the sheet does. Rate of a bus: width $\\times$ frequency, in bits/s, then octets/s. The unit on every line.",
+        "Von Neumann and Harvard compared: a table with one column for each and the rows of the sheet. What it holds: memory (one for instructions and data; two separate ones), bus (one shared; separate ones), an instruction (two clock cycles, fetch then data; one), design (simple; more complex), performance (lower; higher, pipelining easier), cost (low; higher), used in (PCs, laptops, workstations; microcontrollers, DSP).",
+        "A component: its name, then its role in one short sentence. A part shown in a picture: its exact name (socket, DIMM slot, PCI slot, chipset, IDE, VGA…), and nothing else."
       ]
     },
     {
@@ -6770,7 +6843,14 @@ ${keep(said)}
       en: "C programming",
       blocks: ["programs", "c"],
       material: true,
-      rules: ["Every program is in C, in one ```c block per exercise."]
+      rules: [
+        "Every program is in C, in one ```c block per exercise. When the numbered steps of an exercise build one program (read the array, then remove, count, search…), give one heading for the exercise and one complete program, each step under its comment with its number (`// 2. ...`): this replaces the heading for each question.",
+        "Simple code, as in the first year of C: `for`, `while`, `do while`, `if`, one variable for each idea, arrays with a constant size and the real size `n` read from the keyboard, a message before each `scanf`. No `malloc`, `struct`, ternary operator or library function that does the exercise by itself, unless the sheet uses it.",
+        "Functions when the sheet asks for them: the prototype, `main`, then the definition. An array is passed with its size. A function that gives back several results, or changes a variable of its caller, takes pointers (`int *max`, called with `&max`).",
+        'Pointers: for each expression, one line: whether it is a value or an address, then the result. An address is written `&T[3]`, never with invented numbers; the difference of two pointers is a number of elements; mind `*p + 1` and `*(p + 1)`. "Formalisme pointeur" means no brackets: `*(p + i)`, and `*(*(M + i) + j)` for a matrix.',
+        "Strings: read with `fgets` and the end of line removed, gone through until `'\\0'`, characters compared with quotes (`'e'`), numbers in a text taken out with `strtol` or `sscanf`.",
+        "A question on a given program (the output, an error, a loop to rewrite, what a line does): the exact output or the corrected line, and the reason in one sentence. To follow a loop: a table with one row per turn."
+      ]
     },
     {
       id: "web",
@@ -6780,7 +6860,13 @@ ${keep(said)}
       en: "Web programming",
       blocks: ["programs", "web"],
       material: true,
-      rules: ["HTML5, CSS3 and plain JavaScript: one block per file, its name just before it."]
+      rules: [
+        "HTML5, CSS3 and plain JavaScript: one block per file, its name just before it. Short code of a beginner, only what the sheet asks for.",
+        'HTML: the usual skeleton (`<!DOCTYPE html>`, `<html lang>`, `<meta charset="UTF-8">`, `<meta name="viewport" content="width=device-width, initial-scale=1.0">`, `<title>`), 4 spaces of indentation. Tables with `<tr>`, `<th>`, `<td>`, `border="1"` when no CSS is asked, `colspan` and `rowspan` counted cell by cell. A site in a frame: `<iframe name="x">` and links with `target="x"`.',
+        'Forms: `<form method="post">`, `<fieldset>` and `<legend>` for each part, each `<label for>` with the `id` of its field, `name` on every field, the same `name` for the radio buttons of a group, checks with the attributes (`required`, `minlength`, `maxlength`, `pattern`, `min`, `max`), `<br>` between the fields when no CSS is asked, then the `reset` and `submit` buttons.',
+        'CSS: in `style.css`; the selector the sheet is about (`div > h2`, `h2 ~ p`, `input[type="text"]`, `tr:nth-of-type(even)`, `:hover`, `:focus`) rather than extra classes; a row or cards with `display: flex`, `justify-content`, `gap`, `flex-wrap`; a page layout with `display: grid`, `grid-template-columns`, `grid-column`.',
+        'JavaScript: a small exercise in a `<script>` at the end of `<body>` with `let n = parseInt(prompt("…"));` (or `parseFloat`) and `alert("…" + n);`, `switch` with its `break` and `default`. A page with events: `script.js`, `const x = document.getElementById("…");`, `x.addEventListener("input", function () { … });` (`submit` with `event.preventDefault()`, `focus`, `blur`), `createElement`, `textContent`, `className`, `appendChild`, a message in green or red with `style.color`. A check of the values typed only where the sheet asks for it or the calculation needs it.'
+      ]
     },
     {
       id: "proba",
@@ -6798,10 +6884,12 @@ ${keep(said)}
         "Median and quartiles of a list or of counts: the value at rank $N/4$ and $3N/4$, the first $x_i$ whose cumulative count reaches it (no average); the median of an even number of values is the mean of the values at ranks $N/2$ and $N/2 + 1$. Classes: linear interpolation, $Me = BI + \\frac{N/2 - N_{\\text{préc}}}{n_{Me}} \\times a_{Me}$, the same with $N/4$ and $3N/4$. If the sheet gives another method, use that one.",
         "Modal class: the largest density $d_i$ when the widths differ, not the largest count. $Mo = BI + \\frac{L_1}{L_1 + L_2} \\times a$, $L_1$ and $L_2$ being the differences of density with the class before and the class after.",
         "Variance with $\\frac{1}{N}$, never $\\frac{1}{N-1}$: $V = \\frac{1}{N}\\sum n_i x_i^2 - \\overline{X}^2$, with the mean not rounded. $C_v$: homogeneous under 15 %, very spread above 30 %. An interpretation is one short sentence, only where the sheet asks for it or asks to comment.",
-        '$F_X(x) = P(X \\leq x)$ and $P(a < X \\leq b) = F_X(b) - F_X(a)$. A law is given with its parameters and the reason in a few words ("$X \\sim \\mathcal{B}(10 ; 0{,}2)$ (10 tirages indépendants, avec remise)"), then used.',
-        "Geometric law: $P(X = k) = (1-p)^{k-1}p$ for $k \\geq 1$. Normal law $\\mathcal{N}(\\mu, \\sigma^2)$: the second parameter is the variance; standardize, $z$ with 2 decimals, the table $\\Phi(z)$ for $z \\geq 0$, $\\Phi(-z) = 1 - \\Phi(z)$, no continuity correction. Binomial with a large $n$ and a small $p$: $\\mathcal{P}(np)$.",
-        'Counting: say the type of draw in brackets (order or not, with or without replacement), then the formula. Conditional probabilities: total probability and Bayes written with the system of events, or the branches of the tree. Independence: compare $P(A \\cap B)$ with $P(A) \\times P(B)$, then "donc $A$ et $B$ sont indépendants" or not.',
-        "A law of probability or a frequency table is a table, with the sum checked (1, or $N$)."
+        'A usual law: its name with its parameters and the reason in a few words ("$X \\sim \\mathcal{B}(10 ; 0{,}2)$ (10 tirages indépendants, avec remise)"), $P(X = k)$ with the numbers in it, then $E(X)$ and $V(X)$ at once from the formulas of the law. Its formulas and properties are never demonstrated, unless the question says "montrer" or "démontrer". Discrete: $\\mathcal{U}\\{1, \\ldots, n\\}$, $\\text{Bern}(p)$, $\\mathcal{B}(n ; p)$, $\\mathcal{G}(p)$ with $P(X = k) = (1-p)^{k-1}p$ for $k \\geq 1$, $\\mathcal{H}(N ; K ; n)$ (draws without replacement, $K$ good ones out of $N$), $\\mathcal{P}(\\lambda)$ ($\\lambda$ in proportion to the duration), which replaces $\\mathcal{B}(n ; p)$ with $\\lambda = np$ when $n$ is large and $p$ small. If the sheet writes $\\leadsto$, $\\text{Bin}$, $\\text{Poiss}$ or $\\text{Var}$, write the same.',
+        "Any other discrete variable: $X(\\Omega)$, its law in a table with the sum checked, $E(X) = \\sum x_i P(X = x_i)$, $V(X) = E(X^2) - E(X)^2$. A new variable ($Y = 2X + 1$, $Z = X^2$): its values, then its table; $E(aX + b) = aE(X) + b$, $V(aX + b) = a^2V(X)$.",
+        "$F_X(x) = P(X \\leq x)$ is written with cases, from 0 to 1; for a discrete variable it is a staircase, each step closed on the left. $P(a < X \\leq b) = F_X(b) - F_X(a)$.",
+        "A continuous variable: the constant from $\\int f_X = 1$, $F_X$ by integration in three cases, then $P(a \\leq X \\leq b) = F_X(b) - F_X(a)$. Uniform $\\mathcal{U}([a ; b])$ and exponential $\\mathcal{E}(\\lambda)$ (a mean of 10 is $\\lambda = 0{,}1$): $f_X$, $F_X$, $E(X)$ and $V(X)$ at once from their formulas. Normal $\\mathcal{N}(\\mu, \\sigma^2)$: the second parameter is the variance; $z$ with 2 decimals, the table $\\Phi(z)$, $\\Phi(-z) = 1 - \\Phi(z)$, no continuity correction.",
+        'Draws: say the type in brackets (simultaneous: $C_n^p$; one after the other without replacement: $A_n^p$ or the branches of the tree; with replacement: $n^p$, independent draws). Conditional probabilities: total probability and Bayes written with the system of events. Independent: $P(A \\cap B) = P(A) \\times P(B)$; incompatible: $A \\cap B = \\varnothing$; compare, then conclude in one short sentence ("donc $A$ et $B$ sont indépendants").',
+        "A frequency table is a table with the total $N$ in its last row."
       ]
     },
     {
@@ -7003,9 +7091,10 @@ ${keep(said)}
   var DIRECT = [
     "Write only what makes the answer correct and complete, exactly as it would be written on the sheet:",
     "- A calculation or a proof is its lines: the formula, the values put into it, each step that is needed to follow the calculation, the result. Go from one line to the next without a sentence between them.",
-    '- Never write what you are going to do or how to do it ("On cherche…", "Il faut calculer…", "Pour cela, on utilise…", "We need to find…"), never repeat the question or say what it asks, never recall a definition or a general formula that the answer does not use, never add a comment, a piece of advice, a second method, a summary or a conclusion that the question does not ask for.',
+    '- Never write what you are going to do or how to do it ("On cherche…", "Il faut calculer…", "Pour cela, on utilise…", "We need to find…"), never repeat the question or say what it asks, never recall a definition or a general formula that the answer does not use, never prove a known formula or property unless the question asks for the proof, never add a comment, a piece of advice, a second method, a summary or a conclusion that the question does not ask for.',
     '- Words only where the answer would be unclear or wrong without them, as few as possible: the name given to an event, a variable or a set; the reason that allows a step, in brackets at the end of its line ("(tirage sans remise)", "(théorème de Bayes)"); the unit; the sentence that concludes a "show that" or a yes or no question.',
     "- A question in words (a definition, a role, a difference, why, true or false): the answer itself in one or two sentences, three at most, unless the sheet asks for more.",
+    "- As short as a correct answer can be: a line or a word that could be taken out, with the answer still right and justified, is taken out.",
     "- Shorter never means incomplete: every question answered, every result justified by its line of calculation.",
     "Model of a complete answer to one question:",
     "### Exercice 1, question 2 b)",
@@ -7029,7 +7118,7 @@ ${keep(said)}
     "When the photo has several exercises or questions, never answer them in one block: the person must always know which question they are hearing.",
     "- Find every exercise, question and sub-question on the whole sheet (1, 2, a, b, i, ii…), in order. Answer all of them: never merge two, never skip one because it is short or looks obvious, and answer each one in its own place, not ahead of it in another.",
     '- Start each one with its own heading on its own line, the exercise and the question as the sheet numbers them: "### Exercice 2, question 1 a)". If the sheet has no exercise name, just "### Question 1 a)". If the questions have no number, number them yourself in order. A question with parts a, b, c gets one heading for each part, and none for itself. A sheet with a single question needs no heading.',
-    `- Under the heading, ${teach ? "the explained steps" : "directly the steps"}, then the result on the last line, starting with "Réponse :" in French or "Answer:" in English. The result is written once: when the answer is a single line, a sentence in words or a proof that ends with what was to be shown, that line is the last one, with nothing after it. Code, a table or a text to write is the answer itself and needs no such line. A question that asks for two things gets both.`,
+    `- Under the heading, ${teach ? "the explained steps" : "directly the steps"}, then the result on the last line, starting with "Réponse :" in French or "Answer:" in English. The result is written once: this line is the last line of the calculation itself, never a line that repeats the one before. When the answer is a single line, a sentence in words or a proof that ends with what was to be shown, that line is the last one, with nothing after it. Code, a table or a text to write is the answer itself and needs no such line. A question that asks for two things gets both.`,
     '- An earlier result is used again by its value ("$u_0 = 2$ (question 1)"), without doing it again.',
     "- A question that is cut off or cannot be read keeps its heading: say so in one sentence and go on with the next. If it can still be answered from what is visible, do so and say what you assumed.",
     "- Last of all, check that every question of the sheet has its heading and its answer."
@@ -7063,7 +7152,7 @@ ${keep(said)}
     "For number systems, Boolean algebra, logic circuits and computer hardware:",
     "- Always write the base of a number that is not in base 10: $(1011{,}01)_2$, $(2F)_{16}$, $(243)_5$.",
     "- Use the method the sheet names (Horner, successive divisions or multiplications, grouping bits by 3 or 4). Successive divisions: one per line ($93 = 2 \\times 46 + 1$), then the remainders read from the last to the first. An addition or a subtraction in binary: bit by bit from the right, saying each carry or borrow, then whether there is an overflow. Signed numbers and IEEE 754: the bits as named parts (sign, exponent, mantissa), grouped by 4 for hexadecimal.",
-    "- Boolean algebra as the course writes it: $\\overline{A}$, $A \\cdot B$, $A + B$, $A \\oplus B$ (not \\neg, \\wedge or \\vee). Each simplification step names its law (De Morgan, absorption, distributivity). A canonical form in words with its list (the sum of the minterms 1, 3, 5 and 7, said in the language of the answer), not \\sum m(...).",
+    "- Boolean algebra as the course writes it: $\\overline{A}$, $A \\cdot B$, $A + B$, $A \\oplus B$ (not \\neg, \\wedge or \\vee). For every bar on the sheet, look above the sign between the letters: if the line also runs over the + or the ·, without a gap, it is one long bar, $\\overline{A + B}$, which is $\\overline{A} \\cdot \\overline{B}$; only when there is a gap above the sign is it $\\overline{A} + \\overline{B}$. Mistaking one for the other makes the whole answer wrong. The first line is the expression exactly as the sheet writes it. Each simplification step names its law (De Morgan, absorption, distributivity). A canonical form is written in full ($\\overline{A} \\cdot B + A \\cdot B$); $\\sum m(1, 3)$ only when the sheet uses this form.",
     "- A truth table is a table: the inputs in order 000, 001, 010…, then the outputs. A Karnaugh map is a table with its rows and columns in the order 00, 01, 11, 10, then each group with the term it gives, then the result.",
     "- A logic circuit: the gates from the inputs to the output, each with its inputs and a named output ($X_1 = A \\oplus B$), then the output expressions and what the circuit does.",
     "- Matching words to definitions or naming parts in a picture: one pair per line, in the order of the sheet."

@@ -148,6 +148,19 @@ test('no retry once words have started arriving', async () => {
   assert.equal(fetchImpl.calls.length, 1);
 });
 
+test('an answer cut in the middle is never taken for a whole one', async () => {
+  const gaveUp = JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'high demand' } }, null, 2) + '\n';
+  const ask = (...replies) => {
+    const fetchImpl = fakeFetch(replies);
+    return askGemini({ apiKey: 'K', system: 's', prompt: 'p', imageBase64: 'A', fetchImpl });
+  };
+  for (const end of [gaveUp, '']) {
+    await assert.rejects(ask({ stream: [sse(chunk('Half an answer')), end] }), (e) => e.kind === 'overloaded' && e.partial === 'Half an answer');
+  }
+  // before the first word, it is simply asked again
+  assert.equal((await ask({ stream: [gaveUp] }, { stream: [sse(chunk('ok', { finishReason: 'STOP' }))] })).text, 'ok');
+});
+
 test('a network failure is reported as such', async () => {
   const fetchImpl = fakeFetch([new TypeError('Failed to fetch')]);
   await assert.rejects(askGemini({ apiKey: 'K', system: 's', prompt: 'p', imageBase64: 'A', fetchImpl }), (e) => e.kind === 'network');

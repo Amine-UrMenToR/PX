@@ -206,3 +206,39 @@ test('a table is heard row by row, its header first', () => {
   const md = '| $x_i$ | $n_i$ |\n|---|---|\n| 2 | 5 |\n| 4 | 8 |';
   assert.equal(spokenParts(md, 'fr', {}).map((p) => p.text).join(' '), 'X indice I, N indice I. 2, 5. 4, 8.');
 });
+
+test('probability laws: each one is said by its name, however the course writes it', () => {
+  const fr = (s) => toSpeakable(`$${s}$`, 'fr');
+  const same = (forms, said) => { for (const f of forms) assert.equal(fr(f), said, f); };
+  same([String.raw`X \sim \mathcal{B}(5 ; 0{,}2)`, String.raw`X \leadsto \text{Bin}(5 ; 0{,}2)`, String.raw`X ⇝ \mathrm{Bin}(5 ; 0{,}2)`],
+    'X suit la loi binomiale de paramètres 5 et 0,2.');
+  same([String.raw`X \sim \text{Bern}(0{,}3)`, String.raw`X \leadsto \text{Ber}(0{,}3)`, String.raw`X \sim \mathcal{B}(0{,}3)`],
+    'X suit la loi de Bernoulli de paramètre 0,3.');
+  same([String.raw`X \sim \mathcal{P}(3)`, String.raw`X \leadsto \text{Poiss}(3)`], 'X suit la loi de Poisson de paramètre 3.');
+  same([String.raw`X \sim \mathcal{G}(0{,}25)`, String.raw`X \leadsto \text{Geom}(0{,}25)`], 'X suit la loi géométrique de paramètre 0,25.');
+  assert.equal(fr(String.raw`X \sim \mathcal{H}(30 ; 6 ; 4)`), 'X suit la loi hypergéométrique de paramètres 30, 6 et 4.');
+  assert.equal(fr(String.raw`X \sim \text{Pascal}(2 ; 0{,}5)`), 'X suit la loi de Pascal de paramètres 2 et 0,5.');
+  same([String.raw`X \sim \mathcal{U}([2 ; 6])`, String.raw`X \sim \mathcal{U}_{[2 ; 6]}`, String.raw`X \sim \mathcal{U}[2 ; 6]`],
+    "X suit la loi uniforme sur l'intervalle fermé de 2 à 6.");
+  assert.equal(fr(String.raw`X \sim \mathcal{U}\{1, \ldots, 9\}`), "X suit la loi uniforme sur l'ensemble 1, et ainsi de suite, 9.");
+  assert.equal(toSpeakable(String.raw`$X \sim \mathcal{H}(30 ; 6 ; 4)$`, 'en'), 'X follows the hypergeometric distribution with parameters 30, 6 and 4.');
+});
+
+test('canonical forms by their numbers: minterms and maxterms', () => {
+  assert.equal(toSpeakable(String.raw`$F = \sum m(1, 4, 5)$`, 'fr'), 'F égale la somme des mintermes 1, 4, 5.');
+  assert.equal(toSpeakable(String.raw`$F = \sum (0, 4, 5)$`, 'fr'), 'F égale la somme de 0, 4, 5.');
+  assert.equal(toSpeakable(String.raw`$F = \prod M(0, 2)$`, 'en'), 'F equals the product of the maxterms 0, 2.');
+  assert.match(toSpeakable(String.raw`$F = \sum m(1, 4)$`, 'fr', { dictation: true }), /somme de m ouvrez la parenthèse 1, 4 fermez la parenthèse/);
+  assert.match(toSpeakable(String.raw`$\sum (x_i - 2)$`, 'fr'), /entre parenthèses X indice I moins 2/, 'an ordinary sum');
+});
+
+test('S3 courses: what their sheets need, and nothing proved without being asked', () => {
+  const of = (course, mode = 'auto') => buildPrompt({ mode, lang: 'fr', uiLang: 'fr', course }).system;
+  assert.match(of('proba'), /mathcal\{H\}\(N ; K ; n\)/);
+  assert.match(of('proba'), /never demonstrated, unless the question says "montrer"/);
+  assert.match(of('architecture'), /C = 2\^n \\times m[\s\S]*Von Neumann and Harvard compared/);
+  assert.doesNotMatch(of('architecture'), /not \\sum m/);
+  assert.match(of('c'), /one heading for the exercise and one complete program/);
+  assert.match(of('web'), /name="viewport"/);
+  for (const c of COURSES) assert.match(of(c.id), /As short as a correct answer can be/, c.id);
+});

@@ -36,6 +36,7 @@ const SYM_CS = {
   to: 'to', rightarrow: 'to', longrightarrow: 'to', leftarrow: 'gets', gets: 'gets', longleftarrow: 'gets',
   leftrightarrow: 'leftrightarrow', longleftrightarrow: 'leftrightarrow',
   rightleftharpoons: 'equilibrium', leftrightharpoons: 'equilibrium', rightleftarrows: 'equilibrium', hookrightarrow: 'hook',
+  leadsto: 'leadsto', rightsquigarrow: 'leadsto',
   Rightarrow: 'implies', implies: 'implies', Longrightarrow: 'implies',
   Leftarrow: 'impliedby', impliedby: 'impliedby', Longleftarrow: 'impliedby',
   Leftrightarrow: 'iff', iff: 'iff', Longleftrightarrow: 'iff', mapsto: 'mapsto', longmapsto: 'mapsto',
@@ -62,7 +63,7 @@ const SYM_CH = {
   '×': 'times', '÷': 'div', '·': 'cdot', '⋅': 'cdot', '∙': 'cdot', '±': 'pm', '∓': 'mp',
   '≤': 'le', '≥': 'ge', '⩽': 'le', '⩾': 'ge', '≠': 'ne', '≈': 'approx', '≃': 'approx', '≡': 'equiv', '∼': 'sim', '≅': 'cong',
   '∝': 'propto', '≪': 'll', '≫': 'gg',
-  '→': 'to', '⟶': 'to', '←': 'gets', '⟵': 'gets', '↔': 'leftrightarrow', '⇒': 'implies', '⟹': 'implies', '⇌': 'equilibrium',
+  '→': 'to', '⟶': 'to', '⇝': 'leadsto', '↝': 'leadsto', '←': 'gets', '⟵': 'gets', '↔': 'leftrightarrow', '⇒': 'implies', '⟹': 'implies', '⇌': 'equilibrium',
   '⇐': 'impliedby', '⇔': 'iff', '⟺': 'iff', '↦': 'mapsto', '↑': 'up', '↓': 'down',
   '∈': 'in', '∉': 'notin', '∋': 'ni', '⊂': 'subset', '⊆': 'subseteq', '⊃': 'supset', '⊇': 'supseteq',
   '∪': 'cup', '∩': 'cap', '∖': 'setminus', '∅': 'emptyset', '∀': 'forall', '∃': 'exists', '∄': 'nexists',
@@ -122,6 +123,10 @@ const NEGATED = { equals: 'ne', in: 'notin', exists: 'nexists', mid: 'ndivides',
 for (const k of ['subset', 'subseteq', 'supset', 'supseteq', 'ni', 'lt', 'gt', 'le', 'ge', 'approx', 'equiv', 'sim', 'cong', 'propto',
   'to', 'implies', 'impliedby', 'iff', 'parallel', 'perp']) NEGATED[k] = 'n.' + k;
 // symbols that behave like a noun or a postfix mark: a minus sign after one of these is a subtraction
+// the names of laws as a course shortens them: X ⇝ \text{Bin}(n ; p)
+const LAW_NAMES = [[/^Bern?(?:oulli)?$/i, 'Bern'], [/^(?:Bin(?:om(?:iale?|ial)?)?)$/i, 'B'], [/^Pois(?:s(?:on)?)?$/i, 'P'],
+  [/^G[eé]om?(?:[eé]tri(?:que|c))?$/i, 'G'], [/^Exp(?:onentiel(?:le)?|onential)?$/i, 'E'], [/^Unif(?:orme?)?$/i, 'U'],
+  [/^Hyp(?:er)?(?:g[eé]o(?:m[eé]trique|metric)?)?$/i, 'H'], [/^Norm(?:ale?)?$/i, 'N'], [/^Pascal$/i, 'Pascal']];
 const NOUN_SYMS = new Set(['infty', 'emptyset', 'dots', 'degrees', 'percent', 'factorial', 'prime', 'hbar', 'ell', 'star', 'dagger']);
 const ADDITIVE = new Set(['plus', 'minus', 'pm', 'mp']);
 const RELATIONS = new Set(['equals', 'lt', 'gt', 'le', 'ge', 'ne', 'approx', 'equiv', 'sim', 'cong', 'propto', 'll', 'gg',
@@ -928,7 +933,22 @@ class Speaker {
   /** X ∼ B(n, p), X ↪ N(μ, σ²): the probability-distribution notation. */
   lawLetter(n) {
     const base = n && n.t === 'font' && n.body.length === 1 && n.body[0].t === 'id' ? n.body[0] : n;
-    return base && base.t === 'id' && 'BNUEPG'.includes(base.v) && base.v.length === 1 ? base.v : null;
+    return base && base.t === 'id' && 'BNUEPGH'.includes(base.v) && base.v.length === 1 ? base.v : null;
+  }
+
+  /** The law after ∼ or ⇝: a letter, or its name in short (\text{Bin}, \text{Poiss}, \mathrm{Bern}). */
+  lawName(n) {
+    if (!n) return null;
+    const name = n.t === 'text' || n.t === 'word' ? n.v.trim()
+      : n.t === 'font' && n.body.length > 1 && n.body.every((x) => x.t === 'id') ? n.body.map((x) => x.v).join('') : '';
+    const known = name && LAW_NAMES.find(([re]) => re.test(name));
+    return known ? known[1] : this.lawLetter(n);
+  }
+
+  /** 1, 4, 5: only whole numbers (the minterms of a Boolean function). */
+  isNumberList(g) {
+    return !!g && g.t === 'group' && g.open === '(' && g.close === ')' && g.body.length > 0 &&
+      splitTop(g.body, ',;').every((p) => p.length === 1 && p[0].t === 'num' && /^\d+$/.test(p[0].v));
   }
 
   restructure(nodes) {
@@ -978,19 +998,37 @@ class Speaker {
       if (n.t === 'font' && (n.k === 'mathcal' || n.k === 'mathscr')) {
         const law = this.lawLetter(n);
         const g = nodes[i + 1];
-        if (law && g && g.t === 'group' && (g.open === '(' || g.open === '[') && this.isLawArgs(g.body)) {
+        if (law && g && g.t === 'group' && (g.open === '(' || g.open === '[') && this.isLawArgs(g.body, law === 'H' ? 3 : 2)) {
           out.push({ t: 'law', letter: law, args: g, bare: true });
           i += 1;
           continue;
         }
       }
       // X ∼ B(n, p) → "X suit la loi binomiale de paramètres n et p"
-      if (n.t === 'sym' && (n.k === 'sim' || n.k === 'hook')) {
-        const law = this.lawLetter(nodes[i + 1]);
-        const g = nodes[i + 2];
-        if (law && g && g.t === 'group' && (g.open === '(' || g.open === '[')) {
+      if (n.t === 'sym' && (n.k === 'sim' || n.k === 'hook' || n.k === 'leadsto')) {
+        const next = nodes[i + 1];
+        // 𝒰_{[a ; b]}: the interval as an index
+        const under = next && next.t === 'script' && next.sub && next.sub.length === 1 && !next.sup && this.lawName(next.base) === 'U' ? next.sub[0] : null;
+        const law = under ? 'U' : this.lawName(next);
+        const g = under || nodes[i + 2];
+        if (law && g && g.t === 'group' && (g.open === '(' || g.open === '[' || (law === 'U' && (g.open === '{' || g.open === '⟦' || g.open === ']')))) {
           out.push({ t: 'law', letter: law, args: g });
+          i += under ? 1 : 2;
+          continue;
+        }
+      }
+      // Σ m(1, 4, 5): the sum of the minterms; Π M(0, 2): the product of the maxterms; Σ (0, 4, 5)
+      const total = n.t === 'bigop' ? n.k : n.t === 'greek' && n.k === 'sigma' && n.up ? 'sum' : n.t === 'greek' && n.k === 'pi' && n.up ? 'prod' : '';
+      if (total === 'sum' || total === 'prod') {
+        const letter = nodes[i + 1] && nodes[i + 1].t === 'id' ? nodes[i + 1].v : '';
+        if (letter === (total === 'sum' ? 'm' : 'M') && this.isNumberList(nodes[i + 2])) {
+          out.push({ t: 'terms', k: total, letter, args: nodes[i + 2] });
           i += 2;
+          continue;
+        }
+        if (n.t === 'bigop' && this.isNumberList(nodes[i + 1]) && splitTop(nodes[i + 1].body, ',;').length > 1) {
+          out.push({ t: 'terms', k: total, letter: '', args: nodes[i + 1] });
+          i += 1;
           continue;
         }
       }
@@ -1067,9 +1105,9 @@ class Speaker {
   }
 
   /** (n ; p), (μ ; σ²), (λ): parameters of a distribution — not a set like 𝒫(E), the parts of E. */
-  isLawArgs(body) {
+  isLawArgs(body, most = 2) {
     const parts = splitTop(body, ',;');
-    if (!parts.length || parts.length > 2 || parts.some((p) => !p.length)) return false;
+    if (!parts.length || parts.length > most || parts.some((p) => !p.length)) return false;
     // parameters are numbers and small letters (n, p, μ, σ²): a capital, ℝ, 𝒞 or ℝ̄ makes it a set,
     // as in 𝒫(E), 𝒫(ℝⁿ) or ℬ(ℝ̄)
     const setLike = (x) => !!x && ((x.t === 'id' && /^[A-Z]$/.test(x.v)) || x.t === 'accent' ||
@@ -1241,11 +1279,22 @@ class Speaker {
       }
       case 'law': {
         const parts = splitTop(n.args.body, ',;').map((p) => this.seq(p)).filter(Boolean);
-        const args = parts.join(` ${this.w('and')} `);
+        let args = parts.length > 2 ? `${parts.slice(0, -1).join(', ')} ${this.w('and')} ${parts[parts.length - 1]}` : parts.join(` ${this.w('and')} `);
+        let law = n.letter === 'B' && parts.length === 1 ? 'Bern' : n.letter;            // ℬ(p): one parameter, Bernoulli
+        // 𝒰([a ; b]), 𝒰{1, …, n}: uniform on an interval or on a set
+        const inner = n.args.body.length === 1 && n.args.body[0].t === 'group' ? n.args.body[0] : n.args;
+        if (law === 'U' && inner.open !== '(') { law = 'Uon'; args = this.group(inner).replace(/,\s*$/, ''); }
         if (n.bare) return `${n.letter} ${this.tpl(parts.length > 1 ? 'lawParams' : 'lawParam', { args })},`;
         // "avec $X \sim \mathcal{B}(n, p)$": "avec X suivant la loi…"; "Let X follow…"
         const verb = !ctx.inSetHead ? 'follows' : ctx.inSetHead === 'let' && this.L.code === 'en' ? 'letFollow' : 'following';
-        return `${this.w(verb)} ${this.tpl('law' + n.letter, { args })},`;
+        return `${this.w(verb)} ${this.tpl('law' + law, { args })},`;
+      }
+      case 'terms': {
+        const args = splitTop(n.args.body, ',;').map((p) => this.seq(p)).join(', ');
+        const op = this.tpl('opOf', { op: this.op(n.k) });
+        if (!n.letter) return `${op} ${args},`;
+        return this.writing ? `${op} ${n.letter === 'M' ? `${this.w('capital')} M` : 'm'} ${this.w('openParen')} ${args} ${this.w('closeParen')},`
+          : `${this.tpl(n.k === 'sum' ? 'minterms' : 'maxterms', { args })},`;
       }
       case 'signature':
         return `, ${this.tpl('mapsFromTo', { a: this.seq(n.from), b: this.seq(n.to) })}`;

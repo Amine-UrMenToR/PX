@@ -98,13 +98,15 @@ const DIRECT = [
     'calculation, the result. Go from one line to the next without a sentence between them.',
   '- Never write what you are going to do or how to do it ("On cherche…", "Il faut calculer…", "Pour cela, on utilise…", ' +
     '"We need to find…"), never repeat the question or say what it asks, never recall a definition or a general formula ' +
-    'that the answer does not use, never add a comment, a piece of advice, a second method, a summary or a conclusion that ' +
+    'that the answer does not use, never prove a known formula or property unless the question asks for the proof, never add a comment, a piece of advice, a second method, a summary or a conclusion that ' +
     'the question does not ask for.',
   '- Words only where the answer would be unclear or wrong without them, as few as possible: the name given to an event, a ' +
     'variable or a set; the reason that allows a step, in brackets at the end of its line ("(tirage sans remise)", ' +
     '"(théorème de Bayes)"); the unit; the sentence that concludes a "show that" or a yes or no question.',
   '- A question in words (a definition, a role, a difference, why, true or false): the answer itself in one or two ' +
     'sentences, three at most, unless the sheet asks for more.',
+  '- As short as a correct answer can be: a line or a word that could be taken out, with the answer still right and ' +
+    'justified, is taken out.',
   '- Shorter never means incomplete: every question answered, every result justified by its line of calculation.',
   'Model of a complete answer to one question:',
   '### Exercice 1, question 2 b)',
@@ -148,7 +150,8 @@ const questions = (teach) => [
     'have no number, number them yourself in order. A question with parts a, b, c gets one heading for each part, and ' +
     'none for itself. A sheet with a single question needs no heading.',
   `- Under the heading, ${teach ? 'the explained steps' : 'directly the steps'}, then the result on the last line, starting ` +
-    'with "Réponse :" in French or "Answer:" in English. The result is written once: when the answer is a single line, a ' +
+    'with "Réponse :" in French or "Answer:" in English. The result is written once: this line is the ' +
+    'last line of the calculation itself, never a line that repeats the one before. When the answer is a single line, a ' +
     'sentence in words or a proof that ends with what was to be shown, that line is the last one, with nothing after it. ' +
     'Code, a table or a text to write is the answer itself and needs no such line. A question that asks for two things ' +
     'gets both.',
@@ -266,9 +269,11 @@ const ARCHITECTURE = [
     'whether there is an overflow. Signed numbers and IEEE 754: the bits as named parts (sign, exponent, mantissa), ' +
     'grouped by 4 for hexadecimal.',
   '- Boolean algebra as the course writes it: $\\overline{A}$, $A \\cdot B$, $A + B$, $A \\oplus B$ (not \\neg, ' +
-    '\\wedge or \\vee). Each simplification step names its law (De Morgan, absorption, distributivity). A canonical ' +
-    'form in words with its list (the sum of the minterms 1, 3, 5 and 7, said in the language of the answer), ' +
-    'not \\sum m(...).',
+    '\\wedge or \\vee). For every bar on the sheet, look above the sign between the letters: if the line also ' +
+    'runs over the + or the ·, without a gap, it is one long bar, $\\overline{A + B}$, which is ' +
+    '$\\overline{A} \\cdot \\overline{B}$; only when there is a gap above the sign is it $\\overline{A} + \\overline{B}$. ' +
+    'Mistaking one for the other makes the whole answer wrong. The first line is the expression exactly as the sheet writes it. Each simplification step names its law (De Morgan, absorption, distributivity). A canonical ' +
+    'form is written in full ($\\overline{A} \\cdot B + A \\cdot B$); $\\sum m(1, 3)$ only when the sheet uses this form.',
   '- A truth table is a table: the inputs in order 000, 001, 010…, then the outputs. ' +
     'A Karnaugh map is a table with its rows and columns in the order 00, 01, 11, 10, then each group with the term it ' +
     'gives, then the result.',

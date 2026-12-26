@@ -83,6 +83,10 @@ export function parseSSE(buffer) {
   const rest = blocks.pop();
   for (const block of blocks) {
     const data = block.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).replace(/^ /, '')).join('\n');
+    // given up in the middle of an answer: the error comes without "data:"
+    if (!data && /^\s*\{[\s\S]*"error"/.test(block)) {
+      try { const e = JSON.parse(block); if (e.error) events.push(e); } catch { /* not an error */ }
+    }
     if (!data || data === '[DONE]') continue;
     try { events.push(JSON.parse(data)); } catch { /* ignore a malformed event */ }
   }
@@ -153,7 +157,7 @@ export async function streamOnce({ apiKey, model, thinkingLevel, system, prompt,
   let text = '', finishReason = null, blockReason = null, usage = null;
   const handle = (events) => {
     for (const ev of events) {
-      if (ev && ev.error) throw classifyGeminiError(Number(ev.error.code) || 500, JSON.stringify(ev));
+      if (ev && ev.error) throw Object.assign(classifyGeminiError(Number(ev.error.code) || 500, JSON.stringify(ev)), { partial: text });
       const c = readChunk(ev);
       if (c.text) {
         text += c.text;
@@ -189,6 +193,8 @@ export async function streamOnce({ apiKey, model, thinkingLevel, system, prompt,
     handle(parseSSE((await res.text()) + '\n\n').events);
   }
 
+  // Every complete answer says why it ended: without that, it was cut in the middle.
+  if (text && !finishReason && !blockReason) throw new GeminiError('overloaded', 'cut', { partial: text });
   if (!text) {
     if (blockReason) throw new GeminiError('blocked', blockReason);
     if (finishReason === 'MAX_TOKENS') throw new GeminiError('empty', finishReason);

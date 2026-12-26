@@ -21,21 +21,79 @@ export const COURSES = [
     blocks: ['architecture'], compute: true, material: true,
     rules: [
       'Topics: number systems and conversions, binary arithmetic, signed numbers and IEEE 754, Boolean algebra, ' +
-        'Karnaugh maps, combinational and sequential circuits, the parts of a computer.',
-      'A conversion is its calculation, then the result with its base. A simplification is one line per law.',
+        'Karnaugh maps, combinational and sequential circuits, the parts of a computer, memory, Von Neumann and Harvard.',
+      'The result alone is not enough in this course: a conversion is its calculation (every weight, division or ' +
+        'multiplication), then the result with its base. Only the sentences are left out.',
+      'A simplification is one line per law, its name in brackets: élément neutre ($A + 0 = A$), invariance ($A + 1 = 1$), ' +
+        'idempotence ($A + A = A$), complémentarité ($A + \\overline{A} = 1$), involution ($\\overline{\\overline{A}} = A$), ' +
+        'distributivité, absorption ($A + A \\cdot B = A$, $A + \\overline{A} \\cdot B = A + B$), De Morgan. Go on until ' +
+        'nothing can be simplified. (For yourself, without writing it: the expression of the ' +
+        'sheet and the result must have the same value for every combination of 0 and 1.)',
+      'First canonical form: from a table, the rows at 1; from an expression, each term multiplied by ' +
+        '$(X + \\overline{X})$ for the variable it lacks. Second: from a table, the rows at 0; from an expression, ' +
+        '$\\overline{F}$ in its first form, then De Morgan. A Karnaugh map keeps the variables of its rows and columns as ' +
+        'the sheet draws them.',
+      'Memory: capacity in bits $C = 2^n \\times m$ ($n$ address lines, $m$ bits per word), divided by 8 for octets, then by ' +
+        '1024 for Ko, again for Mo. Number of words $= 2^n =$ capacity divided by the size of a word. From a number of words, ' +
+        '$n$ by $2^n \\geq$ this number. Addresses from 0 to $2^n - 1$, in hexadecimal when the sheet does. Rate of a bus: ' +
+        'width $\\times$ frequency, in bits/s, then octets/s. The unit on every line.',
+      'Von Neumann and Harvard compared: a table with one column for each and the rows of the sheet. What it holds: ' +
+        'memory (one for instructions and data; two separate ones), bus (one shared; separate ones), an instruction (two ' +
+        'clock cycles, fetch then data; one), design (simple; more complex), performance (lower; higher, pipelining easier), ' +
+        'cost (low; higher), used in (PCs, laptops, workstations; microcontrollers, DSP).',
+      'A component: its name, then its role in one short sentence. A part shown in a picture: its exact name (socket, DIMM ' +
+        'slot, PCI slot, chipset, IDE, VGA…), and nothing else.',
     ],
   },
   {
     id: 'c', semester: 'S3', icon: 'chevron.left.forwardslash.chevron.right',
     fr: 'Programmation C', en: 'C programming',
     blocks: ['programs', 'c'], material: true,
-    rules: ['Every program is in C, in one ```c block per exercise.'],
+    rules: [
+      'Every program is in C, in one ```c block per exercise. When the numbered steps of an exercise build one program (read ' +
+        'the array, then remove, count, search…), give one heading for the exercise and one complete program, each step ' +
+        'under its comment with its number (`// 2. ...`): this replaces the heading for each question.',
+      'Simple code, as in the first year of C: `for`, `while`, `do while`, `if`, one variable for each idea, arrays with a ' +
+        'constant size and the real size `n` read from the keyboard, a message before each `scanf`. No `malloc`, `struct`, ' +
+        'ternary operator or library function that does the exercise by itself, unless the sheet uses it.',
+      'Functions when the sheet asks for them: the prototype, `main`, then the definition. An array is passed with its size. A ' +
+        'function that gives back several results, or changes a variable of its caller, takes pointers (`int *max`, called ' +
+        'with `&max`).',
+      'Pointers: for each expression, one line: whether it is a value or an address, then the result. An address is written ' +
+        '`&T[3]`, never with invented numbers; the difference of two pointers is a number of elements; mind `*p + 1` and ' +
+        '`*(p + 1)`. "Formalisme pointeur" means no brackets: `*(p + i)`, and `*(*(M + i) + j)` for a matrix.',
+      'Strings: read with `fgets` and the end of line removed, gone through until `\'\\0\'`, characters compared with quotes ' +
+        '(`\'e\'`), numbers in a text taken out with `strtol` or `sscanf`.',
+      'A question on a given program (the output, an error, a loop to rewrite, what a line does): the exact output or the ' +
+        'corrected line, and the reason in one sentence. To follow a loop: a table with one row per turn.',
+    ],
   },
   {
     id: 'web', semester: 'S3', icon: 'globe',
     fr: 'Programmation Web', en: 'Web programming',
     blocks: ['programs', 'web'], material: true,
-    rules: ['HTML5, CSS3 and plain JavaScript: one block per file, its name just before it.'],
+    rules: [
+      'HTML5, CSS3 and plain JavaScript: one block per file, its name just before it. Short code of a beginner, only what the ' +
+        'sheet asks for.',
+      'HTML: the usual skeleton (`<!DOCTYPE html>`, `<html lang>`, `<meta charset="UTF-8">`, `<meta name="viewport" ' +
+        'content="width=device-width, initial-scale=1.0">`, `<title>`), 4 spaces of indentation. Tables with `<tr>`, `<th>`, ' +
+        '`<td>`, `border="1"` when no CSS is asked, `colspan` and `rowspan` counted cell by cell. A site in a frame: ' +
+        '`<iframe name="x">` and links with `target="x"`.',
+      'Forms: `<form method="post">`, `<fieldset>` and `<legend>` for each part, each `<label for>` with the `id` of its ' +
+        'field, `name` on every field, the same `name` for the radio buttons of a group, checks with the attributes ' +
+        '(`required`, `minlength`, `maxlength`, `pattern`, `min`, `max`), `<br>` between the fields when no CSS is ' +
+        'asked, then the `reset` and `submit` buttons.',
+      'CSS: in `style.css`; the selector the sheet is about (`div > h2`, `h2 ~ p`, `input[type="text"]`, ' +
+        '`tr:nth-of-type(even)`, `:hover`, `:focus`) rather than extra classes; a row or cards with ' +
+        '`display: flex`, `justify-content`, `gap`, `flex-wrap`; a page layout with `display: grid`, `grid-template-columns`, ' +
+        '`grid-column`.',
+      'JavaScript: a small exercise in a `<script>` at the end of `<body>` with `let n = parseInt(prompt("…"));` (or ' +
+        '`parseFloat`) and `alert("…" + n);`, `switch` with its `break` and `default`. A page with events: `script.js`, ' +
+        '`const x = document.getElementById("…");`, `x.addEventListener("input", function () { … });` (`submit` with ' +
+        '`event.preventDefault()`, `focus`, `blur`), `createElement`, `textContent`, `className`, `appendChild`, a message in ' +
+        'green or red with `style.color`. A check of the values typed only where the sheet asks for it or the ' +
+        'calculation needs it.',
+    ],
   },
   {
     id: 'proba', semester: 'S3', icon: 'chart.bar.xaxis',
@@ -62,16 +120,29 @@ export const COURSES = [
       'Variance with $\\frac{1}{N}$, never $\\frac{1}{N-1}$: $V = \\frac{1}{N}\\sum n_i x_i^2 - \\overline{X}^2$, with the ' +
         'mean not rounded. $C_v$: homogeneous under 15 %, very spread above 30 %. An interpretation is one short sentence, ' +
         'only where the sheet asks for it or asks to comment.',
-      '$F_X(x) = P(X \\leq x)$ and $P(a < X \\leq b) = F_X(b) - F_X(a)$. A law is given with its parameters and the reason in a ' +
-        'few words ("$X \\sim \\mathcal{B}(10 ; 0{,}2)$ (10 tirages indépendants, avec remise)"), then used.',
-      'Geometric law: $P(X = k) = (1-p)^{k-1}p$ for $k \\geq 1$. Normal law $\\mathcal{N}(\\mu, \\sigma^2)$: the second ' +
-        'parameter is the variance; standardize, $z$ with 2 decimals, the table $\\Phi(z)$ for $z \\geq 0$, ' +
-        '$\\Phi(-z) = 1 - \\Phi(z)$, no continuity correction. Binomial with a large $n$ and a small $p$: ' +
-        '$\\mathcal{P}(np)$.',
-      'Counting: say the type of draw in brackets (order or not, with or without replacement), then the formula. Conditional ' +
-        'probabilities: total probability and Bayes written with the system of events, or the branches of the tree. ' +
-        'Independence: compare $P(A \\cap B)$ with $P(A) \\times P(B)$, then "donc $A$ et $B$ sont indépendants" or not.',
-      'A law of probability or a frequency table is a table, with the sum checked (1, or $N$).',
+      'A usual law: its name with its parameters and the reason in a few words ("$X \\sim \\mathcal{B}(10 ; 0{,}2)$ (10 tirages ' +
+        'indépendants, avec remise)"), $P(X = k)$ with the numbers in it, then $E(X)$ and $V(X)$ at once from the formulas of ' +
+        'the law. Its formulas and properties are never demonstrated, unless the question says "montrer" or "démontrer". ' +
+        'Discrete: $\\mathcal{U}\\{1, \\ldots, n\\}$, $\\text{Bern}(p)$, $\\mathcal{B}(n ; p)$, $\\mathcal{G}(p)$ with ' +
+        '$P(X = k) = (1-p)^{k-1}p$ for $k \\geq 1$, $\\mathcal{H}(N ; K ; n)$ (draws without replacement, $K$ good ones out ' +
+        'of $N$), $\\mathcal{P}(\\lambda)$ ($\\lambda$ in proportion to the duration), which replaces $\\mathcal{B}(n ; p)$ with ' +
+        '$\\lambda = np$ when $n$ is large and $p$ small. If the sheet writes $\\leadsto$, $\\text{Bin}$, ' +
+        '$\\text{Poiss}$ or $\\text{Var}$, write the same.',
+      'Any other discrete variable: $X(\\Omega)$, its law in a table with the sum checked, $E(X) = \\sum x_i P(X = x_i)$, ' +
+        '$V(X) = E(X^2) - E(X)^2$. A new variable ($Y = 2X + 1$, $Z = X^2$): its values, then its table; ' +
+        '$E(aX + b) = aE(X) + b$, $V(aX + b) = a^2V(X)$.',
+      '$F_X(x) = P(X \\leq x)$ is written with cases, from 0 to 1; for a discrete variable it is a staircase, each step ' +
+        'closed on the left. $P(a < X \\leq b) = F_X(b) - F_X(a)$.',
+      'A continuous variable: the constant from $\\int f_X = 1$, $F_X$ by integration in three cases, then ' +
+        '$P(a \\leq X \\leq b) = F_X(b) - F_X(a)$. Uniform $\\mathcal{U}([a ; b])$ and exponential $\\mathcal{E}(\\lambda)$ ' +
+        '(a mean of 10 is $\\lambda = 0{,}1$): $f_X$, $F_X$, $E(X)$ and $V(X)$ at once from their formulas. Normal ' +
+        '$\\mathcal{N}(\\mu, \\sigma^2)$: the second parameter is the variance; $z$ with 2 decimals, the table $\\Phi(z)$, ' +
+        '$\\Phi(-z) = 1 - \\Phi(z)$, no continuity correction.',
+      'Draws: say the type in brackets (simultaneous: $C_n^p$; one after the other without replacement: $A_n^p$ or the ' +
+        'branches of the tree; with replacement: $n^p$, independent draws). Conditional probabilities: total probability ' +
+        'and Bayes written with the system of events. Independent: $P(A \\cap B) = P(A) \\times P(B)$; incompatible: ' +
+        '$A \\cap B = \\varnothing$; compare, then conclude in one short sentence ("donc $A$ et $B$ sont indépendants").',
+      'A frequency table is a table with the total $N$ in its last row.',
     ],
   },
   {

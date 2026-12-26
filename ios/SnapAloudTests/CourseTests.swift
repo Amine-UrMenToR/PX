@@ -191,6 +191,47 @@ final class CodeToolTests: XCTestCase {
         XCTAssertEqual(StubGemini.asked.map { $0["tools"] != nil }, [true, false])
     }
 
+    /// What Google really sends when a model gives up in the middle: the error has no "data:" before it.
+    func testAnAnswerCutInTheMiddleIsNeverTakenForAWholeOne() async throws {
+        let half = #"data: {"candidates":[{"content":{"parts":[{"text":"La moitié"}]}}]}"# + "\n\n"
+        let gaveUp = "{\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"high demand\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n"
+        for end in [gaveUp, ""] {
+            let client = GeminiClient(session: StubGemini.session([(200, half + end)]))
+            do {
+                _ = try await ask(client, compute: true)
+                XCTFail("half an answer is not an answer")
+            } catch {
+                let e = try XCTUnwrap(error as? GeminiError)
+                XCTAssertEqual(e.kind, .overloaded)
+                XCTAssertEqual(e.partial, "La moitié")
+            }
+        }
+        // nothing read aloud yet: it starts again, with the code tool still there
+        let client = GeminiClient(session: StubGemini.session([(200, half + gaveUp), (200, answer)]))
+        let result = try await client.ask(apiKey: "KEY", route: GeminiTier.smart, system: "S", prompt: "P", imagesBase64: ["A"],
+                                          compute: true, canRestart: true) { _, _ in }
+        XCTAssertEqual(result.text, "Réponse")
+        XCTAssertEqual(StubGemini.asked.map { $0["tools"] != nil }, [true, true])
+        // gave up while thinking, before the first word
+        let silent = GeminiClient(session: StubGemini.session([(200, gaveUp), (200, answer)]))
+        let second = try await ask(silent, compute: true)
+        XCTAssertEqual(second.text, "Réponse")
+        XCTAssertEqual(StubGemini.asked.map { $0["tools"] != nil }, [true, true])
+    }
+
+    /// Busy twice: the next model answers, and the next photo doesn't wait for the busy one again.
+    func testABusyModelRestsForAFewMinutes() async throws {
+        let busy = #"{"error":{"code":503,"status":"UNAVAILABLE","message":"high demand"}}"#
+        let client = GeminiClient(session: StubGemini.session([(503, busy), (503, busy), (200, answer), (200, answer)]))
+        let result = try await ask(client, compute: true)
+        XCTAssertTrue(result.fellBack)
+        _ = try await ask(client, compute: true)
+        let (first, second) = (GeminiTier.smart[0].model, GeminiTier.smart[1].model)
+        XCTAssertEqual(StubGemini.models, [first, first, second, second])
+        XCTAssertFalse(client.canAsk([GeminiTier.smart[0]]))
+        XCTAssertTrue(client.canAsk(GeminiTier.smart))
+    }
+
     func testARefusalIsNotAskedAgain() async throws {
         let blocked = #"data: {"candidates":[{"finishReason":"SAFETY"}]}"# + "\n\n"
         let client = GeminiClient(session: StubGemini.session([(200, blocked), (200, answer)]))
