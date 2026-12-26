@@ -70,7 +70,7 @@ test('direct by default, explanations only when they are asked for', () => {
   for (const mode of ['auto', 'solve']) {
     const { system, user } = buildPrompt({ mode, lang: 'fr', course: 'proba' });
     assert.match(system, /Never write what you are going to do or how to do it/);
-    assert.match(system, /directly the steps, then the result/);
+    assert.match(system, /directly the steps\. A result is written once/);
     assert.match(user, /no sentence that says what to do or explains the method\.$/, 'and again at the very end');
     assert.doesNotMatch(system, /patient teacher/);
   }

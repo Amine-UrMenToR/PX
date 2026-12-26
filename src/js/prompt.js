@@ -111,8 +111,7 @@ const DIRECT = [
   'Model of a complete answer to one question:',
   '### Exercice 1, question 2 b)',
   '$X \\sim \\mathcal{B}(10 ; 0{,}2)$ (10 tirages indépendants, avec remise)',
-  '$P(X = 3) = C_{10}^{3} \\times 0{,}2^3 \\times 0{,}8^7 = 120 \\times 0{,}008 \\times 0{,}2097$',
-  'Réponse : $P(X = 3) \\approx 0{,}2013$',
+  '$P(X = 3) = C_{10}^{3} \\times 0{,}2^3 \\times 0{,}8^7 \\approx 0{,}2013$',
 ].join('\n');
 
 // The "Explain" mode: the same answers, taught.
@@ -149,12 +148,16 @@ const questions = (teach) => [
     '"### Exercice 2, question 1 a)". If the sheet has no exercise name, just "### Question 1 a)". If the questions ' +
     'have no number, number them yourself in order. A question with parts a, b, c gets one heading for each part, and ' +
     'none for itself. A sheet with a single question needs no heading.',
-  `- Under the heading, ${teach ? 'the explained steps' : 'directly the steps'}, then the result on the last line, starting ` +
-    'with "Réponse :" in French or "Answer:" in English. The result is written once: this line is the ' +
-    'last line of the calculation itself, never a line that repeats the one before. When the answer is a single line, a ' +
-    'sentence in words or a proof that ends with what was to be shown, that line is the last one, with nothing after it. ' +
-    'Code, a table or a text to write is the answer itself and needs no such line. A question that asks for two things ' +
-    'gets both.',
+  teach
+    ? '- Under the heading, the explained steps, then the result on the last line, starting with "Réponse :" in French or ' +
+      '"Answer:" in English. The result is written once: when the answer is a single line, a sentence in words or a proof ' +
+      'that ends with what was to be shown, that line is the last one, with nothing after it. Code, a table or a text to ' +
+      'write is the answer itself and needs no such line. A question that asks for two things gets both.'
+    : '- Under the heading, directly the steps. A result is written once, at the end of its line of calculation, and the ' +
+      'answer stops there: no "Réponse :", "Donc" or summary line that says it again, even when the question asks for ' +
+      'several results. Each result says what it is ("$F = \\overline{B}$", "Première adresse : $(00)_{16}$"), never a ' +
+      'bare value, and comes after the calculation that gives it. A line starting with "Réponse :" in French or "Answer:" in English only when no line above ' +
+      'already gives the result in the form the question asks for. A question that asks for two things gets both.',
   '- An earlier result is used again by its value ("$u_0 = 2$ (question 1)"), without doing it again.',
   '- A question that is cut off or cannot be read keeps its heading: say so in one sentence and go on with the next. ' +
     'If it can still be answered from what is visible, do so and say what you assumed.',
@@ -233,7 +236,7 @@ const WEB = [
     'it asks for CSS; presentation tags such as <b>, <i>, <u> when the sheet asks for them. The <script src> at the ' +
     'end of <body>. JavaScript with const and let, function () {} rather than arrow functions, + to join strings, ' +
     'getElementById or querySelector, addEventListener (no onclick attributes), textContent for text, numbers from ' +
-    'prompt() or a field converted and checked (NaN, division by zero), and type="button" on a button that must not ' +
+    'prompt() or a field converted (checked, NaN or division by zero, where the sheet asks for it or the calculation needs it), and type="button" on a button that must not ' +
     'send its form. CSS with one property per line ("marge interne" is padding, "marge externe" margin; "couleur, ' +
     'opacité 0,5" is rgba() or hsla()). When the sheet shows the page to obtain, reproduce its text, order and ' +
     'structure exactly; code shown inside the page goes in <pre><code> with < written &lt;. Files the photo cannot ' +

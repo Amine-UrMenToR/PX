@@ -80,8 +80,8 @@ final class GeminiClient {
     /// until then, so the photos aren't sent twice for nothing.
     private var usedUp: [String: Date] = [:]
     private var usedUpKey = ""
-    /// Models that were too busy to answer a moment ago: the others are asked first for a few minutes,
-    /// so that each request doesn't wait for them again.
+    /// Models that were too busy to answer a moment ago: the other strong ones are asked first for a few
+    /// minutes. The small one still comes last: a wait is better than a wrong answer.
     private var resting: [String: Date] = [:]
     static let rest: TimeInterval = 180
     /// Google refused a request with the code tool, or with the sharpest photos: the next ones go without.
@@ -363,7 +363,9 @@ final class GeminiClient {
              onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
         if apiKey != usedUpKey { usedUp = [:]; resting = [:]; usedUpKey = apiKey }
         let fresh = route.filter { !isUsedUp($0) }
-        let left = fresh.filter { !isResting($0) } + fresh.filter { isResting($0) }
+        let strong = fresh.filter { !$0.weak }
+        let left = route.first?.weak == true ? fresh
+            : strong.filter { !isResting($0) } + strong.filter { isResting($0) } + fresh.filter(\.weak)
         var models = left.isEmpty ? Array(route.prefix(1)) : left
         var lastError: Error = GeminiError(kind: .unknown, message: "no model answered")
         var withCode = compute && !codeRejected
@@ -380,7 +382,6 @@ final class GeminiClient {
                 let code = withCode && !lean
                 let sharp = ultra && !lean
                 var started = false
-                let began = Date()
                 do {
                     let result = try await streamOnce(apiKey: apiKey, tier: GeminiTier(model: step.model, thinkingLevel: level, weak: step.weak),
                                                       lean: lean, compute: code, ultra: sharp, system: system,
@@ -409,9 +410,8 @@ final class GeminiClient {
                     case .empty where code:
                         withCode = false                             // the same question without the code tool
                     case .overloaded, .server, .rate:
-                        // a short wait often clears these; only then the next model. One that took long to
-                        // say it is busy would take as long again.
-                        if retried || error.stalled || Date().timeIntervalSince(began) > 15 {
+                        // a short wait often clears these; only then the next model
+                        if retried || error.stalled {
                             if error.kind != .rate { resting[step.model] = Date().addingTimeInterval(Self.rest) }
                             break attempts
                         }
@@ -439,9 +439,8 @@ final class GeminiClient {
         throw lastError
     }
 
-    /// Whether one of these models can answer now, as far as this app knows: free requests left today,
-    /// and not too busy a moment ago.
-    func canAsk(_ route: [GeminiTier]) -> Bool { route.contains { !isUsedUp($0) && !isResting($0) } }
+    /// Whether one of these models still has free requests today, as far as this app knows.
+    func canAsk(_ route: [GeminiTier]) -> Bool { route.contains { !isUsedUp($0) } }
 
     private func isResting(_ tier: GeminiTier) -> Bool { resting[tier.model].map { $0 > Date() } ?? false }
 

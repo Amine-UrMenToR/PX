@@ -228,8 +228,18 @@ final class CodeToolTests: XCTestCase {
         _ = try await ask(client, compute: true)
         let (first, second) = (GeminiTier.smart[0].model, GeminiTier.smart[1].model)
         XCTAssertEqual(StubGemini.models, [first, first, second, second])
-        XCTAssertFalse(client.canAsk([GeminiTier.smart[0]]))
-        XCTAssertTrue(client.canAsk(GeminiTier.smart))
+    }
+
+    /// All the strong ones were busy and the small one answered: they are still asked before it next time.
+    func testTheSmallModelNeverComesBeforeAStrongOne() async throws {
+        let busy = (status: 503, body: #"{"error":{"code":503,"status":"UNAVAILABLE","message":"high demand"}}"#)
+        let client = GeminiClient(session: StubGemini.session(Array(repeating: busy, count: 6) + [(200, answer), (200, answer)]))
+        let result = try await ask(client, compute: true)
+        XCTAssertTrue(result.weak)
+        let next = try await ask(client, compute: true)
+        XCTAssertFalse(next.weak)
+        XCTAssertEqual(StubGemini.models.last, GeminiTier.smart[0].model)
+        XCTAssertEqual(StubGemini.models.count, 8)
     }
 
     func testARefusalIsNotAskedAgain() async throws {

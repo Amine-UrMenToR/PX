@@ -128,7 +128,8 @@ export const COURSES = [
         'of $N$), $\\mathcal{P}(\\lambda)$ ($\\lambda$ in proportion to the duration), which replaces $\\mathcal{B}(n ; p)$ with ' +
         '$\\lambda = np$ when $n$ is large and $p$ small. If the sheet writes $\\leadsto$, $\\text{Bin}$, ' +
         '$\\text{Poiss}$ or $\\text{Var}$, write the same.',
-      'Any other discrete variable: $X(\\Omega)$, its law in a table with the sum checked, $E(X) = \\sum x_i P(X = x_i)$, ' +
+      'Any other discrete variable: $X(\\Omega)$, the calculation of each probability, the law in a table with ' +
+        'the sum checked, $E(X) = \\sum x_i P(X = x_i)$, ' +
         '$V(X) = E(X^2) - E(X)^2$. A new variable ($Y = 2X + 1$, $Z = X^2$): its values, then its table; ' +
         '$E(aX + b) = aE(X) + b$, $V(aX + b) = a^2V(X)$.',
       '$F_X(x) = P(X \\leq x)$ is written with cases, from 0 to 1; for a discrete variable it is a staircase, each step ' +
