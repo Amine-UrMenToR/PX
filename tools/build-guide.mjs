@@ -168,7 +168,7 @@ ${essentials()}
 <dl>
 <dt>Code</dt><dd>“Code en minuscules et sans accent, sauf si je le dis” holds for the whole block. Then only “majuscule” and “avec accent” are said.</dd>
 <dt>Spaces</dt><dd>In a command or in what a program prints, “espace” is a space. If nothing is said before or after a sign, there is no space.</dd>
-<dt>Names</dt><dd>“en un seul mot”: no space inside the name (dateNaissance).</dd>
+<dt>Names</dt><dd>“en un seul mot”: no space inside the name (dateNaissance). “avec S à la fin”: write the silent S (notes, Factures).</dd>
 <dt>Tables</dt><dd>“ligne A”: the row that starts with A. “vide”: an empty cell. “le reste vide”: all the other cells of the row are empty.</dd>
 <dt>Paragraphs</dt><dd>In French and English language answers, “Nouveau paragraphe” and “À la ligne” are said, and the word asked for is spelled after its sentence.</dd>
 </dl>

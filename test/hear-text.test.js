@@ -17,9 +17,9 @@ test('an initial and a title stay with the name', () => {
 });
 
 test('a letter that is no initial still ends its sentence', () => {
-  assert.match(heard('On trace la droite passant par A. Montrons que B est dessus.', 'fr'), /par A\. \| Montrons/);
+  assert.match(heard('On trace la droite passant par A. Montrons que B est dessus.', 'fr'), /par grand A\. \| Montrons que grand B/);
   assert.match(heard('Je suis étudiante dans le groupe B. Le projet est fini.', 'fr', 'langue'), /groupe B\. \| Le projet/);
-  assert.match(heard('We start from point A. Then we go to B.', 'en'), /point A\. \| Then/);
+  assert.match(heard('We start from point A. Then we go to B.', 'en'), /point capital A\. \| Then/);
 });
 
 test('in a language course a new paragraph and a new line are said', () => {
@@ -71,4 +71,18 @@ test('an answer that arrives in bits is said with the same words', () => {
 
 test('nothing private is left in what is said', () => {
   for (const course of ['langue', 'java', '']) assert.doesNotMatch(heard("Il **a** vu S. Verdier […].\n\nL'*aggregation* (agrégation) **court**.", 'fr', course), /[\uE000-\uF8FF]/);
+});
+
+test('a capital alone in a sentence is said as one, a label is not', () => {
+  assert.match(heard('Aucune case double : G est LR(0). $S \\to a S b$', 'fr', 'compilation'), /grand G est/);
+  assert.match(heard("Bascule D : la sortie Q suit l'entrée D. $x = 1$", 'fr', 'architecture'), /Bascule grand D.*sortie grand Q.*entrée grand D/);
+  assert.match(heard('Sens A → B. $x = 1$', 'fr', 'reseau'), /grand A flèche vers grand B/);
+  assert.doesNotMatch(heard("En langage C, exercice B, tension de 5 V. Y a-t-il un reste ? A partir de là, l'état aba. $x = 1$", 'fr', 'architecture'), /grand/);
+  assert.doesNotMatch(heard('I note it. A die is rolled. $x = 1$', 'en', 'proba'), /capital/);
+});
+
+test('a sum of digits is a sum, a sum of capitals is still a logic or', () => {
+  const said = heard('$F = A + B$, $S = \\overline{A} \\cdot B$, $1 + 0 = 1$', 'fr', 'architecture');
+  assert.match(said, /A ou B/);
+  assert.match(said, /1 plus 0 égale 1/);
 });

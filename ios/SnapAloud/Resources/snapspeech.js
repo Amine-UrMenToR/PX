@@ -1722,6 +1722,7 @@
       capital: "majuscule",
       allCaps: "en majuscules",
       oneWord: "en un seul mot",
+      finalS: "avec S à la fin",
       and: "et",
       or: "ou",
       keys: {
@@ -2622,6 +2623,13 @@
       if (ctx.names.said.has(word)) after = "";
       else ctx.names.said.add(word);
     }
+    if (L.finalS && lang !== "en" && ctx.names && /[^s]s$/i.test(word) && word.length > 2) {
+      const key = `s ${word}`;
+      if (ctx.names.plurals.has(word.toLowerCase()) || ctx.loneString === word && word.length > 4 && nameKind(word) !== "en" && !ctx.names.said.has(key)) {
+        ctx.names.said.add(key);
+        after = [after, L.finalS].filter(Boolean).join(", ");
+      }
+    }
     if (after) tokens.push({ s: `${name},`, lang }, { s: `${after},`, lang: null });
     else tokens.push({ s: name, lang });
     return tokens;
@@ -3313,7 +3321,7 @@
       out.push({ s: L.quoteOpen[quote], lang: null });
       if (blank) out.push({ s: blank, lang: null });
       const note = accentsIn(body, L, ctx);
-      if (!blank && body) speakLine(body, L, { ...sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, told: !!note || ctx.told }, out);
+      if (!blank && body) speakLine(body, L, { ...sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, told: !!note || ctx.told, loneString: new RegExp("^\\p{L}+$", "u").test(body) ? body : "" }, out);
       out.push({ s: `${L.quoteClose[quote]},${note ? ` ${note},` : ""}`, lang: null });
       return;
     }
@@ -3559,7 +3567,7 @@
         if (!forms.has(low)) forms.set(low, w);
         else if (forms.get(low) !== w) twins2.add(low);
       }
-      ctx.names = { said: /* @__PURE__ */ new Set(), twins: twins2 };
+      ctx.names = { said: /* @__PURE__ */ new Set(), twins: twins2, plurals: new Set([...forms.keys()].filter((w) => w.endsWith("s") && forms.has(w.slice(0, -1)))) };
     }
     const intro = ctx.accents ? L.textIntro : ACCENT.test(String(code)) ? L.codeAccents : L.codeIntro;
     ctx.sections = ctx.lex && /^%%\s*$/m.test(String(code));
@@ -5649,8 +5657,8 @@
   var ADJ_RELATIONS = /* @__PURE__ */ new Set(["lt", "gt", "le", "ge", "ne"]);
   var DERIVED_LETTERS = /* @__PURE__ */ new Set([...FUNC_LETTERS, "u", "v", "w", "y", "z"]);
   var SAID = {
-    fr: { cutOut: "points de suspension entre crochets", paragraph: "Nouveau paragraphe.", newLine: "À la ligne.", allCapsNote: "Lettres en majuscules.", row: "ligne {x}", none: "vide", restNone: "le reste vide", endMin: "fin du {f}", leftArrow: "flèche vers la gauche", sameCell: "et aussi", logical: "{x} logique", runOf: "{n} fois {x}", barTwice: "double barre sur {x}, fin de la barre,", squareOf: "le carré de {x}", cubeOf: "le cube de {x}", inParens: "{x} entre parenthèses", overUnder: "la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,", endSum: "fin de la somme", endProd: "fin du produit", allCaps: "en majuscules", small: "petit", comma2: "virgule", dash: "tiret", bar: "barre sur {x}, fin de la barre,", barAll: "{x}, le tout barre,", rowsCols: "lignes {a}, colonnes {b}", perSecond: "par seconde", fill: "à compléter", openQuote: "ouvrez les guillemets", closeQuote: "fermez les guillemets", supPlus: "exposant plus", supMinus: "exposant moins", zeros: "{n} zéros", ones: "{n} fois 1", then: "puis", comma: "virgule", assign: "deux-points égal", approxFollows: "suit à peu près", approxIs: "est à peu près", tendsTo: "tend vers" },
-    en: { cutOut: "an ellipsis in square brackets", paragraph: "New paragraph.", newLine: "New line.", allCapsNote: "Letters in capitals.", row: "row {x}", none: "empty", restNone: "the rest empty", endMin: "end of the {f}", leftArrow: "an arrow to the left", sameCell: "and also", logical: "logical {x}", runOf: "{n} times {x}", barTwice: "double bar over {x}, end of bar,", squareOf: "the square of {x}", cubeOf: "the cube of {x}", inParens: "{x} in parentheses", overUnder: "the fraction, numerator {n}, denominator {d}, end of fraction,", endSum: "end of the sum", endProd: "end of the product", allCaps: "in capitals", small: "small", comma2: "comma", dash: "dash", bar: "bar over {x}, end of bar,", barAll: "{x}, all under a bar,", rowsCols: "rows {a}, columns {b}", perSecond: "per second", fill: "to fill in", openQuote: "open quote", closeQuote: "close quote", supPlus: "superscript plus", supMinus: "superscript minus", zeros: "{n} zeros", ones: "{n} ones", then: "then", comma: "point", assign: "colon equals", approxFollows: "approximately follows", approxIs: "is approximately", tendsTo: "tends to" }
+    fr: { cutOut: "points de suspension entre crochets", paragraph: "Nouveau paragraphe.", newLine: "À la ligne.", allCapsNote: "Lettres en majuscules.", row: "ligne {x}", none: "vide", restNone: "le reste vide", endMin: "fin du {f}", leftArrow: "flèche vers la gauche", sameCell: "et aussi", logical: "{x} logique", runOf: "{n} fois le chiffre {x}", barTwice: "double barre sur {x}, fin de la barre,", squareOf: "le carré de {x}", cubeOf: "le cube de {x}", inParens: "{x} entre parenthèses", overUnder: "la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,", endSum: "fin de la somme", endProd: "fin du produit", allCaps: "en majuscules", small: "petit", comma2: "virgule", dash: "tiret", bar: "barre sur {x}, fin de la barre,", barAll: "{x}, le tout barre,", rowsCols: "lignes {a}, colonnes {b}", perSecond: "par seconde", fill: "à compléter", openQuote: "ouvrez les guillemets", closeQuote: "fermez les guillemets", supPlus: "exposant plus", supMinus: "exposant moins", zeros: "{n} zéros", ones: "{n} fois 1", then: "puis", comma: "virgule", assign: "deux-points égal", approxFollows: "suit à peu près", approxIs: "est à peu près", tendsTo: "tend vers" },
+    en: { cutOut: "an ellipsis in square brackets", paragraph: "New paragraph.", newLine: "New line.", allCapsNote: "Letters in capitals.", row: "row {x}", none: "empty", restNone: "the rest empty", endMin: "end of the {f}", leftArrow: "an arrow to the left", sameCell: "and also", logical: "logical {x}", runOf: "{n} times the digit {x}", barTwice: "double bar over {x}, end of bar,", squareOf: "the square of {x}", cubeOf: "the cube of {x}", inParens: "{x} in parentheses", overUnder: "the fraction, numerator {n}, denominator {d}, end of fraction,", endSum: "end of the sum", endProd: "end of the product", allCaps: "in capitals", small: "small", comma2: "comma", dash: "dash", bar: "bar over {x}, end of bar,", barAll: "{x}, all under a bar,", rowsCols: "rows {a}, columns {b}", perSecond: "per second", fill: "to fill in", openQuote: "open quote", closeQuote: "close quote", supPlus: "superscript plus", supMinus: "superscript minus", zeros: "{n} zeros", ones: "{n} ones", then: "then", comma: "point", assign: "colon equals", approxFollows: "approximately follows", approxIs: "is approximately", tendsTo: "tends to" }
   };
   function endsNumber(x) {
     return !!x && (x.t === "num" || x.t === "script" && !!x.base && x.base.t === "num" && !(x.sub && x.sub.length));
@@ -6385,6 +6393,7 @@
       return latexToSpeech(tex, lang, { grammar: true, literal: dictation, shapes, caps });
     }
     if (/^M\[[A-Z]\w?'*,\s*(?:[^\]]{1,8}|\])\]$/.test(s)) return latexToSpeech(s.replace(/[$%&#_]/g, "\\$&"), lang, { grammar: true, literal: dictation, shapes, caps });
+    if (dictation && /^[a-z]{5,}$/.test(s) && new Set(s).size <= s.length * 0.6) return `${s.toUpperCase().split("").join(" ")},`;
     if (!STACK.test(s)) return null;
     return s.split(/\s+/).map((t) => t === "$" ? g.dollar : /^[A-Za-z]$/.test(t) ? `${caps && caps.has(t) ? `${L.w.capital} ` : ""}${t.toUpperCase()}` : /^[A-Z]\w*'+$/.test(t) ? latexToSpeech(t, lang, { grammar: true, literal: dictation, shapes, caps }) : codeToSpeech(t, lang, { inline: true, dictation, letters: true })).join(" ");
   }
@@ -7746,6 +7755,14 @@
     }
     return out;
   }
+  var NAMED_BEFORE = /(?:^|[^\p{L}])(?:langages?|languages?|en|in|codes?|programmes?|programs?|exercices?|exercises?|questions?|parties?|parts?|annexes?|sections?|colonnes?|columns?|classes?|class|types?|enregistrements?|records?|plans?|groupes?|groups?)\s*$/iu;
+  function loneNames(line, L, caps, grammar) {
+    return line.replace(new RegExp("([A-Z])→(?=[A-Z](?!\\p{L}))", "gu"), "$1 → ").replace(/(^|[\s({’'])(\*{0,2})([A-Z])(\d{0,2})(?=\*{0,2}(?:[\s:;,)}]|\.?$|\.\s))/g, (all, pre, mark, c, n, at) => {
+      const before = line.slice(0, at + pre.length), after = line.slice(at + all.length).replace(/^\*+/, "");
+      if (!caps.has(c) || n && !grammar || NAMED_BEFORE.test(before) || before.trimEnd().endsWith(PH_CLOSE) || /\d\s*$/.test(before) || /^\)/.test(after) && !before.includes("(") || /^\.\s/.test(after) && isInitial(line, line.length - after.length, true) || c === "I" && L.code !== "fr" || c === "Y" && /^\s+a\b/.test(after) || c === "A" && (L.code === "fr" ? new RegExp("^\\s+(?:partir|cause|travers|la|les?|l['’]|une?|chaque|noter|savoir|retenir|moins|gauche|droite|faire|rendre|priori|posteriori)(?!\\p{L})", "u").test(after) : new RegExp("^\\s+\\p{L}{2,}", "u").test(after) && !new RegExp("^\\s+(?:is|and|or|gives|to|has|does|sends?|must|can|wins?|beats?)(?!\\p{L})", "u").test(after))) return all;
+      return `${pre}${mark}${L.w.capital} ${c}${n ? ` ${n}` : ""}`;
+    });
+  }
   function caseLetters(texs) {
     const seen = /* @__PURE__ */ new Set();
     for (const tex of texs) {
@@ -7836,7 +7853,7 @@
     try {
       const nodes = new Parser(src, commas, lang).parseAll();
       const caseSet = /* @__PURE__ */ new Set([...opts.caseSet || caseLetters([src]), ...opts.caps || []]);
-      const logic = !!opts.logic && (/\\(?:overline|bar|oplus|land|lor|neg|lnot)\b/.test(src) || /\\cdot\b/.test(src) && !/\d/.test(src.replace(/_\s*(?:\{[^{}]*\}|\d)/g, " ").replace(/(^|[^\d.,])[01](?![\d.,])/g, "$1")) || !!opts.plain && /\+/.test(src) && /^(?:[A-Z\s+=()]|(?:^|[^\d.,])[01](?![\d.,])|_\s*(?:\w|\{\s*(?:\w+|\\text\s*\{\w+\})\s*\})|\\[,;: ])+$/.test(src));
+      const logic = !!opts.logic && (/\\(?:overline|bar|oplus|land|lor|neg|lnot)\b/.test(src) || /\\cdot\b/.test(src) && !/\d/.test(src.replace(/_\s*(?:\{[^{}]*\}|\d)/g, " ").replace(/(^|[^\d.,])[01](?![\d.,])/g, "$1")) || !!opts.plain && /\+/.test(src) && /[A-Z]/.test(src) && /^(?:[A-Z\s+=()]|(?:^|[^\d.,])[01](?![\d.,])|_\s*(?:\w|\{\s*(?:\w+|\\text\s*\{\w+\})\s*\})|\\[,;: ])+$/.test(src));
       const said = tidy(new Speaker(L, {
         caseSet,
         quantified: opts.quantified || false,
@@ -8265,6 +8282,7 @@ ${keep(said)}
 ${keep(said)}
 ` : ` ${keep(said)} `;
     });
+    if (dictation && !prose && !plain && caps && caps.size) text = text.split("\n").map((l) => l.includes("|") ? l : loneNames(l, L, caps, letters)).join("\n");
     if (dictation && L.code === "fr") {
       text = text.replace(TERM_THEN_WORD, (all, mark, term, open, word) => `${mark}${term}${mark}${sameSound(term, word)}${open}${word}`).replace(WORD_THEN_TERM, (all, pre, word, open, mark, term) => `${pre}${word}${open}${mark}${term}${mark}${sameSound(term, word)}`);
     }

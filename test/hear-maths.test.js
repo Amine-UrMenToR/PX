@@ -133,7 +133,7 @@ test('what is written in one stroke is said in one breath', () => {
   }
   assert.equal(say('$0101\\ 1100$', { course: 'architecture' }), '0 1 0 1, 1 1 0 0.');
   assert.equal(say('$0110 + 0011 = (1)\\ 1001$', { course: 'architecture' }), '0 1 1 0 plus 0 0 1 1 égale 1 entre parenthèses, 1 0 0 1.');
-  assert.equal(say('$(FFFFF)_{16}$', { course: 'architecture' }), '5 fois grand F en base 16.');
+  assert.equal(say('$(FFFFF)_{16}$', { course: 'architecture' }), '5 fois le chiffre grand F en base 16.');
   assert.equal(say('$(00000)_{16}$', { course: 'architecture' }), '5 zéros en base 16.');
 });
 

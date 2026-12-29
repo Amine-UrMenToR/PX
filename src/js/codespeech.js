@@ -71,7 +71,7 @@ const WORDS = {
     tree: { of: 'Arbre {i} sur {n}', folder: 'Le dossier {x} contient {n} éléments: {y}', folder1: 'Le dossier {x} contient 1 élément: {y}', top: '{n} éléments à la racine: {y}',
       node: '{x} a {n} fils: {y}', number: '{x} numéro {n}', index: 'indice', note: "Les numéros aident à suivre l'arbre, ils ne s'écrivent pas" },
     // dictation: everything a beginner needs to type the code exactly
-    capital: 'majuscule', allCaps: 'en majuscules', oneWord: 'en un seul mot', and: 'et', or: 'ou',
+    capital: 'majuscule', allCaps: 'en majuscules', oneWord: 'en un seul mot', finalS: 'avec S à la fin', and: 'et', or: 'ou',
     keys: { ctrl: 'Contrôle', alt: 'Alt', shift: 'Maj', cmd: 'Commande', esc: 'Échap', enter: 'Entrée', tab: 'Tab',
       space: 'Espace', backspace: 'Retour arrière', del: 'Suppr' },
     capsOne: 'avec {x} en majuscule', capsMany: 'avec {x} en majuscules',
@@ -531,6 +531,14 @@ function nameTokens(word, L, ctx) {
   const oneWord = !word.includes('_') && pieces.length > 1 && pieces.some((p) => p.length > 1);
   let after = [letters, oneWord ? L.oneWord : '', hint, accentNote(word, L, ctx)].filter(Boolean).join(', ');
   if (after && ctx.names && !ctx.names.twins.has(word.toLowerCase())) { if (ctx.names.said.has(word)) after = ''; else ctx.names.said.add(word); }
+  // note and notes sound the same in French: said each time both are in the block; "Factures" alone in a string, once
+  if (L.finalS && lang !== 'en' && ctx.names && /[^s]s$/i.test(word) && word.length > 2) {
+    const key = `s ${word}`;
+    if (ctx.names.plurals.has(word.toLowerCase()) || (ctx.loneString === word && word.length > 4 && nameKind(word) !== 'en' && !ctx.names.said.has(key))) {
+      ctx.names.said.add(key);
+      after = [after, L.finalS].filter(Boolean).join(', ');
+    }
+  }
   if (after) tokens.push({ s: `${name},`, lang }, { s: `${after},`, lang: null });
   else tokens.push({ s: name, lang });
   return tokens;
@@ -1164,7 +1172,7 @@ function stringLiteral(body, quote, L, ctx, out) {
     out.push({ s: L.quoteOpen[quote], lang: null });
     if (blank) out.push({ s: blank, lang: null });
     const note = accentsIn(body, L, ctx);
-    if (!blank && body) speakLine(body, L, { ...(sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }), told: !!note || ctx.told }, out);
+    if (!blank && body) speakLine(body, L, { ...(sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }), told: !!note || ctx.told, loneString: /^\p{L}+$/u.test(body) ? body : '' }, out);
     out.push({ s: `${L.quoteClose[quote]},${note ? ` ${note},` : ''}`, lang: null });
     return;
   }
@@ -1404,7 +1412,7 @@ export function codeToSpeech(code, lang = 'en', { language = '', inline = false,
     // (getTotal beside gettotal: said each time)
     const forms = new Map(), twins = new Set();
     for (const w of String(code).match(/[\p{L}_][\p{L}\p{N}_]*/gu) || []) { const low = w.toLowerCase(); if (!forms.has(low)) forms.set(low, w); else if (forms.get(low) !== w) twins.add(low); }
-    ctx.names = { said: new Set(), twins };
+    ctx.names = { said: new Set(), twins, plurals: new Set([...forms.keys()].filter((w) => w.endsWith('s') && forms.has(w.slice(0, -1)))) };
   }
   const intro = ctx.accents ? L.textIntro : ACCENT.test(String(code)) ? L.codeAccents : L.codeIntro;
   ctx.sections = ctx.lex && /^%%\s*$/m.test(String(code));

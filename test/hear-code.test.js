@@ -189,3 +189,11 @@ test('a signed ++ keeps its space, a file ending is not a number format', () => 
   assert.match(inline('i++ + ++i'), /plus plus espace plus espace plus plus/);
   assert.match(dict('nom="${f%.jpeg}"', 'bash'), /point J P E G/);
 });
+
+test('a silent plural is said, a long word of the grammar is spelled', () => {
+  const said = dict('for (double note : notes) somme += note;', 'java');
+  assert.match(said, /deux-points notes, avec S à la fin/);
+  assert.equal(said.split('avec S').length, 2);
+  assert.match(dict('Worksheets("Factures")', 'vba'), /Factures, avec S à la fin/);
+  assert.doesNotMatch(dict('int res = 0;', 'c'), /avec S/);
+});
