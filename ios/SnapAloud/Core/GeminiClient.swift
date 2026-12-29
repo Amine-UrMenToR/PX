@@ -72,6 +72,88 @@ func jsonString(_ value: Any?) -> String {
     return String(data: data, encoding: .utf8) ?? ""
 }
 
+/// How long a question waits, in seconds. A model that says nothing doesn't hold the others back: the
+/// next one is asked too, and the first to write gives the answer.
+struct Patience {
+    /// No photo leaving, no thought, no word: another model is asked as well.
+    var quiet: TimeInterval = 45
+    /// It thinks but hasn't written anything yet: another strong model is asked as well.
+    var slow: TimeInterval = 90
+    /// The small model joins only after this, and only when the strong ones are silent.
+    var weakAfter: TimeInterval = 120
+    /// Nobody has written a word: it ends with an error, never with an endless wait.
+    var limit: TimeInterval = 240
+    /// The answer stopped growing.
+    var pause: TimeInterval = 120
+    var tick: TimeInterval = 0.5
+
+    static let answer = Patience()
+    static let check = Patience(quiet: 40, slow: 70, limit: 140, pause: 60)
+    static let correction = Patience(quiet: 40, slow: 80, limit: 180, pause: 90)
+}
+
+/// What tells that a request is getting somewhere.
+enum LifeSign { case uploading, uploaded, thinking }
+
+/// One question and the models at work on it.
+@MainActor
+private final class Race {
+    enum Event {
+        case tick
+        case ended(Int, Result<GeminiResult, Error>)
+    }
+    struct Lane {
+        let step: GeminiTier
+        let task: Task<Void, Never>
+        /// The last sign that something is happening (at first, when it was asked).
+        var life: TimeInterval
+        var uploading = false
+    }
+
+    var waiting: [GeminiTier]
+    var setAside: [GeminiTier] = []
+    var lanes: [Int: Lane] = [:]
+    var asked = 0
+    /// The one that writes the answer.
+    var winner: Int?
+    /// Seconds since the question (the time iOS kept the app asleep isn't counted).
+    var now: TimeInterval = 0
+    var lastStart: TimeInterval = 0
+    var lastText: TimeInterval = 0
+    var deadline: TimeInterval
+    let quiet: TimeInterval
+    var text = ""
+    /// The same for every model: nobody else is asked.
+    var fatal: Error?
+    var withCode: Bool
+    var aliasesAdded = false
+
+    init(waiting: [GeminiTier], withCode: Bool, patience: Patience) {
+        self.waiting = waiting
+        self.withCode = withCode
+        deadline = patience.limit
+        quiet = patience.quiet
+    }
+
+    func sign(_ id: Int, _ sign: LifeSign) {
+        lanes[id]?.life = now
+        lanes[id]?.uploading = sign == .uploading
+    }
+
+    func isAlive(_ lane: Lane) -> Bool { now - lane.life < quiet }
+}
+
+/// Tells when the photos are leaving: a slow connection isn't a silent model.
+private final class UploadWatch: NSObject, URLSessionTaskDelegate {
+    private let progress: @Sendable (LifeSign) -> Void
+    init(_ progress: @escaping @Sendable (LifeSign) -> Void) { self.progress = progress }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        progress(totalBytesSent < totalBytesExpectedToSend ? .uploading : .uploaded)
+    }
+}
+
 /// Main-actor isolated so the streaming callback runs on the main thread, in order, next to the UI
 /// and the JavaScriptCore speech engine. The network waits themselves happen off the main thread.
 @MainActor
@@ -244,7 +326,9 @@ final class GeminiClient {
     private static let refusals: Set<String> = ["SAFETY", "RECITATION", "LANGUAGE", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]
 
     func streamOnce(apiKey: String, tier: GeminiTier, lean: Bool, compute: Bool = false, ultra: Bool = false,
-                    system: String, prompt: String, imagesBase64: [String], onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
+                    system: String, prompt: String, imagesBase64: [String],
+                    onLife: @escaping @MainActor (LifeSign) -> Void = { _ in },
+                    onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
         if apiKey.unicodeScalars.contains(where: { $0.value < 0x21 || $0.value > 0x7E }) {
             throw GeminiError(kind: .keyInvalid, message: "invalid characters in key")
         }
@@ -260,10 +344,11 @@ final class GeminiClient {
             system: system, prompt: prompt, imagesBase64: imagesBase64, thinkingLevel: tier.thinkingLevel, lean: lean,
             compute: compute, ultra: ultra))
 
+        let upload = UploadWatch { sign in Task { @MainActor in onLife(sign) } }
         let bytes: URLSession.AsyncBytes
         let response: URLResponse
         do {
-            (bytes, response) = try await session.bytes(for: request)
+            (bytes, response) = try await session.bytes(for: request, delegate: upload)
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {
@@ -305,6 +390,7 @@ final class GeminiClient {
                     if !line.hasPrefix("data:") && tail.count < 20_000 { tail += line + "\n" }
                     continue
                 }
+                onLife(.thinking)                                       // (its thoughts count too)
                 if let error = event.error {
                     let status = (error["code"] as? Int) ?? 500
                     let body = jsonString(["error": error])
@@ -360,81 +446,205 @@ final class GeminiClient {
     /// up, missing, refused to this key, still overloaded after one more try, or gives no answer. A request Google refuses is
     /// sent again with less: the usual sharpness, then without the code tool, then only the required
     /// fields. `canRestart`: nothing has been read aloud, so an answer cut in the middle can start again.
+    /// A model that stays silent doesn't stop the others (see `Patience`): `onAsk` names each further one.
     func ask(apiKey: String, route: [GeminiTier], system: String, prompt: String, imagesBase64: [String],
-             compute: Bool = false, canRestart: Bool = false,
+             compute: Bool = false, canRestart: Bool = false, patience: Patience = .answer,
+             onAsk: @escaping (String) -> Void = { _ in },
              onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
         if apiKey != usedUpKey { usedUp = [:]; resting = [:]; usedUpKey = apiKey }
         let fresh = route.filter { !isUsedUp($0) }
         let strong = fresh.filter { !$0.weak }
         let left = route.first?.weak == true ? fresh
             : strong.filter { !isResting($0) } + strong.filter { isResting($0) } + fresh.filter(\.weak)
-        var models = left.isEmpty ? Array(route.prefix(1)) : left
-        var lastError: Error = GeminiError(kind: .unknown, message: "no model answered")
-        var withCode = compute && !codeRejected
-        var aliasesAdded = false
-        var n = 0
-        while n < models.count {
-            let step = models[n]
-            n += 1
-            var level = step.thinkingLevel
-            var ultra = !ultraRejected
-            var lean = step.thinkingLevel == nil
-            var ultraRefused = false, codeRefused = false, retried = false
-            attempts: for _ in 0..<8 {
-                let code = withCode && !lean
-                let sharp = ultra && !lean
-                var started = false
+        let race = Race(waiting: left.isEmpty ? Array(route.prefix(1)) : left, withCode: compute && !codeRejected, patience: patience)
+        let (events, feed) = AsyncStream<Race.Event>.makeStream()
+        let ticker = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(patience.tick * 1_000_000_000))
+                feed.yield(.tick)
+            }
+        }
+        defer {
+            ticker.cancel()
+            for lane in race.lanes.values { lane.task.cancel() }
+            feed.finish()
+        }
+
+        func startNext() {
+            guard !race.waiting.isEmpty else { return }
+            let step = race.waiting.removeFirst()
+            race.asked += 1
+            race.lastStart = race.now
+            let id = race.asked
+            if id > 1 { onAsk(step.model) }
+            let task = Task {
                 do {
-                    let result = try await streamOnce(apiKey: apiKey, tier: GeminiTier(model: step.model, thinkingLevel: level, weak: step.weak),
-                                                      lean: lean, compute: code, ultra: sharp, system: system,
-                                                      prompt: prompt, imagesBase64: imagesBase64) { full, delta in
-                        started = true
+                    let result = try await self.askModel(step, race: race, id: id, apiKey: apiKey, system: system, prompt: prompt,
+                                                         imagesBase64: imagesBase64, compute: compute, canRestart: canRestart,
+                                                         hasSmallModel: route.contains(where: \.weak)) { full, delta in
+                        guard self.leads(id, in: race) else { return }
+                        race.text = full
                         onText(full, delta)
                     }
-                    // remembered only once the request without it went through
-                    if codeRefused && !lean { codeRejected = true } else if ultraRefused && !lean { ultraRejected = true }
+                    feed.yield(.ended(id, .success(result)))
+                } catch {
+                    feed.yield(.ended(id, .failure(error)))
+                }
+            }
+            race.lanes[id] = Race.Lane(step: step, task: task, life: race.now)
+        }
+
+        /// One of them gave up (it is no longer in `lanes`): the next one, or the end.
+        func gaveUp(_ id: Int, _ error: Error) throws {
+            if race.winner == id {
+                if !canRestart { throw error }
+                race.winner = nil
+                let left = race.setAside + race.waiting
+                race.waiting = left.filter { !$0.weak } + left.filter(\.weak)
+                race.setAside = []
+                race.deadline = max(race.deadline, race.now + patience.limit / 2)
+            }
+            if Self.isFinal(error) { race.fatal = error }
+            if race.fatal == nil, race.lanes.isEmpty || race.waiting.first?.weak == false { startNext() }
+            if race.lanes.isEmpty { throw race.fatal ?? error }
+        }
+
+        startNext()
+        var clock = Date()
+        for await event in events {
+            switch event {
+            case .ended(let id, let outcome):
+                guard let lane = race.lanes.removeValue(forKey: id) else { continue }          // set aside
+                switch outcome {
+                case .success(let result):
                     return GeminiResult(text: result.text, finishReason: result.finishReason, model: result.model,
-                                        fellBack: step.model != route.first?.model, weak: step.weak)
-                } catch let error as GeminiError {
-                    lastError = error
-                    if started && !canRestart { throw error }
-                    switch error.kind {
-                    case .badRequest where level == "xhigh" && !lean:
-                        level = "high"
-                    case .badRequest where sharp:
-                        ultra = false
-                        ultraRefused = true
-                    case .badRequest where code:
-                        withCode = false
-                        codeRefused = true
-                    case .badRequest where !lean:
-                        lean = true
-                    case .empty where code:
-                        withCode = false                             // the same question without the code tool
-                    case .overloaded, .server, .rate:
-                        // a short wait often clears these; only then the next model
-                        if retried || error.stalled {
-                            if error.kind != .rate { resting[step.model] = Date().addingTimeInterval(Self.rest) }
-                            break attempts
-                        }
-                        retried = true
-                        let wait = min(max(error.retryAfter ?? 1.5, 0.5), 8)
-                        try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-                    case .network where started:
-                        if retried { throw error }
-                        retried = true
-                    case .quotaDaily:
-                        usedUp[step.model] = Self.nextQuotaReset(after: Date())
-                        break attempts
-                    case .modelMissing:
-                        if !aliasesAdded && route.contains(where: \.weak) { models += GeminiTier.lastResort }
-                        aliasesAdded = true
-                        break attempts
-                    case .keyInvalid, .location, .blocked, .network:
-                        throw error                                 // the same for every model
-                    case .empty, .badRequest, .keyPermission, .verify, .payment, .unknown:
-                        break attempts                              // this model refuses: another one may answer
+                                        fellBack: lane.step.model != route.first?.model, weak: lane.step.weak)
+                case .failure(let error):
+                    try Task.checkCancellation()
+                    // a connection iOS closed by itself: an error to show, not a stop asked by the user
+                    try gaveUp(id, error is CancellationError ? GeminiError(kind: .network, message: "closed", partial: race.text) : error)
+                }
+            case .tick:
+                let date = Date()
+                race.now += min(max(date.timeIntervalSince(clock), 0), max(1, patience.tick * 4))
+                clock = date
+                if let id = race.winner {
+                    guard race.now - race.lastText > patience.pause, let lane = race.lanes.removeValue(forKey: id) else { continue }
+                    lane.task.cancel()
+                    rest(lane.step)
+                    try gaveUp(id, GeminiError(kind: .overloaded, message: "paused", partial: race.text, stalled: true))
+                    continue
+                }
+                if race.now >= race.deadline {
+                    let slowNetwork = race.lanes.values.allSatisfy(\.uploading)
+                    if !slowNetwork { for lane in race.lanes.values where !race.isAlive(lane) { rest(lane.step) } }
+                    throw GeminiError(kind: slowNetwork ? .network : .overloaded, message: "no answer in time", stalled: true)
+                }
+                guard race.fatal == nil, let next = race.waiting.first else { continue }
+                let age = race.now - race.lastStart
+                let working = race.lanes.values.filter { race.isAlive($0) }
+                let due: Bool
+                if working.contains(where: \.uploading) {
+                    due = false                                     // the same connection: it would only be slower
+                } else if next.weak && route.first?.weak != true {
+                    due = age >= patience.quiet && race.now >= (working.isEmpty ? patience.weakAfter : race.deadline * 0.75)
+                } else {
+                    due = age >= (working.isEmpty ? patience.quiet : patience.slow)
+                }
+                if due { startNext() }
+            }
+        }
+        try Task.checkCancellation()
+        throw GeminiError(kind: .unknown, message: "no model answered")
+    }
+
+    /// The first to write gives the answer: the others stop. False for one that came too late.
+    private func leads(_ id: Int, in race: Race) -> Bool {
+        if race.winner == nil, race.lanes[id] != nil {
+            race.winner = id
+            for (other, lane) in race.lanes where other != id {
+                lane.task.cancel()
+                race.lanes[other] = nil
+                race.setAside.append(lane.step)
+                if !race.isAlive(lane) { rest(lane.step) }          // no sign from it: not the first one next time
+            }
+        }
+        guard race.winner == id else { return false }
+        race.lastText = race.now
+        return true
+    }
+
+    private func rest(_ step: GeminiTier) { resting[step.model] = Date().addingTimeInterval(Self.rest) }
+
+    /// Errors that are the same whichever model is asked.
+    private static func isFinal(_ error: Error) -> Bool {
+        guard let error = error as? GeminiError else { return true }
+        return [.keyInvalid, .location, .blocked, .network].contains(error.kind)
+    }
+
+    /// One model, asked again after a short wait when it is busy, and with less when it refuses something.
+    private func askModel(_ step: GeminiTier, race: Race, id: Int, apiKey: String, system: String, prompt: String, imagesBase64: [String],
+                          compute: Bool, canRestart: Bool, hasSmallModel: Bool,
+                          onText: @escaping (String, String) -> Void) async throws -> GeminiResult {
+        var level = step.thinkingLevel
+        var ultra = !ultraRejected
+        var lean = step.thinkingLevel == nil
+        var ultraRefused = false, codeRefused = false, retried = false
+        var lastError = GeminiError(kind: .unknown, message: "no answer")
+        for _ in 0..<8 {
+            try Task.checkCancellation()
+            let code = race.withCode && !lean
+            let sharp = ultra && !lean
+            var started = false
+            do {
+                let result = try await streamOnce(apiKey: apiKey, tier: GeminiTier(model: step.model, thinkingLevel: level, weak: step.weak),
+                                                  lean: lean, compute: code, ultra: sharp, system: system,
+                                                  prompt: prompt, imagesBase64: imagesBase64,
+                                                  onLife: { race.sign(id, $0) }) { full, delta in
+                    started = true
+                    onText(full, delta)
+                }
+                // remembered only once the request without it went through
+                if codeRefused && !lean { codeRejected = true } else if ultraRefused && !lean { ultraRejected = true }
+                return result
+            } catch let error as GeminiError {
+                lastError = error
+                if started && !canRestart { throw error }
+                switch error.kind {
+                case .badRequest where level == "xhigh" && !lean:
+                    level = "high"
+                case .badRequest where sharp:
+                    ultra = false
+                    ultraRefused = true
+                case .badRequest where code:
+                    race.withCode = false
+                    codeRefused = true
+                case .badRequest where !lean:
+                    lean = true
+                case .empty where code:
+                    race.withCode = false                       // the same question without the code tool
+                case .overloaded, .server, .rate:
+                    // a short wait often clears these; only then the next model
+                    if retried || error.stalled {
+                        if error.kind != .rate { rest(step) }
+                        throw error
                     }
+                    retried = true
+                    let wait = min(max(error.retryAfter ?? 1.5, 0.5), 8)
+                    try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                case .network where started:
+                    if retried { throw error }
+                    retried = true
+                case .quotaDaily:
+                    usedUp[step.model] = Self.nextQuotaReset(after: Date())
+                    throw error
+                case .modelMissing:
+                    if !race.aliasesAdded && hasSmallModel { race.waiting += GeminiTier.lastResort }
+                    race.aliasesAdded = true
+                    throw error
+                case .keyInvalid, .location, .blocked, .network,           // the same for every model
+                     .empty, .badRequest, .keyPermission, .verify, .payment, .unknown:       // this one refuses
+                    throw error
                 }
             }
         }

@@ -75,7 +75,7 @@ test('request body follows the documented shape', () => {
   assert.deepEqual(b.contents[0].parts[0].inlineData, { mimeType: 'image/jpeg', data: 'AAA' });
   assert.deepEqual(b.contents[0].parts[0].mediaResolution, { level: 'MEDIA_RESOLUTION_HIGH' });
   assert.deepEqual(b.contents[0].parts[1], { text: 'P' });
-  assert.deepEqual(b.generationConfig.thinkingConfig, { thinkingLevel: 'low' });
+  assert.deepEqual(b.generationConfig.thinkingConfig, { thinkingLevel: 'low', includeThoughts: true });
   assert.equal(b.generationConfig.temperature, undefined, 'temperature is deprecated on Gemini 3');
   assert.equal(b.generationConfig.maxOutputTokens, undefined, 'no cap: thinking counts inside it');
   const lean = buildGeminiBody({ system: 'S', prompt: 'P', imageBase64: 'A', thinkingLevel: 'low', lean: true });
@@ -174,4 +174,22 @@ test('checking a key makes a tiny real request, and a used-up quota still means 
   const quota = fakeFetch([{ status: 429, body: JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded, limit: 500 per day' } }) }]);
   assert.equal(await checkGeminiKey('KEY', { fetchImpl: quota }), 'quota');
   await assert.rejects(checkGeminiKey('KEYé', { fetchImpl: ok }), (e) => e.kind === 'key_invalid');
+});
+
+test('a model that stays silent is given up and the next one answers', async () => {
+  const answers = fakeFetch([{ stream: [sse(chunk('fine', { finishReason: 'STOP' }))] }]);
+  let calls = 0;
+  const fetchImpl = (url, init) => (calls++ ? answers(url, init) : new Promise((resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+  }));
+  const out = await askGemini({ apiKey: 'K', tier: 'smart', system: 's', prompt: 'p', imageBase64: 'A', fetchImpl, silenceMs: 30 });
+  assert.equal(out.text, 'fine');
+  assert.equal(out.fellBack, true);
+  assert.equal(calls, 2);
+  // stopping is still a stop, not an error
+  const stop = new AbortController();
+  calls = 0;
+  const stopped = askGemini({ apiKey: 'K', system: 's', prompt: 'p', imageBase64: 'A', fetchImpl, signal: stop.signal });
+  setTimeout(() => stop.abort(), 10);
+  await assert.rejects(stopped, (e) => e.name === 'AbortError');
 });

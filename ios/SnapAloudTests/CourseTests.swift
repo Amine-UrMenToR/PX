@@ -85,7 +85,8 @@ final class CourseTests: XCTestCase {
     }
 }
 
-/// Answers Gemini's requests from a list, and remembers what was asked.
+/// Answers Gemini's requests from a list, and remembers what was asked. Status 0: never a sign.
+/// Status 1: `body` comes, then nothing more. Status 2: the connection is closed.
 final class StubGemini: URLProtocol {
     static var replies: [(status: Int, body: String)] = []
     static var asked: [[String: Any]] = []
@@ -120,12 +121,14 @@ final class StubGemini: URLProtocol {
         // ".../models/gemini-helium:streamGenerateContent"
         Self.models.append(String(request.url?.lastPathComponent.split(separator: ":").first ?? ""))
         let reply = Self.replies.isEmpty ? (status: 500, body: "") : Self.replies.removeFirst()
+        if reply.status == 0 { return }
+        if reply.status == 2 { client?.urlProtocol(self, didFailWithError: URLError(.cancelled)); return }
         guard let url = request.url,
-              let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1",
+              let response = HTTPURLResponse(url: url, statusCode: reply.status == 1 ? 200 : reply.status, httpVersion: "HTTP/1.1",
                                              headerFields: ["Content-Type": "text/event-stream"]) else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        if reply.status != 1 { client?.urlProtocolDidFinishLoading(self) }
     }
 }
 

@@ -591,7 +591,13 @@ final class AppModel: ObservableObject {
         do {
             let result = try await gemini.ask(apiKey: apiKey, route: settings.tier == .smart ? GeminiTier.smart : GeminiTier.fast,
                                               system: prompt.system, prompt: prompt.user, imagesBase64: images,
-                                              compute: prompt.compute, canRestart: checking) { [weak self] full, delta in
+                                              compute: prompt.compute, canRestart: checking,
+                                              onAsk: { [weak self] model in
+                guard let self else { return }
+                firstText = true                 // (also when the first one stopped in the middle)
+                ticker.cancel()
+                ticker = self.countSeconds("thinkingAlso", since: started, ["model": Self.prettyModel(model)])
+            }) { [weak self] full, delta in
                 guard let self else { return }
                 if firstText {
                     firstText = false
@@ -642,6 +648,7 @@ final class AppModel: ObservableObject {
             // Replaced or stopped: whoever did it has set the status. Stopped during the second look:
             // the answer on the screen can still be read.
             keep(draft, of: number, in: stream)
+            if !Task.isCancelled { ticker.cancel(); fail(L10n.t("errNetwork"), aloud: automatic || cue != nil) }
         } catch {
             ticker.cancel()
             if Task.isCancelled { keep(draft, of: number, in: stream); return }
@@ -656,10 +663,10 @@ final class AppModel: ObservableObject {
     }
 
     /// The status, with the seconds that go by.
-    private func countSeconds(_ key: String, since start: Date) -> Task<Void, Never> {
+    private func countSeconds(_ key: String, since start: Date, _ values: [String: String] = [:]) -> Task<Void, Never> {
         Task { [weak self] in
             while !Task.isCancelled {
-                self?.status = L10n.t(key, ["s": "\(Int(Date().timeIntervalSince(start)))"])
+                self?.status = L10n.t(key, values.merging(["s": "\(Int(Date().timeIntervalSince(start)))"]) { $1 })
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }

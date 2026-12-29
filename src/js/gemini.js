@@ -115,7 +115,7 @@ export function buildGeminiBody({ system, prompt, imageBase64, mimeType = 'image
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [imagePart, { text: prompt }] }],
   };
-  if (!lean && thinkingLevel) body.generationConfig = { thinkingConfig: { thinkingLevel } };
+  if (!lean && thinkingLevel) body.generationConfig = { thinkingConfig: { thinkingLevel, includeThoughts: true } };   // never shown: the sign that it is working
   return body;
 }
 
@@ -133,8 +133,31 @@ export function cleanKey(raw) {
   return key;
 }
 
+/** A model that sends nothing for this long is given up: the next one is asked. */
+export const SILENCE_MS = 120_000;
+
 /** One streamed request to one model. onText(fullText, delta) fires as text arrives. */
-export async function streamOnce({ apiKey, model, thinkingLevel, system, prompt, imageBase64, mimeType, lean, signal, onText, fetchImpl }) {
+export async function streamOnce({ signal, silenceMs, ...options }) {
+  const patience = silenceMs || (options.lean ? 300_000 : SILENCE_MS);        // (without its thoughts, it is silent while it thinks)
+  const own = new AbortController();
+  const stop = () => own.abort();
+  if (signal) { if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true }); }
+  let timer = null, silent = false;
+  const alive = () => { clearTimeout(timer); timer = setTimeout(() => { silent = true; own.abort(); }, patience); };
+  alive();
+  let partial = '';
+  try {
+    return await readStream({ ...options, signal: own.signal, alive, onText: (full, delta) => { partial = full; if (options.onText) options.onText(full, delta); } });
+  } catch (e) {
+    if (silent && !(signal && signal.aborted)) throw new GeminiError('overloaded', 'silent', { partial, stalled: true });
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', stop);
+  }
+}
+
+async function readStream({ apiKey, model, thinkingLevel, system, prompt, imageBase64, mimeType, lean, signal, alive, onText, fetchImpl }) {
   const doFetch = fetchImpl || globalThis.fetch.bind(globalThis);
   if (/[^\x21-\x7E]/.test(apiKey || '')) throw new GeminiError('key_invalid', 'invalid characters in key');
   let res;
@@ -177,6 +200,7 @@ export async function streamOnce({ apiKey, model, thinkingLevel, system, prompt,
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
+        alive();
         buf += decoder.decode(value, { stream: true });
         const parsed = parseSSE(buf);
         buf = parsed.rest;
@@ -216,7 +240,7 @@ const sleep = (ms, signal) => new Promise((resolve, reject) => {
  * started arriving (that would repeat words already read aloud).
  * Resolves {text, finishReason, model, fellBack}.
  */
-export async function askGemini({ apiKey, tier = 'fast', system, prompt, imageBase64, mimeType = 'image/jpeg', signal, onText, fetchImpl, onAttempt }) {
+export async function askGemini({ apiKey, tier = 'fast', system, prompt, imageBase64, mimeType = 'image/jpeg', signal, onText, fetchImpl, onAttempt, silenceMs }) {
   const models = [...(GEMINI_CHAINS[tier] || GEMINI_CHAINS.fast)];
   const first = models[0].model;
   let started = false;
@@ -229,7 +253,7 @@ export async function askGemini({ apiKey, tier = 'fast', system, prompt, imageBa
       if (onAttempt) onAttempt(step.model);
       try {
         const out = await streamOnce({
-          apiKey, model: step.model, thinkingLevel: step.thinkingLevel, system, prompt, imageBase64, mimeType, lean, signal, fetchImpl,
+          apiKey, model: step.model, thinkingLevel: step.thinkingLevel, system, prompt, imageBase64, mimeType, lean, signal, fetchImpl, silenceMs,
           onText: (full, delta) => { started = true; if (onText) onText(full, delta); },
         });
         return { ...out, fellBack: step.model !== first };
@@ -239,7 +263,7 @@ export async function askGemini({ apiKey, tier = 'fast', system, prompt, imageBa
         if (started) throw e;                                // words are already on screen / being read
         const kind = e && e.kind;
         if (kind === 'bad_request' && !lean) { lean = true; continue; }       // drop the optional fields and try again
-        if ((kind === 'overloaded' || kind === 'server' || kind === 'rate') && !retried) {
+        if ((kind === 'overloaded' || kind === 'server' || kind === 'rate') && !retried && !e.stalled) {
           retried = true;                                    // a short wait often clears these
           await sleep(Math.min(Math.max(e.retryAfterMs || 1500, 500), 8000), signal);
           continue;
