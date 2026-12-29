@@ -26,6 +26,12 @@ final class AudioSessionManager: ObservableObject {
     /// Called after the audio route changes: true when headphones or glasses were just connected,
     /// false when they were just disconnected (the iPhone speaker would take over).
     var onPrivateOutputChange: ((Bool) -> Void)?
+    /// A call, Siri or another app took the sound (`began`), gave it back (`ended`: true when the
+    /// reading may go on by itself), or the app came back on screen, where iOS may have said nothing.
+    enum Interruption: Equatable { case began, ended(resume: Bool), back }
+    var onInterruption: ((Interruption) -> Void)?
+    /// Something else has the sound: a reading can't start until the session is active again.
+    private(set) var interrupted = false
     private var keepAlive: AVAudioPlayer?
     private(set) var listening = false
     private var speaking = false
@@ -48,29 +54,65 @@ final class AudioSessionManager: ObservableObject {
                 MainActor.assumeIsolated {
                     self?.lastRouteChange = Date()
                     self?.routeMayHaveChanged()
+                    self?.keepLoopAfterRouteChange()
                 }
             } else {
                 Task { @MainActor in
                     self?.lastRouteChange = Date()
                     self?.routeMayHaveChanged()
+                    self?.keepLoopAfterRouteChange()
                 }
             }
         })
         // Back from the background (or from Siri): the route may have changed while suspended.
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.routeMayHaveChanged() }
+            Task { @MainActor in
+                guard let self else { return }
+                self.routeMayHaveChanged()
+                // iOS doesn't always say that a call or another app's sound has ended: the silent loop
+                // starts again here, or Listening would look on while nothing keeps it running.
+                if self.listening, !self.resting, !self.speaking, self.keepAlive?.isPlaying != true { self.startKeepAlive() }
+                self.onInterruption?(.back)
+            }
         })
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ?? 0
             let ended = AVAudioSession.InterruptionType(rawValue: raw) == .ended
+            let options = AVAudioSession.InterruptionOptions(rawValue: note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+            let reason = note.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt ?? 0
             Task { @MainActor in
-                // After a call or Siri, start the silent loop again so listening continues
-                // (not while a paused reading keeps everything quiet).
-                if ended, let self, self.listening, !self.resting { self.startKeepAlive() }
+                guard let self else { return }
+                if ended {
+                    self.interrupted = false
+                    // After a call or Siri, start the silent loop again so listening continues
+                    // (not while a paused reading keeps everything quiet).
+                    if self.listening, !self.resting { self.startKeepAlive() }
+                    self.onInterruption?(.ended(resume: options.contains(.shouldResume)))
+                } else if reason == Self.routeGone {
+                    self.keepLoopAfterRouteChange()      // (the route change itself pauses the reading)
+                } else {
+                    self.interrupted = true
+                    self.onInterruption?(.began)
+                }
             }
         })
         refreshRoute()
         reportedPrivate = isPrivateOutput
+    }
+
+    /// AVAudioSession.InterruptionReason.routeDisconnected: no "ended" ever follows it.
+    private static let routeGone: UInt = 4
+
+    /// iOS stops the silent loop when the headphones it played in go away, a moment after it says
+    /// so: it starts again, or Listening (and the wait for the headphones) would stop with it.
+    private func keepLoopAfterRouteChange() {
+        Task { [weak self] in
+            for wait in [100, 600, 1_500] as [UInt64] {
+                try? await Task.sleep(nanoseconds: wait * 1_000_000)
+                guard let self, self.listening, !self.resting, !self.interrupted else { return }
+                if self.keepAlive?.isPlaying != true { self.startKeepAlive() }
+            }
+        }
     }
 
     func refreshRoute() {
@@ -108,8 +150,11 @@ final class AudioSessionManager: ObservableObject {
         if speaking { configure(forSpeech: true) } else if listening { configure(forSpeech: false) }
     }
 
-    private func configure(forSpeech: Bool) {
+    /// False when the session can't be active now (a call has the sound).
+    @discardableResult
+    private func configure(forSpeech: Bool) -> Bool {
         let session = AVAudioSession.sharedInstance()
+        var active = true
         do {
             if forSpeech {
                 try session.setCategory(.playback, mode: .spokenAudio,
@@ -118,10 +163,13 @@ final class AudioSessionManager: ObservableObject {
                 try session.setCategory(.playback, mode: .default, options: exclusive ? [] : [.mixWithOthers])
             }
             try session.setActive(true)
+            interrupted = false
         } catch {
+            active = false
             NSLog("Audio session error: %@", error.localizedDescription)
         }
         refreshRoute()
+        return active
     }
 
     func startKeepAlive() {
@@ -146,11 +194,14 @@ final class AudioSessionManager: ObservableObject {
         }
     }
 
-    func beginSpeech() {
+    /// False when something else has the sound (a call): the reading has to wait.
+    @discardableResult
+    func beginSpeech() -> Bool {
         speaking = true
         resting = false
-        configure(forSpeech: true)
+        let active = configure(forSpeech: true)
         if listening { keepAlive?.play() }      // (after a pause that stopped it)
+        return active || !interrupted
     }
 
     /// A reading paused by a press: the silent loop stops too, so nothing at all plays and earbuds

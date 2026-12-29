@@ -10,6 +10,8 @@
 import { getLocale, ENGLISH } from './speech-locales.js';
 import { looksFrench } from './lang-detect.js';
 import { fixMath } from './mathfix.js';
+import { stripTags } from './html-tags.js';
+import { isNetworkTopic, NETWORK_WORDS, NETWORK_NAMES, networkBlock, networkCode, networkProse, networkTex, sayBits, SURE_BITS, hasBits } from './netspeech.js';
 import { umlSource, parseUml, umlSteps, umlIntro } from './uml.js';
 import { codeToSpeech, CODE_IN_PROSE, stripVoices, voiceSegments, VOICE } from './codespeech.js';
 
@@ -627,11 +629,15 @@ function digitsFitBase(digits, radix) {
   return parts.every((p) => [...p.toUpperCase()].every((ch) => { const v = '0123456789ABCDEF'.indexOf(ch); return v >= 0 && v < r; }));
 }
 
+// (not XOR alone: a CRC is a XOR too)
+const STRONG_LOGIC = /bool[ée]?[ae]n|boole|\bN(?:AND|OR)\b|portes? (?:XOR|ou exclusif)|XOR gates?|additionneurs?|(?:full|half)[- ]adders?|portes? logiques?|logic (?:gate|circuit)|circuits? logiques?|tables? de v[ée]rit[ée]|truth tables?|karnaugh|m[ia][nx]terms?|bascules?|flip-flops?|multiplexe|de morgan/i;
 /**
  * True when an answer is about logic circuits / Boolean algebra, so its formulas with a bar,
  * a dot or ⊕ are read as logic ("A et B", "non A", "ou exclusif") rather than arithmetic.
  */
 export function isLogicTopic(text) {
+  // the XOR of a CRC is not Boolean algebra: x^4 + x + 1 keeps its "plus"
+  if (!STRONG_LOGIC.test(String(text || '')) && isNetworkTopic(text)) return false;
   // (not \b: in "table de vérité" the é is not a word character for \b, so the end never matched)
   return /(?:^|[^\p{L}\p{N}])(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor gates?|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh|minterms?|maxterms?|de morgan)(?![\p{L}\p{N}])/iu.test(String(text || ''))
     || /(?:^|[^\p{L}\p{N}])NOR(?![\p{L}\p{N}])/u.test(String(text || ''));           // (not "neither… nor")
@@ -646,17 +652,124 @@ export function isGrammarTopic(text) {
   // fichier" are not about grammars, and 0,01 or p^k q^(n-k) would then be read as words of a language.
   return GRAMMAR_WORDS.test(s) || GRAMMAR_NAMES.test(s);
 }
+
+/** The capitals an answer about grammars uses next to the same small letter (A and a), in its rules, stacks and tables. */
+function twins(text) {
+  const seen = new Set();
+  const marked = outsideCode(text.replace(/```[\s\S]*?(?:```|$)/g, ' '), (part, line) => markRules(part, /^\s*\|/.test(line)));
+  for (const [part] of marked.matchAll(/\$[^$\n]+\$|`[^`\n]+`|^\s*\|.*$/gm)) {
+    const bare = part.replace(/\\(?:text[a-z]*|mathrm|operatorname)\s*\{[^{}]*\}|\\[A-Za-z]+/g, ' ');
+    for (const [w] of bare.matchAll(/[A-Za-zÀ-ÿ]+(?![A-Za-zÀ-ÿ0-9.])/g)) {
+      if (w.length === 1 || (w.length < 5 && /^[A-Za-z]+$/.test(w) && /[a-z]/.test(w) && /[A-Z]/.test(w.slice(1)))) for (const c of w) seen.add(c);
+    }
+  }
+  return new Set([...seen].filter((c) => c >= 'A' && c <= 'Z' && seen.has(c.toLowerCase())));
+}
+
+/**
+ * How the notation of an answer is said: as logic, as grammars, as networks. The chosen course settles
+ * it from the first word (an exercise alone may never name its subject), unless the text is clearly
+ * about the other one. Without a course, the subject named most often wins.
+ */
+export function topicsOf(text, course = '') {
+  let grammar = isGrammarTopic(text), network = isNetworkTopic(text);
+  if (course === 'compilation') {
+    // ("adresse IP" once does not make it a network exercise)
+    grammar = grammar || !network || (String(text).match(new RegExp(NETWORK_WORDS.source, `${NETWORK_WORDS.flags}g`)) || []).length < 3;
+    network = false;
+  } else if (course === 'reseau') {
+    network = network || !grammar;
+    grammar = false;
+  } else if (grammar && network) {
+    const many = (re) => (String(text).match(new RegExp(re.source, `${re.flags}g`)) || []).length;
+    network = many(NETWORK_WORDS) + many(NETWORK_NAMES) > many(GRAMMAR_WORDS) + many(GRAMMAR_NAMES);
+    grammar = !network;
+  }
+  return { grammar, network, caps: grammar ? twins(String(text)) : undefined, logic: network || course === 'reseau' ? STRONG_LOGIC.test(String(text || '')) : isLogicTopic(text) };
+}
 const GRAMMAR_WORDS = new RegExp('(?:^|[^\\p{L}\\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:es?|on|a)' +
   '|analyses? (?:lexicales?|syntaxiques?|descendantes?|ascendantes?)|analyseurs? (?:lexica(?:l|ux)|syntaxiques?)|(?:lexical|syntax) analy[sz](?:is|ers?)' +
   '|pars(?:e|ing) (?:tables?|trees?)|langages? (?:réguliers?|rationnels?|reconnus?|engendrés?)|regular languages?' +
   '|détermini[sz](?:ation|er)|determini[sz]ation)(?![\\p{L}\\p{N}])', 'iu');
 const GRAMMAR_NAMES = /(?:^|[^\p{L}\p{N}])(?:(?:AFDC?|AFN|DFA|NFA|LALR|SLR)(?![\p{L}\p{N}])|LL\(\d\)|S?LR\(\d\)|(?:Premier|Suivant|First|Follow|FIRST|FOLLOW|PREMIER|SUIVANT)\()/u;
 
+// a rule written without $ or `: E → TE', S → a S b | ε
+const PLAIN_RULE = /(^\s*(?:[-*+]\s+|\d+[.)]\s+)?|[|:;,(]\s*|\s)([A-Z]'*\s*(?:→|->)\s*)([^;\n`$]{1,120})/;
+const isRuleWord = (t) => /^[A-Za-z0-9'α-ω•·.()[\]+*/=<>|,-]{1,12}$/.test(t) && !/\.\.|\d\.\d/.test(t) && !/[a-z]{3,}/.test(t.replace(/num|then|else|[a-d]{3}/g, ''))
+  && !/^(?:et|ou|le|la|de|du|si|on|en|un|in|to|is|or|of|by|if[a-z]|il|au|ne|se|ce|at|as|we|it)$/.test(t)
+  // "T → F (4)", "(LL(1))": the number of the rule, the kind of the grammar
+  && !/^\(?(?:\([rR]?\d+\)|S?L[LR]\(\d\))/.test(t);
+/** Goes through the text line by line, leaving the formulas and the inline code as they are. */
+function outsideCode(text, fn) {
+  return text.split('\n').map((line) => (/[→>]/.test(line) ? line.split(/(\$[^$]*\$|`[^`]*`)/).map((part, k) => (k % 2 ? part : fn(part, line))).join('') : line)).join('\n');
+}
+function markRules(text, inTable) {
+  const m = PLAIN_RULE.exec(text);
+  if (!m) return text;
+  const from = m.index + m[1].length;
+  let end = from + m[2].length, tail = '';
+  for (const [all, word, space] of m[3].matchAll(/(\S+)(\s*)/g)) {
+    const bare = word.length > 1 ? word.replace(/[.,:]$/, '') : word;
+    if ((inTable && bare.includes('|')) || !isRuleWord(bare)) break;
+    tail += bare === word ? all : bare;
+    if (bare !== word) break;
+  }
+  tail = tail.trimEnd();
+  end += tail.length;
+  const rule = tail ? `\`${m[2]}${tail}\`` : text.slice(from, end);
+  return text.slice(0, from) + rule + markRules(text.slice(end), inTable);
+}
+/** The rules and the lone signs of a grammar written as plain text, in a table for instance. */
+function grammarProse(text, L) {
+  const g = L.grammar, signs = { '(': g.open, ')': g.close, '[': g.openSquare, ']': g.closeSquare, ...SET_SIGN[L.code === 'fr' ? 'fr' : 'en'] };
+  // M[E, $] = …: a cell of the table, wherever it is written
+  const cells = text.replace(/(^|[^\w`$\\])(M\[[A-Z]\w?'*,\s*(?:[^\]\n`]{1,8}|\])\])/gm, (all, pre, cell, at, whole) => {
+    const before = whole.slice(whole.lastIndexOf('\n', at) + 1, at).replace(/\\\$|M\[[^\]]*\]/g, '');
+    return (before.match(/\$/g) || []).length % 2 || (before.match(/`/g) || []).length % 2 ? all : `${pre}\`${cell}\``;
+  });
+  return cells.split('\n').map((line) => (/^\s*\|?[\s|:-]*$/.test(line) ? line : line.split(/(\$[^$]*\$|`[^`]*`)/).map((part, k, all) => {
+    if (k % 2) return part;
+    // (a part between two formulas starts and ends in the middle of a line)
+    const before = k ? '\u0001' : '', after = k < all.length - 1 ? '\u0001' : '';
+    return markRules(`${before}${part}${after}`, /^\s*\|/.test(line))
+      .replace(/((?:^|[|,:;])\s*)([()[\]*+/])(?=\s*(?:[|,;]|$))/g, (_, pre, c) => pre + signs[c])
+      .replace(/(^|[^\w`])([A-Z]'*)\s*(?:→|->)\s*(?![^`]*`)/g, (_, pre, left) => `${pre}${left} ${g.to} `).replace(/\u0001/g, '');
+  }).join(''))).join('\n');
+}
+
 const GRAMMAR_RULE = /^\s*(?:\(?\d+\s*[:.)]\s*)?[A-Z][A-Za-z]*(?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/;
 // (a|b)^*, a^+, \{a, b\}^*: the star and the plus of a language (not ℝ^*, nor a derivation ⇒^*)
 const KLEENE = /(?:(?:^|[^A-Za-z\\])(?:[A-Za-z0-9]|\\(?:Sigma|varepsilon|epsilon)|[A-Z]_\{?\w\}?)|[)\]]|\\\})\s*\^\s*(?:[*+]|\\(?:ast|star)(?![A-Za-z])|\{\s*(?:[*+]|\\(?:ast|star))\s*\})/;
+// a sign alone in a set of terminals: Suivant(E) = {+, *, $}
+const COMPARED = /(^|[^\p{L}\p{N}_<>$])(-?(?:\d+(?:[.,]\d+)?|[A-Za-z]\d?)(?:\([A-Za-z]\))?(?:\s*[<>]=?\s*-?(?:\d+(?:[.,]\d+)?|[A-Za-z]\d?)(?:\([A-Za-z]\))?)+)(?![\p{L}\p{N}_<>(])/gu;
+const SET_SIGN = {
+  fr: { '+': 'plus', '-': 'moins', '*': 'étoile', '/': 'slash' },
+  en: { '+': 'plus', '-': 'minus', '*': 'star', '/': 'slash' },
+};
 // a^n b^n, 0^n 1^n, a^{2n} b^m: words written with powers (p^k q^{n-k} is a product)
 const POWER_WORDS = /(?:^|[^A-Za-z\\\d.,])[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})\s*[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
+
+// `$ E' T' id`, `a b $`: the stack or the input of a parser (`$ gcc x.c` is a command)
+const STACK = /^(?=.*[$']|\d+ .*[A-Za-z])(?:\$|[A-Z]\w*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2})(?:\s+(?:\$|[A-Z]\w*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2}))*$/;
+const RULE_CODE = /^(?:\(?\d+[).:]?\s+)?[A-Z]\w*'*\s*(?:→|->)/;
+
+/** Inline code that is a rule, an item, a stack or "acc" in a grammar answer, said as such. Null for other code. */
+function grammarCode(code, lang, { dictation, shapes, caps }) {
+  const L = getLocale(lang), g = L.grammar, s = code.trim();
+  if (s === 'acc' && !dictation) return g.accept;
+  if (RULE_CODE.test(s)) {
+    const at = s.search(/→|->/);
+    // the point of an item, S → a.Sb (not 0..9, nor what is inside an action {…})
+    const items = s.slice(0, at) + s.slice(at).replace(/\{[^{}]*\}|\.{2,}|\d\.\d|[.·]/g, (m) => (/^[.·]$/.test(m) ? ' • ' : m));
+    const tex = items.replace(/[{}$%&#_]/g, '\\$&').replace(/→|->/g, ' \\to ').replace(/[ελ]/g, (c) => (c === 'λ' ? ' \\lambda ' : ' \\varepsilon '))
+      .replace(/(^|[^\\A-Za-z])((?!to(?![a-z])|[abc]{2,}(?![a-z]))[a-z]{2,})(?![A-Za-z])/g, (_, pre, w) => `${pre}\\text{ ${w} }`);
+    return latexToSpeech(tex, lang, { grammar: true, literal: dictation, shapes, caps });
+  }
+  if (/^M\[[A-Z]\w?'*,\s*(?:[^\]]{1,8}|\])\]$/.test(s)) return latexToSpeech(s.replace(/[$%&#_]/g, '\\$&'), lang, { grammar: true, literal: dictation, shapes, caps });
+  if (!STACK.test(s)) return null;
+  return s.split(/\s+/).map((t) => (t === '$' ? g.dollar : /^[A-Za-z]$/.test(t) ? `${caps && caps.has(t) ? `${L.w.capital} ` : ''}${t.toUpperCase()}` : /^[A-Z]\w*'+$/.test(t) ? latexToSpeech(t, lang, { grammar: true })
+    : codeToSpeech(t, lang, { inline: true, dictation, letters: true }))).join(' ');
+}
 
 /**
  * True when a formula writes words of a language (a rule, a regular expression, a^n b^n): letters
@@ -677,21 +790,61 @@ function readChoices(tex, or) {
   });
 }
 
+// E.\text{val}, E_1.val, \text{id.val}: an attribute of a symbol
+const ATTRIBUTE = /(^|[^A-Za-z\\])([A-Z](?:'|_\{?\w+\}?)*|\\(?:text|mathrm)\s*\{\w+\})\s*\.\s*(?:\\(?:text|mathrm|mathit|textit|texttt|operatorname)\s*\{\s*([A-Za-z_]+)\s*\}|([a-z]{2,}))/g;
+// \varepsilon\text{-f}(, \varepsilon\text{-fermeture}(, \text{ε-closure}(
+const CLOSURE = /(?:\\(?:var)?epsilon(?![A-Za-z])\s*(?:-\s*f|(?:-\s*)?\\(?:text|mathrm|operatorname)\s*\{\s*-?\s*(?:f|fermeture|closure)\s*\})|\\(?:text|mathrm|operatorname)\s*\{\s*ε-(?:f|fermeture|closure)\s*\})\s*\(/;
+
+/** ε-f(T): "epsilon-fermeture de T", the brackets of the call left out (what is in them is often a set or another call). */
+function readClosures(tex, name) {
+  for (let m; (m = CLOSURE.exec(tex)); ) {
+    let end = m.index + m[0].length, depth = 1;
+    for (; end < tex.length && depth; end++) depth += tex[end] === '(' ? 1 : tex[end] === ')' ? -1 : 0;
+    if (depth) return tex;                                             // (never closed: left as it is)
+    tex = `${tex.slice(0, m.index)}${name}${tex.slice(m.index + m[0].length, end - 1)}${tex.slice(end)}`;
+  }
+  return tex;
+}
+
+// the brackets of a rule, one by one; [0-9] and [a-z] stay whole
+const SIGNS_OF_RULE = /(\\text\{[^{}]*\}|\[[^\][]*[A-Za-z0-9]\s*-\s*[A-Za-z0-9][^\][]*\])|[()[\]]/g;
+// the right side of each rule in a set of items: \{F \to (\bullet E), E \to \bullet E + T\}
+const ITEMS = /(\\(?:to|(?:long)?rightarrow)(?![A-Za-z]))((?:(?!\\\}|,\s*[A-Z](?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])).)*)/g;
+
 /** $S \to a S b \mid \varepsilon$ → "S donne a S b ou epsilon"; $q_0 \xrightarrow{a} q_1$ → "par a, vers". */
 function readGrammar(tex, L, shapes, writing) {
   const g = L.grammar;
-  const word = (w, shape) => ` \\text{ ${shapes ? `${w} (${shape})` : w} } `;
+  const word = (w, shape) => ` \\text{ ${shapes && shape ? `${w} (${shape})` : w} } `;
+  const sign = (c) => word({ '(': g.open, ')': g.close, '[': g.openSquare, ']': g.closeSquare }[c]);
+  const signs = SET_SIGN[L.code === 'fr' ? 'fr' : 'en'];
+  // a terminal on its own: ( is a bracket to say, * is "étoile"
+  const terminal = (y) => { const t = y.trim(); return /^[()[\]]$/.test(t) ? sign(t) : signs[t] ? word(signs[t]) : /^(?:\\ast|\\times)$/.test(t) ? word(signs['*']) : y; };
+  // the point of an item written "." or \cdot (a full stop stuck to the end of the formula is not one)
+  const point = (right) => right.replace(/\\text\s*\{[^{}]*\}|\.{2,}|\d\.\d|\\cdot(?![A-Za-z])|·|\S\.\s*$|\./g, (m) => (/^(?:\\cdot|[.·])$/.test(m) ? word(g.dot, g.dotShape) : m));
+  const ruleSigns = (right) => point(right).replace(SIGNS_OF_RULE, (c, text) => text || sign(c));
   let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape))
     .replace(/\\(?:text|mathrm|texttt|mathtt|textit|mathit)\s*\{([abc]{2,})\}/g, (_, w) => ` ${w.split('').join(' ')} `)
-    .replace(/(^|[^\w.,{}\\])(0[01]{2,})(?![\w.,{])/g, (_, pre, w) => `${pre} ${w.split('').join(' ')} `);
+    .replace(/(^|[^\w.,{}\\])(0[01]{2,})(?![\w.,{])/g, (_, pre, w) => `${pre} ${w.split('').join(' ')} `)
+    // the point of an item (S \to a \bullet S), E.val, M[S, a], ε-f({0}): none of them is a calculation
+    .replace(/\\bullet(?![A-Za-z])|•/g, () => word(g.dot, g.dotShape))
+    .replace(ATTRIBUTE, (_, pre, of, a, b) => `${pre}${of} \\text{ ${g.dot} ${a || b} } `)
+    .replace(/(^|[^A-Za-z\\])M\s*\[([^\][,]+),((?:[^\][]|[\][](?=\s*\]))+)\]/g, (_, pre, x, y) => (writing
+      ? `${pre}M ${word(g.openSquare)} ${x}, ${terminal(y)} ${word(g.closeSquare)}` : `${pre}M ${word(g.of)} ${x} ${word(g.and)} ${terminal(y)}`))
+    // [A \to \alpha \bullet B\beta, a]: an item and what may follow it, not an interval
+    .replace(/(?:\\left\s*)?\[([^\][]*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])[^\][]*),([^\][,]+?)(?:\\right\s*)?\]/g, (_, rule, next) => {
+      const inside = rule.replace(ITEMS, (__, to, right) => to + ruleSigns(right));
+      return writing ? `${word(g.openSquare)} ${inside}, ${terminal(next)} ${word(g.closeSquare)}` : `${word(g.item)} ${inside} \\text{, ${g.itemWith} } ${terminal(next)}`;
+    });
+  s = writing ? s.replace(/\\(?:text|mathrm)\s*\{\s*-\s*f\s*\}/g, () => word(g.dashF)) : readClosures(s, word(g.closure));
   if (GRAMMAR_RULE.test(s)) {
-    s = s.replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `)
-      .replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow))
-      .replace(/\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, () => word(g.or, g.bar))
+    s = s.replace(ITEMS, (_, to, right) => to + point(right)).replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `)
       // * is a symbol of the language too ("étoile", not "fois"), but a^* stays a power
       .replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => (up ? all : word(g.star)))
       // the brackets of a rule are symbols of the language, said one by one
-      .replace(/\\(?:left|right)(?![A-Za-z])/g, '').replace(/(\\text\{ \(\d+\) \})|[()]/g, (c, number) => number || word(c === '(' ? g.open : g.close));
+      .replace(/\\(?:left|right)(?![A-Za-z])/g, '').replace(SIGNS_OF_RULE, (c, text) => text || sign(c))
+      // (after the brackets: "symboles simples" writes its own, "donne (une flèche vers la droite)")
+      .replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow))
+      .replace(/\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, () => word(g.or, g.bar));
   } else {
     if (writesWords(s)) {
       s = readChoices(s, () => word(g.or, g.bar))
@@ -700,6 +853,16 @@ function readGrammar(tex, L, shapes, writing) {
     // Premier(E) = \{ (, id \}: a bracket alone between commas is a symbol
     s = s.replace(/\\\{((?:(?!\\\}).)*)\\\}/g, (all, set) => (/(?:^|,)\s*[()]\s*(?=,|$)/.test(set)
       ? `\\{${set.replace(/(^|,)(\s*)([()])(\s*)(?=,|$)/g, (_, before, x, c, y) => `${before}${x}${word(c === '(' ? g.open : g.close)}${y}`)}\\}` : all));
+    // the partition \{B, C\} \mid \{A\}: neither a choice nor a division
+    s = s.replace(/\\\}\s*(?:\\(?:mid|vert)(?![A-Za-z])|\\?\|)\s*\\\{/g, () => `\\} ${writing ? word(g.bar) : ','} \\{`)
+      // transition(I_4, (): the last argument is a bracket
+      .replace(/,\s*([()])\s*(?=\))/g, (_, c) => `, ${sign(c)}`)
+      .replace(/\\\{(?:(?!\\\}).)*\\\}/g, (set) => set.replace(ITEMS, (_, to, right) => to + ruleSigns(right)));
+    // M[T', *] = T' \to * F T': the rule of a cell, its signs said as in any rule
+    s = s.replace(/(^\s*M\s[^=]*=\s*[A-Z](?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z]))(.*)$/, (_, left, right) => left
+      + ruleSigns(right).replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => (up ? all : word(g.star))));
+    // I_0 = \{S' \to \bullet S, …\}: rules inside a set
+    s = s.replace(/((?:^|[^A-Za-z\\])[A-Z](?:'|_\{?\w+\}?)*\s*)\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, (_, left) => left + word(g.to, g.arrow));
     // |w| and |w|_a: what they mean for someone who listens, the bars for someone who writes
     if (writing) s = s.replace(/\|\s*([uvw])\s*\|/g, (_, w) => `\\text{ ${g.bar} ${w.toUpperCase()} ${g.bar} }`);
     else {
@@ -707,8 +870,9 @@ function readGrammar(tex, L, shapes, writing) {
         .replace(/\|\s*([uvw])\s*\|/g, (_, w) => word(g.length) + w);
     }
   }
+  s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])\s*\^\s*\{?\s*(\*|\\ast|\+)\s*\}?/g, (_, m) => word(m === '+' ? g.derivesPlus : g.derivesStar, g.doubleArrow));
   if (!/=|\\(?:forall|exists|in|neq?|leq?|geq?|land|lor|wedge|vee)(?![A-Za-z])/.test(s)) {
-    s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])(?:\s*\^\s*\{?\s*(?:\*|\\ast|\+)\s*\}?)?/g, () => word(g.derives, g.doubleArrow));
+    s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])/g, () => word(g.derives, g.doubleArrow));
   }
   return s.replace(/\\xrightarrow\s*\{([^{}]*)\}/g, (_, by) => ` \\text{, ${g.by} } ${by} \\text{, ${g.towards} } `);
 }
@@ -747,7 +911,9 @@ class Speaker {
    * quantified: the formula follows "pour tout" / "for all" in the prose, so its first "∈"
    * reads "appartenant à" / "in" rather than a full clause.
    */
-  constructor(L, { caseSet = new Set(), quantified = false, logic = false, literal = false, shapes = false, words = false } = {}) {
+  constructor(L, { caseSet = new Set(), quantified = false, logic = false, literal = false, shapes = false, words = false, network = false, bits = false } = {}) {
+    this.bits = bits;                                              // 0110 is said digit by digit ('all': 100 too)
+    this.network = network;                                        // L(C,D) is the length of a link, not a point
     this.L = L;
     this.caseSet = caseSet;
     this.pendingQuant = quantified;
@@ -1267,7 +1433,7 @@ class Speaker {
 
   node(n, ctx = {}) {
     switch (n.t) {
-      case 'num': return this.L.decimalComma ? n.v.replace('.', ',') : n.v;
+      case 'num': return this.bits && (SURE_BITS.test(n.v) || (this.bits === 'all' && /^[01]{3,}$/.test(n.v))) ? sayBits(n.v) : this.L.decimalComma ? n.v.replace('.', ',') : n.v;
       case 'id': return this.letter(n.v);
       case 'greek':                                                                    // 220 Ω is ohms
         if (n.k === 'omega' && n.up && endsNumber(ctx.prev)) return this.unitWords('Ω', { count: ctx.prev.t === 'num' ? ctx.prev.v : null }) || this.greek(n.k, true);
@@ -1769,7 +1935,7 @@ class Speaker {
     const info = this.funcBase(n.f);
     const f = n.f;
     // A(1, 2) is a point with coordinates, f(1, 2) is a function call
-    if (info && !info.primes && !info.inverse && !info.marked && !this.isScriptLetter(f) && /^[A-Z]$/.test(info.letter) &&
+    if (!this.network && info && !info.primes && !info.inverse && !info.marked && !this.isScriptLetter(f) && /^[A-Z]$/.test(info.letter) &&
         !FUNC_LETTERS.has(info.letter) && splitTop(n.arg.body, ',;').length >= 2) {
       return this.tpl('point', { p: this.node(n.f), x: this.seq(n.arg.body) });
     }
@@ -1967,6 +2133,24 @@ export function caseLetters(texs) {
 }
 
 /**
+ * \{0,1\} and [0,1] list two numbers, not the decimal 0,1; \{0,5 ; 1,2\} and \{0,25, 0,5\} hold decimals.
+ * S = \{2,5\} is one solution, \{0,75\} one number; M[2,3] is a cell. `words`: about grammars or networks, where numbers are whole.
+ * 10^{20}/10 is not 10^{20/10}: the bar after a power is said "divisé par", after a pause.
+ */
+function separateItems(tex, L, words) {
+  let s = tex.replace(/(\^\s*(?:\{(?!\s*(?:[23*+]|-\s*1|\\\w+)\s*\})[^{}]*\}|[a-zA-Z14-9]))\s*\/(?!\/)/g, (_, up) => `${up} \\text{, ${L.code === 'fr' ? 'divisé par' : 'divided by'} } `);
+  if (!L.decimalComma) return s;
+  const oneNumber = (set, before) => {
+    const m = /^\s*(-?)\s*(\d+),(\d+)\s*$/.exec(set);
+    if (!m || words || (!m[1] && m[2] === '0' && m[3] === '1')) return false;
+    return !!m[1] || /S(?:_\w)?\s*=\s*$/.test(before) || m[2].length !== m[3].length || m[2] === '0' || Number(m[2]) >= Number(m[3]);
+  };
+  return s.replace(/\\\{((?:(?!\\\}).)*)\\\}/g, (all, set, at, whole) => (!/\d,\d/.test(set) || oneNumber(set, whole.slice(0, at)) || /;/.test(set) || /\d,\d+\s*,\s/.test(set) || /,\s+\d+,\d/.test(set)
+    ? all.replace(/(\d),(?=\d)/g, '$1{,}') : `\\{${set.replace(/(\d),(?=\d)/g, '$1, ')}\\}`))
+    .replace(/(\\[A-Za-z]+\s*|[A-Za-z\d})])?\[(\d+),(\d+)\]/g, (all, pre = '', a, b) => (pre && pre[0] !== '\\' && !(/[UC}]/.test(pre) && a === '0' && b === '1') ? all : `${pre}[${a}, ${b}]`));
+}
+
+/**
  * Say one LaTeX expression in words. Never throws; unknown input degrades to its plain characters.
  * opts.caseSet: capitals to say "grand"/"capital" (computed from `tex` if absent);
  * opts.quantified: the prose before it says "pour tout" / "for all".
@@ -1974,18 +2158,18 @@ export function caseLetters(texs) {
 export function latexToSpeech(tex, lang = 'en', opts = {}) {
   const L = getLocale(lang);
   // 10\,000 and 3{,}141\,592: a thin space between digit groups is a thousands separator
-  const grouped = String(tex ?? '').replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, '$1')
+  const grouped = separateItems(String(tex ?? ''), L, !!(opts.grammar || opts.network)).replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, '$1')
     // A △ B between two sets is their symmetric difference; △ABC before a name stays a triangle
     .replace(/([A-Za-z)}\]])\s*\\(?:triangle|bigtriangleup|vartriangle)(?![a-zA-Z])\s*/g, '$1 \\symdiff ');
   const words = !!opts.grammar && writesWords(grouped);
-  const src = frenchIntervals(opts.grammar ? readGrammar(grouped, L, !!opts.shapes, !!opts.literal || !!opts.shapes) : grouped);
+  const src = frenchIntervals(opts.network ? networkTex(grouped, lang, { xor: new Speaker(L, { shapes: !!opts.shapes }).sw('xor'), dictation: !!opts.literal, say: (code) => codeToSpeech(code, lang, { inline: true, dictation: !!opts.literal }) }) : opts.grammar ? readGrammar(grouped, L, !!opts.shapes, !!opts.literal || !!opts.shapes) : grouped);
   try {
     const nodes = new Parser(src, L.decimalComma, lang).parseAll();
-    const caseSet = opts.caseSet || caseLetters([src]);
+    const caseSet = new Set([...(opts.caseSet || caseLetters([src])), ...(opts.caps || [])]);
     // logic reading only for formulas that look Boolean, inside an answer about logic
     const logic = !!opts.logic && /\\(?:overline|bar|oplus|cdot|land|lor|neg|lnot)\b/.test(src);
     const said = tidy(new Speaker(L, { caseSet, quantified: opts.quantified || false, logic, literal: !!opts.literal,
-      shapes: !!opts.shapes, words }).seq(nodes));
+      shapes: !!opts.shapes, words, network: !!opts.network, bits: !!opts.network && hasBits(grouped) && (/\\oplus|⊕/.test(grouped) ? 'all' : true) }).seq(nodes));
     return L.code === 'fr' ? contractFrench(said) : said;
   } catch {
     return tidy(src.replace(/\\[a-zA-Z]+/g, ' ').replace(/[\\{}^_$&~]/g, ' '));
@@ -2019,11 +2203,19 @@ catch { EMOJI_RE = /[\u2600-\u27BF\uFE0F\u200D]|[\uD83C-\uD83E][\uDC00-\uDFFF]/g
 function findInlineClose(text, i) {
   const next = text[i + 1];
   if (next === undefined || /\s/.test(next)) return -1;
+  const j = inlineEnd(text, i, true);                       // \text{si $x>0$}: the dollars inside braces don't close it
+  return j !== -1 ? j : inlineEnd(text, i, false);
+}
+
+function inlineEnd(text, i, braces) {
+  let depth = 0;
   for (let j = i + 1; j < text.length; j++) {
     const ch = text[j];
     if (ch === '\\') { j++; continue; }
     if (ch === '\n' && text[j + 1] === '\n') return -1;
-    if (ch === '$') {
+    if (braces && ch === '{') depth++;
+    if (braces && ch === '}') depth = Math.max(0, depth - 1);
+    if (ch === '$' && !depth) {
       if (/\s/.test(text[j - 1]) || isDigit(text[j + 1] || '')) continue;
       return j > i + 1 ? j : -1;
     }
@@ -2078,7 +2270,7 @@ function stripMarkdownLine(line) {
   s = s.replace(/^\s{0,3}#{1,6}\s+/, '').replace(/\s+#{1,6}\s*$/, '');
   s = s.replace(/^\s*[-*+•]\s+(?:\[[ xX]\]\s+)?/, '');
   s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/<(https?:\/\/[^>\s]+)>/g, '$1');
-  s = s.replace(/<\/?[a-zA-Z][^>]*>/g, ' ');
+  s = stripTags(s);
   s = s.replace(/\*\*\*(\S(?:.*?\S)?)\*\*\*/g, '$1').replace(/\*\*(\S(?:.*?\S)?)\*\*/g, '$1').replace(/__(\S(?:.*?\S)?)__/g, '$1');
   s = s.replace(/\*(\S(?:[^*]*?\S)?)\*/g, '$1');
   s = s.replace(/(^|[\s(])_(\S(?:[^_]*?\S)?)_(?=[\s).,;:!?]|$)/g, '$1$2');
@@ -2230,9 +2422,10 @@ const ABBREVIATIONS = {
     [/(^|[^\p{L}])p(?:ar)?\.\s?ex\.(?!\p{L})/giu, '$1par exemple'],
     [/(^|[^\p{L}])cf\.(?=\s)/giu, '$1voir'],
     [/(^|[^\p{L}])env\.(?=\s)/giu, '$1environ'],
-    [/(^|[^\p{L}])n°\s?(?=\d)/giu, '$1numéro '],
+    [/(^|[^\p{L}\d] ?|^\d+ )n°\s?(?!\p{L})/giu, '$1numéro '],
   ],
   en: [
+    [/(^|[^\p{L}\d] ?|^\d+ )n°\s?(?!\p{L})/giu, '$1number '],
     [/(^|[^\p{L}])e\.\s?g\.(?!\p{L})/giu, '$1for example'],
     [/(^|[^\p{L}])i\.\s?e\.(?!\p{L})/giu, '$1that is'],
     [/(^|[^\p{L}])cf\.(?=\s)/giu, '$1see'],
@@ -2262,7 +2455,7 @@ const ENGLISH_TERM = /(^|[^*_\p{L}\p{N}\\])([*_])([A-Za-z](?:[A-Za-z0-9'’+#./ 
  * LaTeX and math symbols are said in words (in `lang` when we know its vocabulary),
  * emoji are dropped. Text that is already plain speech passes through unchanged.
  */
-export function toSpeakable(input, lang = 'en', { dictation = false, logic = false, grammar = false, codeVoice = 'answer', shapes = false, termVoice } = {}) {
+export function toSpeakable(input, lang = 'en', { dictation = false, logic, grammar, network, caps, codeVoice = 'answer', shapes = false, termVoice } = {}) {
   if (input == null) return '';
   const L = getLocale(lang);
   const sp = new Speaker(L, { shapes, literal: dictation });
@@ -2270,6 +2463,8 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
   const keep = (s) => { stash.push(s); return PH_OPEN + String.fromCharCode(PH_BASE + stash.length - 1) + PH_CLOSE; };
   // codeVoice 'mixed' / 'english': code words carry VOICE marks (see codespeech.js)
   const voices = codeVoice;
+  const topics = topicsOf(input);                                    // (when the caller doesn't say)
+  const net = network ?? topics.network, letters = grammar ?? topics.grammar, logical = logic ?? topics.logic;
 
   let text = fixMath(String(input).replace(/\r\n?/g, '\n'));
   // Code is read the way a developer dictates it (codespeech.js): blocks line by line, inline
@@ -2277,15 +2472,19 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
   text = text.replace(/```([^\n`]*)\n?([\s\S]*?)(?:```|$)/g, (_, info, body) => {
     let language = info.trim();
     if (!body.trim() || /\s/.test(language)) { body = language + (body ? `\n${body}` : ''); language = ''; }
-    const said = codeToSpeech(body, lang, { language, dictation, voices });
+    const said = (net && /^(?:text|txt|plaintext)?$/i.test(language) && networkBlock(body, lang, L.code === 'fr' ? 'retour à la ligne' : 'new line'))
+      || codeToSpeech(body, lang, { language, dictation, voices });
     return said ? `\n${keep(said)}\n` : '\n';
   });
   // 0..*, 1..20: the multiplicities of a class diagram
   text = text.replace(MULTIPLICITY, (_, pre, mark, a, b) => pre + (dictation
     ? keep(codeToSpeech(`${a}..${b}`, lang, { inline: true, dictation, voices }))
     : sp.tpl('multiplicity', { a: a === 'n' ? 'N' : a, b: b === '*' ? sp.w('many') : b === 'n' ? 'N' : b })));
-  const letters = grammar || isGrammarTopic(input);
-  text = text.replace(/`([^`\n]+)`/g, (_, code) => keep(codeToSpeech(code, lang, { inline: true, dictation, voices, letters })));
+  if (letters) text = grammarProse(text, L);
+  text = text.replace(/`([^`\n]+)`/g, (all, code, at, whole) => keep((net && networkCode(code, lang, { dictation, after: whole.slice(at + all.length, at + all.length + 20) }))
+    || (letters && grammarCode(code, lang, { dictation, shapes, caps: caps || topics.caps }))
+    || (/⊕/.test(code) && /^[\w\s⊕=()'.+]+$/.test(code) && latexToSpeech(code.replace(/⊕/g, ' \\oplus '), lang, { network: net, logic: !net, literal: dictation, shapes }))
+    || codeToSpeech(code, lang, { inline: true, dictation, voices, letters })));
 
   // F and f in different formulas of one answer are still told apart ("grand F").
   const fragments = [];
@@ -2295,7 +2494,7 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
   text = replaceMath(text, (tex, display, before) => {
     const q = QUANT_PROSE.exec(before.replace(/[*_\s]+$/, ' '));
     const quantified = q ? (/\blet\s*$/i.test(q[0]) ? 'let' : true) : false;
-    let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input), grammar: grammar || isGrammarTopic(input), literal: dictation, shapes });
+    let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logical, grammar: letters, caps, network: net, literal: dictation, shapes });
     if (!said) return ' ';
     // "la norme de $\|\vec u\|$" → "de" + "la norme…" is fine, but "de" + "le module" must become "du module"
     if (L.code === 'fr' && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before) && /^(?:les?|vecteur|une?)\b/.test(said)) said = JOIN + said;
@@ -2312,13 +2511,28 @@ export function toSpeakable(input, lang = 'en', { dictation = false, logic = fal
       (term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all));
   }
 
+  if (net) {
+    text = networkProse(text, lang, { keep, dictation, xor: sp.sw('xor'), say: (code) => codeToSpeech(code, lang, { inline: true, dictation, voices }) });
+  }
   if (letters) {
+    // cells of a table written without backticks: | $ | acc |
+    text = text.replace(/^[ \t]*\|.*$/gm, (row) => row.replace(/(\|\s*)(\$|acc)(?=\s*\|)/g,
+      (_, pre, w) => `${pre}${w === '$' ? getLocale(lang).grammar.dollar : dictation ? 'A C C' : getLocale(lang).grammar.accept}`));
     // "le mot abb": letter by letter (bac and ca are words of the sentence)
-    text = text.replace(/(^|[\s(«"“])((?!(?:bac|ca)(?!\p{L}))[abc]{2,}|0[01]{2,})(?![\p{L}\p{N}_'’/:-]|[.,]\d)/gu, (_, pre, w) => `${pre}${w.toUpperCase().split('').join(' ')}`);
+    text = text.replace(/(^|[\s(«"“])((?!(?:bac|ca|acc)(?!\p{L}))[abc]{2,}|0[01]{2,})(?![\p{L}\p{N}_'’/:-]|[.,]\d)/gu, (_, pre, w) => `${pre}${w.toUpperCase().split('').join(' ')}`);
     // Premier(E) = { (, id }, written without $
     text = text.replace(/\{([^{}\n]*)\}/g, (all, set) => (/(?:^|,)\s*[()$]\s*(?=,|$)/.test(set)
       ? `{${set.replace(/(^|,)\s*([()$])\s*(?=,|$)/g, (_, before, c) => `${before} ${c === '(' ? L.grammar.open : c === ')' ? L.grammar.close : L.grammar.dollar}`)}}` : all));
   }
+
+  // "= {a, b, ε}", written without $: the braces mean a set, they are not dropped
+  text = text.replace(/([=∈∉⊂⊆∪∩:]\s*)\{([^{}\n]*\S[^{}\n]*)\}/g, (_, pre, set) => {
+    const items = set.trim().replace(/(^|,)\s*([-+*/])\s*(?=,|$)/g, (__, before, op) => `${before} ${SET_SIGN[L.code === 'fr' ? 'fr' : 'en'][op]}`);
+    return `${pre}${L.t.set.replace('{x}', () => items.trim())}`;
+  });
+
+  // 0<p<1, f(x)>0 written without $
+  text = text.replace(COMPARED, (_, pre, all) => pre + all.replace(/\s*([<>])(=?)\s*/g, (__, c, eq) => ` ${sp.w(eq ? (c === '<' ? 'le' : 'ge') : c === '<' ? 'lt' : 'gt')} `));
 
   const lines = [];
   for (const raw of text.split('\n')) {
@@ -2523,7 +2737,7 @@ const TABLE_RULE = /^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/;
 // "→ q0", "$\to q_0$", "* q2", "q2 \*", "$q_2^*$": the marks of the first and the final states
 const ARROW = String.raw`(?:→|->|\\(?:long)?rightarrow(?![A-Za-z])|\\to(?![A-Za-z]))`;
 const STAR = String.raw`\\?(?:\*|ast(?![A-Za-z]))`;
-const STATE_COLUMN = /[ée]tat|state|δ|\\delta|^$/i;
+const STATE_COLUMN = /[ée]tat|state|δ|\\delta|\b(?:AF[DN]|[DN]FA)\b|^$/i;
 const STATE_MARKS = [
   ['start', new RegExp(String.raw`^\$\s*${ARROW}\s*\$\s*|^${ARROW}\s*`), ''],
   ['start', new RegExp(String.raw`^\$\s*${ARROW}\s*`), '$'],
@@ -2556,14 +2770,17 @@ const SEVERAL = /[,;](?!\d)/;
  */
 export function tableReader() {
   let head = null, body = false;
-  return (md, lang, { grammar = false } = {}) => {
+  return (md, lang, { grammar = false, caps } = {}) => {
+    // (a column A next to a column a)
+    if (caps && caps.size && /^\s*\|/.test(md)) md = md.replace(/(\|\s*)([A-Z])(?=\s*\|)/g, (all, pre, c) => (caps.has(c) ? `${pre}$${c}$` : all));
     const cells = rowCells(md);
     if (!cells) { head = null; body = false; return md; }
     if (TABLE_RULE.test(md)) { body = !!head; return md; }
     if (!head) { head = cells; return md; }
     if (!body) return md;
     const first = grammar && STATE_COLUMN.test(head[0]) ? stateName(cells[0], getLocale(lang).grammar) : cells[0];
-    const rest = cells.slice(1);
+    // the marks may also stand in a second column of states ("AFN | AFD | a | b")
+    const rest = cells.slice(1).map((c, k) => (grammar && k === 0 && c && head[1] && STATE_COLUMN.test(head[1]) ? stateName(c, getLocale(lang).grammar) : c));
     // a dash is an empty cell, unless it is the minus of a sign table
     const signs = !grammar && cells.some((c) => /^\$?[+-]\$?$/.test(c));
     const empty = (c) => !c || (!signs && EMPTY_CELL.test(c));
@@ -2572,13 +2789,13 @@ export function tableReader() {
     // only the last cells empty (the "Rapport" of a simplex row): the order still says it all
     const named = gaps.slice(0, filled + 1).includes(true) || gaps.filter(Boolean).length * 2 > rest.length
       || (rest.length > 1 && rest.some((c) => SEVERAL.test(c.replace(/\$[^$]*\$/g, ''))));
-    if (!named) return first === cells[0] && !gaps.includes(true) ? md : `| ${[first, ...rest.filter((_, k) => !gaps[k])].join(' | ')} |`;
+    if (!named) return first === cells[0] && rest[0] === cells[1] && !gaps.includes(true) ? md : `| ${[first, ...rest.filter((_, k) => !gaps[k])].join(' | ')} |`;
     const said = rest.map((c, k) => (gaps[k] ? '' : head[k + 1] ? `${head[k + 1]}, ${c}` : c)).filter(Boolean).join(' ; ');
     return empty(first) ? said : said ? `${first} : ${said}` : first;
   };
 }
 
-export function spokenParts(md, lang, { dictation = false, logic = false, grammar = false, codeVoice = 'answer', shapes = false, termVoice } = {}) {
+export function spokenParts(md, lang, { dictation = false, logic, grammar, network, caps, codeVoice = 'answer', shapes = false, termVoice } = {}) {
   const drawing = umlSpeech(md, lang);
   if (drawing) {                                                     // a UML diagram: how to draw it, a step at a time
     return drawing.flatMap((step) => {
@@ -2590,7 +2807,7 @@ export function spokenParts(md, lang, { dictation = false, logic = false, gramma
     });
   }
   md = fixMath(md);                                                  // (a formula in a ```latex block isn't dictated as code)
-  const said = toSpeakable(md, lang, { dictation, logic, grammar, codeVoice, shapes, termVoice });
+  const said = toSpeakable(md, lang, { dictation, logic, grammar, network, caps, codeVoice, shapes, termVoice });
   const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
   let parts;
   if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));

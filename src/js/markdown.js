@@ -3,6 +3,7 @@
 // sanitized, then KaTeX output (built from text with `trust: false`) is put back.
 
 import { marked } from 'marked';
+import { escapeSigns } from './html-tags.js';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
 import { replaceMath, mapBareMath, latexToSpeech } from './speechmath.js';
@@ -100,6 +101,49 @@ export const PIECE_MARK = '\u2E3F';
 const BLOCK_PREFIX = /^(\s*(?:(?:>|#{1,6}|[-*+]|\d{1,9}[.)])[ \t]+)*)([\s\S]*)$/;
 const isTableRow = (s) => /^\s*\|/.test(s);
 
+const LIST_ITEM = /^([ \t]*)((?:[-*+]|\d{1,9}[.)])[ \t]+)(?=\S|$)/;
+const widthOf = (s) => s.replace(/\t/g, '    ').length;
+
+/** The column where the text of the list item around a line starts (0: no list). `before`: the lines above it. */
+function itemColumn(before, width) {
+  const lines = before.split('\n');
+  let inside = width;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (!line.trim()) continue;
+    const m = LIST_ITEM.exec(line);
+    if (m && widthOf(m[1]) < inside) return widthOf(m[1]) + widthOf(m[2]);
+    const at = widthOf(/^[ \t]*/.exec(line)[0]);
+    if (!m && at === 0) return 0;
+    inside = Math.min(inside, m ? widthOf(m[1]) : at + 1);
+    if (inside <= 0) return 0;
+  }
+  return 0;
+}
+
+/** Where a displayed formula goes so that it stays in its list item; `start`: the item starts with it. */
+function placeInList(before, line) {
+  const m = LIST_ITEM.exec(line) || LIST_ITEM.exec(`${line} `);
+  if (m) return { indent: ' '.repeat(widthOf(m[1]) + widthOf(m[2])), start: !line.slice(m[0].length).trim() };
+  const width = widthOf(/^[ \t]*/.exec(line)[0]);
+  return { indent: width ? ' '.repeat(itemColumn(before, width)) : '', start: false };
+}
+
+/** Hands the lines of code written with four spaces of indent to `keep`. */
+function keepIndentedCode(text, keep) {
+  if (!/^(?: {4}|\t)/m.test(text)) return text;
+  const lines = text.split('\n'), out = [];
+  let free = true;                                           // after a blank line, or in such code
+  lines.forEach((line, i) => {
+    const width = widthOf(/^[ \t]*/.exec(line)[0]);
+    const code = line.trim() && free && width >= 4 && !/@@K/.test(line) && !LIST_ITEM.test(line)
+      && width >= itemColumn(lines.slice(0, i).join('\n'), width) + 4;
+    out.push(code ? keep(line) : line);
+    free = !line.trim() || code;
+  });
+  return out.join('\n');
+}
+
 function markPiece(text, previous) {
   if (!text.trim()) return text;
   if (isTableRow(text)) return isTableRow(previous) ? text : `${PIECE_MARK}\n\n${text}`;     // a table: one mark, before it
@@ -120,6 +164,10 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
   if (arriving) {
     const open = openMathAt(text);
     if (open !== -1) text = text.slice(0, open);
+  } else {
+    // stopped inside a formula: its code is not shown (a lone "5 $" stays)
+    const open = openMathAt(text), rest = open === -1 ? '' : text.slice(open);
+    if (/^(?:\$[^$\n]+$|\$\$|\\)/.test(rest) && /\\[A-Za-z]+/.test(rest)) text = `${text.slice(0, open)}…`;
   }
   // If the libraries failed to load (offline, blocked CDN), show plain, escaped text.
   if (!marked || typeof marked.parse !== 'function' || !DOMPurify || typeof DOMPurify.sanitize !== 'function') {
@@ -129,10 +177,16 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
   const maths = [];
   const drawings = [];
   const keepCode = (m) => { code.push(m); return `@@KCODE${code.length - 1}@@`; };
-  const cutMaths = (s) => replaceMath(s, (tex, display) => {
+  let earlier = '';                                          // (marks: the pieces before this one)
+  const cutMaths = (s) => replaceMath(s, (tex, wide, before) => {
+    const text_ = wide ? earlier + before : '';
+    const line = text_.slice(text_.lastIndexOf('\n') + 1);
+    const display = wide && !isTableRow(line);
     maths.push({ tex, display });
     const token = `@@KMATH${maths.length - 1}@@`;
-    return display ? `\n\n${token}\n\n` : token;
+    if (!display) return token;
+    const { indent, start } = placeInList(text_.slice(0, text_.length - line.length), line);
+    return `${start ? '' : `\n\n${indent}`}${token}\n\n${indent}`;
   });
   const cutOut = (s) => {
     // 1. formulas wrapped in code marks become formulas; keep real code out of the maths scan
@@ -146,7 +200,9 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
       .replace(/```[\s\S]*?(?:```|$)/g, keepCode)
       .replace(/`[^`\n]+`/g, keepCode);
     // 2. cut out the maths, then the formulas written without dollars
-    return cutMaths(cutMaths(plain).split('\n').map((line) => delimitBare(line, lang)).join('\n'));
+    return cutMaths(cutMaths(plain).split('\n').map((line) => (isTableRow(line)
+      ? (line.match(/(?:\\.|[^|\\])+|[|\\]/g) || []).map((cell) => (cell === '|' ? cell : delimitBare(cell, lang))).join('')
+      : delimitBare(line, lang))).join('\n'));
   };
   let src;
   if (marks) {
@@ -154,13 +210,25 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
     src = rawPieces(text).map((raw) => {
       const marked_ = markPiece(cutOut(raw), previous);
       previous = raw;
+      earlier += raw;
       return marked_;
     }).join('');
   } else src = cutOut(text);
   // A full stop after a displayed formula would become a paragraph of its own.
-  src = src.replace(/(@@KMATH\d+@@)\n\n[.,;:]+(?=\s|$)/g, '$1\n\n');
-  // 3. put code back for Markdown to format
-  src = src.replace(/@@KCODE(\d+)@@/g, (_, i) => code[Number(i)]);
+  src = src.replace(/(@@KMATH\d+@@)\n\n[ \t]*[.,;:]+(?=\s|$)/g, '$1\n\n');
+  // A line right under a table (a mark of ours too) would become one more row of it.
+  src = src.replace(/^([ \t]*\|.*)\n(?=[ \t]*[^\s|])/gm, '$1\n\n');
+  // "x<a" and "<div>" are text (the code and the formulas are not in it any more)
+  // (code set four spaces in is already safe: Markdown escapes it)
+  const raw = [];
+  src = keepIndentedCode(src, (line) => { raw.push(line); return `@@KRAW${raw.length - 1}@@`; });
+  // 2*3*4, a*b*: a star stuck to what is before it is a sign, unless it closes *an italic*
+  src = src.replace(/(^|[\s([«"'“’—–-])\*(?![\s*])(?:[^*\n]|\n(?!\s*\n)|\*\*[^*\n]+\*\*)*?[^\s*]\*(?![\p{L}\p{N}*])|([\p{L}\p{N})\]}'@])\*(?!\*)/gu,
+    (all, _, c) => (c === undefined ? all : `${c}\\*`));
+  src = escapeSigns(src).replace(/@@KRAW(\d+)@@/g, (_, i) => raw[Number(i)]);
+  // 3. put code back for Markdown to format; a bar in the code of a table (`a || b`) stays in its cell
+  src = src.replace(/^[ \t]*\|.*$/gm, (row) => row.replace(/@@KCODE(\d+)@@/g, (_, i) => code[Number(i)].replace(/\\?\|/g, '\\|')))
+    .replace(/@@KCODE(\d+)@@/g, (_, i) => code[Number(i)]);
   // 4. Markdown → sanitized HTML. An allow-list: text in a photo could make the AI write raw
   //    HTML, and an element carrying one of the app's own ids (or a form, dialog…) must never
   //    reach the page.

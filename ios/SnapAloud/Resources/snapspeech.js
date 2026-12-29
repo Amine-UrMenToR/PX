@@ -299,6 +299,7 @@
       Kbit: ["kilobits", "kilobit"],
       Mbit: ["megabits", "megabit"],
       Gbit: ["gigabits", "gigabit"],
+      dB: ["decibels", "decibel"],
       MHz: ["megahertz", "megahertz"],
       GHz: ["gigahertz", "gigahertz"],
       ns: ["nanoseconds", "nanosecond"],
@@ -362,7 +363,7 @@
     greek: {},
     // "Simple symbols": each symbol said with what it looks like ("is in (a rounded E sign)").
     // grammars and automata (readGrammar in speechmath.js)
-    grammar: { to: "gives", arrow: "an arrow to the right", or: "or", bar: "a vertical bar", derives: "derives", doubleArrow: "a double arrow to the right", by: "with", towards: "to", dollar: "dollar", dollarShape: "an S with a vertical bar", open: "open parenthesis", close: "close parenthesis", star: "star", plus: "to the plus", range: "to", length: "the length of", count: "the number of", inWord: "in", start: "start state", final: "final state", startFinal: "start and final state" },
+    grammar: { to: "gives", arrow: "an arrow to the right", or: "or", bar: "a vertical bar", derives: "derives", derivesStar: "derives star", derivesPlus: "derives plus", doubleArrow: "a double arrow to the right", by: "with", towards: "to", dollar: "dollar", dollarShape: "an S with a vertical bar", item: "the item", itemWith: "with", open: "open parenthesis", close: "close parenthesis", star: "star", plus: "to the plus", range: "to", length: "the length of", count: "the number of", inWord: "in", start: "start state", final: "final state", startFinal: "start and final state", dot: "dot", dotShape: "a big dot", closure: "epsilon-closure of", dashF: "dash F", of: "of", and: "and", openSquare: "open square bracket", closeSquare: "close square bracket", accept: "accept" },
     shapes: {
       w: {
         in: "is in (a rounded E sign)",
@@ -767,6 +768,7 @@
       Kbit: ["kilobits", "kilobit"],
       Mbit: ["mégabits", "mégabit"],
       Gbit: ["gigabits", "gigabit"],
+      dB: ["décibels", "décibel"],
       MHz: ["mégahertz", "mégahertz"],
       GHz: ["gigahertz", "gigahertz"],
       ns: ["nanosecondes", "nanoseconde", 1],
@@ -831,7 +833,7 @@
     // "Symboles simples": each symbol said with what it looks like, for someone who writes it
     // down without knowing it ("appartient à (signe E arrondi)").
     // grammars and automata (readGrammar in speechmath.js)
-    grammar: { to: "donne", arrow: "une flèche vers la droite", or: "ou", bar: "une barre verticale", derives: "se dérive en", doubleArrow: "une double flèche vers la droite", by: "par", towards: "vers", dollar: "dollar", dollarShape: "un S barré", open: "parenthèse ouvrante", close: "parenthèse fermante", star: "étoile", plus: "exposant plus", range: "à", length: "la longueur de", count: "le nombre de", inWord: "dans", start: "état initial", final: "état final", startFinal: "état initial et final" },
+    grammar: { to: "donne", arrow: "une flèche vers la droite", or: "ou", bar: "une barre verticale", derives: "se dérive en", derivesStar: "se dérive étoile en", derivesPlus: "se dérive plus en", doubleArrow: "une double flèche vers la droite", by: "par", towards: "vers", dollar: "dollar", dollarShape: "un S barré", item: "l'item", itemWith: "avec", open: "parenthèse ouvrante", close: "parenthèse fermante", star: "étoile", plus: "exposant plus", range: "à", length: "la longueur de", count: "le nombre de", inWord: "dans", start: "état initial", final: "état final", startFinal: "état initial et final", dot: "point", dotShape: "un gros point", closure: "epsilon-fermeture de", dashF: "tiret F", of: "de", and: "et", openSquare: "crochet ouvrant", closeSquare: "crochet fermant", accept: "accepter" },
     shapes: {
       w: {
         in: "appartient à (signe E arrondi)",
@@ -1153,6 +1155,7 @@
   var MATHS_INSIDE = /\\[a-zA-Z]+|[A-Za-z0-9)\]}]\s*[\^_=<>+]|^\s*[A-Za-z]\s*$|^\s+-?\d+(?:[.,]\d+)?\s+$/;
   function fixMath(markdown) {
     let s = String(markdown ?? "");
+    if (s.includes("~~~")) s = s.replace(/^([ \t]*)~~~+([^\n~]*)\n([\s\S]*?\n)[ \t]*~~~+[ \t]*$/gm, "$1```$2\n$3$1```");
     if (!/[`$]/.test(s)) return s;
     const code2 = [];
     const keep = (m) => {
@@ -1170,6 +1173,128 @@
     });
     s = s.replace(/(^|[^\\$])\$(?!\$)([^$\n]+)\$(?!\$)/g, (m, pre, inner) => inner !== inner.trim() && MATHS_INSIDE.test(inner) ? `${pre}$${inner.trim()}$` : m);
     return s.replace(/\uE0F0(\d+)\uE0F1/g, (_, i) => code2[Number(i)]);
+  }
+
+  // src/js/html-tags.js
+  var KNOWN = "br|strong|em|b|i|u|del|s|sup|sub";
+  var TAG = new RegExp(`<(/?)(${KNOWN})(\\s*/?|(?:\\s+[a-z-]+\\s*=\\s*(?:"[^"<>]*"|'[^'<>]*'|[^\\s"'<>]+))+\\s*/?)>`, "gi");
+  function eachTag(text, tag, other) {
+    let out = "", at = 0;
+    const lower = text.toLowerCase();
+    for (const m of text.matchAll(TAG)) {
+      const name = m[2].toLowerCase();
+      if (name !== "br" && !(m[1] ? new RegExp(`<${name}[\\s>]`).test(lower) : lower.includes(`</${name}>`))) continue;
+      out += other(text.slice(at, m.index)) + tag(m[0]);
+      at = m.index + m[0].length;
+    }
+    return out + other(text.slice(at));
+  }
+  function stripTags(text) {
+    return text.includes("<") ? eachTag(text, () => " ", (s) => s) : text;
+  }
+
+  // src/js/netspeech.js
+  var NETWORK_WORDS = new RegExp("(?:^|[^\\p{L}\\p{N}])(?:adresses? (?:ip|mac)|(?:ip|mac) address(?:es)?|ipv[46]|sous-r[ée]seaux?|subnet(?:s|ting)?|masques? (?:de )?(?:sous-)?r[ée]seaux?|datagram(?:me)?s?|trames?|ethernet|hdlc|lapb|csma|icmp|udp|tcp|crc|hamming|routeurs?|routers?|routage|routing (?:tables?|algorithms?)|parit[ée]s? crois[ée]es?|codage manchester|manchester (?:code|coding|encoding)|nrz|bellman[- ]ford|vecteurs? de distances?|distance[- ]vector|[ée]tats? (?:de|des) liens?|link[- ]state|r[ée]seaux? (?:informatiques?|locaux|local)|bit stuffing)(?![\\p{L}\\p{N}])", "iu");
+  var NETWORK_NAMES = /(?:^|[^\p{L}\p{N}])(?:ARP|OSI|RIP|OSPF|BGP|VLSM|CIDR|MTU|LRC|VRC)(?![\p{L}\p{N}])/u;
+  function isNetworkTopic(text) {
+    const s = String(text || "");
+    return NETWORK_WORDS.test(s) || NETWORK_NAMES.test(s);
+  }
+  var WORDS = {
+    fr: { bar: "barre verticale", colon: "deux-points", until: "à", minus: "moins", not: "complément de", point: "point", slash: "slash", to: "vers", arrow: "flèche vers", equals: "égale", of: "de", dash: "tiret", open: "parenthèse ouvrante", close: "parenthèse fermante", plus: "plus", rule: "un trait", xor: "ou exclusif" },
+    en: { bar: "vertical bar", colon: "colon", until: "to", minus: "minus", not: "complement of", point: "dot", slash: "slash", to: "to", arrow: "arrow to", equals: "equals", of: "of", dash: "dash", open: "open parenthesis", close: "close parenthesis", plus: "plus", rule: "a line", xor: "xor" }
+  };
+  var wordsOf = (lang) => WORDS[String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en"];
+  var spell = (s) => s.toUpperCase().split("").join(" ");
+  function sayBits(digits) {
+    if (digits.length <= 5) return spell(digits);
+    const groups = digits.match(/.{1,4}/g);
+    if (groups[groups.length - 1].length === 1) {
+      const last = groups.pop();
+      groups[groups.length - 1] += last;
+    }
+    return groups.map(spell).join(", ");
+  }
+  var SURE_BITS = /^(?:0[01]{2,}|(?!10+$)[01]{4,})$/;
+  var HEX_PAIRS = /^[0-9A-Fa-f]{2}(?: [0-9A-Fa-f]{2})+$/;
+  var COUNTED = /^\s*(?:bits?|octets?|bytes?|bauds?|[kMG]?(?:bit|bps|o|B|Hz)(?:\/s)?|[mµn]?s|m|km|stations?|h[ôo]tes?|hosts?|paquets?|packets?|trames?|frames?|segments?)(?![\p{L}\p{N}])|^\s*[%€×÷]/u;
+  var FIELD = "SYN(?:[-_ ]SENT|[-_ ]RCVD|[-_ ]RECEIVED)?|ACK|FIN(?:[-_]WAIT[-_ ]?[12])?|RST|PSH|URG|Seq|Ack|seq|ack|SEQ|win|Win|WIN|len|Len|LEN|cwnd|ssthresh|rwnd|MSS|RTT|RTO|TTL|MF|DF|OFFSET|Offset|offset|HLEN|MTU|ISN|LISTEN|ESTABLISHED|CLOSED|CLOSE[-_]WAIT|LAST[-_]ACK|TIME[-_]WAIT|SREJ|REJ|RNR|RR|UA|DISC|DM|FRMR|SABME?|FCS|CRC|BCC|LRC|VRC|SOH|STX|ETX|ETB|EOT|ENQ|NAK|DLE|Fanion|P\\/F|N\\([SR]\\)|V\\([SRA]\\)|[A-Z]\\d?\\d?";
+  var FIELDS = new RegExp(`^(?:(?:${FIELD}|\\d+)(?![\\p{L}\\p{N}_])|[\\s,;:=+→()/-])+$`, "u");
+  function sayFields(s, w, dictation) {
+    if (/\d\s*-\s*\d/.test(s.replace(/[-_ ]WAIT[-_ ]?\d/g, "")) && !/[A-Z]\d-\d/.test(s)) return null;
+    let out = s.replace(/_/g, " ").replace(/(^|[^\p{L}\p{N}-])([A-Z]\d?|[NV]\([SRA]\))-(?=\d)/gu, `$1$2 ${w.minus} `).replace(/ +- +/g, ` ${w.minus} `).replace(/(^|[^\p{L}\p{N}-])([A-Z]\d?(?:-[A-Z]\d?)+)(?![\p{L}\p{N}-])/gu, (_, pre, path) => pre + path.split("-").join(dictation ? ` ${w.dash} ` : ", ")).replace(/\s*\/\s*/g, ` ${w.slash} `).replace(/\s*:\s*/g, ` ${w.colon} `);
+    if (dictation) out = out.replace(/\(/g, ` ${w.open} `).replace(/\)/g, ` ${w.close} `);
+    else out = out.replace(/([NV])\(([SRA])\)/g, `$1 ${w.of} $2`).replace(/\(/g, " ").replace(/\)/g, " ");
+    return out.replace(/\s*=\s*/g, ` ${w.equals} `).replace(/\s*\+\s*/g, ` ${w.plus} `).replace(/\s*→\s*/g, ` ${dictation ? w.arrow : w.to} `).replace(/,(?=\S)/g, ", ").replace(/\s+/g, " ").replace(/ ,/g, ",").trim();
+  }
+  function networkCode(code2, lang, { dictation = false, after = "" } = {}) {
+    const w = wordsOf(lang), s = String(code2).trim();
+    if (/^[01]+$/.test(s)) return s.length > 2 && (s[0] === "0" || !COUNTED.test(after)) ? sayBits(s) : null;
+    if (/^[01]+(?: [01]+)+$/.test(s)) return s.split(" ").map(sayBits).join(", ");
+    if (/^[01]{4,8}(?:\.[01]{4,8}){1,3}(?:\/\d{1,2})?$/.test(s)) return sayBinaryAddress(s, w);
+    if (/^[0-9A-Fa-f]{4}(?: [0-9A-Fa-f]{4})+$/.test(s)) return s.split(" ").map(spell).join(", ");
+    if (HEX_PAIRS.test(s)) return s.split(" ").map(spell).join(", ");
+    if (/^(?=.*\d)(?=.*[A-F])[0-9A-F]{4,}$/.test(s)) return s.match(/.{1,2}/g).map(spell).join(", ");
+    if (/[A-Za-z]/.test(s) && FIELDS.test(s)) return sayFields(s, w, dictation);
+    return null;
+  }
+  function networkBlock(body, lang, newLine) {
+    const w = wordsOf(lang), said = [];
+    for (const raw of body.split("\n")) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (/^[-─—=_\s|+]{2,}$/.test(line)) {
+        said.push(w.rule);
+        continue;
+      }
+      const parts = /[01]/.test(line) && /^(?:[01]+|⊕|XOR|[|=]|\s+)+$/i.test(line) ? line.match(/[01]+|⊕|XOR|[|=]/gi) : null;
+      if (parts) said.push(parts.map((p) => /^[01]/.test(p) ? sayBits(p) : p === "|" ? w.bar : p === "=" ? w.equals : w.xor).join(", ").replace(new RegExp(`${w.xor}, `, "g"), `${w.xor} `));
+      else if (HEX_PAIRS.test(line.replace(/\s+/g, " "))) said.push(line.split(/\s+/).map(spell).join(", "));
+      else return null;
+    }
+    return said.length ? `${said.join(`, ${newLine}. `)}.` : null;
+  }
+  function sayBinaryAddress(s, w) {
+    const [bits, prefix] = s.split("/");
+    return `${bits.split(".").map(sayBits).join(`, ${w.point}, `)}${prefix ? `, ${w.slash} ${prefix}` : ""}`;
+  }
+  var BEFORE = "(^|[^\\p{L}\\p{N}_./:%=&?@-])";
+  var BINARY_ADDRESS = new RegExp(`${BEFORE}([01]{8}(?:\\.[01]{4,8}){1,3}(?:\\/\\d{1,2})?)(?![\\p{L}\\p{N}_/:-]|\\.\\d)`, "gu");
+  var ADDRESS = new RegExp(`${BEFORE}(\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?:\\/\\d{1,2})?|[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}|(?=[0-9A-Fa-f:]*::|(?:[0-9A-Fa-f]{1,4}:){7})(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:\\/\\d{1,3})?|0x[0-9A-Fa-f]+)(?![\\p{L}\\p{N}_/:-]|\\.\\d)`, "gu");
+  var PAIRS_IN_PROSE = new RegExp(`${BEFORE}([0-9A-F]{2}(?: [0-9A-F]{2}){3,})(?![\\p{L}\\p{N}_/:-]|[.,]\\d)`, "gu");
+  var THOUSANDS_OR_BITS = new RegExp(`${BEFORE}([1-9]\\d{0,2}(?:[ \\u00A0\\u202F]\\d{3})+(?!\\d)|[01]{3,})(?![\\p{L}\\p{N}_/:-]|[.,]\\d)`, "gu");
+  function networkProse(text, lang, { say, keep, xor, dictation = false }) {
+    const w = wordsOf(lang);
+    let s = text.replace(/([01]+)\*\*([01])\*\*([01]*)|\*\*([01])\*\*([01]{2,})/g, (_, a, b, c, d, e) => d ? d + e : a + b + c).replace(/(^|[^\p{L}\p{N}_])~(?=0?[01]{4,}(?!\d))/gu, `$1${w.not} `).replace(/(\d{1,3}(?:\.\d{1,3}){3}) ?[-–] ?(?=\d{1,3}(?:\.\d{1,3}){3})/g, `$1 ${w.until} `).replace(/(^|[^\p{L}\p{N}_.,^])([A-Za-z]|\d+)( ?)([-−–])\3(\d+)(?![\p{L}\p{N}]|\.\d|[–-]\d)/gu, (all, pre, a, space, dash, b, at, whole) => {
+      const after = whole.slice(at + all.length), before = whole.slice(0, at + pre.length);
+      if (dash !== "–" && !space) return all;
+      if (dash === "−" || /^\s*=/.test(after)) return `${pre}${a} ${w.minus} ${b}`;
+      if (new RegExp("^\\s*(?:points?|pts|marks?)(?!\\p{L})", "iu").test(after) || /(?:exercices?|exo|questions?|parties?|exercises?|parts?|chapitres?|chapters?|td|tp|q)\s*(?:n°\s*)?$/iu.test(before)) return all;
+      if (/[A-Za-z]/.test(a)) return `${pre}${a} ${w.minus} ${b}`;
+      return Number(a) < Number(b) ? `${pre}${a} ${w.until} ${b}` : dash === "-" ? `${pre}${a} ${w.minus} ${b}` : all;
+    }).replace(/([01]{3,})\*\*(?=[01]{3,})/g, "$1**, ").replace(/ ?⊕ ?/g, ` ${xor} `).replace(BINARY_ADDRESS, (_, pre, a) => pre + keep(sayBinaryAddress(a, w))).replace(ADDRESS, (_, pre, a) => pre + keep(say(a))).replace(PAIRS_IN_PROSE, (_, pre, bytes) => pre + keep(bytes.split(" ").map(spell).join(", ")));
+    s = s.split("\n").map((line) => {
+      let sure = false;
+      const isNumber = (all, pre, d, at) => !/^[01]+$/.test(d) || /[.,]/.test(pre) && /\d$/.test(line.slice(0, at)) || d[0] !== "0" && (COUNTED.test(line.slice(at + all.length)) || /[×÷]\s*$/.test(line.slice(0, at + pre.length)));
+      line.replace(THOUSANDS_OR_BITS, (all, pre, d, at) => {
+        if (SURE_BITS.test(d) && !isNumber(all, pre, d, at)) sure = true;
+        return "";
+      });
+      const last = line.match(/(?:^|[\s(,;])\.\d{1,3}(?![\d.])/g) || [];
+      return line.replace(THOUSANDS_OR_BITS, (all, pre, d, at) => !isNumber(all, pre, d, at) && (sure || SURE_BITS.test(d)) ? pre + keep(sayBits(d)) : all).replace(/(^|[\s(,;])\.(\d{1,3})(?![\d.])/g, (all, pre, d) => last.length > 1 ? `${pre}${w.point} ${d}` : all).replace(/(^|[^\p{L}\p{N}_$\\])(N\([SR]\)|V\([SRA]\)|(?:I|RR|RNR|REJ|SREJ)\(\d(?:\s*,\s*\d)?\))/gu, (_, pre, f) => pre + keep(sayFields(f, w, dictation))).replace(/(^|[^\p{L}\p{N}_-])([A-Z]\d?(?:[–-][A-Z]\d?){2,})(?![\p{L}\p{N}_-])/gu, (_, pre, path) => pre + keep(path.split(/[–-]/).join(dictation ? ` ${w.dash} ` : ", "))).replace(new RegExp(" ?→ *(?=\\d+ \\p{Ll})", "gu"), dictation ? ` ${w.arrow} ` : ", ").replace(/ ?→ ?/g, ` ${dictation ? w.arrow : w.to} `);
+    }).join("\n");
+    return s;
+  }
+  function networkTex(tex, lang, { xor, say, dictation = false }) {
+    const w = wordsOf(lang);
+    return tex.replace(/(^|[^\d.,])(\d{1,3}(?:\.\d{1,3}){3}(?:\s*\/\s*\d{1,2})?)(?![\d.])/g, (_, pre, a) => `${pre} \\text{ ${say(a.replace(/\s/g, ""))} } `).replace(/(^|[=,(;]\s*|\\(?:to|rightarrow)\s*)\/\s*(\d{1,2})(?![\d.])/g, (_, pre, n) => `${pre} \\text{ ${w.slash} ${n} } `).replace(/\\(?:text|mathtt|texttt|mathrm)\s*\{\s*([01]{3,}(?: [01]+)*)\s*\}/g, (_, d) => ` \\text{ ${d.split(" ").map(sayBits).join(", ")} } `).replace(/\\oplus(?![A-Za-z])|⊕/g, () => ` \\text{ ${xor} } `).replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])|→/g, (arrow, at, whole) => {
+      const before = whole.slice(0, at), after = whole.slice(at + arrow.length);
+      return /_\s*\{[^{}]*$/.test(before) || /^\s*[+-]?\s*\\infty/.test(after) || /[A-Za-z)}]\s*$/.test(before) && /^\s*0(?![\d.,])/.test(after) || /(?:^|[^A-Za-z\\}])[a-z]\s*(?::|\\colon(?![A-Za-z]))[^:,]*$/.test(before) ? arrow : ` \\text{ ${dictation ? w.arrow : w.to} } `;
+    });
+  }
+  function hasBits(tex) {
+    if (!/\\(?:times|cdot|div|d?frac|approx|l?ceil|lfloor|%)|[/×÷]/.test(tex)) return true;
+    return !/[2-9]/.test(tex.replace(/\d+\s*[\^_]\s*(?:\{[^{}]*\}|\w)/g, " ").replace(/[\^_]\s*(?:\{[^{}]*\}|\d)/g, " "));
   }
 
   // src/js/uml.js
@@ -1213,7 +1338,49 @@
       return !m;
     });
     const model = type === "sequence" ? parseSequence(rest) : type === "activity" ? parseActivity(rest) : parseGraph(rest, type);
-    return model && { type, title, ...model };
+    if (!model) return null;
+    const automaton = type === "state" && asAutomaton(model, title);
+    return { type, title, ...automaton || model };
+  }
+  var ACCEPTING = /^(?:final(?:e|s)?|accept(?:ing|ant|ation)?|terminal)$/i;
+  var STARTING = /^(?:initiale?|start)$/i;
+  function asAutomaton(model, title) {
+    const { nodes, edges, groups, notes, skipped } = model;
+    if (groups.length || nodes.some((n) => n.kind === "choice" || n.kind === "bar")) return null;
+    if (!nodes.some((n) => ACCEPTING.test(n.stereo)) && !/\b(?:automat(?:e|on)s?|AF[NDG]|[ND]FA)\b/i.test(title)) return null;
+    const states = nodes.filter((n) => n.label);
+    if (!states.length) return null;
+    const starts = new Set(edges.filter((e) => !(nodes.find((n) => n.id === e.from) || {}).label).map((e) => e.to));
+    const rank = (n) => starts.has(n.id) || n.kind === "initial" || STARTING.test(n.stereo) ? 0 : /[\p{L}\p{N}]/u.test(n.label) ? 1 : 2;
+    states.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, "fr", { numeric: true }));
+    const ids = new Map(states.map((n, k) => [n.id, `${k}`]));
+    const out = states.map((n) => ({
+      ...n,
+      id: ids.get(n.id),
+      kind: "state",
+      stereo: "",
+      initial: n.kind === "initial" || STARTING.test(n.stereo),
+      accepting: n.kind === "final" || ACCEPTING.test(n.stereo)
+    }));
+    const links = [];
+    for (const e of edges) {
+      const from = ids.get(e.from), to = ids.get(e.to);
+      if (from === void 0 && to !== void 0) {
+        out[Number(to)].initial = true;
+        continue;
+      }
+      if (to === void 0 && from !== void 0) {
+        out[Number(from)].accepting = true;
+        continue;
+      }
+      if (from === void 0) continue;
+      const known = links.find((x) => x.from === from && x.to === to);
+      const symbols = e.label.split(/\s*,\s*/).filter(Boolean);
+      if (!symbols.length && e.label.trim()) symbols.push(e.label.trim());
+      if (!known) links.push({ ...e, from, to, symbols });
+      else known.symbols.push(...symbols.filter((s) => !known.symbols.includes(s)));
+    }
+    return { automaton: true, nodes: out, edges: links.map(({ symbols, ...e }) => ({ ...e, label: symbols.join(", ") })), groups, notes: notes.map((n) => ({ ...n, on: ids.get(n.on) || "" })), skipped };
   }
   function member(line) {
     let s = line.replace(/;$/, "").trim();
@@ -1794,15 +1961,17 @@
     quote: (s) => `« ${s} »`,
     and: "et",
     none: "rien",
+    automaton: "Automate",
     kinds: { class: "Diagramme de classes", usecase: "Diagramme de cas d'utilisation", sequence: "Diagramme de séquence", state: "Diagramme d'états-transitions", activity: "Diagramme d'activité", object: "Diagramme d'objets" }
   };
   var EN = {
     quote: (s) => `“${s}”`,
     and: "and",
     none: "nothing",
+    automaton: "Automaton",
     kinds: { class: "Class diagram", usecase: "Use case diagram", sequence: "Sequence diagram", state: "State diagram", activity: "Activity diagram", object: "Object diagram" }
   };
-  var wordsOf = (lang) => lang === "fr" ? FR : EN;
+  var wordsOf2 = (lang) => lang === "fr" ? FR : EN;
   var from_ = (s) => s.startsWith("le ") ? `du ${s.slice(3)}` : `de ${s}`;
   var inWords = (items, w) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${w.and} ${items[items.length - 1]}`;
   var code = (s) => `\`${String(s).replace(/`/g, "'")}\``;
@@ -1820,7 +1989,7 @@
     if (/^(?:\*|n)$/i.test(s)) return `0 ${fr2 ? "à" : "to"} ${many}`;
     return /^\d+$/.test(s) ? s : "";
   }
-  var umlKind = (model, lang) => wordsOf(lang).kinds[model.type] || "UML";
+  var umlKind = (model, lang) => model.automaton ? wordsOf2(lang).automaton : wordsOf2(lang).kinds[model.type] || "UML";
   function umlSkipped(model, lang) {
     const n = model.skipped.length;
     if (!n) return "";
@@ -1835,13 +2004,36 @@
   }
   function umlSteps(model, lang = "fr") {
     const fr2 = lang === "fr";
-    const w = wordsOf(lang);
+    const w = wordsOf2(lang);
     const steps = [];
     const step = (text, show) => steps.push({ text: text.replace(/\s+/g, " ").trim(), show });
     if (model.type === "sequence") sequenceSteps(model, fr2, w, step);
     else if (model.type === "activity") activitySteps(model, fr2, w, step);
+    else if (model.automaton) automatonSteps(model, fr2, w, step);
     else graphSteps(model, fr2, w, step);
     return steps;
+  }
+  function automatonSteps({ nodes, edges, notes }, fr2, w, step) {
+    const name = (id) => w.quote(nodes[Number(id)].label);
+    const all = (list2) => inWords(list2.map((n) => w.quote(n.label)), w);
+    for (const part of chunks(nodes, 6)) {
+      step(part.length > 1 ? fr2 ? `${part.length} états, un cercle pour chacun, avec son nom dedans : ${all(part)}.` : `${part.length} states, a circle for each, with its name inside: ${all(part)}.` : fr2 ? `Un état : un cercle, avec son nom dedans : ${all(part)}.` : `One state: a circle, with its name inside: ${all(part)}.`, part.map((n) => `n:${n.id}`));
+    }
+    for (const n of nodes) {
+      if (n.fields.length) step(fr2 ? `Dans ${name(n.id)}, sous son nom : ${n.fields.map((m) => w.quote(m.text)).join(", ")}.` : `In ${name(n.id)}, under its name: ${n.fields.map((m) => w.quote(m.text)).join(", ")}.`, [`n:${n.id}`]);
+    }
+    for (const n of nodes) {
+      if (n.initial) step(fr2 ? `Une petite flèche qui ne part de rien et arrive sur ${name(n.id)} : c'est l'état initial.` : `A short arrow that comes from nothing and points to ${name(n.id)}: it is the initial state.`, [`i:${n.id}`]);
+    }
+    const finals = nodes.filter((n) => n.accepting);
+    if (finals.length) {
+      step(finals.length > 1 ? fr2 ? `Un deuxième cercle autour de ${all(finals)} : ce sont les états finaux.` : `A second circle around ${all(finals)}: they are the final states.` : fr2 ? `Un deuxième cercle autour de ${all(finals)} : c'est l'état final.` : `A second circle around ${all(finals)}: it is the final state.`, finals.map((n) => `f:${n.id}`));
+    }
+    edges.forEach((e, k) => {
+      const above = e.label ? fr2 ? `, avec ${w.quote(e.label)} écrit dessus` : `, with ${w.quote(e.label)} written on it` : "";
+      step(e.from === e.to ? fr2 ? `Une boucle sur ${name(e.from)}${above}.` : `A loop on ${name(e.from)}${above}.` : fr2 ? `Flèche de ${name(e.from)} vers ${name(e.to)}${above}.` : `Arrow from ${name(e.from)} to ${name(e.to)}${above}.`, [`e:${k}`]);
+    });
+    notes.forEach((n, k) => step(fr2 ? `Une note${n.on ? ` à côté de ${name(n.on)}` : ""} : ${w.quote(n.text)}.` : `A note${n.on ? ` next to ${name(n.on)}` : ""}: ${w.quote(n.text)}.`, [`t:${k}`]));
   }
   function graphSteps(model, fr2, w, step) {
     const { nodes, edges, groups, notes, type } = model;
@@ -2078,7 +2270,7 @@
   var VOICE = { en: "", fr: "" };
   var VOICE_ANY = /[\uE00E\uE00F]/g;
   var stripVoices = (s) => String(s || "").replace(VOICE_ANY, "");
-  var WORDS = {
+  var WORDS2 = {
     fr: {
       open: { "(": "parenthèse ouvrante", "[": "crochet ouvrant", "{": "accolade ouvrante" },
       close: { ")": "parenthèse fermante", "]": "crochet fermant", "}": "accolade fermante" },
@@ -2549,6 +2741,9 @@
     }
   };
   var PRON = {
+    tulpn: "T U L P N",
+    tulnp: "T U L N P",
+    tuln: "T U L N",
     chmod: "C H mod",
     chown: "C H own",
     chgrp: "C H group",
@@ -2936,7 +3131,7 @@
   var ASM_SPELL = new Set("je jne jz jnz jg jge jl jle ja jae jb jbe jc jnc jo js jmp jal jalr jr beq bne blt bgt ble bge bltz bgtz blez bgez beqz bnez slt slti sltu sll srl sra lui lb lbu lh lhu lw sb sh sw li la bl bx blx ldr str ldm stm cbz cbnz adr adrp lsl lsr asr ror cmp cmn tst teq mvn bic orr eor svc shl shr sar rcl rcr cwd cdq cbw imul idiv neg sete setne".split(" "));
   var VOWEL = /[aeiouyàâäéèêëîïôöùûüœ]/i;
   var SHORT_WORDS = new Set("by and or not as on in is set asc top all add end for if key max min sum avg row use new get put let var try out off due day may can has but own one two six ten yes no ok go do to of at up who why how".split(" "));
-  var OP_LIST = Object.keys(WORDS.en.ops).sort((a, b) => b.length - a.length);
+  var OP_LIST = Object.keys(WORDS2.en.ops).sort((a, b) => b.length - a.length);
   var has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   function context(language, code2) {
     const lang = String(language || "").toLowerCase().replace(/^\{?\.?/, "").replace(/[}\s].*$/, "");
@@ -2963,7 +3158,7 @@
     const m = /^\s*(?:\$|PS [^>]*>|[\w.-]+@[\w.-]+:[^\s$#]*[$#]|>>>|\.\.\.)\s/.exec(line);
     return m ? { text: line.slice(m[0].length), prompt: true } : { text: line, prompt: false };
   }
-  var spell = (w) => w.toUpperCase().split("").join(" ");
+  var spell2 = (w) => w.toUpperCase().split("").join(" ");
   var isSpelled = (w) => !VOWEL.test(w) && w.length <= 5 || w === w.toUpperCase() && /[A-Z]/.test(w) && w.length <= 3 && !SHORT_WORDS.has(w.toLowerCase());
   function wordPart(w) {
     if (!w) return "";
@@ -2971,9 +3166,9 @@
     const low = w.toLowerCase();
     if (has(PRON, low)) return PRON[low];
     if (w.length === 1) return w.toUpperCase();
-    if (/^([a-z])\1+$/i.test(w) && w.length <= 4) return spell(w);
-    if (!VOWEL.test(w) && w.length <= 5) return spell(w);
-    if (w === w.toUpperCase() && /[A-Z]/.test(w) && w.length <= 3 && !SHORT_WORDS.has(low)) return spell(w);
+    if (/^([a-z])\1+$/i.test(w) && w.length <= 4) return spell2(w);
+    if (!VOWEL.test(w) && w.length <= 5) return spell2(w);
+    if (w === w.toUpperCase() && /[A-Z]/.test(w) && w.length <= 3 && !SHORT_WORDS.has(low)) return spell2(w);
     if (w === w.toUpperCase()) return low;
     return w;
   }
@@ -3076,6 +3271,12 @@
     HLOOKUP: "H lookup",
     XLOOKUP: "X lookup"
   };
+  var HEX_ADDRESS = /^(?:[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}|(?=[0-9A-Fa-f:]*::|(?:[0-9A-Fa-f]{1,4}:){7})(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:\/\d{1,3})?)(?![\p{L}\p{N}_:])/u;
+  function hexAddress(text, L) {
+    const [address, prefix] = text.split("/");
+    const said = address.split(/(::|:|-)/).filter(Boolean).map((p) => p === "::" ? L.ops["::"] : p === ":" ? L.sym[":"] : p === "-" ? L.dash : spell2(p)).join(" ");
+    return prefix ? `${said} ${L.sym["/"]} ${prefix}` : said;
+  }
   var LANGUAGE_WORD = /^(?:[abc]{2,}|0[01]+|(?!10+(?!\d))[01]{4,})(?![\p{L}\p{N}_])/u;
   var REGULAR = /^[\sa-d01()|*+?.ε]+$/;
   var isCodeLike = (w) => /[\d_]/.test(w) || new RegExp("\\p{Ll}\\p{Lu}", "u").test(w) || w.length >= 2 && new RegExp("\\p{Lu}", "u").test(w) && w === w.toUpperCase();
@@ -3086,7 +3287,7 @@
     return ctx.textLang || null;
   }
   function number(text, L) {
-    if (/^0[xbo][0-9a-f]+$/i.test(text)) return `0 ${spell(text.slice(1))}`;
+    if (/^0[xbo][0-9a-f]+$/i.test(text)) return `0 ${spell2(text.slice(1))}`;
     return text.split(".").join(` ${L.point} `);
   }
   function url(text, L, ctx, out) {
@@ -3138,7 +3339,7 @@
     const proseOf = (text) => {
       const lang = proseLang(text, ctx.base);
       if (ctx.dictation) speakLine(text, L, proseCtx(ctx, lang), out);
-      else say(proseNatural(text, WORDS[lang], ctx), "word", lang);
+      else say(proseNatural(text, WORDS2[lang], ctx), "word", lang);
     };
     while (i < n) {
       const c = line[i];
@@ -3197,7 +3398,7 @@
         } else if (text) {
           const lang = proseLang(text, ctx.base);
           say(`${L.comment}:`);
-          say(proseNatural(text, WORDS[lang], ctx), "word", lang);
+          say(proseNatural(text, WORDS2[lang], ctx), "word", lang);
         }
         break;
       }
@@ -3328,12 +3529,17 @@
         continue;
       }
       if (c === "#" && (m = /^#([0-9a-f]{3,8})(?![\w-])/i.exec(rest)) && [3, 4, 6, 8].includes(m[1].length)) {
-        say(`${L.sym["#"]} ${spell(m[1])}`, "word");
+        say(`${L.sym["#"]} ${spell2(m[1])}`, "word");
+        i += m[0].length;
+        continue;
+      }
+      if (/[0-9A-Fa-f:]/.test(c) && !isWordChar(line[i - 1]) && !/[[\]:.]/.test(line[i - 1] || "") && (m = HEX_ADDRESS.exec(rest)) && /\d|^[A-F:-]+$/i.test(m[0]) && !(m[0].startsWith("::") && line[i - 1])) {
+        say(`${/\d\s$/.test(line.slice(0, i)) ? ", " : ""}${hexAddress(m[0], L)}`, "word");
         i += m[0].length;
         continue;
       }
       if (ctx.letters && !isWordChar(line[i - 1]) && !/\d[.,]$/.test(line.slice(0, i)) && (m = LANGUAGE_WORD.exec(rest))) {
-        say(spell(m[0]), "word");
+        say(spell2(m[0]), "word");
         i += m[0].length;
         continue;
       }
@@ -3387,10 +3593,10 @@
           continue;
         }
         const asmSpell = ctx.asm && (REGISTER.test(m[0]) || ASM_SPELL.has(m[0].toLowerCase()));
-        if (asmSpell) say(spell(m[0]), "word");
+        if (asmSpell) say(spell2(m[0]), "word");
         else if (ctx.prose && !isCodeLike(m[0])) {
           if (ctx.dictation && new RegExp("^\\p{Lu}", "u").test(m[0])) say(L.capital);
-          say(!VOWEL.test(m[0]) && m[0].length <= 5 ? spell(m[0]) : m[0], "word", ctx.prose);
+          say(!VOWEL.test(m[0]) && m[0].length <= 5 ? spell2(m[0]) : m[0], "word", ctx.prose);
         } else sayName(m[0]);
         i += m[0].length;
         continue;
@@ -3597,7 +3803,7 @@
   function codeToSpeech(code2, lang = "en", { language = "", inline = false, dictation = false, voices = "answer", onDrop = null, letters = false } = {}) {
     const base = String(lang).toLowerCase().startsWith("fr") ? "fr" : "en";
     const mode = voices === "mixed" || voices === "english" ? voices : "answer";
-    const L = WORDS[mode === "english" ? "en" : base];
+    const L = WORDS2[mode === "english" ? "en" : base];
     const ctx = {
       ...context(language, code2),
       state: { doc: null },
@@ -4831,18 +5037,99 @@
       return v >= 0 && v < r;
     }));
   }
+  var STRONG_LOGIC = /bool[ée]?[ae]n|boole|\bN(?:AND|OR)\b|portes? (?:XOR|ou exclusif)|XOR gates?|additionneurs?|(?:full|half)[- ]adders?|portes? logiques?|logic (?:gate|circuit)|circuits? logiques?|tables? de v[ée]rit[ée]|truth tables?|karnaugh|m[ia][nx]terms?|bascules?|flip-flops?|multiplexe|de morgan/i;
   function isLogicTopic(text) {
+    if (!STRONG_LOGIC.test(String(text || "")) && isNetworkTopic(text)) return false;
     return /(?:^|[^\p{L}\p{N}])(?:bool[ée]?(?:en|enne|ens|ennes|ean|eans)|portes? logiques?|logic gates?|tables? de v[ée]rit[ée]|truth tables?|alg[èe]bre de boole|xor|nand|nor gates?|ou exclusif|exclusive or|flip-flops?|bascules?|multiplexeurs?|multiplexers?|circuits? logiques?|logic circuits?|karnaugh|minterms?|maxterms?|de morgan)(?![\p{L}\p{N}])/iu.test(String(text || "")) || /(?:^|[^\p{L}\p{N}])NOR(?![\p{L}\p{N}])/u.test(String(text || ""));
   }
   function isGrammarTopic(text) {
     const s = String(text || "");
     return GRAMMAR_WORDS.test(s) || GRAMMAR_NAMES.test(s);
   }
+  function twins(text) {
+    const seen = /* @__PURE__ */ new Set();
+    const marked = outsideCode(text.replace(/```[\s\S]*?(?:```|$)/g, " "), (part, line) => markRules(part, /^\s*\|/.test(line)));
+    for (const [part] of marked.matchAll(/\$[^$\n]+\$|`[^`\n]+`|^\s*\|.*$/gm)) {
+      const bare = part.replace(/\\(?:text[a-z]*|mathrm|operatorname)\s*\{[^{}]*\}|\\[A-Za-z]+/g, " ");
+      for (const [w] of bare.matchAll(/[A-Za-zÀ-ÿ]+(?![A-Za-zÀ-ÿ0-9.])/g)) {
+        if (w.length === 1 || w.length < 5 && /^[A-Za-z]+$/.test(w) && /[a-z]/.test(w) && /[A-Z]/.test(w.slice(1))) for (const c of w) seen.add(c);
+      }
+    }
+    return new Set([...seen].filter((c) => c >= "A" && c <= "Z" && seen.has(c.toLowerCase())));
+  }
+  function topicsOf(text, course = "") {
+    let grammar = isGrammarTopic(text), network = isNetworkTopic(text);
+    if (course === "compilation") {
+      grammar = grammar || !network || (String(text).match(new RegExp(NETWORK_WORDS.source, `${NETWORK_WORDS.flags}g`)) || []).length < 3;
+      network = false;
+    } else if (course === "reseau") {
+      network = network || !grammar;
+      grammar = false;
+    } else if (grammar && network) {
+      const many = (re) => (String(text).match(new RegExp(re.source, `${re.flags}g`)) || []).length;
+      network = many(NETWORK_WORDS) + many(NETWORK_NAMES) > many(GRAMMAR_WORDS) + many(GRAMMAR_NAMES);
+      grammar = !network;
+    }
+    return { grammar, network, caps: grammar ? twins(String(text)) : void 0, logic: network || course === "reseau" ? STRONG_LOGIC.test(String(text || "")) : isLogicTopic(text) };
+  }
   var GRAMMAR_WORDS = new RegExp("(?:^|[^\\p{L}\\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:es?|on|a)|analyses? (?:lexicales?|syntaxiques?|descendantes?|ascendantes?)|analyseurs? (?:lexica(?:l|ux)|syntaxiques?)|(?:lexical|syntax) analy[sz](?:is|ers?)|pars(?:e|ing) (?:tables?|trees?)|langages? (?:réguliers?|rationnels?|reconnus?|engendrés?)|regular languages?|détermini[sz](?:ation|er)|determini[sz]ation)(?![\\p{L}\\p{N}])", "iu");
   var GRAMMAR_NAMES = /(?:^|[^\p{L}\p{N}])(?:(?:AFDC?|AFN|DFA|NFA|LALR|SLR)(?![\p{L}\p{N}])|LL\(\d\)|S?LR\(\d\)|(?:Premier|Suivant|First|Follow|FIRST|FOLLOW|PREMIER|SUIVANT)\()/u;
+  var PLAIN_RULE = /(^\s*(?:[-*+]\s+|\d+[.)]\s+)?|[|:;,(]\s*|\s)([A-Z]'*\s*(?:→|->)\s*)([^;\n`$]{1,120})/;
+  var isRuleWord = (t) => /^[A-Za-z0-9'α-ω•·.()[\]+*/=<>|,-]{1,12}$/.test(t) && !/\.\.|\d\.\d/.test(t) && !/[a-z]{3,}/.test(t.replace(/num|then|else|[a-d]{3}/g, "")) && !/^(?:et|ou|le|la|de|du|si|on|en|un|in|to|is|or|of|by|if[a-z]|il|au|ne|se|ce|at|as|we|it)$/.test(t) && !/^\(?(?:\([rR]?\d+\)|S?L[LR]\(\d\))/.test(t);
+  function outsideCode(text, fn) {
+    return text.split("\n").map((line) => /[→>]/.test(line) ? line.split(/(\$[^$]*\$|`[^`]*`)/).map((part, k) => k % 2 ? part : fn(part, line)).join("") : line).join("\n");
+  }
+  function markRules(text, inTable) {
+    const m = PLAIN_RULE.exec(text);
+    if (!m) return text;
+    const from = m.index + m[1].length;
+    let end = from + m[2].length, tail = "";
+    for (const [all, word, space] of m[3].matchAll(/(\S+)(\s*)/g)) {
+      const bare = word.length > 1 ? word.replace(/[.,:]$/, "") : word;
+      if (inTable && bare.includes("|") || !isRuleWord(bare)) break;
+      tail += bare === word ? all : bare;
+      if (bare !== word) break;
+    }
+    tail = tail.trimEnd();
+    end += tail.length;
+    const rule = tail ? `\`${m[2]}${tail}\`` : text.slice(from, end);
+    return text.slice(0, from) + rule + markRules(text.slice(end), inTable);
+  }
+  function grammarProse(text, L) {
+    const g = L.grammar, signs = { "(": g.open, ")": g.close, "[": g.openSquare, "]": g.closeSquare, ...SET_SIGN[L.code === "fr" ? "fr" : "en"] };
+    const cells = text.replace(/(^|[^\w`$\\])(M\[[A-Z]\w?'*,\s*(?:[^\]\n`]{1,8}|\])\])/gm, (all, pre, cell, at, whole) => {
+      const before = whole.slice(whole.lastIndexOf("\n", at) + 1, at).replace(/\\\$|M\[[^\]]*\]/g, "");
+      return (before.match(/\$/g) || []).length % 2 || (before.match(/`/g) || []).length % 2 ? all : `${pre}\`${cell}\``;
+    });
+    return cells.split("\n").map((line) => /^\s*\|?[\s|:-]*$/.test(line) ? line : line.split(/(\$[^$]*\$|`[^`]*`)/).map((part, k, all) => {
+      if (k % 2) return part;
+      const before = k ? "" : "", after = k < all.length - 1 ? "" : "";
+      return markRules(`${before}${part}${after}`, /^\s*\|/.test(line)).replace(/((?:^|[|,:;])\s*)([()[\]*+/])(?=\s*(?:[|,;]|$))/g, (_, pre, c) => pre + signs[c]).replace(/(^|[^\w`])([A-Z]'*)\s*(?:→|->)\s*(?![^`]*`)/g, (_, pre, left) => `${pre}${left} ${g.to} `).replace(/\u0001/g, "");
+    }).join("")).join("\n");
+  }
   var GRAMMAR_RULE = /^\s*(?:\(?\d+\s*[:.)]\s*)?[A-Z][A-Za-z]*(?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/;
   var KLEENE = /(?:(?:^|[^A-Za-z\\])(?:[A-Za-z0-9]|\\(?:Sigma|varepsilon|epsilon)|[A-Z]_\{?\w\}?)|[)\]]|\\\})\s*\^\s*(?:[*+]|\\(?:ast|star)(?![A-Za-z])|\{\s*(?:[*+]|\\(?:ast|star))\s*\})/;
+  var COMPARED = /(^|[^\p{L}\p{N}_<>$])(-?(?:\d+(?:[.,]\d+)?|[A-Za-z]\d?)(?:\([A-Za-z]\))?(?:\s*[<>]=?\s*-?(?:\d+(?:[.,]\d+)?|[A-Za-z]\d?)(?:\([A-Za-z]\))?)+)(?![\p{L}\p{N}_<>(])/gu;
+  var SET_SIGN = {
+    fr: { "+": "plus", "-": "moins", "*": "étoile", "/": "slash" },
+    en: { "+": "plus", "-": "minus", "*": "star", "/": "slash" }
+  };
   var POWER_WORDS = /(?:^|[^A-Za-z\\\d.,])[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})\s*[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
+  var STACK = /^(?=.*[$']|\d+ .*[A-Za-z])(?:\$|[A-Z]\w*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2})(?:\s+(?:\$|[A-Z]\w*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2}))*$/;
+  var RULE_CODE = /^(?:\(?\d+[).:]?\s+)?[A-Z]\w*'*\s*(?:→|->)/;
+  function grammarCode(code2, lang, { dictation, shapes, caps }) {
+    const L = getLocale(lang), g = L.grammar, s = code2.trim();
+    if (s === "acc" && !dictation) return g.accept;
+    if (RULE_CODE.test(s)) {
+      const at = s.search(/→|->/);
+      const items = s.slice(0, at) + s.slice(at).replace(/\{[^{}]*\}|\.{2,}|\d\.\d|[.·]/g, (m) => /^[.·]$/.test(m) ? " • " : m);
+      const tex = items.replace(/[{}$%&#_]/g, "\\$&").replace(/→|->/g, " \\to ").replace(/[ελ]/g, (c) => c === "λ" ? " \\lambda " : " \\varepsilon ").replace(/(^|[^\\A-Za-z])((?!to(?![a-z])|[abc]{2,}(?![a-z]))[a-z]{2,})(?![A-Za-z])/g, (_, pre, w) => `${pre}\\text{ ${w} }`);
+      return latexToSpeech(tex, lang, { grammar: true, literal: dictation, shapes, caps });
+    }
+    if (/^M\[[A-Z]\w?'*,\s*(?:[^\]]{1,8}|\])\]$/.test(s)) return latexToSpeech(s.replace(/[$%&#_]/g, "\\$&"), lang, { grammar: true, literal: dictation, shapes, caps });
+    if (!STACK.test(s)) return null;
+    return s.split(/\s+/).map((t) => t === "$" ? g.dollar : /^[A-Za-z]$/.test(t) ? `${caps && caps.has(t) ? `${L.w.capital} ` : ""}${t.toUpperCase()}` : /^[A-Z]\w*'+$/.test(t) ? latexToSpeech(t, lang, { grammar: true }) : codeToSpeech(t, lang, { inline: true, dictation, letters: true })).join(" ");
+  }
   function writesWords(tex) {
     return GRAMMAR_RULE.test(tex) || KLEENE.test(tex) || POWER_WORDS.test(tex);
   }
@@ -4855,24 +5142,53 @@
       return m;
     });
   }
+  var ATTRIBUTE = /(^|[^A-Za-z\\])([A-Z](?:'|_\{?\w+\}?)*|\\(?:text|mathrm)\s*\{\w+\})\s*\.\s*(?:\\(?:text|mathrm|mathit|textit|texttt|operatorname)\s*\{\s*([A-Za-z_]+)\s*\}|([a-z]{2,}))/g;
+  var CLOSURE = /(?:\\(?:var)?epsilon(?![A-Za-z])\s*(?:-\s*f|(?:-\s*)?\\(?:text|mathrm|operatorname)\s*\{\s*-?\s*(?:f|fermeture|closure)\s*\})|\\(?:text|mathrm|operatorname)\s*\{\s*ε-(?:f|fermeture|closure)\s*\})\s*\(/;
+  function readClosures(tex, name) {
+    for (let m; m = CLOSURE.exec(tex); ) {
+      let end = m.index + m[0].length, depth = 1;
+      for (; end < tex.length && depth; end++) depth += tex[end] === "(" ? 1 : tex[end] === ")" ? -1 : 0;
+      if (depth) return tex;
+      tex = `${tex.slice(0, m.index)}${name}${tex.slice(m.index + m[0].length, end - 1)}${tex.slice(end)}`;
+    }
+    return tex;
+  }
+  var SIGNS_OF_RULE = /(\\text\{[^{}]*\}|\[[^\][]*[A-Za-z0-9]\s*-\s*[A-Za-z0-9][^\][]*\])|[()[\]]/g;
+  var ITEMS = /(\\(?:to|(?:long)?rightarrow)(?![A-Za-z]))((?:(?!\\\}|,\s*[A-Z](?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])).)*)/g;
   function readGrammar(tex, L, shapes, writing) {
     const g = L.grammar;
-    const word = (w, shape) => ` \\text{ ${shapes ? `${w} (${shape})` : w} } `;
-    let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape)).replace(/\\(?:text|mathrm|texttt|mathtt|textit|mathit)\s*\{([abc]{2,})\}/g, (_, w) => ` ${w.split("").join(" ")} `).replace(/(^|[^\w.,{}\\])(0[01]{2,})(?![\w.,{])/g, (_, pre, w) => `${pre} ${w.split("").join(" ")} `);
+    const word = (w, shape) => ` \\text{ ${shapes && shape ? `${w} (${shape})` : w} } `;
+    const sign = (c) => word({ "(": g.open, ")": g.close, "[": g.openSquare, "]": g.closeSquare }[c]);
+    const signs = SET_SIGN[L.code === "fr" ? "fr" : "en"];
+    const terminal = (y) => {
+      const t = y.trim();
+      return /^[()[\]]$/.test(t) ? sign(t) : signs[t] ? word(signs[t]) : /^(?:\\ast|\\times)$/.test(t) ? word(signs["*"]) : y;
+    };
+    const point = (right) => right.replace(/\\text\s*\{[^{}]*\}|\.{2,}|\d\.\d|\\cdot(?![A-Za-z])|·|\S\.\s*$|\./g, (m) => /^(?:\\cdot|[.·])$/.test(m) ? word(g.dot, g.dotShape) : m);
+    const ruleSigns = (right) => point(right).replace(SIGNS_OF_RULE, (c, text) => text || sign(c));
+    let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape)).replace(/\\(?:text|mathrm|texttt|mathtt|textit|mathit)\s*\{([abc]{2,})\}/g, (_, w) => ` ${w.split("").join(" ")} `).replace(/(^|[^\w.,{}\\])(0[01]{2,})(?![\w.,{])/g, (_, pre, w) => `${pre} ${w.split("").join(" ")} `).replace(/\\bullet(?![A-Za-z])|•/g, () => word(g.dot, g.dotShape)).replace(ATTRIBUTE, (_, pre, of, a, b) => `${pre}${of} \\text{ ${g.dot} ${a || b} } `).replace(/(^|[^A-Za-z\\])M\s*\[([^\][,]+),((?:[^\][]|[\][](?=\s*\]))+)\]/g, (_, pre, x, y) => writing ? `${pre}M ${word(g.openSquare)} ${x}, ${terminal(y)} ${word(g.closeSquare)}` : `${pre}M ${word(g.of)} ${x} ${word(g.and)} ${terminal(y)}`).replace(/(?:\\left\s*)?\[([^\][]*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])[^\][]*),([^\][,]+?)(?:\\right\s*)?\]/g, (_, rule, next) => {
+      const inside = rule.replace(ITEMS, (__, to, right) => to + ruleSigns(right));
+      return writing ? `${word(g.openSquare)} ${inside}, ${terminal(next)} ${word(g.closeSquare)}` : `${word(g.item)} ${inside} \\text{, ${g.itemWith} } ${terminal(next)}`;
+    });
+    s = writing ? s.replace(/\\(?:text|mathrm)\s*\{\s*-\s*f\s*\}/g, () => word(g.dashF)) : readClosures(s, word(g.closure));
     if (GRAMMAR_RULE.test(s)) {
-      s = s.replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `).replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow)).replace(/\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, () => word(g.or, g.bar)).replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => up ? all : word(g.star)).replace(/\\(?:left|right)(?![A-Za-z])/g, "").replace(/(\\text\{ \(\d+\) \})|[()]/g, (c, number2) => number2 || word(c === "(" ? g.open : g.close));
+      s = s.replace(ITEMS, (_, to, right) => to + point(right)).replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `).replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => up ? all : word(g.star)).replace(/\\(?:left|right)(?![A-Za-z])/g, "").replace(SIGNS_OF_RULE, (c, text) => text || sign(c)).replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow)).replace(/\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, () => word(g.or, g.bar));
     } else {
       if (writesWords(s)) {
         s = readChoices(s, () => word(g.or, g.bar)).replace(/\[([^\][]*)\]/g, (_, set) => `[${set.replace(/([A-Za-z0-9])\s*-\s*([A-Za-z0-9])/g, `$1 \\text{ ${g.range} } $2`)}]`);
       }
       s = s.replace(/\\\{((?:(?!\\\}).)*)\\\}/g, (all, set) => /(?:^|,)\s*[()]\s*(?=,|$)/.test(set) ? `\\{${set.replace(/(^|,)(\s*)([()])(\s*)(?=,|$)/g, (_, before, x, c, y) => `${before}${x}${word(c === "(" ? g.open : g.close)}${y}`)}\\}` : all);
+      s = s.replace(/\\\}\s*(?:\\(?:mid|vert)(?![A-Za-z])|\\?\|)\s*\\\{/g, () => `\\} ${writing ? word(g.bar) : ","} \\{`).replace(/,\s*([()])\s*(?=\))/g, (_, c) => `, ${sign(c)}`).replace(/\\\{(?:(?!\\\}).)*\\\}/g, (set) => set.replace(ITEMS, (_, to, right) => to + ruleSigns(right)));
+      s = s.replace(/(^\s*M\s[^=]*=\s*[A-Z](?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z]))(.*)$/, (_, left, right) => left + ruleSigns(right).replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => up ? all : word(g.star)));
+      s = s.replace(/((?:^|[^A-Za-z\\])[A-Z](?:'|_\{?\w+\}?)*\s*)\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, (_, left) => left + word(g.to, g.arrow));
       if (writing) s = s.replace(/\|\s*([uvw])\s*\|/g, (_, w) => `\\text{ ${g.bar} ${w.toUpperCase()} ${g.bar} }`);
       else {
         s = s.replace(/\|\s*([uvw])\s*\|\s*_\s*\{?\s*([A-Za-z0-9])\s*\}?/g, (_, w, a) => word(g.count) + a + word(g.inWord) + w).replace(/\|\s*([uvw])\s*\|/g, (_, w) => word(g.length) + w);
       }
     }
+    s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])\s*\^\s*\{?\s*(\*|\\ast|\+)\s*\}?/g, (_, m) => word(m === "+" ? g.derivesPlus : g.derivesStar, g.doubleArrow));
     if (!/=|\\(?:forall|exists|in|neq?|leq?|geq?|land|lor|wedge|vee)(?![A-Za-z])/.test(s)) {
-      s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])(?:\s*\^\s*\{?\s*(?:\*|\\ast|\+)\s*\}?)?/g, () => word(g.derives, g.doubleArrow));
+      s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])/g, () => word(g.derives, g.doubleArrow));
     }
     return s.replace(/\\xrightarrow\s*\{([^{}]*)\}/g, (_, by) => ` \\text{, ${g.by} } ${by} \\text{, ${g.towards} } `);
   }
@@ -4896,7 +5212,9 @@
      * quantified: the formula follows "pour tout" / "for all" in the prose, so its first "∈"
      * reads "appartenant à" / "in" rather than a full clause.
      */
-    constructor(L, { caseSet = /* @__PURE__ */ new Set(), quantified = false, logic = false, literal = false, shapes = false, words = false } = {}) {
+    constructor(L, { caseSet = /* @__PURE__ */ new Set(), quantified = false, logic = false, literal = false, shapes = false, words = false, network = false, bits = false } = {}) {
+      this.bits = bits;
+      this.network = network;
       this.L = L;
       this.caseSet = caseSet;
       this.pendingQuant = quantified;
@@ -5359,7 +5677,7 @@
     node(n, ctx = {}) {
       switch (n.t) {
         case "num":
-          return this.L.decimalComma ? n.v.replace(".", ",") : n.v;
+          return this.bits && (SURE_BITS.test(n.v) || this.bits === "all" && /^[01]{3,}$/.test(n.v)) ? sayBits(n.v) : this.L.decimalComma ? n.v.replace(".", ",") : n.v;
         case "id":
           return this.letter(n.v);
         case "greek":
@@ -5815,7 +6133,7 @@
       if (n.sup) return this.sup(this.tpl("wholeCall", { x: this.apply({ ...n, sup: null }).replace(/[,\s]+$/, "") }), n.sup, null);
       const info = this.funcBase(n.f);
       const f = n.f;
-      if (info && !info.primes && !info.inverse && !info.marked && !this.isScriptLetter(f) && /^[A-Z]$/.test(info.letter) && !FUNC_LETTERS.has(info.letter) && splitTop(n.arg.body, ",;").length >= 2) {
+      if (!this.network && info && !info.primes && !info.inverse && !info.marked && !this.isScriptLetter(f) && /^[A-Z]$/.test(info.letter) && !FUNC_LETTERS.has(info.letter) && splitTop(n.arg.body, ",;").length >= 2) {
         return this.tpl("point", { p: this.node(n.f), x: this.seq(n.arg.body) });
       }
       if (f.t === "font" && this.isScriptLetter(f) && f.body.length === 1 && f.body[0].v === "P") {
@@ -6011,14 +6329,24 @@
     for (const k of GREEK) if (greek.has(k) && greek.has(k[0].toUpperCase() + k.slice(1))) both.add("\\" + k);
     return both;
   }
+  function separateItems(tex, L, words) {
+    let s = tex.replace(/(\^\s*(?:\{(?!\s*(?:[23*+]|-\s*1|\\\w+)\s*\})[^{}]*\}|[a-zA-Z14-9]))\s*\/(?!\/)/g, (_, up) => `${up} \\text{, ${L.code === "fr" ? "divisé par" : "divided by"} } `);
+    if (!L.decimalComma) return s;
+    const oneNumber = (set, before) => {
+      const m = /^\s*(-?)\s*(\d+),(\d+)\s*$/.exec(set);
+      if (!m || words || !m[1] && m[2] === "0" && m[3] === "1") return false;
+      return !!m[1] || /S(?:_\w)?\s*=\s*$/.test(before) || m[2].length !== m[3].length || m[2] === "0" || Number(m[2]) >= Number(m[3]);
+    };
+    return s.replace(/\\\{((?:(?!\\\}).)*)\\\}/g, (all, set, at, whole) => !/\d,\d/.test(set) || oneNumber(set, whole.slice(0, at)) || /;/.test(set) || /\d,\d+\s*,\s/.test(set) || /,\s+\d+,\d/.test(set) ? all.replace(/(\d),(?=\d)/g, "$1{,}") : `\\{${set.replace(/(\d),(?=\d)/g, "$1, ")}\\}`).replace(/(\\[A-Za-z]+\s*|[A-Za-z\d})])?\[(\d+),(\d+)\]/g, (all, pre = "", a, b) => pre && pre[0] !== "\\" && !(/[UC}]/.test(pre) && a === "0" && b === "1") ? all : `${pre}[${a}, ${b}]`);
+  }
   function latexToSpeech(tex, lang = "en", opts = {}) {
     const L = getLocale(lang);
-    const grouped = String(tex ?? "").replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, "$1").replace(/([A-Za-z)}\]])\s*\\(?:triangle|bigtriangleup|vartriangle)(?![a-zA-Z])\s*/g, "$1 \\symdiff ");
+    const grouped = separateItems(String(tex ?? ""), L, !!(opts.grammar || opts.network)).replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, "$1").replace(/([A-Za-z)}\]])\s*\\(?:triangle|bigtriangleup|vartriangle)(?![a-zA-Z])\s*/g, "$1 \\symdiff ");
     const words = !!opts.grammar && writesWords(grouped);
-    const src = frenchIntervals(opts.grammar ? readGrammar(grouped, L, !!opts.shapes, !!opts.literal || !!opts.shapes) : grouped);
+    const src = frenchIntervals(opts.network ? networkTex(grouped, lang, { xor: new Speaker(L, { shapes: !!opts.shapes }).sw("xor"), dictation: !!opts.literal, say: (code2) => codeToSpeech(code2, lang, { inline: true, dictation: !!opts.literal }) }) : opts.grammar ? readGrammar(grouped, L, !!opts.shapes, !!opts.literal || !!opts.shapes) : grouped);
     try {
       const nodes = new Parser(src, L.decimalComma, lang).parseAll();
-      const caseSet = opts.caseSet || caseLetters([src]);
+      const caseSet = /* @__PURE__ */ new Set([...opts.caseSet || caseLetters([src]), ...opts.caps || []]);
       const logic = !!opts.logic && /\\(?:overline|bar|oplus|cdot|land|lor|neg|lnot)\b/.test(src);
       const said = tidy(new Speaker(L, {
         caseSet,
@@ -6026,7 +6354,9 @@
         logic,
         literal: !!opts.literal,
         shapes: !!opts.shapes,
-        words
+        words,
+        network: !!opts.network,
+        bits: !!opts.network && hasBits(grouped) && (/\\oplus|⊕/.test(grouped) ? "all" : true)
       }).seq(nodes));
       return L.code === "fr" ? contractFrench(said) : said;
     } catch {
@@ -6050,6 +6380,11 @@
   function findInlineClose(text, i) {
     const next = text[i + 1];
     if (next === void 0 || /\s/.test(next)) return -1;
+    const j = inlineEnd(text, i, true);
+    return j !== -1 ? j : inlineEnd(text, i, false);
+  }
+  function inlineEnd(text, i, braces) {
+    let depth = 0;
     for (let j = i + 1; j < text.length; j++) {
       const ch = text[j];
       if (ch === "\\") {
@@ -6057,7 +6392,9 @@
         continue;
       }
       if (ch === "\n" && text[j + 1] === "\n") return -1;
-      if (ch === "$") {
+      if (braces && ch === "{") depth++;
+      if (braces && ch === "}") depth = Math.max(0, depth - 1);
+      if (ch === "$" && !depth) {
         if (/\s/.test(text[j - 1]) || isDigit(text[j + 1] || "")) continue;
         return j > i + 1 ? j : -1;
       }
@@ -6131,7 +6468,7 @@
     s = s.replace(/^\s{0,3}#{1,6}\s+/, "").replace(/\s+#{1,6}\s*$/, "");
     s = s.replace(/^\s*[-*+•]\s+(?:\[[ xX]\]\s+)?/, "");
     s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/<(https?:\/\/[^>\s]+)>/g, "$1");
-    s = s.replace(/<\/?[a-zA-Z][^>]*>/g, " ");
+    s = stripTags(s);
     s = s.replace(/\*\*\*(\S(?:.*?\S)?)\*\*\*/g, "$1").replace(/\*\*(\S(?:.*?\S)?)\*\*/g, "$1").replace(/__(\S(?:.*?\S)?)__/g, "$1");
     s = s.replace(/\*(\S(?:[^*]*?\S)?)\*/g, "$1");
     s = s.replace(/(^|[\s(])_(\S(?:[^_]*?\S)?)_(?=[\s).,;:!?]|$)/g, "$1$2");
@@ -6260,9 +6597,10 @@
       [new RegExp("(^|[^\\p{L}])p(?:ar)?\\.\\s?ex\\.(?!\\p{L})", "giu"), "$1par exemple"],
       [/(^|[^\p{L}])cf\.(?=\s)/giu, "$1voir"],
       [/(^|[^\p{L}])env\.(?=\s)/giu, "$1environ"],
-      [/(^|[^\p{L}])n°\s?(?=\d)/giu, "$1numéro "]
+      [new RegExp("(^|[^\\p{L}\\d] ?|^\\d+ )n°\\s?(?!\\p{L})", "giu"), "$1numéro "]
     ],
     en: [
+      [new RegExp("(^|[^\\p{L}\\d] ?|^\\d+ )n°\\s?(?!\\p{L})", "giu"), "$1number "],
       [new RegExp("(^|[^\\p{L}])e\\.\\s?g\\.(?!\\p{L})", "giu"), "$1for example"],
       [new RegExp("(^|[^\\p{L}])i\\.\\s?e\\.(?!\\p{L})", "giu"), "$1that is"],
       [/(^|[^\p{L}])cf\.(?=\s)/giu, "$1see"],
@@ -6278,7 +6616,7 @@
   }
   var JOIN = "";
   var ENGLISH_TERM = /(^|[^*_\p{L}\p{N}\\])([*_])([A-Za-z](?:[A-Za-z0-9'’+#./ -]{0,58}[A-Za-z0-9+#])?)\2(?![*_\p{L}\p{N}])/gu;
-  function toSpeakable(input, lang = "en", { dictation = false, logic = false, grammar = false, codeVoice = "answer", shapes = false, termVoice } = {}) {
+  function toSpeakable(input, lang = "en", { dictation = false, logic, grammar, network, caps, codeVoice = "answer", shapes = false, termVoice } = {}) {
     if (input == null) return "";
     const L = getLocale(lang);
     const sp = new Speaker(L, { shapes, literal: dictation });
@@ -6288,6 +6626,8 @@
       return PH_OPEN + String.fromCharCode(PH_BASE + stash.length - 1) + PH_CLOSE;
     };
     const voices = codeVoice;
+    const topics = topicsOf(input);
+    const net = network ?? topics.network, letters = grammar ?? topics.grammar, logical = logic ?? topics.logic;
     let text = fixMath(String(input).replace(/\r\n?/g, "\n"));
     text = text.replace(/```([^\n`]*)\n?([\s\S]*?)(?:```|$)/g, (_, info, body) => {
       let language = info.trim();
@@ -6296,14 +6636,14 @@
 ${body}` : "");
         language = "";
       }
-      const said = codeToSpeech(body, lang, { language, dictation, voices });
+      const said = net && /^(?:text|txt|plaintext)?$/i.test(language) && networkBlock(body, lang, L.code === "fr" ? "retour à la ligne" : "new line") || codeToSpeech(body, lang, { language, dictation, voices });
       return said ? `
 ${keep(said)}
 ` : "\n";
     });
     text = text.replace(MULTIPLICITY, (_, pre, mark, a, b) => pre + (dictation ? keep(codeToSpeech(`${a}..${b}`, lang, { inline: true, dictation, voices })) : sp.tpl("multiplicity", { a: a === "n" ? "N" : a, b: b === "*" ? sp.w("many") : b === "n" ? "N" : b })));
-    const letters = grammar || isGrammarTopic(input);
-    text = text.replace(/`([^`\n]+)`/g, (_, code2) => keep(codeToSpeech(code2, lang, { inline: true, dictation, voices, letters })));
+    if (letters) text = grammarProse(text, L);
+    text = text.replace(/`([^`\n]+)`/g, (all, code2, at, whole) => keep(net && networkCode(code2, lang, { dictation, after: whole.slice(at + all.length, at + all.length + 20) }) || letters && grammarCode(code2, lang, { dictation, shapes, caps: caps || topics.caps }) || /⊕/.test(code2) && /^[\w\s⊕=()'.+]+$/.test(code2) && latexToSpeech(code2.replace(/⊕/g, " \\oplus "), lang, { network: net, logic: !net, literal: dictation, shapes }) || codeToSpeech(code2, lang, { inline: true, dictation, voices, letters })));
     const fragments = [];
     replaceMath(text, (tex) => {
       fragments.push(tex);
@@ -6313,7 +6653,7 @@ ${keep(said)}
     text = replaceMath(text, (tex, display, before) => {
       const q = QUANT_PROSE.exec(before.replace(/[*_\s]+$/, " "));
       const quantified = q ? /\blet\s*$/i.test(q[0]) ? "let" : true : false;
-      let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logic || isLogicTopic(input), grammar: grammar || isGrammarTopic(input), literal: dictation, shapes });
+      let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logical, grammar: letters, caps, network: net, literal: dictation, shapes });
       if (!said) return " ";
       if (L.code === "fr" && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before) && /^(?:les?|vecteur|une?)\b/.test(said)) said = JOIN + said;
       return display ? `
@@ -6324,10 +6664,22 @@ ${keep(said)}
     if (termsInEnglish && L.code === "fr") {
       text = text.replace(ENGLISH_TERM, (all, pre, mark, term) => term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all);
     }
+    if (net) {
+      text = networkProse(text, lang, { keep, dictation, xor: sp.sw("xor"), say: (code2) => codeToSpeech(code2, lang, { inline: true, dictation, voices }) });
+    }
     if (letters) {
-      text = text.replace(new RegExp(`(^|[\\s(«"“])((?!(?:bac|ca)(?!\\p{L}))[abc]{2,}|0[01]{2,})(?![\\p{L}\\p{N}_'’/:-]|[.,]\\d)`, "gu"), (_, pre, w) => `${pre}${w.toUpperCase().split("").join(" ")}`);
+      text = text.replace(/^[ \t]*\|.*$/gm, (row) => row.replace(
+        /(\|\s*)(\$|acc)(?=\s*\|)/g,
+        (_, pre, w) => `${pre}${w === "$" ? getLocale(lang).grammar.dollar : dictation ? "A C C" : getLocale(lang).grammar.accept}`
+      ));
+      text = text.replace(new RegExp(`(^|[\\s(«"“])((?!(?:bac|ca|acc)(?!\\p{L}))[abc]{2,}|0[01]{2,})(?![\\p{L}\\p{N}_'’/:-]|[.,]\\d)`, "gu"), (_, pre, w) => `${pre}${w.toUpperCase().split("").join(" ")}`);
       text = text.replace(/\{([^{}\n]*)\}/g, (all, set) => /(?:^|,)\s*[()$]\s*(?=,|$)/.test(set) ? `{${set.replace(/(^|,)\s*([()$])\s*(?=,|$)/g, (_, before, c) => `${before} ${c === "(" ? L.grammar.open : c === ")" ? L.grammar.close : L.grammar.dollar}`)}}` : all);
     }
+    text = text.replace(/([=∈∉⊂⊆∪∩:]\s*)\{([^{}\n]*\S[^{}\n]*)\}/g, (_, pre, set) => {
+      const items = set.trim().replace(/(^|,)\s*([-+*/])\s*(?=,|$)/g, (__, before, op) => `${before} ${SET_SIGN[L.code === "fr" ? "fr" : "en"][op]}`);
+      return `${pre}${L.t.set.replace("{x}", () => items.trim())}`;
+    });
+    text = text.replace(COMPARED, (_, pre, all) => pre + all.replace(/\s*([<>])(=?)\s*/g, (__, c, eq) => ` ${sp.w(eq ? c === "<" ? "le" : "ge" : c === "<" ? "lt" : "gt")} `));
     const lines = [];
     for (const raw of text.split("\n")) {
       let line = stripMarkdownLine(raw);
@@ -6554,7 +6906,7 @@ ${keep(said)}
   var TABLE_RULE = /^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/;
   var ARROW2 = String.raw`(?:→|->|\\(?:long)?rightarrow(?![A-Za-z])|\\to(?![A-Za-z]))`;
   var STAR = String.raw`\\?(?:\*|ast(?![A-Za-z]))`;
-  var STATE_COLUMN = /[ée]tat|state|δ|\\delta|^$/i;
+  var STATE_COLUMN = /[ée]tat|state|δ|\\delta|\b(?:AF[DN]|[DN]FA)\b|^$/i;
   var STATE_MARKS = [
     ["start", new RegExp(String.raw`^\$\s*${ARROW2}\s*\$\s*|^${ARROW2}\s*`), ""],
     ["start", new RegExp(String.raw`^\$\s*${ARROW2}\s*`), "$"],
@@ -6579,7 +6931,8 @@ ${keep(said)}
   var SEVERAL = /[,;](?!\d)/;
   function tableReader() {
     let head = null, body = false;
-    return (md, lang, { grammar = false } = {}) => {
+    return (md, lang, { grammar = false, caps } = {}) => {
+      if (caps && caps.size && /^\s*\|/.test(md)) md = md.replace(/(\|\s*)([A-Z])(?=\s*\|)/g, (all, pre, c) => caps.has(c) ? `${pre}$${c}$` : all);
       const cells = rowCells(md);
       if (!cells) {
         head = null;
@@ -6596,18 +6949,18 @@ ${keep(said)}
       }
       if (!body) return md;
       const first = grammar && STATE_COLUMN.test(head[0]) ? stateName(cells[0], getLocale(lang).grammar) : cells[0];
-      const rest = cells.slice(1);
+      const rest = cells.slice(1).map((c, k) => grammar && k === 0 && c && head[1] && STATE_COLUMN.test(head[1]) ? stateName(c, getLocale(lang).grammar) : c);
       const signs = !grammar && cells.some((c) => /^\$?[+-]\$?$/.test(c));
       const empty = (c) => !c || !signs && EMPTY_CELL.test(c);
       const gaps = rest.map(empty);
       const filled = gaps.lastIndexOf(false);
       const named = gaps.slice(0, filled + 1).includes(true) || gaps.filter(Boolean).length * 2 > rest.length || rest.length > 1 && rest.some((c) => SEVERAL.test(c.replace(/\$[^$]*\$/g, "")));
-      if (!named) return first === cells[0] && !gaps.includes(true) ? md : `| ${[first, ...rest.filter((_, k) => !gaps[k])].join(" | ")} |`;
+      if (!named) return first === cells[0] && rest[0] === cells[1] && !gaps.includes(true) ? md : `| ${[first, ...rest.filter((_, k) => !gaps[k])].join(" | ")} |`;
       const said = rest.map((c, k) => gaps[k] ? "" : head[k + 1] ? `${head[k + 1]}, ${c}` : c).filter(Boolean).join(" ; ");
       return empty(first) ? said : said ? `${first} : ${said}` : first;
     };
   }
-  function spokenParts(md, lang, { dictation = false, logic = false, grammar = false, codeVoice = "answer", shapes = false, termVoice } = {}) {
+  function spokenParts(md, lang, { dictation = false, logic, grammar, network, caps, codeVoice = "answer", shapes = false, termVoice } = {}) {
     const drawing = umlSpeech(md, lang);
     if (drawing) {
       return drawing.flatMap((step) => {
@@ -6619,7 +6972,7 @@ ${keep(said)}
       });
     }
     md = fixMath(md);
-    const said = toSpeakable(md, lang, { dictation, logic, grammar, codeVoice, shapes, termVoice });
+    const said = toSpeakable(md, lang, { dictation, logic, grammar, network, caps, codeVoice, shapes, termVoice });
     const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en";
     let parts;
     if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
@@ -6718,6 +7071,11 @@ ${keep(said)}
           } else mode = "`";
           continue;
         }
+        if (c === "~" && text.startsWith("~~~", i) && !text.slice(0, i).trim()) {
+          mode = "~~~";
+          i += 2;
+          continue;
+        }
         if (c === "$") {
           if (text[i + 1] === "$") {
             mode = "$$";
@@ -6777,6 +7135,11 @@ ${keep(said)}
           mode = null;
           i += 2;
         }
+      } else if (mode === "~~~") {
+        if (c === "~" && text.startsWith("~~~", i) && /\n[ \t]*$/.test(text.slice(0, i))) {
+          mode = null;
+          i += 2;
+        }
       } else if (mode === "`") {
         if (c === "`" || c === "\n") mode = null;
       }
@@ -6787,6 +7150,7 @@ ${keep(said)}
     constructor(options = {}) {
       this.buffer = "";
       this.options = options;
+      this.tables = !!options.tables;
     }
     /** Add newly received text; returns the pieces that are now complete. */
     push(delta) {
@@ -6803,6 +7167,7 @@ ${keep(said)}
         const cut = findCut(this.buffer, final, this.options);
         if (cut <= 0) break;
         const piece2 = this.buffer.slice(0, cut).trim();
+        if (this.tables && /^[ \t]*\n\s*\|/.test(this.buffer)) out.push("");
         this.buffer = this.buffer.slice(cut);
         if (piece2) out.push(piece2);
       }
@@ -6944,13 +7309,20 @@ ${keep(said)}
       en: "Compilers",
       blocks: ["programs", "c"],
       compute: true,
-      material: false,
+      material: true,
       rules: [
-        "A grammar rule is written in LaTeX, one per line: $E \\to E + T \\mid T$, the empty word $\\varepsilon$. Regular expressions, terminals and the end marker go in backticks: `(a|b)*abb`, `id`, `$`.",
-        "An automaton is its transition table: the states, one column per symbol, the initial state marked → and the final states marked *. Thompson: the ε-transitions named one by one. Determinization: each new state with its set of old states ($A = \\{q_0, q_1\\}$). Minimization: the partitions in order, then the final table.",
-        "Grammars: left recursion ($A \\to A\\alpha \\mid \\beta$ becomes $A \\to \\beta A'$, $A' \\to \\alpha A' \\mid \\varepsilon$), then left factoring. Ambiguity: two different leftmost derivations of the same word. Premier (First) and Suivant (Follow) as a table, one row per non-terminal.",
-        "LL(1): the table M[non-terminal, terminal], and the conclusion with the reason (a cell with two rules: not LL(1)). LR(0), SLR: the item sets $I_0, I_1, \\ldots$ with their transitions, then Action and Goto; each conflict named (shift/reduce, reduce/reduce). Analysing a word: a table with the stack, the remaining input and the action, down to accept or error.",
-        "Three-address code: one instruction per line, temporaries `t1`, `t2`, labels `L1`. Lex/Flex and Yacc/Bison: the complete file with its three parts separated by `%%`, and the commands to build it if the sheet asks for them."
+        "Words of the course, unless the sheet uses others: Premier, Suivant, décaler, réduire, transition, axiome; the table entries `d5`, `r2`, `acc`. Terminals, words, stacks and the end marker always in backticks: `id`, `aab$`, `$`. A grammar rule in LaTeX, one per line: $E \\to E + T \\mid T$, the empty word $\\varepsilon$; the point of an item is $\\bullet$. In a table, one production per cell, and never a bare | or a bare dollar. The words and table headers written in French in these rules stay in French, not in italics; the rule about English terms is for the other terms.",
+        'Regular expression: `(a|b)*abb`, with | * + ?, then one short line for what each part stands for. Before you write it, test it on the shortest words that belong and on words that do not, the empty word included. "Montrer que le langage est régulier": the expression (or the automaton), then the conclusion.',
+        "Automaton (AFN, AFD): the transition table, one row per state, the initial state marked → and each final state marked *, $\\varnothing$ where there is no transition. When the sheet asks for the automaton, its graph too, in a ```plantuml block: @startuml, `[*] --> A` for the initial state, `state C <<final>>` for each final state, `A --> B : a, b` for an arrow, `A --> A : a` for a loop, @enduml. The table and the graph must agree.",
+        "Thompson: the states numbered, every ε-transition written. AFN to AFD, one line per calculation: $A = \\varepsilon\\text{-f}(\\{0\\}) = \\{0, 1, 3\\}$, then $\\varepsilon\\text{-f}(\\text{trans}(A, a)) = \\varepsilon\\text{-f}(\\{2\\}) = \\{2\\} = B$ for each state and each symbol, until no new set appears; then the table, then the graph. A state is final when its set holds a final state of the AFN. Minimization: first remove the states never reached and complete the AFD (a sink state if one is missing); $P_0$ = final | non-final states, $P_1$, … with what separates the states, until two partitions are equal; then the merged table. Simulation of a word: the set of states after each symbol, accepted if the last one holds a final state.",
+        "Derivation: one replacement per step, with $\\Rightarrow$, always the leftmost (gauche) or always the rightmost (droite) non-terminal; a syntax tree is an indented text tree in a code block. Ambiguous: one word with two different trees, or two leftmost derivations, written out. Left recursion or a conflict in a table does not prove ambiguity; a table without conflict proves that the grammar is not ambiguous. Left recursion: $A \\to A\\alpha \\mid \\beta$ becomes $A \\to \\beta A'$, $A' \\to \\alpha A' \\mid \\varepsilon$, the indirect one too; then left factoring.",
+        "Premier and Suivant: one table, a row per non-terminal, repeated until nothing changes. $\\varepsilon$ is never in Suivant, `$` is never in Premier and is in Suivant of the axiom. For $A \\to \\alpha B \\beta$: Premier(β) without ε goes into Suivant(B), and Suivant(A) as well when β is empty or can give ε.",
+        'LL(1): $A \\to \\alpha$ goes in the cells $M[A, a]$ for each $a$ in Premier(α), and for each $a$ in Suivant(A) when α can give ε; an empty cell is an error. LL(1) if no cell holds two rules; if not, name the cell and its rules. Analysis of a word: Pile | Entrée | Action, the stack with `$` at the bottom on the left and its top on the right, one action per row (the production used, "dépiler `a`"), down to accepter or erreur.',
+        "LR: the augmented grammar numbered from 0 (0: $S' \\to S$). $I_0$ is the closure of $S' \\to \\bullet S$; then $I_1 = \\text{transition}(I_0, S)$, … for every symbol after a point, each set complete with its closure, a set already found used again under its number. One table: État | Actions (terminals and `$`) | Successeurs (non-terminals). `dN` shifts to state N, `rN` reduces by rule N, `acc` for $S' \\to S \\bullet$ under `$`. LR(0) reduces in all the columns of the Actions; SLR(1) only under the terminals of Suivant of the left side. When the sheet asks for both: the LR(0) table, then for SLR(1) first the Suivant of each left side that is reduced, then the complete SLR(1) table; only the changed rows when the sheet asks just for the difference. Two entries in a cell: a conflict (décaler/réduire or réduire/réduire), named with its state and its symbol; none: the grammar is LR(0), or SLR(1). LR(1) and LALR(1) only when the sheet names them.",
+        "Analysis of a word by an LR table: Pile | Entrée | Action, the stack as `0 a 3 S 4`. A reduction by $A \\to \\beta$ takes off as many pairs as β has symbols, then puts A and the successor of the state now on top. Check each row against the table before you write the next one.",
+        "Semantic analysis: a table Production | Règle sémantique ($E \\to E_1 + T$, $E.\\text{val} = E_1.\\text{val} + T.\\text{val}$). Synthesized: from the children (or the node's own inherited attributes, or the lexer); inherited: from the parent or the siblings. S-attribuée: synthesized only; L-attribuée: each inherited attribute uses only inherited attributes of the parent and any attributes, synthesized or inherited, of the siblings on its left. The value of an expression: the decorated tree, from the leaves to the root. An abstract tree (AST) keeps operators and operands only. A dependency graph with a cycle cannot be evaluated.",
+        "Intermediate code: postfix (`a b + c *`); three-address code, one operator per line, `t1 = b * c`, `if a < b goto L1`, labels; quadruples No | Op | Arg1 | Arg2 | Résultat (`uminus` for the unary minus); triplets without the result, a line used as `(0)`. An array element: offset = index × size of an element, address = base + offset. Optimization: one change at a time with its name (common subexpression, dead code, loop invariant, induction variable), then the final code. Target code: the machine of the sheet; when it writes `op source, destination`, `ADD R1, R0` leaves the result in R0; cost of an instruction = 1 + 1 for each operand that is a constant or a memory address (`*R0` counts 0, unless the sheet says otherwise), then the total.",
+        "Flex and Bison: the complete file, its parts separated by `%%`; keywords before identifiers and `<=` before `<`, blanks skipped, any other character an error. Bison: %union, %token, %type, then %left and %right from the lowest priority to the highest, `$$ = $1 + $3;` as the action, yyerror and main. The commands in order: `bison -dy parser.y`, `flex lexer.l`, `gcc lex.yy.c y.tab.c -o prog` (with `-lfl`, or `%option noyywrap` in the lexer), with the names of the sheet."
       ]
     },
     {
@@ -7021,15 +7393,22 @@ ${keep(said)}
       icon: "network",
       fr: "Réseaux",
       en: "Networks",
-      blocks: [],
+      blocks: ["programs", "linux"],
       compute: true,
-      material: false,
+      material: true,
       rules: [
-        "IPv4 and IPv6 addresses, masks, MAC addresses, interfaces and commands go in backticks: `192.168.1.64/26`.",
-        "Subnetting: the number of borrowed bits ($2^n \\geq$ the number of subnets) or of host bits ($2^h - 2 \\geq$ the number of hosts), the new mask in /n and in decimal, the step, then a table with one row per subnet: network address, first host, last host, broadcast. VLSM: from the largest need to the smallest. The network of an address: the AND with the mask on the byte that matters, in binary.",
-        "A routing table: destination, mask, next hop, interface, with the default route last. Encapsulation: the layers of OSI or TCP/IP in order, with the name of the unit (segment, packet, frame) and the addresses that change at each router.",
-        "Delays and rates: $T = \\frac{L}{D} + \\frac{d}{v}$, with the units (1 kbit = 1000 bits, 1 byte = 8 bits) written in the calculation. CRC: the division in binary, the remainder, then the frame sent. Parity and checksum bit by bit.",
-        "TCP: the sequence and acknowledgement numbers segment by segment. A protocol: its role in one sentence, its layer, its port if it has one. Configuration (Cisco, Linux): the commands one per line with the prompt of their mode."
+        "Addresses, masks, prefixes, MAC addresses, bit strings, bytes in hexadecimal and commands go in backticks: `192.168.1.64/26`, `255.255.255.192`, `01111110`, `04 D2`, `0x0800`. A direction or a path is written with →: Client → Serveur, A → B → D. Copy every digit of the sheet exactly and count the bits again before you calculate. Units in every calculation: 1 kbit/s = 1000 bit/s, 1 octet = 8 bits.",
+        "Layers: a table N° | Couche | Rôle | PDU (7 to 5 données, 4 segment, 3 paquet, 2 trame, 1 bit). Encapsulation in order; at each router the MAC addresses change and the IP addresses do not (unless there is NAT).",
+        "Transmission: Nyquist $C = 2W\\log_2 M$ (no noise), Shannon $C = W\\log_2(1 + S/N)$ with S/N as a ratio, first converted from dB: $S/N = 10^{\\text{dB}/10}$. Rate $D = R\\log_2 M$, R in bauds. Delays: emission $L/D$, propagation $d/v$; store and forward, k packets of L bits over n links: $(n + k - 1)L/D$ plus the propagation. Line codes, one row per bit: NRZ 0 low, 1 high; Manchester, in the middle of the bit, 1 rises (low then high) and 0 falls; AMI 0 is no voltage, the 1s alternate + and −. Use the convention of the sheet when it gives one, and name it.",
+        "Errors: even parity makes the total number of 1s even; VRC is one parity bit per row, LRC per column. CRC: the generator in bits, degree r; add r zeros to the message; the division by XOR as a table Étape | Reste courant | ⊕ | Résultat, each value on r + 1 bits, the generator when the first bit is 1 and zeros when it is 0; the remainder on exactly r bits; the block sent = message + remainder. Then divide the block sent again: the remainder must be 0. A remainder of 0 at the receiver means no error detected, not no error; a CRC detects and does not correct.",
+        "Hamming distance: the number of 1s in the XOR. Detect s errors: $d_{\\min} \\geq s + 1$; correct t: $d_{\\min} \\geq 2t + 1$. Hamming (7,4), ranks from 7 on the left to 1 on the right, `A B C P2 D P1 P0`: $P_0 = A \\oplus C \\oplus D$, $P_1 = A \\oplus B \\oplus D$, $P_2 = A \\oplus B \\oplus C$; the syndrome $Q_2Q_1Q_0$ is the rank of the wrong bit, 0 for none. If the sheet orders the bits another way, follow it.",
+        "HDLC: `Fanion | Adresse | Contrôle | Information | FCS | Fanion`, the flag `01111110`. Bit stuffing: a 0 after five 1s in a row, between the flags only; the receiver takes it out. Control: I = `0 N(S) P/F N(R)`, S = `1 0 SS P/F N(R)` with RR 00, REJ 01, RNR 10, SREJ 11, numbers modulo 8. N(S) is the number of the frame, N(R) the next frame expected: it acknowledges all the ones before. REJ: start again from N(R); SREJ: that frame only. An exchange is a table N° | Sens | Trame | Effet, the frames as `I(N(S),N(R))`, `RR(3)`, from SABM and UA to DISC and UA.",
+        "Ethernet II: destination 6, source 6, type 2 (`0x0800` IPv4, `0x0806` ARP, `0x86DD` IPv6), data 46 to 1500 with padding, FCS 4: 64 to 1518 octets; preamble and SFD (8) and the gap (12) are outside the frame. A frame with a wrong FCS is dropped and Ethernet does not send it again. Switch: one row per frame, Source learned with its port | Ports out | Why; destination known: that port only, and nothing at all if it is the port the frame came from; unknown or `FF:FF:FF:FF:FF:FF`: every port except the one it came from. ARP: the request in broadcast, the reply in unicast; for another network, ARP looks for the router, not for the final machine.",
+        "Subnetting: borrowed bits n with $2^n \\geq$ the number of subnets, or host bits h with $2^h - 2 \\geq$ the number of hosts; the new mask in /n and in decimal; the step = 256 − the byte of the mask, in that byte; then a table, one row per subnet: Réseau | Première machine | Dernière machine | Diffusion (the next network minus 1). VLSM: from the largest need to the smallest, each block on a multiple of its size. The network of an address: the AND with the mask, in binary for the byte that matters. Two machines talk without a router only in the same network. Aggregation: the longest common prefix, then check that it holds nothing else.",
+        "IP fragmentation: useful data per fragment, except the last = the largest multiple of 8 that is ≤ MTU − header; as soon as the data left is ≤ MTU − header it all goes in the last fragment (its size need not be a multiple of 8). A table Fragment | Longueur totale | Données | Offset | MF, offset = octets before it ÷ 8, MF 0 on the last one only (a fragment that had MF 1 and is cut again keeps MF 1 on its last piece), the same identification; the sum of the data must give the original. The destination alone puts them together. Decoding a header or a frame: Champ | Hexa | Valeur, octet by octet. TTL: minus 1 at each router, dropped at 0 with ICMP type 11 code 0; ICMP type 3 is unreachable (0 network, 1 host, 3 port, 4 fragmentation needed), 8 and 0 are the ping.",
+        "Routing table: Destination | Masque | Passerelle | Interface | Métrique, one row per network, direct networks without a gateway, the default route `0.0.0.0/0` last; the longest prefix that matches wins. Dijkstra: a table Étape | M | one column per node, each cell cost and predecessor (`5, C`), ∞ if unknown, the smallest cost fixed at each step; then Destination | Chemin | Prochain saut | Coût. Bellman-Ford, distance vector: one table per round, calculated only from the values of the round before, cost = cost of the link + distance of the neighbour, until nothing changes. RIP counts hops, 16 is infinity; OSPF is link state with Dijkstra.",
+        "UDP: a header of 8 octets (source port, destination port, length, checksum), no connection. TCP: 20 octets at least; SYN and FIN use one number each, a segment of n octets uses n, a pure ACK none; ACK = the next octet expected. An exchange is a table N° | Sens | Drapeaux | Seq | ACK | Données: SYN, SYN+ACK, ACK, the data, then FIN, ACK, FIN, ACK. Rate limited by the window, in bit/s = window in octets × 8 ÷ RTT; window that fills the link, in octets = rate in bit/s × RTT ÷ 8. Congestion: one row per RTT; slow start doubles cwnd up to ssthresh, then +1 MSS per RTT; a timeout sets ssthresh to half of cwnd and cwnd to 1; three duplicate ACKs set both to half (Reno). Follow the version of the sheet.",
+        'Sockets in Python: complete programs, the server and the client in two blocks. TCP server: socket, bind, listen, accept, then recv and sendall; client: socket, connect. UDP: sendto and recvfrom, without listen or accept. Text goes through .encode() and .decode(); recv may give a part of a message and gives `b""` when the other side closes. Several clients: `threading.Thread(target=client, args=(conn, addr), daemon=True).start()`, a Lock around shared data. Say which program starts first. Commands (Linux, Cisco): one per line, with the names of the sheet.'
       ]
     },
     {
@@ -7240,7 +7619,7 @@ ${ONE_BY_ONE}${teach ? "" : STRAIGHT}` : "");
         "1. Read the sheet yourself first: every number, sign, exponent, unit, word and table cell. Do not trust how the answer read it.",
         "2. Solve every question yourself, completely, before you look at the result the answer gives." + (compute ? " Do every numerical calculation with the Python tool." : ""),
         "3. Compare, question by question: the final results, the values copied from the sheet, the steps, the questions left out. For code: follow it line by line, does it compile, does it do exactly what the sheet asks. For UML (```plantuml): elements of the text that are missing or invented, direction of include, extend and inheritance, each multiplicity on the right side. For a text or a definition: only what is false or missing.",
-        "4. Two forms of the same result are not a difference (1/2 and 0.5, another valid method, another order, another name, a rounding at the last digit). Nor is style, layout, length or wording. Where you are not sure that the answer is wrong, do the calculation again."
+        "4. Two forms of the same result are not a difference (1/2 and 0.5, another valid method, another order, another name, other numbers for the states of an automaton, a rounding at the last digit). Nor is style, layout, length or wording. Where you are not sure that the answer is wrong, do the calculation again."
       ].join("\n"),
       "Reply in this exact form, and nothing before it. If everything is right, the single line:\nCHECK: OK\nOtherwise:\nCHECK: DIFFERENT\nthen one line for each question that is wrong or missing: its number, what the answer says, what you find, and the calculation or the reason that proves it.",
       chosen ? courseRules(chosen) : ""
@@ -7291,23 +7670,23 @@ For each remark, read that part of the sheet again and redo the question from th
   function piece(md, { text, slow, pause, segments }) {
     return segments ? { md, text, slow, pause, segments } : { md, text, slow, pause };
   }
-  function speakPieces(markdown, lang, dictation = false, codeVoice = "answer", shapes = false, termVoice) {
+  function speakPieces(markdown, lang, dictation = false, codeVoice = "answer", shapes = false, termVoice, course = "") {
     const voices = VOICES.has(codeVoice) ? codeVoice : "answer";
     const terms = termVoiceOf(termVoice);
-    const chunker = new SpeechChunker();
+    const chunker = new SpeechChunker({ tables: true });
     const pieces = chunker.push(String(markdown || "")).concat(chunker.flush());
     const out = [];
     const row = tableReader();
-    const grammar = isGrammarTopic(markdown);
+    const topics = topicsOf(markdown, course);
     for (const md of pieces) {
-      for (const p of spokenParts(row(md, lang, { grammar }), lang, { dictation: !!dictation, logic: isLogicTopic(markdown), grammar, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
+      for (const p of spokenParts(row(md, lang, topics), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
         out.push(piece(md, p));
       }
     }
     return out;
   }
-  function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = "answer", shapes = false, termVoice) {
-    const chunker = new SpeechChunker();
+  function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = "answer", shapes = false, termVoice, course = "") {
+    const chunker = new SpeechChunker({ tables: true });
     const voices = VOICES.has(codeVoice) ? codeVoice : "answer";
     const terms = termVoiceOf(termVoice);
     let lang = fixedLang === "fr" || fixedLang === "en" ? fixedLang : null;
@@ -7319,9 +7698,9 @@ For each remark, read that part of the sheet again and redo the question from th
     const fallback = fallbackLang === "fr" ? "fr" : "en";
     const convert = (pieces) => {
       const out = [];
-      const grammar = isGrammarTopic(seen);
+      const topics = topicsOf(seen, course);
       for (const md of pieces) {
-        for (const p of spokenParts(row(md, lang, { grammar }), lang, { dictation: !!dictation, logic: isLogicTopic(seen), grammar, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
+        for (const p of spokenParts(row(md, lang, topics), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
           out.push(piece(md, p));
         }
       }

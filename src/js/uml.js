@@ -6,7 +6,8 @@
 //   parseUml(source)      → { type, title, … } or null when nothing can be drawn
 //   umlSteps(model, lang) → [{ text, show }]  text: Markdown; show: keys of the elements it draws
 //
-// Keys: 'n:<id>' a node, 'e:<k>' a link, 'g:<k>' a frame around nodes, 'm:<k>' an event of a
+// Keys: 'n:<id>' a node, 'i:<id>' and 'f:<id>' what marks a state of an automaton as initial and
+// final, 'e:<k>' a link, 'g:<k>' a frame around nodes, 'm:<k>' an event of a
 // sequence, 'heads' its objects, 'lanes' the swimlanes, 'a:<k>' a node of an activity.
 
 const FENCE = /^\s*```[ \t]*(?:plantuml|puml|uml)\b[^\n]*\n([\s\S]*?)(?:```\s*)?$/i;
@@ -65,7 +66,48 @@ export function parseUml(source) {
     return !m;
   });
   const model = type === 'sequence' ? parseSequence(rest) : type === 'activity' ? parseActivity(rest) : parseGraph(rest, type);
-  return model && { type, title, ...model };
+  if (!model) return null;
+  const automaton = type === 'state' && asAutomaton(model, title);
+  return { type, title, ...(automaton || model) };
+}
+
+const ACCEPTING = /^(?:final(?:e|s)?|accept(?:ing|ant|ation)?|terminal)$/i;
+const STARTING = /^(?:initiale?|start)$/i;
+
+/**
+ * An automaton (course of compilation) is written like a state diagram, its final states marked
+ * `state 3 <<final>>`. It is drawn otherwise: circles, an arrow that comes from nowhere for the
+ * initial state, a second circle for each final one, and one arrow for all the symbols that lead
+ * from one state to another. null for a state diagram of UML.
+ */
+function asAutomaton(model, title) {
+  const { nodes, edges, groups, notes, skipped } = model;
+  if (groups.length || nodes.some((n) => n.kind === 'choice' || n.kind === 'bar')) return null;
+  if (!nodes.some((n) => ACCEPTING.test(n.stereo)) && !/\b(?:automat(?:e|on)s?|AF[NDG]|[ND]FA)\b/i.test(title)) return null;
+  const states = nodes.filter((n) => n.label);
+  if (!states.length) return null;
+  // in the order they are named (0, 1, 2 … 10; A, B …), the initial one first, the empty set last
+  const starts = new Set(edges.filter((e) => !(nodes.find((n) => n.id === e.from) || {}).label).map((e) => e.to));
+  const rank = (n) => (starts.has(n.id) || n.kind === 'initial' || STARTING.test(n.stereo) ? 0 : /[\p{L}\p{N}]/u.test(n.label) ? 1 : 2);
+  states.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, 'fr', { numeric: true }));
+  const ids = new Map(states.map((n, k) => [n.id, `${k}`]));
+  const out = states.map((n) => ({
+    ...n, id: ids.get(n.id), kind: 'state', stereo: '',
+    initial: n.kind === 'initial' || STARTING.test(n.stereo), accepting: n.kind === 'final' || ACCEPTING.test(n.stereo),
+  }));
+  const links = [];
+  for (const e of edges) {
+    const from = ids.get(e.from), to = ids.get(e.to);
+    if (from === undefined && to !== undefined) { out[Number(to)].initial = true; continue; }          // [*] --> A
+    if (to === undefined && from !== undefined) { out[Number(from)].accepting = true; continue; }      // A --> [*]
+    if (from === undefined) continue;
+    const known = links.find((x) => x.from === from && x.to === to);
+    const symbols = e.label.split(/\s*,\s*/).filter(Boolean);
+    if (!symbols.length && e.label.trim()) symbols.push(e.label.trim());                               // the comma itself
+    if (!known) links.push({ ...e, from, to, symbols });
+    else known.symbols.push(...symbols.filter((s) => !known.symbols.includes(s)));
+  }
+  return { automaton: true, nodes: out, edges: links.map(({ symbols, ...e }) => ({ ...e, label: symbols.join(', ') })), groups, notes: notes.map((n) => ({ ...n, on: ids.get(n.on) || '' })), skipped };
 }
 
 /* ─────────────────────────── classes, use cases, states, objects ─────────────────────────── */
@@ -535,10 +577,12 @@ function flowOf(root, shapes) {
 
 const FR = {
   quote: (s) => `« ${s} »`, and: 'et', none: 'rien',
+  automaton: 'Automate',
   kinds: { class: 'Diagramme de classes', usecase: "Diagramme de cas d'utilisation", sequence: 'Diagramme de séquence', state: "Diagramme d'états-transitions", activity: "Diagramme d'activité", object: "Diagramme d'objets" },
 };
 const EN = {
   quote: (s) => `“${s}”`, and: 'and', none: 'nothing',
+  automaton: 'Automaton',
   kinds: { class: 'Class diagram', usecase: 'Use case diagram', sequence: 'Sequence diagram', state: 'State diagram', activity: 'Activity diagram', object: 'Object diagram' },
 };
 const wordsOf = (lang) => (lang === 'fr' ? FR : EN);
@@ -559,7 +603,7 @@ function howMany(m, fr) {
   return /^\d+$/.test(s) ? s : '';
 }
 
-export const umlKind = (model, lang) => wordsOf(lang).kinds[model.type] || 'UML';
+export const umlKind = (model, lang) => (model.automaton ? wordsOf(lang).automaton : wordsOf(lang).kinds[model.type] || 'UML');
 
 /** What to say when a part of the diagram could not be read; '' when nothing is missing. */
 export function umlSkipped(model, lang) {
@@ -584,8 +628,35 @@ export function umlSteps(model, lang = 'fr') {
   const step = (text, show) => steps.push({ text: text.replace(/\s+/g, ' ').trim(), show });
   if (model.type === 'sequence') sequenceSteps(model, fr, w, step);
   else if (model.type === 'activity') activitySteps(model, fr, w, step);
+  else if (model.automaton) automatonSteps(model, fr, w, step);
   else graphSteps(model, fr, w, step);
   return steps;
+}
+
+function automatonSteps({ nodes, edges, notes }, fr, w, step) {
+  const name = (id) => w.quote(nodes[Number(id)].label);
+  const all = (list) => inWords(list.map((n) => w.quote(n.label)), w);
+  for (const part of chunks(nodes, 6)) {
+    step(part.length > 1 ? (fr ? `${part.length} états, un cercle pour chacun, avec son nom dedans : ${all(part)}.` : `${part.length} states, a circle for each, with its name inside: ${all(part)}.`)
+      : fr ? `Un état : un cercle, avec son nom dedans : ${all(part)}.` : `One state: a circle, with its name inside: ${all(part)}.`, part.map((n) => `n:${n.id}`));
+  }
+  for (const n of nodes) {
+    if (n.fields.length) step(fr ? `Dans ${name(n.id)}, sous son nom : ${n.fields.map((m) => w.quote(m.text)).join(', ')}.` : `In ${name(n.id)}, under its name: ${n.fields.map((m) => w.quote(m.text)).join(', ')}.`, [`n:${n.id}`]);
+  }
+  for (const n of nodes) {
+    if (n.initial) step(fr ? `Une petite flèche qui ne part de rien et arrive sur ${name(n.id)} : c'est l'état initial.` : `A short arrow that comes from nothing and points to ${name(n.id)}: it is the initial state.`, [`i:${n.id}`]);
+  }
+  const finals = nodes.filter((n) => n.accepting);
+  if (finals.length) {
+    step(finals.length > 1 ? (fr ? `Un deuxième cercle autour de ${all(finals)} : ce sont les états finaux.` : `A second circle around ${all(finals)}: they are the final states.`)
+      : fr ? `Un deuxième cercle autour de ${all(finals)} : c'est l'état final.` : `A second circle around ${all(finals)}: it is the final state.`, finals.map((n) => `f:${n.id}`));
+  }
+  edges.forEach((e, k) => {
+    const above = e.label ? (fr ? `, avec ${w.quote(e.label)} écrit dessus` : `, with ${w.quote(e.label)} written on it`) : '';
+    step(e.from === e.to ? (fr ? `Une boucle sur ${name(e.from)}${above}.` : `A loop on ${name(e.from)}${above}.`)
+      : fr ? `Flèche de ${name(e.from)} vers ${name(e.to)}${above}.` : `Arrow from ${name(e.from)} to ${name(e.to)}${above}.`, [`e:${k}`]);
+  });
+  notes.forEach((n, k) => step(fr ? `Une note${n.on ? ` à côté de ${name(n.on)}` : ''} : ${w.quote(n.text)}.` : `A note${n.on ? ` next to ${name(n.on)}` : ''}: ${w.quote(n.text)}.`, [`t:${k}`]));
 }
 
 function graphSteps(model, fr, w, step) {

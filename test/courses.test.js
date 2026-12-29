@@ -90,6 +90,26 @@ test('grammars of a compilers course: letters one by one, the arrow gives, the e
   assert.ok(!isGrammarTopic('$x \\to 0$ et $f(x) \\to 1$'));
 });
 
+test('a compilers answer: items, closures, cells, attributes, stacks and tables are said as they are meant', () => {
+  const say = (s, o) => toSpeakable(s, 'fr', { grammar: true, ...o });
+  assert.equal(say("$I_0 = \\{S' \\to \\bullet S,\\ S \\to \\bullet a S b\\}$"), "I indice 0 égale l'ensemble S prime donne point S, S donne point A S B.");
+  assert.equal(say('$A = \\varepsilon\\text{-f}(\\{0\\}) = \\{0, 1\\}$'), "A égale epsilon-fermeture de l'ensemble 0, égale l'ensemble 0, 1.");
+  assert.equal(say('$\\varepsilon\\text{-f}(\\text{trans}(E, c))$'), 'epsilon-fermeture de trans de E et C.');
+  assert.equal(say('$M[S, a]$'), 'M de S et A.');
+  assert.equal(say('$M[S, a]$', { dictation: true }), 'M crochet ouvrant S, A crochet fermant.');
+  assert.equal(say('$E.\\text{val} = E_1.\\text{val} + T.\\text{val}$'), 'E point val égale E indice 1 point val plus T point val.');
+  assert.equal(say("`$ E' T' id`"), 'dollar E prime T prime I D.');
+  assert.equal(say("`S' → a•S b`"), 'S prime donne A point S B.');
+  assert.equal(say('`acc`'), 'accepter.');
+  assert.doesNotMatch(say('`$ gcc lex.yy.c`'), /dollar/, 'a command keeps its silent prompt');
+  assert.equal(say('$E \\to (E) \\mid a$', { dictation: true, shapes: true }),
+    'E donne (une flèche vers la droite) parenthèse ouvrante E parenthèse fermante ou (une barre verticale) A.');
+  const row = tableReader();
+  row('| AFN | AFD | a |', 'fr', { grammar: true }); row('|---|---|---|', 'fr', { grammar: true });
+  assert.match(row('| → {0, 1} | A | B |', 'fr', { grammar: true }), /état initial/);
+  assert.match(row('| {2} | B* | B |', 'fr', { grammar: true }), /B, état final|état final B/);
+});
+
 test('languages and regular expressions: words one after the other, not products', () => {
   const fr = (s, o) => toSpeakable(`$${s}$`, 'fr', { grammar: true, ...o });
   assert.equal(fr("T' \\to * F T' \\mid \\varepsilon"), 'T prime donne étoile F T prime ou epsilon.');
@@ -104,7 +124,7 @@ test('languages and regular expressions: words one after the other, not products
   assert.equal(fr('|w|_a = 2'), 'le nombre de A dans W égale 2.');
   assert.equal(fr('|w|', { dictation: true }), 'une barre verticale W une barre verticale.');
   assert.equal(fr('\\text{Premier}(E) = \\{ (, \\mathrm{id} \\}'), "Premier de E égale l'ensemble parenthèse ouvrante, id.");
-  assert.equal(toSpeakable('Suivant(E) = { ), $ }', 'fr'), 'Suivant(E) égale parenthèse fermante, dollar.');
+  assert.equal(toSpeakable('Suivant(E) = { ), $ }', 'fr'), 'Suivant(E) égale l\'ensemble parenthèse fermante, dollar.');
   assert.equal(fr('0^n 1^n'), '0 puissance N, 1 puissance N.');
   // elsewhere a product stays a product, and ℝ^* is not a language
   assert.equal(toSpeakable('$a^n b^n$', 'fr'), 'A puissance N, fois B puissance N.');

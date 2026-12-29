@@ -430,7 +430,7 @@ export function buildCheck({ draft = '', photos = 1, course = '' } = {}) {
         'out. For code: follow it line by line, does it compile, does it do exactly what the sheet asks. For UML (```plantuml): ' +
         'elements of the text that are missing or invented, direction of include, extend and inheritance, each multiplicity ' +
         'on the right side. For a text or a definition: only what is false or missing.',
-      '4. Two forms of the same result are not a difference (1/2 and 0.5, another valid method, another order, another name, a ' +
+      '4. Two forms of the same result are not a difference (1/2 and 0.5, another valid method, another order, another name, other numbers for the states of an automaton, a ' +
         'rounding at the last digit). Nor is style, layout, length or wording. Where you are not sure that the answer is ' +
         'wrong, do the calculation again.',
     ].join('\n'),

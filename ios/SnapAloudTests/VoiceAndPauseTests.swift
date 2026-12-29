@@ -72,6 +72,25 @@ final class VoiceAndPauseTests: XCTestCase {
         XCTAssertFalse(speaker.isSpeaking || speaker.isPaused)
     }
 
+    func testACallHoldsTheReadingAndTheEndOfTheCallGivesItBack() {
+        let speaker = Speaker()
+        speaker.interrupt()
+        XCTAssertFalse(speaker.isPaused || speaker.heldByInterruption, "nothing was being read")
+        speaker.speak(SpokenPiece(id: 1, markdown: "", text: "Un deux trois quatre cinq six sept huit neuf dix.", lang: "fr"))
+        speaker.interrupt()
+        XCTAssertTrue(speaker.isSpeaking && speaker.isPaused && speaker.heldByInterruption)
+        speaker.stayPaused()
+        XCTAssertTrue(speaker.isPaused, "it waits for the user")
+        XCTAssertFalse(speaker.heldByInterruption)
+        speaker.resume()
+        XCTAssertTrue(speaker.isSpeaking && !speaker.isPaused)
+        // paused by hand first: the call changes nothing
+        speaker.togglePause()
+        speaker.interrupt()
+        XCTAssertTrue(speaker.isPaused && !speaker.heldByInterruption)
+        speaker.stop()
+    }
+
     func testAPausedReadingStopsTheSilentLoopUntilItGoesOn() {
         let audio = AudioSessionManager.shared
         audio.beginSpeech()

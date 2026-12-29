@@ -42,7 +42,7 @@ struct ContentView: View {
             .onChange(of: pickerItem) { _, item in
                 guard let item else { return }
                 Task {
-                    if let data = try? await item.loadTransferable(type: Data.self) { model.answer(imageData: data) }
+                    if let data = try? await item.loadTransferable(type: Data.self) { model.answer(imageData: data) } else { model.photoNotLoaded() }
                     pickerItem = nil
                 }
             }
@@ -389,6 +389,9 @@ private struct AnswerCard: View {
             }
             if !model.note.isEmpty {
                 Text(model.note).font(.footnote).foregroundStyle(.secondary)
+            }
+            if !model.headphoneNote.isEmpty {
+                Text(model.headphoneNote).font(.footnote).foregroundStyle(.secondary)
             }
             if !model.pieces.isEmpty {
                 HStack(spacing: 12) {

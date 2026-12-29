@@ -57,6 +57,8 @@ final class AppModel: ObservableObject {
     /// New photos that arrived during the current answer and weren't sent (Settings › while busy).
     @Published var waitingPhotos = 0
     @Published var note: String = ""
+    /// About the headphones (waiting for them); apart from `note`, which is about the answer.
+    @Published var headphoneNote: String = ""
     /// The answer is to be read with care: the small model wrote it, or a second one disagrees.
     @Published var warning: String = ""
     /// A second model agrees, or corrected it.
@@ -122,6 +124,7 @@ final class AppModel: ObservableObject {
         grouper.onGroup = { [weak self] items in self?.answerGroup(items) }
         grouper.onGathering = { [weak self] count in self?.gathering(count) }
         audio.onPrivateOutputChange = { [weak self] isPrivate in self?.privateOutputChanged(isPrivate) }
+        audio.onInterruption = { [weak self] what in self?.interrupted(what) }
         speaker.onFinished = { [weak self] in self?.speakerFinished() }
         // Second guard: a sentence that starts while only the iPhone speaker is there is stopped
         // at once, and the rest waits for headphones.
@@ -195,7 +198,9 @@ final class AppModel: ObservableObject {
     func finishWelcome() {
         showWholeWelcome = false
         settings.welcomed = true
-        if settings.listening { Task { await setListening(true) } }
+        // ("No" stops a Listening that was already on, too)
+        let on = settings.listening
+        Task { await setListening(on) }
     }
 
     // MARK: glasses
@@ -360,7 +365,7 @@ final class AppModel: ObservableObject {
         switch settings.whileBusy {
         case .ignore where isOccupied:
             // Not sent: the answer in progress goes on. One press answers the whole group.
-            waitingGroup = items
+            keepWaiting(items)
             waitingPhotos += items.count
         case .ignore, .interrupt:
             run { [weak self] in await self?.answer(photos: items, automatic: true, cue: cue) }
@@ -380,7 +385,9 @@ final class AppModel: ObservableObject {
         guard let newest = items.last else { return }
         switch settings.whileBusy {
         case .ignore where isOccupied:
-            // Not sent: the answer in progress goes on. A button press can still send it.
+            // Not sent: the answer in progress goes on. A button press can still send it (with the
+            // photos of a group that already waits, if there is one).
+            if !waitingGroup.isEmpty { keepWaiting(items) }
             waitingPhotos += items.count
         case .ignore, .interrupt:
             run { [weak self] in await self?.answer(photos: [newest], automatic: true) }
@@ -388,6 +395,10 @@ final class AppModel: ObservableObject {
             queue.append(contentsOf: items.map { [$0] })
             startNextQueued()
         }
+    }
+
+    private func keepWaiting(_ items: [PhotoItem]) {
+        waitingGroup = Array((waitingGroup + items).suffix(max(settings.groupLimit, 1)))
     }
 
     private func startNextQueued() {
@@ -415,6 +426,7 @@ final class AppModel: ObservableObject {
             queue = []
             pendingSpeech = []
             pendingSince = nil
+            headphoneNote = ""
             releaseHold()
         }
         let id = UUID()
@@ -424,6 +436,7 @@ final class AppModel: ObservableObject {
             guard let self, self.jobID == id else { return }
             self.job = nil
             self.startNextQueued()
+            self.quietWhilePaused()          // (paused while the answer was still being written)
         }
     }
 
@@ -489,6 +502,9 @@ final class AppModel: ObservableObject {
         run { [weak self] in await self?.answer(photos: [item], automatic: false) }
     }
 
+    /// The chosen photo couldn't be opened (still in iCloud with no internet, for example).
+    func photoNotLoaded() { fail(L10n.t("errPhoto")) }
+
     /// The photos of the last answer can be asked about again.
     var canAnswerAgain: Bool { !busy && !lastPhotos.isEmpty }
 
@@ -511,7 +527,7 @@ final class AppModel: ObservableObject {
             datas.compactMap { PhotoLoader.prepare(imageData: $0, maxEdge: datas.count > 3 ? 2048 : 3072) }
         }.value
         if Task.isCancelled { return }
-        guard !prepared.isEmpty else { fail(L10n.t("errPhoto")); return }
+        guard !prepared.isEmpty else { fail(L10n.t("errPhoto"), aloud: automatic || cue != nil); return }
         #if WHATSAPP
         PhotoShare.shared.received(prepared, keys: items.map(\.key))
         #endif
@@ -561,7 +577,7 @@ final class AppModel: ObservableObject {
         guard let stream = bridge.makeStream(fixedLang: prompt.lang, fallbackLang: uiLang, dictation: settings.dictation,
                                              codeVoice: settings.codeVoice.rawValue,
                                              simpleSymbols: settings.simpleSymbols,
-                                             termVoice: settings.termVoice.rawValue) else {
+                                             termVoice: settings.termVoice.rawValue, course: request.course) else {
             fail(L10n.t("errSpeechEngine"))
             return
         }
@@ -604,11 +620,14 @@ final class AppModel: ObservableObject {
             }
             for piece in stream.finish() { say(piece, lang: stream.language) }
             var notes: [String] = []
-            if !pendingSpeech.isEmpty { notes.append(L10n.t("needHeadphones")) }
             if result.weak && settings.tier == .smart && !checked {
                 warning = L10n.t("weakAnswer", ["model": Self.prettyModel(result.model)])
             } else if result.fellBack { notes.append(L10n.t("fellBackTo", ["model": Self.prettyModel(result.model)])) }
-            if result.finishReason == "MAX_TOKENS" { notes.append(L10n.t("truncated")) }
+            // (a whole second answer may have taken the place of the draft that was cut)
+            if !result.isWhole, answerMarkdown == result.text {
+                notes.append(L10n.t(result.finishReason == "MAX_TOKENS" ? "truncated" : "interrupted"))
+                sayCue(L10n.t("cueCut"))         // (heard too: half an answer must not pass for a whole one)
+            }
             note = notes.joined(separator: " ")
             let seconds = Date().timeIntervalSince(started)
             let locale = Locale(identifier: uiLang == "fr" ? "fr_FR" : "en_US")
@@ -628,8 +647,11 @@ final class AppModel: ObservableObject {
             if Task.isCancelled { keep(draft, of: number, in: stream); return }
             keep(draft, of: number, in: stream)
             answeredKeys = []                // a press on the buttons asks again instead of re-reading
-            for piece in stream.finish() { say(piece, lang: stream.language) }
-            fail(message(for: error))
+            for piece in stream.finish() { say(piece, lang: stream.language, aloud: draft.isEmpty) }
+            let reading = !pieces.isEmpty && draft.isEmpty
+            repeatsLeft = 0                  // half an answer isn't read again by itself
+            if reading { sayCue(L10n.t("cueCut")) }
+            fail(message(for: error), aloud: !reading && (automatic || cue != nil))
         }
     }
 
@@ -773,21 +795,51 @@ final class AppModel: ObservableObject {
     /// Speaks now if allowed; otherwise keeps the pieces until headphones are connected.
     private func speak(_ list: [SpokenPiece]) {
         guard !list.isEmpty else { return }
+        // A paused reading takes them in, headphones or not: they come after the rest of it.
+        if speaker.isPaused && pendingSpeech.isEmpty {
+            for piece in list { speaker.speak(piece) }
+            return
+        }
         if canSpeak {
             // Pieces still waiting (if recent) go first: a sentence arriving just as headphones
             // connect must not jump ahead of them.
-            let fresh = pendingSince.map { Date().timeIntervalSince($0) < settings.headphonesWait } ?? false
+            let fresh = pendingIsFresh
             let toSay = (fresh ? pendingSpeech : []) + list
             pendingSpeech = []
             pendingSince = nil
-            if note == L10n.t("needHeadphones") { note = "" }
+            headphoneNote = ""
             for piece in toSay { speaker.speak(piece) }
             releaseHold()
         } else {
             if pendingSince == nil { pendingSince = Date() }
             pendingSpeech.append(contentsOf: list)
-            note = L10n.t("needHeadphones")
+            headphoneNote = L10n.t("needHeadphones")
             holdForHeadphones()
+        }
+    }
+
+    /// What waits for headphones is still worth reading: recent, or an answer still being written.
+    private var pendingIsFresh: Bool {
+        guard let since = pendingSince else { return false }
+        return busy || Date().timeIntervalSince(since) < settings.headphonesWait
+    }
+
+    /// A call or Siri took the sound, or gave it back: the reading waits, then goes on.
+    private func interrupted(_ what: AudioSessionManager.Interruption) {
+        switch what {
+        case .began:
+            speaker.interrupt()
+        case .ended(resume: false):
+            speaker.stayPaused()
+            quietWhilePaused()
+        case .ended(resume: true), .back:
+            guard speaker.heldByInterruption else { return }
+            if canSpeak {
+                speaker.resume()
+            } else {                             // the headphones went away meanwhile
+                pausedByDisconnect = true
+                pauseUntilHeadphones()
+            }
         }
     }
 
@@ -798,10 +850,10 @@ final class AppModel: ObservableObject {
             if pausedByDisconnect && settings.resumeOnReconnect && speaker.isPaused { speaker.resume() }
             pausedByDisconnect = false
             let waiting = pendingSpeech
-            let fresh = pendingSince.map { Date().timeIntervalSince($0) < settings.headphonesWait } ?? false
+            let fresh = pendingIsFresh
             pendingSpeech = []
             pendingSince = nil
-            if note == L10n.t("needHeadphones") || note == L10n.t("pausedNoHeadphones") { note = "" }
+            headphoneNote = ""
             if fresh && !waiting.isEmpty { speak(waiting) } else { releaseHold() }
         } else if speaker.isSpeaking || speaker.isPaused {
             // Disconnected mid-answer: pause at once, even when the iPhone speaker is allowed.
@@ -816,7 +868,7 @@ final class AppModel: ObservableObject {
             speaker.pauseNow()
             pausedByDisconnect = true
         }
-        if pausedByDisconnect { note = L10n.t("pausedNoHeadphones") }
+        if pausedByDisconnect { headphoneNote = L10n.t("pausedNoHeadphones") }
         holdForHeadphones()
     }
 
@@ -837,10 +889,12 @@ final class AppModel: ObservableObject {
         holdTimer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: nanos)
             guard let self, !Task.isCancelled else { return }
+            // still being written: its beginning is not dropped while the rest arrives
+            if self.busy && !self.pendingSpeech.isEmpty { self.holdForHeadphones(); return }
             self.pendingSpeech = []
             self.pendingSince = nil
             self.pausedByDisconnect = false
-            if self.note == L10n.t("needHeadphones") || self.note == L10n.t("pausedNoHeadphones") { self.note = "" }
+            self.headphoneNote = ""
             self.releaseHold()               // (a reading that stays paused goes quiet)
         }
     }
@@ -866,6 +920,7 @@ final class AppModel: ObservableObject {
             return
         }
         pausedByDisconnect = false
+        headphoneNote = ""
         speaker.togglePause()
         quietWhilePaused()
     }
@@ -873,9 +928,10 @@ final class AppModel: ObservableObject {
     /// A reading paused by a press: nothing plays any more, not even the silent loop that keeps
     /// Listening ready, so earbuds see the audio as paused and can be switched off. A press, the
     /// lock screen or the app resumes it. Kept running instead: Glasses mode (the glasses' photos
-    /// keep coming) and a reading waiting for headphones to come back.
+    /// keep coming), a reading waiting for headphones to come back, and an answer still being written
+    /// (iOS would suspend the app before the end of it).
     private func quietWhilePaused() {
-        guard speaker.isPaused, !pausedByDisconnect, holdTimer == nil, !settings.glassesMode else { return }
+        guard speaker.isPaused, !pausedByDisconnect, holdTimer == nil, !settings.glassesMode, job == nil, !busy else { return }
         audio.rest()
     }
 
@@ -900,6 +956,7 @@ final class AppModel: ObservableObject {
     }
 
     func stopAll() {
+        let working = job != nil || busy         // (from the moment the photo is being prepared)
         job?.cancel()
         job = nil
         queue = []
@@ -908,8 +965,9 @@ final class AppModel: ObservableObject {
         cancelRepeat()
         speaker.stop()
         pausedByDisconnect = false
+        headphoneNote = ""
         releaseHold()
-        if busy { status = L10n.t("stopped") }
+        if working { status = L10n.t("stopped") }
     }
 
     func replay(_ list: [SpokenPiece]? = nil) {
@@ -917,6 +975,7 @@ final class AppModel: ObservableObject {
         pausedByDisconnect = false
         pendingSpeech = []
         pendingSince = nil
+        headphoneNote = ""
         dropRepeatTimer()
         repeatsLeft = settings.repeatMode.count
         repeatList = list
@@ -967,7 +1026,7 @@ final class AppModel: ObservableObject {
         speaker.stop()
         nextPieceID += 1
         let piece = SpokenPiece(id: nextPieceID, markdown: sentence, text: bridge.toSpeakable(sentence, lang: lang), lang: lang)
-        if canSpeak { speaker.speak(piece) } else { note = L10n.t("needHeadphones") }
+        if canSpeak { speaker.speak(piece) } else { headphoneNote = L10n.t("needHeadphones") }
     }
 
     /// Reads a line of code the way "Voice for code" is set (the sample in Settings), in the app's language.
@@ -977,7 +1036,7 @@ final class AppModel: ObservableObject {
         let sample = "```javascript\ndocument.getElementById(\"titre\").style.color = \"red\"; // le titre en rouge\n```"
         cancelRepeat()
         speaker.stop()
-        guard canSpeak else { note = L10n.t("needHeadphones"); return }
+        guard canSpeak else { headphoneNote = L10n.t("needHeadphones"); return }
         for part in bridge.pieces(of: sample, lang: lang, codeVoice: settings.codeVoice.rawValue) {
             nextPieceID += 1
             speaker.speak(SpokenPiece(id: nextPieceID, markdown: part.markdown, text: part.text, lang: lang, segments: part.segments))
@@ -986,9 +1045,11 @@ final class AppModel: ObservableObject {
 
     // MARK: messages
 
-    private func fail(_ text: String) {
+    /// `aloud`: the photo was answered by itself or by a button, so nobody may be looking at the screen.
+    private func fail(_ text: String, aloud: Bool = false) {
         errorText = text
         status = ""
+        if aloud { sayCue(L10n.t("cueFailed")) }
     }
 
     func message(for error: Error) -> String {

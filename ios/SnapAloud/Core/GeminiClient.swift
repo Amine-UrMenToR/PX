@@ -60,6 +60,8 @@ struct GeminiResult {
     let fellBack: Bool
     /// The small model answered.
     var weak = false
+    /// Google let it go to its end (not stopped for safety, a quotation, its length…).
+    var isWhole: Bool { finishReason == "STOP" }
 }
 
 /// JSON text of a value, or "" — never raises (JSONSerialization throws an Objective-C exception,

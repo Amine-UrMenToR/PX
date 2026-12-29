@@ -300,3 +300,35 @@ package "Métier" {
 Vue ..> Commande : utilise
 Commande "1" *-- "1..*" Ligne
 @enduml`});
+
+// Automata of a compilers course: a state diagram with a final state is drawn with circles
+Object.assign(DIAGRAMS, {
+  afd: `@startuml
+[*] --> A
+A --> B : a
+A --> A : b
+B --> B : a
+B --> C : b
+C --> B : a
+C --> A : b
+state C <<final>>
+@enduml`,
+  afdEmpty: `@startuml
+title AFD
+[*] --> 0
+state 0 <<final>>
+0 --> 1 : a
+1 --> 0 : a
+0 --> 0 : b
+1 --> 1 : b
+@enduml`,
+  thompson: `@startuml
+[*] --> 0
+0 --> 1 : ε
+0 --> 3 : ε
+1 --> 2 : a
+3 --> 4 : b
+2 --> 5 : ε
+4 --> 5 : ε
+state 5 <<final>>
+@enduml`});

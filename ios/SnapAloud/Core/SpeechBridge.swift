@@ -145,11 +145,12 @@ final class SpeechBridge {
     /// A splitter for an answer that is still arriving. `codeVoice`: "mixed", "answer" or "english".
     /// `simpleSymbols`: each maths symbol also said by what it looks like ("signe E arrondi").
     /// `termVoice`: who says the English terms of a French answer, "answer" (its own voice, the
-    /// sentence read in one go) or "english"; empty: as the code's words.
+    /// sentence read in one go) or "english"; empty: as the code's words. `course`: the chosen course,
+    /// which settles how its notation is said (addresses, grammars).
     func makeStream(fixedLang: String, fallbackLang: String, dictation: Bool = false, codeVoice: String = "answer",
-                    simpleSymbols: Bool = false, termVoice: String = "") -> SpeechStream? {
+                    simpleSymbols: Bool = false, termVoice: String = "", course: String = "") -> SpeechStream? {
         guard let value = api.invokeMethod("createStream", withArguments: [fixedLang, fallbackLang, dictation, codeVoice,
-                                                                           simpleSymbols, termVoice]),
+                                                                           simpleSymbols, termVoice, course]),
               !value.isUndefined, !value.isNull else { return nil }
         return SpeechStream(value: value)
     }

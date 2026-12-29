@@ -64,6 +64,8 @@ const MATHS_INSIDE = /\\[a-zA-Z]+|[A-Za-z0-9)\]}]\s*[\^_=<>+]|^\s*[A-Za-z]\s*$|^
 /** The answer with every formula between $…$ or $$…$$, as the rest of the app expects it. */
 export function fixMath(markdown) {
   let s = String(markdown ?? '');
+  // ~~~ is the other way to mark a block of code
+  if (s.includes('~~~')) s = s.replace(/^([ \t]*)~~~+([^\n~]*)\n([\s\S]*?\n)[ \t]*~~~+[ \t]*$/gm, '$1```$2\n$3$1```');
   if (!/[`$]/.test(s)) return s;
   const code = [];
   const keep = (m) => { code.push(m); return `\uE0F0${code.length - 1}\uE0F1`; };

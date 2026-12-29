@@ -138,6 +138,7 @@ const WORDS = {
 
 // How common names are said. Anything not here: split into words, consonant-only names spelled.
 const PRON = {
+  tulpn: 'T U L P N', tulnp: 'T U L N P', tuln: 'T U L N',
   chmod: 'C H mod', chown: 'C H own', chgrp: 'C H group', mkdir: 'make dir', rmdir: 'remove dir', mkfs: 'make F S',
   systemctl: 'system C T L', journalctl: 'journal C T L', kubectl: 'kube C T L', sysctl: 'sys C T L', hostnamectl: 'hostname C T L',
   ifconfig: 'if config', iwconfig: 'I W config', iptables: 'I P tables', nmap: 'N map', wget: 'W get', rsync: 'R sync',
@@ -447,6 +448,14 @@ const SHEET_WORDS = {
   VLOOKUP: 'V lookup', HLOOKUP: 'H lookup', XLOOKUP: 'X lookup',
 };
 
+// A MAC address, or an IPv6 one (with "::", or its eight groups)
+const HEX_ADDRESS = /^(?:[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}|(?=[0-9A-Fa-f:]*::|(?:[0-9A-Fa-f]{1,4}:){7})(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:\/\d{1,3})?)(?![\p{L}\p{N}_:])/u;
+function hexAddress(text, L) {
+  const [address, prefix] = text.split('/');
+  const said = address.split(/(::|:|-)/).filter(Boolean).map((p) => (p === '::' ? L.ops['::'] : p === ':' ? L.sym[':'] : p === '-' ? L.dash : spell(p))).join(' ');
+  return prefix ? `${said} ${L.sym['/']} ${prefix}` : said;
+}
+
 /** abb, 0110: a word written with the letters of an exercise's alphabet, not a name nor a number. */
 export const LANGUAGE_WORD = /^(?:[abc]{2,}|0[01]+|(?!10+(?!\d))[01]{4,})(?![\p{L}\p{N}_])/u;
 // a|b, (a|b)*abb: the bar is a choice. In any other code (ls|wc) it keeps its name
@@ -684,6 +693,12 @@ function speakLine(line, L, ctx, out = []) {
     // CSS colours: #ff0000 → "dièse F F 0 0 0 0"
     if (c === '#' && (m = /^#([0-9a-f]{3,8})(?![\w-])/i.exec(rest)) && [3, 4, 6, 8].includes(m[1].length)) {
       say(`${L.sym['#']} ${spell(m[1])}`, 'word');
+      i += m[0].length;
+      continue;
+    }
+    // 02:1A:2B:3C:4D:5E, 2001:db8::1/64: the digits of an address one by one, without "majuscule"
+    if (/[0-9A-Fa-f:]/.test(c) && !isWordChar(line[i - 1]) && !/[[\]:.]/.test(line[i - 1] || '') && (m = HEX_ADDRESS.exec(rest)) && /\d|^[A-F:-]+$/i.test(m[0]) && !(m[0].startsWith('::') && line[i - 1])) {
+      say(`${/\d\s$/.test(line.slice(0, i)) ? ', ' : ''}${hexAddress(m[0], L)}`, 'word');
       i += m[0].length;
       continue;
     }

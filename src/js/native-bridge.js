@@ -2,7 +2,7 @@
 // file into JavaScriptCore and calls SnapSpeech.* from Swift, so spoken maths is identical in
 // the web app and the iPhone app. No DOM, no network: pure functions only.
 
-import { toSpeakable, latexToSpeech, spokenParts, tableReader, isLogicTopic, isGrammarTopic } from './speechmath.js';
+import { toSpeakable, latexToSpeech, spokenParts, tableReader, topicsOf } from './speechmath.js';
 import { codeToSpeech } from './codespeech.js';
 import { SpeechChunker } from './chunker.js';
 import { detectLang, detectLangSure } from './lang-detect.js';
@@ -21,16 +21,16 @@ function piece(md, { text, slow, pause, segments }) {
  * Splits a complete answer into spoken pieces: [{md, text, slow, pause, segments?}] (pause: seconds
  * to write, in dictation; segments: [{text, lang}] when code words are said by another voice).
  */
-function speakPieces(markdown, lang, dictation = false, codeVoice = 'answer', shapes = false, termVoice) {
+function speakPieces(markdown, lang, dictation = false, codeVoice = 'answer', shapes = false, termVoice, course = '') {
   const voices = VOICES.has(codeVoice) ? codeVoice : 'answer';
   const terms = termVoiceOf(termVoice);
-  const chunker = new SpeechChunker();
+  const chunker = new SpeechChunker({ tables: true });
   const pieces = chunker.push(String(markdown || '')).concat(chunker.flush());
   const out = [];
   const row = tableReader();
-  const grammar = isGrammarTopic(markdown);
+  const topics = topicsOf(markdown, course);
   for (const md of pieces) {
-    for (const p of spokenParts(row(md, lang, { grammar }), lang, { dictation: !!dictation, logic: isLogicTopic(markdown), grammar, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
+    for (const p of spokenParts(row(md, lang, topics), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
       out.push(piece(md, p));
     }
   }
@@ -39,11 +39,12 @@ function speakPieces(markdown, lang, dictation = false, codeVoice = 'answer', sh
 
 /**
  * A streaming splitter usable from Swift: push(delta) → pieces as in speakPieces, once the language is known.
+ * `course`: the chosen course (see topicsOf).
  * It waits until the answer's own words make the language clear (up to 600 characters) rather
  * than guessing from the phone's language, and switches once if an early guess proves wrong.
  */
-function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = 'answer', shapes = false, termVoice) {
-  const chunker = new SpeechChunker();
+function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = 'answer', shapes = false, termVoice, course = '') {
+  const chunker = new SpeechChunker({ tables: true });
   const voices = VOICES.has(codeVoice) ? codeVoice : 'answer';
   const terms = termVoiceOf(termVoice);
   let lang = fixedLang === 'fr' || fixedLang === 'en' ? fixedLang : null;
@@ -55,9 +56,9 @@ function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = 'a
   const fallback = fallbackLang === 'fr' ? 'fr' : 'en';
   const convert = (pieces) => {
     const out = [];
-    const grammar = isGrammarTopic(seen);
+    const topics = topicsOf(seen, course);
     for (const md of pieces) {
-      for (const p of spokenParts(row(md, lang, { grammar }), lang, { dictation: !!dictation, logic: isLogicTopic(seen), grammar, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
+      for (const p of spokenParts(row(md, lang, topics), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
         out.push(piece(md, p));
       }
     }

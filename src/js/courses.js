@@ -195,22 +195,73 @@ export const COURSES = [
   {
     id: 'compilation', semester: 'S5', icon: 'gearshape.2',
     fr: 'Compilation', en: 'Compilers',
-    blocks: ['programs', 'c'], compute: true, material: false,
+    blocks: ['programs', 'c'], compute: true, material: true,
     rules: [
-      'A grammar rule is written in LaTeX, one per line: $E \\to E + T \\mid T$, the empty word $\\varepsilon$. Regular ' +
-        'expressions, terminals and the end marker go in backticks: `(a|b)*abb`, `id`, `$`.',
-      'An automaton is its transition table: the states, one column per symbol, the initial state marked → and the final ' +
-        'states marked *. Thompson: the ε-transitions named one by one. Determinization: each new state with its set of old ' +
-        'states ($A = \\{q_0, q_1\\}$). Minimization: the partitions in order, then the final table.',
-      'Grammars: left recursion ($A \\to A\\alpha \\mid \\beta$ becomes $A \\to \\beta A\'$, $A\' \\to \\alpha A\' \\mid ' +
-        '\\varepsilon$), then left factoring. Ambiguity: two different leftmost derivations of the same word. Premier ' +
-        '(First) and Suivant (Follow) as a table, one row per non-terminal.',
-      'LL(1): the table M[non-terminal, terminal], and the conclusion with the reason (a cell with two rules: not LL(1)). ' +
-        'LR(0), SLR: the item sets $I_0, I_1, \\ldots$ with their transitions, then Action and Goto; each conflict named ' +
-        '(shift/reduce, reduce/reduce). Analysing a word: a table with the stack, the remaining input and the action, down to ' +
-        'accept or error.',
-      'Three-address code: one instruction per line, temporaries `t1`, `t2`, labels `L1`. Lex/Flex and Yacc/Bison: the ' +
-        'complete file with its three parts separated by `%%`, and the commands to build it if the sheet asks for them.',
+      'Words of the course, unless the sheet uses others: Premier, Suivant, décaler, réduire, transition, axiome; the table ' +
+        'entries `d5`, `r2`, `acc`. Terminals, words, stacks and the end marker always in backticks: `id`, `aab$`, `$`. A ' +
+        'grammar rule in LaTeX, one per line: $E \\to E + T \\mid T$, the empty word $\\varepsilon$; the point of an item is ' +
+        '$\\bullet$. In a table, one production per cell, and never a bare | or a bare dollar. The words and table headers ' +
+        'written in French in these rules stay in French, not in italics; the rule about English terms is for the other terms.',
+      'Regular expression: `(a|b)*abb`, with | * + ?, then one short line for what each part stands for. Before you write it, ' +
+        'test it on the shortest words that belong and on words that do not, the empty word included. "Montrer que le langage ' +
+        'est régulier": the expression (or the automaton), then the conclusion.',
+      'Automaton (AFN, AFD): the transition table, one row per state, the initial state marked → and each final state marked ' +
+        '*, $\\varnothing$ where there is no transition. When the sheet asks for the automaton, its graph too, in a ' +
+        '```plantuml block: @startuml, `[*] --> A` for the initial state, `state C <<final>>` for each final state, ' +
+        '`A --> B : a, b` for an arrow, `A --> A : a` for a loop, @enduml. The table and the graph must agree.',
+      'Thompson: the states numbered, every ε-transition written. AFN to AFD, one line per calculation: ' +
+        '$A = \\varepsilon\\text{-f}(\\{0\\}) = \\{0, 1, 3\\}$, then ' +
+        '$\\varepsilon\\text{-f}(\\text{trans}(A, a)) = \\varepsilon\\text{-f}(\\{2\\}) = \\{2\\} = B$ for each state and each ' +
+        'symbol, until no new set appears; then the table, then the graph. A state is final when its set holds a final state ' +
+        'of the AFN. Minimization: first remove the states never reached and complete the AFD (a sink state if one is missing); ' +
+        '$P_0$ = final | non-final states, ' +
+        '$P_1$, … with what separates the states, until two partitions are equal; then the merged table. Simulation of a ' +
+        'word: the set of states after each symbol, accepted if the last one holds a final state.',
+      'Derivation: one replacement per step, with $\\Rightarrow$, always the leftmost (gauche) or always the rightmost ' +
+        '(droite) non-terminal; a syntax tree is an indented text tree in a code block. Ambiguous: one word with two ' +
+        'different trees, or two leftmost derivations, written out. Left recursion or a conflict in a table does not prove ' +
+        'ambiguity; a table without conflict proves that the grammar is not ambiguous. Left recursion: ' +
+        '$A \\to A\\alpha \\mid \\beta$ becomes $A \\to \\beta A\'$, $A\' \\to \\alpha A\' \\mid \\varepsilon$, the indirect ' +
+        'one too; then left factoring.',
+      'Premier and Suivant: one table, a row per non-terminal, repeated until nothing changes. $\\varepsilon$ is never in ' +
+        'Suivant, `$` is never in Premier and is in Suivant of the axiom. For $A \\to \\alpha B \\beta$: Premier(β) without ' +
+        'ε goes into Suivant(B), and Suivant(A) as well when β is empty or can give ε.',
+      'LL(1): $A \\to \\alpha$ goes in the cells $M[A, a]$ for each $a$ in Premier(α), and for each $a$ in Suivant(A) when ' +
+        'α can give ε; an empty cell is an error. LL(1) if no cell holds two rules; if not, name the cell and its rules. ' +
+        'Analysis of a word: Pile | Entrée | Action, the stack with `$` at the bottom on the left and its top on the right, ' +
+        'one action per row (the production used, "dépiler `a`"), down to accepter or erreur.',
+      'LR: the augmented grammar numbered from 0 (0: $S\' \\to S$). $I_0$ is the closure of $S\' \\to \\bullet S$; then ' +
+        '$I_1 = \\text{transition}(I_0, S)$, … for every symbol after a point, each set complete with its closure, a set ' +
+        'already found used again under its number. One table: État | Actions (terminals and `$`) | Successeurs ' +
+        '(non-terminals). `dN` shifts to state N, `rN` reduces by rule N, `acc` for $S\' \\to S \\bullet$ under `$`. LR(0) ' +
+        'reduces in all the columns of the Actions; SLR(1) only under the terminals of Suivant of the left side. When the ' +
+        'sheet asks for both: the LR(0) table, then for SLR(1) first the Suivant of each left side that is reduced, then the ' +
+        'complete SLR(1) table; only the changed rows when the sheet asks just for the difference. Two ' +
+        'entries in a cell: a conflict (décaler/réduire or réduire/réduire), named with its state and its symbol; none: ' +
+        'the grammar is LR(0), or SLR(1). LR(1) and LALR(1) only when the sheet names them.',
+      'Analysis of a word by an LR table: Pile | Entrée | Action, the stack as `0 a 3 S 4`. A reduction by ' +
+        '$A \\to \\beta$ takes off as many pairs as β has symbols, then puts A and the successor of the state now on top. ' +
+        'Check each row against the table before you write the next one.',
+      'Semantic analysis: a table Production | Règle sémantique ($E \\to E_1 + T$, $E.\\text{val} = E_1.\\text{val} + ' +
+        'T.\\text{val}$). Synthesized: from the children (or the node\'s own inherited attributes, or the lexer); ' +
+        'inherited: from the parent or the siblings. S-attribuée: synthesized only; L-attribuée: each inherited attribute ' +
+        'uses only inherited attributes of the parent and any attributes, synthesized or inherited, of the siblings on its left. ' +
+        'The value of an ' +
+        'expression: the decorated tree, from the leaves to the root. An abstract tree (AST) keeps operators and operands ' +
+        'only. A dependency graph with a cycle cannot be evaluated.',
+      'Intermediate code: postfix (`a b + c *`); three-address code, one operator per line, `t1 = b * c`, `if a < b goto ' +
+        'L1`, labels; quadruples No | Op | Arg1 | Arg2 | Résultat (`uminus` for the unary minus); triplets without the ' +
+        'result, a line used as `(0)`. An array element: offset = index × size of an element, ' +
+        'address = base + offset. ' +
+        'Optimization: one change at a time with its name (common subexpression, dead code, loop invariant, induction ' +
+        'variable), then the final code. Target code: the machine of the sheet; when it writes `op source, destination`, ' +
+        '`ADD R1, R0` leaves the result in R0; cost of an instruction = 1 + 1 for each operand that is a constant or a ' +
+        'memory address (`*R0` counts 0, unless the sheet says otherwise), then the total.',
+      'Flex and Bison: the complete file, its parts separated by `%%`; keywords before identifiers and `<=` before `<`, ' +
+        'blanks skipped, any other character an error. Bison: %union, %token, %type, then %left and %right from the lowest ' +
+        'priority to the highest, `$$ = $1 + $3;` as the action, yyerror and main. The commands in order: `bison -dy ' +
+        'parser.y`, `flex lexer.l`, `gcc lex.yy.c y.tab.c -o prog` (with `-lfl`, or `%option noyywrap` in the ' +
+        'lexer), with the names of the sheet.',
     ],
   },
   {
@@ -282,19 +333,70 @@ export const COURSES = [
   {
     id: 'reseau', semester: 'S5', icon: 'network',
     fr: 'Réseaux', en: 'Networks',
-    blocks: [], compute: true, material: false,
+    blocks: ['programs', 'linux'], compute: true, material: true,
     rules: [
-      'IPv4 and IPv6 addresses, masks, MAC addresses, interfaces and commands go in backticks: `192.168.1.64/26`.',
-      'Subnetting: the number of borrowed bits ($2^n \\geq$ the number of subnets) or of host bits ($2^h - 2 \\geq$ the number ' +
-        'of hosts), the new mask in /n and in decimal, the step, then a table with one row per subnet: network address, ' +
-        'first host, last host, broadcast. VLSM: from the largest need to the smallest. The network of an address: the AND ' +
-        'with the mask on the byte that matters, in binary.',
-      'A routing table: destination, mask, next hop, interface, with the default route last. Encapsulation: the layers of OSI or ' +
-        'TCP/IP in order, with the name of the unit (segment, packet, frame) and the addresses that change at each router.',
-      'Delays and rates: $T = \\frac{L}{D} + \\frac{d}{v}$, with the units (1 kbit = 1000 bits, 1 byte = 8 bits) written in the ' +
-        'calculation. CRC: the division in binary, the remainder, then the frame sent. Parity and checksum bit by bit.',
-      'TCP: the sequence and acknowledgement numbers segment by segment. A protocol: its role in one sentence, its layer, its ' +
-        'port if it has one. Configuration (Cisco, Linux): the commands one per line with the prompt of their mode.',
+      'Addresses, masks, prefixes, MAC addresses, bit strings, bytes in hexadecimal and commands go in backticks: ' +
+        '`192.168.1.64/26`, `255.255.255.192`, `01111110`, `04 D2`, `0x0800`. A direction or a path is written with →: ' +
+        'Client → Serveur, A → B → D. Copy every digit of the sheet exactly and count the bits again before you calculate. ' +
+        'Units in every calculation: 1 kbit/s = 1000 bit/s, 1 octet = 8 bits.',
+      'Layers: a table N° | Couche | Rôle | PDU (7 to 5 données, 4 segment, 3 paquet, 2 trame, 1 bit). Encapsulation in order; ' +
+        'at each router the MAC addresses change and the IP addresses do not (unless there is NAT).',
+      'Transmission: Nyquist $C = 2W\\log_2 M$ (no noise), Shannon $C = W\\log_2(1 + S/N)$ with S/N as a ratio, first ' +
+        'converted from dB: $S/N = 10^{\\text{dB}/10}$. Rate $D = R\\log_2 M$, R in bauds. Delays: emission $L/D$, propagation ' +
+        '$d/v$; store and forward, k packets of L bits over n links: $(n + k - 1)L/D$ plus the propagation. Line codes, one ' +
+        'row per bit: NRZ 0 low, 1 high; Manchester, in the middle of the bit, 1 rises (low then high) and 0 falls; AMI 0 is ' +
+        'no voltage, the 1s alternate + and −. Use the convention of the sheet when it gives one, and name it.',
+      'Errors: even parity makes the total number of 1s even; VRC is one parity bit per row, LRC per column. CRC: the generator ' +
+        'in bits, degree r; add r zeros to the message; the division by XOR as a table Étape | Reste courant | ⊕ | Résultat, ' +
+        'each value on r + 1 bits, the generator when the first bit is 1 and zeros when it is 0; the remainder on exactly r ' +
+        'bits; the block sent = message + remainder. Then divide the block sent again: the remainder must be 0. A remainder ' +
+        'of 0 at the receiver means no error detected, not no error; a CRC detects and does not correct.',
+      'Hamming distance: the number of 1s in the XOR. Detect s errors: $d_{\\min} \\geq s + 1$; correct t: ' +
+        '$d_{\\min} \\geq 2t + 1$. Hamming (7,4), ranks from 7 on the left to 1 on the right, `A B C P2 D P1 P0`: ' +
+        '$P_0 = A \\oplus C \\oplus D$, $P_1 = A \\oplus B \\oplus D$, $P_2 = A \\oplus B \\oplus C$; the syndrome ' +
+        '$Q_2Q_1Q_0$ is the rank of the wrong bit, 0 for none. If the sheet orders the bits another way, follow it.',
+      'HDLC: `Fanion | Adresse | Contrôle | Information | FCS | Fanion`, the flag `01111110`. Bit stuffing: a 0 after five 1s in ' +
+        'a row, between the flags only; the receiver takes it out. Control: I = `0 N(S) P/F N(R)`, S = `1 0 SS P/F N(R)` with ' +
+        'RR 00, REJ 01, RNR 10, SREJ 11, numbers modulo 8. N(S) is the number of the frame, N(R) the next frame expected: it ' +
+        'acknowledges all the ones before. REJ: start again from N(R); SREJ: that frame only. An exchange is a table ' +
+        'N° | Sens | Trame | Effet, the frames as `I(N(S),N(R))`, `RR(3)`, from SABM and UA to DISC and UA.',
+      'Ethernet II: destination 6, source 6, type 2 (`0x0800` IPv4, `0x0806` ARP, `0x86DD` IPv6), data 46 to 1500 with padding, ' +
+        'FCS 4: 64 to 1518 octets; preamble and SFD (8) and the gap (12) are outside the frame. A frame with a wrong FCS is ' +
+        'dropped and Ethernet does not send it again. Switch: one row per frame, Source learned with its port | Ports out | ' +
+        'Why; destination known: that port only, and nothing at all if it is the port the frame came from; ' +
+        'unknown or `FF:FF:FF:FF:FF:FF`: every port except the one it came from. ' +
+        'ARP: the request in broadcast, the reply in unicast; for another network, ARP looks for the router, not for the ' +
+        'final machine.',
+      'Subnetting: borrowed bits n with $2^n \\geq$ the number of subnets, or host bits h with $2^h - 2 \\geq$ the number of ' +
+        'hosts; the new mask in /n and in decimal; the step = 256 − the byte of the mask, in that byte; then a table, one ' +
+        'row per subnet: Réseau | Première machine | Dernière machine | Diffusion (the next network minus 1). VLSM: from the ' +
+        'largest need to the smallest, each block on a multiple of its size. The network of an address: the AND with the mask, ' +
+        'in binary for the byte that matters. Two machines talk without a router only in the same network. Aggregation: the ' +
+        'longest common prefix, then check that it holds nothing else.',
+      'IP fragmentation: useful data per fragment, except the last = the largest multiple of 8 that is ≤ MTU − header; as soon ' +
+        'as the data left is ≤ MTU − header it all goes in the last fragment (its size need not be a multiple of 8). A table Fragment | ' +
+        'Longueur totale | Données | Offset | MF, offset = octets before it ÷ 8, MF 0 on the last one only (a ' +
+        'fragment that had MF 1 and is cut again keeps MF 1 on its last piece), the same identification; the sum of the data must give the original. The destination alone puts them together. Decoding a ' +
+        'header or a frame: Champ | Hexa | Valeur, octet by octet. TTL: minus 1 at each router, dropped at 0 with ICMP type 11 ' +
+        'code 0; ICMP type 3 is unreachable (0 network, 1 host, 3 port, 4 fragmentation needed), 8 and 0 are the ping.',
+      'Routing table: Destination | Masque | Passerelle | Interface | Métrique, one row per network, direct networks without a ' +
+        'gateway, the default route `0.0.0.0/0` last; the longest prefix that matches wins. Dijkstra: a table Étape | M | one ' +
+        'column per node, each cell cost and predecessor (`5, C`), ∞ if unknown, the smallest cost fixed at each step; then ' +
+        'Destination | Chemin | Prochain saut | Coût. Bellman-Ford, distance vector: one table per round, calculated only from ' +
+        'the values of the round before, cost = cost of the link + distance of the neighbour, until nothing changes. RIP counts ' +
+        'hops, 16 is infinity; OSPF is link state with Dijkstra.',
+      'UDP: a header of 8 octets (source port, destination port, length, checksum), no connection. TCP: 20 octets at least; ' +
+        'SYN and FIN use one number each, a segment of n octets uses n, a pure ACK none; ACK = the next octet expected. An ' +
+        'exchange is a table N° | Sens | Drapeaux | Seq | ACK | Données: SYN, SYN+ACK, ACK, the data, then FIN, ACK, FIN, ACK. ' +
+        'Rate limited by the window, in bit/s = window in octets × 8 ÷ RTT; window that fills the link, in ' +
+        'octets = rate in bit/s × RTT ÷ 8. Congestion: one row per RTT; ' +
+        'slow start doubles cwnd up to ssthresh, then +1 MSS per RTT; a timeout sets ssthresh to half of cwnd and cwnd to 1; ' +
+        'three duplicate ACKs set both to half (Reno). Follow the version of the sheet.',
+      'Sockets in Python: complete programs, the server and the client in two blocks. TCP server: socket, bind, listen, accept, ' +
+        'then recv and sendall; client: socket, connect. UDP: sendto and recvfrom, without listen or accept. Text goes through ' +
+        '.encode() and .decode(); recv may give a part of a message and gives `b""` when the other side closes. Several clients: ' +
+        '`threading.Thread(target=client, args=(conn, addr), daemon=True).start()`, a Lock around shared data. Say which ' +
+        'program starts first. Commands (Linux, Cisco): one per line, with the names of the sheet.',
     ],
   },
   {

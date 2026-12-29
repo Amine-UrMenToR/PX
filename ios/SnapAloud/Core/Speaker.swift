@@ -46,6 +46,8 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     @Published private(set) var isSpeaking = false
     @Published private(set) var isPaused = false
     @Published private(set) var currentId: Int?
+    /// Paused by a call or Siri, not by the person: the reading goes on by itself afterwards.
+    private(set) var heldByInterruption = false
 
     /// Multiplies the normal speaking rate (0.7 … 1.5).
     var rate: Double = 1
@@ -113,12 +115,15 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         // Dictation: 60 % of the chosen speed, then the time to write the group down.
         let speed = rate * (piece.slow ? 0.6 : 1)
         let rateValue = min(max(base * speed, Double(AVSpeechUtteranceMinimumSpeechRate)), Double(AVSpeechUtteranceMaximumSpeechRate))
-        if !isSpeaking {
-            AudioSessionManager.shared.beginSpeech()
+        let starting = !isSpeaking
+        var free = true
+        if starting {
+            free = AudioSessionManager.shared.beginSpeech()
             script = []                                             // a new reading
             position = Position(line: 0, offset: 0)
         }
         isSpeaking = true
+        if starting && !free { hold(); heldByInterruption = true }   // (a call: read once it is over)
         var chosen: [String: AVSpeechSynthesisVoice] = [:]           // one voice lookup per language
         for (k, part) in parts.enumerated() {
             let partVoice = chosen[part.lang] ?? voice(for: part.lang, alongside: piece.lang)
@@ -257,6 +262,16 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         hold()
     }
 
+    /// A call or Siri takes the sound.
+    func interrupt() {
+        guard isSpeaking, !isPaused else { return }
+        hold()
+        heldByInterruption = true
+    }
+
+    /// The call is over but iOS doesn't want the sound to start by itself: it stays paused.
+    func stayPaused() { heldByInterruption = false }
+
     /// Goes on with a paused reading from the word where it stopped; a dictation group from its
     /// start, to be written down again.
     func resume() {
@@ -275,6 +290,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         restartScheduled = false
         held = true
         isPaused = true
+        heldByInterruption = false
         synthesizer.stopSpeaking(at: .immediate)
     }
 
@@ -313,10 +329,18 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         synthesizer.stopSpeaking(at: .immediate)
         // starting again, or after a pause: the audio session is set up again (and the silent
         // loop that keeps Listening ready plays again)
-        if !isSpeaking || isPaused { AudioSessionManager.shared.beginSpeech() }
+        if !isSpeaking || isPaused, !AudioSessionManager.shared.beginSpeech() {
+            // still in the call: it waits there
+            isSpeaking = true
+            position = target
+            hold()
+            heldByInterruption = true
+            return
+        }
         isSpeaking = true
         held = false
         isPaused = false
+        heldByInterruption = false
         position = target
         if target.line < script.count { show(script[target.line].pieceId) }
         restartGeneration += 1
@@ -364,6 +388,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         isSpeaking = false
         isPaused = false
         held = false
+        heldByInterruption = false
         currentId = nil
         AudioSessionManager.shared.endSpeech()
     }

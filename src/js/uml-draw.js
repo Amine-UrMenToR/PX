@@ -95,7 +95,7 @@ export function drawUml(model, { measure = guessWidth, label = 'UML' } = {}) {
   widthOf = measure;
   try {
     const d = model.type === 'sequence' ? drawSequence(model) : model.type === 'activity' ? drawActivity(model)
-      : model.type === 'usecase' ? drawUseCases(model) : drawGraph(model);
+      : model.type === 'usecase' ? drawUseCases(model) : model.automaton ? drawAutomaton(model) : drawGraph(model);
     const pad = 10;
     const width = Math.ceil(d.x2 - d.x1 + 2 * pad), height = Math.ceil(d.y2 - d.y1 + 2 * pad);
     const svg = `<svg class="uml" xmlns="http://www.w3.org/2000/svg" viewBox="${r1(d.x1 - pad)} ${r1(d.y1 - pad)} ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${esc(label)}">${d.svg}</svg>`;
@@ -162,6 +162,93 @@ function noteShape(t) {
       return `<path d="M${r1(a)} ${r1(b)}H${r1(a + w - 10)}L${r1(a + w)} ${r1(b + 10)}V${r1(b + h)}H${r1(a)}Z" class="box"/><path d="M${r1(a + w - 10)} ${r1(b)}V${r1(b + 10)}H${r1(a + w)}" class="ln"/>${block(x - 3, y, lines, { size: 12, gap: 16 })}`;
     },
   };
+}
+
+/* ─────────────────────── automata: circles, read from left to right ─────────────────────── */
+
+/** From left to right as in a book; from top to bottom when that would be too wide for a phone. */
+function drawAutomaton(model) {
+  const across = layAutomaton(model, true);
+  if (across.x2 - across.x1 <= 460) return across;
+  const down = layAutomaton(model, false);
+  return down.x2 - down.x1 < across.x2 - across.x1 ? down : across;
+}
+
+function layAutomaton({ nodes, edges, notes }, across) {
+  const g = new dagre.graphlib.Graph({ multigraph: true });
+  g.setGraph({ rankdir: across ? 'LR' : 'TB', nodesep: 26, ranksep: 30, edgesep: 18, marginx: 0, marginy: 0 });
+  g.setDefaultEdgeLabel(() => ({}));
+  const shapes = nodes.map((n) => {
+    const lines = [n.label, ...n.fields.map((m) => m.text)];
+    const h = Math.max(38, lines.length * 17 + 16), w = Math.max(h, widest(lines, 14) + (lines.length > 1 ? 30 : 20));
+    const ring = (x, y, more, cls) => rect(x - w / 2 - more, y - h / 2 - more, w + 2 * more, h + 2 * more, { r: r1(h / 2 + more), cls });
+    return { lines, w: w + (n.accepting ? 8 : 0), h: h + (n.accepting ? 8 : 0), ring };
+  });
+  const loops = nodes.map((n) => edges.findIndex((e) => e.from === n.id && e.to === n.id));
+  const loopWidth = (k) => 32 + widthOf(edges[k].label, 13);
+  nodes.forEach((n, k) => {
+    const s = shapes[k], loop = loops[k] >= 0;
+    // the room of a loop is counted on both sides, so that the state stays in the middle of its place
+    g.setNode(n.id, { width: Math.max(s.w + (loop && !across ? 2 * loopWidth(loops[k]) : 0), loop && across ? widthOf(edges[loops[k]].label, 13) + 8 : 0), height: s.h + (loop && across ? 84 : 0) });
+  });
+  for (const n of nodes) if (n.initial) { g.setNode(`i${n.id}`, { width: 2, height: 2 }); g.setEdge(`i${n.id}`, n.id, { weight: 4 }, 'i'); }
+  edges.forEach((e, k) => { if (e.from !== e.to) g.setEdge(e.from, e.to, across ? { width: widthOf(e.label, 13) + 16, height: 34, labelpos: 'c' } : { width: 2 * widthOf(e.label, 13) + 14, height: 16, labelpos: 'c' }, `e${k}`); });
+  notes.forEach((n, k) => { const s = noteShape(n.text); g.setNode(`t${k}`, { width: s.w, height: s.h }); if (n.on) g.setEdge(n.on, `t${k}`, {}, 't'); });
+  dagre.layout(g);
+
+  const box = bounds();
+  /** Where the line from the centre of a state towards `q` leaves its outline (a circle stretched sideways). */
+  const rim = (id, q) => {
+    const c = g.node(id), s = shapes[Number(id)], r = s.h / 2, flat = s.w / 2 - r;
+    const dx = q.x - c.x, dy = q.y - c.y, len = Math.hypot(dx, dy) || 1;
+    let low = 0, high = r + flat + 1;
+    for (let k = 0; k < 24; k++) {
+      const t = (low + high) / 2, x = Math.abs(dx / len * t), y = dy / len * t;
+      if (Math.hypot(Math.max(0, x - flat), y) < r) low = t; else high = t;
+    }
+    return { x: c.x + dx / len * low, y: c.y + dy / len * low };
+  };
+  let svg = '';
+  const label = (x, y, s, anchor = 'middle') => {
+    const w = widthOf(s, 13);
+    box.add(anchor === 'middle' ? x - w / 2 : x, y - 12, w, 16);
+    return text(x, y, s, { anchor, cls: 'lab' });
+  };
+  edges.forEach((e, k) => {
+    if (e.from === e.to) {
+      const c = g.node(e.from), s = shapes[Number(e.from)];
+      const turn = (along_, out) => (across ? { x: c.x + along_, y: c.y - out } : { x: c.x + out, y: c.y + along_ });
+      const far = (across ? s.h : s.w) / 2;
+      const a = rim(e.from, turn(-far * 0.55, far)), b = rim(e.from, turn(far * 0.55, far));
+      const c1 = turn(-24, far + 30), c2 = turn(24, far + 30), tip = ending('full', b, c2);
+      const at = turn(0, far + 24);
+      box.add(Math.min(a.x, b.x, at.x) - 6, Math.min(a.y, b.y, at.y) - 2, across ? 36 : 30, across ? 20 : 30);
+      svg += element(`e:${k}`, `<path d="M${r1(a.x)} ${r1(a.y)}C${r1(c1.x)} ${r1(c1.y)} ${r1(c2.x)} ${r1(c2.y)} ${r1(tip.stop.x)} ${r1(tip.stop.y)}" class="ln"/>${tip.svg}`
+        + (across ? label(at.x, at.y - 5, e.label) : label(at.x + 5, at.y + 4, e.label, 'start')));
+      return;
+    }
+    const laid = g.edge(e.from, e.to, `e${k}`), inner = laid.points.slice(1, -1);
+    const points = [rim(e.from, inner[0]), ...inner, rim(e.to, inner[inner.length - 1])];
+    points.forEach((q) => box.add(q.x, q.y));
+    const hollow = laid.y > (points[0].y + points[points.length - 1].y) / 2 + 4;            // the line dips here: the symbol goes under it
+    svg += element(`e:${k}`, line(points, { end: 'full', corner: 26 }) + (across ? label(laid.x, laid.y + (hollow ? 16 : -6), e.label) : label(laid.x + 6, laid.y + 4, e.label, 'start')));
+  });
+  notes.forEach((n, k) => {
+    const c = g.node(`t${k}`), s = noteShape(n.text);
+    box.add(c.x - s.w / 2, c.y - s.h / 2, s.w, s.h);
+    svg += element(`t:${k}`, (n.on ? line(g.edge(n.on, `t${k}`, 't').points, { dashed: true }) : '') + s.draw(c.x, c.y));
+  });
+  nodes.forEach((n, k) => {
+    const c = g.node(n.id), s = shapes[k];
+    box.add(c.x - s.w / 2, c.y - s.h / 2, s.w, s.h);
+    if (n.initial) {
+      const from = g.node(`i${n.id}`);
+      box.add(from.x, from.y);
+      svg += element(`i:${n.id}`, line([from, rim(n.id, from)], { end: 'full' }));
+    }
+    svg += (n.accepting ? element(`f:${n.id}`, s.ring(c.x, c.y, 4, 'box')) : '') + element(`n:${n.id}`, s.ring(c.x, c.y, 0, 'box') + block(c.x, c.y, s.lines, { size: 14, gap: 17 }));
+  });
+  return { svg, ...box.get() };
 }
 
 const ENDS = {

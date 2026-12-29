@@ -50,6 +50,13 @@ final class GeminiClientTests: XCTestCase {
         XCTAssertEqual(blocked.blockReason, "SAFETY")
     }
 
+    func testOnlyAFinishedAnswerIsWhole() {
+        func result(_ reason: String?) -> GeminiResult { GeminiResult(text: "x", finishReason: reason, model: "m", fellBack: false) }
+        XCTAssertTrue(result("STOP").isWhole)
+        XCTAssertFalse(result("MAX_TOKENS").isWhole)
+        XCTAssertFalse(result(nil).isWhole, "the connection stopped before the end")
+    }
+
     func testRequestBodyFollowsTheDocumentedShape() throws {
         let body = GeminiClient.requestBody(system: "SYS", prompt: "P", imagesBase64: ["AAA"], thinkingLevel: "low", lean: false)
         let contents = try XCTUnwrap(body["contents"] as? [[String: Any]])

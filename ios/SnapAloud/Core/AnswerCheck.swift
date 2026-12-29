@@ -41,7 +41,7 @@ struct AnswerCheck {
         stage(.correcting)
         let decision = bridge.buildDecision(draft: draft.text, remarks: verdict.remarks, request: request)
         guard let final = try await ask(GeminiTier.judges, decision.system, decision.user, decision.compute),
-              final.finishReason != "MAX_TOKENS",
+              final.isWhole,
               // a sheet of answers can't become a few words: something went wrong
               final.text.count * 5 >= draft.text.count * 2 else { return (draft.text, .doubtful) }
         return (final.text, .corrected(by: final.model))

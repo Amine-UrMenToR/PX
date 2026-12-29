@@ -25,7 +25,7 @@ function isListMarker(text, i) {
  */
 export function findCut(text, final = false, { minLen = 24, maxLen = 320 } = {}) {
   const n = text.length;
-  let mode = null;          // null | '$' | '$$' | '\\(' | '\\[' | 'env:name' | '```' | '`'
+  let mode = null;          // null | '$' | '$$' | '\\(' | '\\[' | 'env:name' | '```' | '~~~' | '`'
   let lastSoft = -1, lastSpace = -1;
   const row = /^\s*\|/.test(text);                        // a row of a table stays whole: its columns go together
   for (let i = 0; i < n; i++) {
@@ -45,6 +45,7 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320 } = {})
         if (text.startsWith('```', i)) { mode = '```'; i += 2; } else mode = '`';
         continue;
       }
+      if (c === '~' && text.startsWith('~~~', i) && !text.slice(0, i).trim()) { mode = '~~~'; i += 2; continue; }
       if (c === '$') {
         if (text[i + 1] === '$') { mode = '$$'; i++; continue; }
         const nx = text[i + 1];
@@ -87,6 +88,8 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320 } = {})
       if (text.startsWith(end, i)) { mode = null; i += end.length - 1; }
     } else if (mode === '```') {
       if (text.startsWith('```', i)) { mode = null; i += 2; }
+    } else if (mode === '~~~') {
+      if (c === '~' && text.startsWith('~~~', i) && /\n[ \t]*$/.test(text.slice(0, i))) { mode = null; i += 2; }
     } else if (mode === '`') {
       if (c === '`' || c === '\n') mode = null;
     }
@@ -116,6 +119,7 @@ export class SpeechChunker {
   constructor(options = {}) {
     this.buffer = '';
     this.options = options;
+    this.tables = !!options.tables;                       // '' before a table that follows a blank line
   }
 
   /** Add newly received text; returns the pieces that are now complete. */
@@ -135,6 +139,7 @@ export class SpeechChunker {
       const cut = findCut(this.buffer, final, this.options);
       if (cut <= 0) break;
       const piece = this.buffer.slice(0, cut).trim();
+      if (this.tables && /^[ \t]*\n\s*\|/.test(this.buffer)) out.push('');
       this.buffer = this.buffer.slice(cut);
       if (piece) out.push(piece);
     }

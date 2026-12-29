@@ -5,6 +5,7 @@
 import 'katex/contrib/mhchem';                                       // \ce{H2O}
 import { renderMarkdown, PIECE_MARK } from './markdown.js';
 import { rawPieces } from './chunker.js';
+import { fixMath } from './mathfix.js';
 import { wireCards, showStep, fullCard, stepForPiece } from './uml-view.js';
 
 const root = document.getElementById('answer');
@@ -43,8 +44,9 @@ function numberPassages() {
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
-    // drawn formulas, code blocks and tables are passages as a whole
-    if (node.matches('.katex, .katex-display, .said, pre, table, .uml-card')) {
+    // drawn formulas, code blocks and tables are passages as a whole (a block of code made by four
+    // spaces holds the marks of its lines: each line is then a passage)
+    if (!(node.matches('pre') && node.textContent.includes(PIECE_MARK)) && node.matches('.katex, .katex-display, .said, pre, table, .uml-card')) {
       if (n >= 0) node.dataset.n = n;
       return;
     }
@@ -78,16 +80,20 @@ function go(card, k, step) {
   post({ step, drawing: k });
 }
 
+const INDENTED_CODE = /^[ \t]+```(?![ \t]*(?:plantuml|puml|uml)\b)/i;
+
 /**
  * Which passage each spoken piece belongs to. `pieces`: [{id, md}] in reading order, each with the
  * piece of Markdown it was made from (several can come from the same one).
  */
 export function matchPassages(markdown, pieces) {
-  const list = rawPieces(markdown).map((s) => s.trim());
+  const raw = rawPieces(markdown);
+  const list = raw.map((s) => s.trim());
   // the number a passage gets on the page: table rows after the first, rules and blanks have no mark
   let count = -1;
   const numbers = list.map((s, k) => {
-    const unmarked = !s || /^(?:[-*_]\s*){3,}$/.test(s) || (s.startsWith('|') && k > 0 && list[k - 1].startsWith('|'));
+    const unmarked = !s || /^(?:[-*_]\s*){3,}$/.test(s) || (s.startsWith('|') && k > 0 && list[k - 1].startsWith('|'))
+      || INDENTED_CODE.test(fixMath(raw[k]));                         // (under an item of a list)
     if (!unmarked) count++;
     return Math.max(count, 0);
   });

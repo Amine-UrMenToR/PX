@@ -127,7 +127,7 @@ const en = {
     GB: ['gigabytes', 'gigabyte'], TB: ['terabytes', 'terabyte'], KiB: ['kibibytes', 'kibibyte'], MiB: ['mebibytes', 'mebibyte'],
     GiB: ['gibibytes', 'gibibyte'], TiB: ['tebibytes', 'tebibyte'], bit: ['bits', 'bit'], bits: ['bits', 'bit'],
     kbit: ['kilobits', 'kilobit'], Kbit: ['kilobits', 'kilobit'], Mbit: ['megabits', 'megabit'], Gbit: ['gigabits', 'gigabit'],
-    MHz: ['megahertz', 'megahertz'], GHz: ['gigahertz', 'gigahertz'], ns: ['nanoseconds', 'nanosecond'],
+    dB: ['decibels', 'decibel'], MHz: ['megahertz', 'megahertz'], GHz: ['gigahertz', 'gigahertz'], ns: ['nanoseconds', 'nanosecond'],
     ps: ['picoseconds', 'picosecond'],
   },
   ops: {
@@ -151,7 +151,7 @@ const en = {
   greek: {},
   // "Simple symbols": each symbol said with what it looks like ("is in (a rounded E sign)").
   // grammars and automata (readGrammar in speechmath.js)
-  grammar: { to: 'gives', arrow: 'an arrow to the right', or: 'or', bar: 'a vertical bar', derives: 'derives', doubleArrow: 'a double arrow to the right', by: 'with', towards: 'to', dollar: 'dollar', dollarShape: 'an S with a vertical bar', open: 'open parenthesis', close: 'close parenthesis', star: 'star', plus: 'to the plus', range: 'to', length: 'the length of', count: 'the number of', inWord: 'in', start: 'start state', final: 'final state', startFinal: 'start and final state' },
+  grammar: { to: 'gives', arrow: 'an arrow to the right', or: 'or', bar: 'a vertical bar', derives: 'derives', derivesStar: 'derives star', derivesPlus: 'derives plus', doubleArrow: 'a double arrow to the right', by: 'with', towards: 'to', dollar: 'dollar', dollarShape: 'an S with a vertical bar', item: 'the item', itemWith: 'with', open: 'open parenthesis', close: 'close parenthesis', star: 'star', plus: 'to the plus', range: 'to', length: 'the length of', count: 'the number of', inWord: 'in', start: 'start state', final: 'final state', startFinal: 'start and final state', dot: 'dot', dotShape: 'a big dot', closure: 'epsilon-closure of', dashF: 'dash F', of: 'of', and: 'and', openSquare: 'open square bracket', closeSquare: 'close square bracket', accept: 'accept' },
   shapes: {
     w: {
       in: 'is in (a rounded E sign)', notin: 'is not in (a rounded E crossed out)', ni: 'contains (a backwards rounded E)',
@@ -338,7 +338,7 @@ const fr = {
     GB: ['gigaoctets', 'gigaoctet'], TB: ['téraoctets', 'téraoctet'], KiB: ['kibioctets', 'kibioctet'],
     MiB: ['mébioctets', 'mébioctet'], GiB: ['gibioctets', 'gibioctet'], bit: ['bits', 'bit'], bits: ['bits', 'bit'],
     kbit: ['kilobits', 'kilobit'], Kbit: ['kilobits', 'kilobit'], Mbit: ['mégabits', 'mégabit'], Gbit: ['gigabits', 'gigabit'],
-    MHz: ['mégahertz', 'mégahertz'], GHz: ['gigahertz', 'gigahertz'], ns: ['nanosecondes', 'nanoseconde', 1],
+    dB: ['décibels', 'décibel'], MHz: ['mégahertz', 'mégahertz'], GHz: ['gigahertz', 'gigahertz'], ns: ['nanosecondes', 'nanoseconde', 1],
     ps: ['picosecondes', 'picoseconde', 1],
   },
   ops: {
@@ -363,7 +363,7 @@ const fr = {
   // "Symboles simples": each symbol said with what it looks like, for someone who writes it
   // down without knowing it ("appartient à (signe E arrondi)").
   // grammars and automata (readGrammar in speechmath.js)
-  grammar: { to: 'donne', arrow: 'une flèche vers la droite', or: 'ou', bar: 'une barre verticale', derives: 'se dérive en', doubleArrow: 'une double flèche vers la droite', by: 'par', towards: 'vers', dollar: 'dollar', dollarShape: 'un S barré', open: 'parenthèse ouvrante', close: 'parenthèse fermante', star: 'étoile', plus: 'exposant plus', range: 'à', length: 'la longueur de', count: 'le nombre de', inWord: 'dans', start: 'état initial', final: 'état final', startFinal: 'état initial et final' },
+  grammar: { to: 'donne', arrow: 'une flèche vers la droite', or: 'ou', bar: 'une barre verticale', derives: 'se dérive en', derivesStar: 'se dérive étoile en', derivesPlus: 'se dérive plus en', doubleArrow: 'une double flèche vers la droite', by: 'par', towards: 'vers', dollar: 'dollar', dollarShape: 'un S barré', item: "l'item", itemWith: 'avec', open: 'parenthèse ouvrante', close: 'parenthèse fermante', star: 'étoile', plus: 'exposant plus', range: 'à', length: 'la longueur de', count: 'le nombre de', inWord: 'dans', start: 'état initial', final: 'état final', startFinal: 'état initial et final', dot: 'point', dotShape: 'un gros point', closure: 'epsilon-fermeture de', dashF: 'tiret F', of: 'de', and: 'et', openSquare: 'crochet ouvrant', closeSquare: 'crochet fermant', accept: 'accepter' },
   shapes: {
     w: {
       in: 'appartient à (signe E arrondi)', notin: "n'appartient pas à (signe E arrondi barré)",

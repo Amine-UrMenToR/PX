@@ -152,6 +152,7 @@ export class DeviceReader extends Emitter {
 
   /** A new answer is starting. */
   begin() {
+    this.own = null;
     this.drop();
     this.items = [];
     this.index = 0;
@@ -204,20 +205,35 @@ export class DeviceReader extends Emitter {
     this.halted = true;
     this.state = 'idle';
     this.drop();
+    this.restore();
     this.index = 0;
     this.emit();
   }
 
   /** Reads the whole answer again, after a short spoken cue ("Je relis."). */
   repeat(cue) {
-    const base = atNormalPace(this.items.filter((x) => !x.cue));
+    this.restore();
+    const base = atNormalPace(this.items);
     if (!base.length) return;
+    const own = this.items;
     this.items = cue ? [{ ...cue, cue: true }, ...base] : base;
     this.ended = true;
-    this.replay();
+    this.startAgain();
+    this.own = own;
+  }
+
+  /** After a repeat: the pieces as they were (slow, with their pauses to write, without the cue). */
+  restore() {
+    if (this.own) this.items = this.own;
+    this.own = null;
   }
 
   replay() {
+    this.restore();
+    this.startAgain();
+  }
+
+  startAgain() {
     if (!this.items.length) return;
     this.drop();
     this.index = 0;
@@ -279,6 +295,7 @@ export class DeviceReader extends Emitter {
   finish() {
     this.state = 'idle';
     this.speakingId = null;
+    this.restore();
     this.index = this.items.length;
     this.emit({ finished: true });
   }
@@ -486,6 +503,7 @@ export class ClaudeReader extends Emitter {
   unlock() {}
 
   begin() {
+    this.own = null;
     this.t.stop().catch(() => {});
     this.items = [];
     this.sent = 0;
@@ -514,6 +532,7 @@ export class ClaudeReader extends Emitter {
   play() {
     if (this.state === 'paused') { this.t.resume().catch((e) => this.onError(e)); return; }
     if (this.state === 'playing' || !this.items.length) return;
+    this.restore();
     this.halted = false;
     this.sent = 0;
     this.speakingId = null;
@@ -528,19 +547,33 @@ export class ClaudeReader extends Emitter {
     this.t.stop().catch(() => {});
     this.state = 'idle';
     this.speakingId = null;
+    this.restore();
     this.emit();
   }
 
   /** Reads the whole answer again, after a short spoken cue ("Je relis."). */
   repeat(cue) {
-    const base = atNormalPace(this.items.filter((x) => !x.cue));
+    this.restore();
+    const base = atNormalPace(this.items);
     if (!base.length) return;
+    const own = this.items;
     this.items = cue ? [{ ...cue, cue: true }, ...base] : base;
     this.ended = true;
-    this.replay();
+    this.startAgain();
+    this.own = own;
+  }
+
+  restore() {
+    if (this.own) this.items = this.own;
+    this.own = null;
   }
 
   replay() {
+    this.restore();
+    this.startAgain();
+  }
+
+  startAgain() {
     this.halted = false;
     this.sent = 0;
     this.speakingId = null;

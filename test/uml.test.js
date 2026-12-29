@@ -11,7 +11,7 @@ const stepsText = (source, lang = 'fr') => umlSteps(parseUml(source), lang).map(
 
 test('every kind of diagram is drawn, and its steps draw each element and nothing else', () => {
   const types = { class: 'class', usecase: 'usecase', sequence: 'sequence', state: 'state', activity: 'activity', loop: 'activity', object: 'object',
-    class2: 'class', usecase2: 'usecase', sequence2: 'sequence', state2: 'state', activity2: 'activity', packages: 'class' };
+    class2: 'class', usecase2: 'usecase', sequence2: 'sequence', state2: 'state', activity2: 'activity', packages: 'class', afd: 'state', afdEmpty: 'state', thompson: 'state' };
   for (const [name, source] of Object.entries(DIAGRAMS)) {
     const model = parseUml(source);
     assert.equal(model.type, types[name], name);
@@ -28,6 +28,18 @@ test('every kind of diagram is drawn, and its steps draw each element and nothin
       for (const s of steps) assert.doesNotMatch(s.text, /undefined|null|\[object|\s,|de le |« »/, `${name}: ${s.text}`);
     }
   }
+});
+
+test('an automaton: circles, the entry arrow, a second circle for a final state, one arrow for several symbols', () => {
+  const m = parseUml(DIAGRAMS.afd);
+  assert.ok(m.automaton);
+  assert.deepEqual(m.nodes.map((n) => [n.label, !!n.initial, !!n.accepting]), [['A', true, false], ['B', false, false], ['C', false, true]]);
+  const zero = parseUml(DIAGRAMS.afdEmpty).nodes.find((n) => n.label === '0');
+  assert.ok(zero.initial && zero.accepting, 'initial and final at once');
+  const merged = parseUml('@startuml\n[*] --> A\nA --> B : a\nA --> B : b\nstate B <<final>>\n@enduml');
+  assert.deepEqual(merged.edges.map((e) => e.label), ['a, b']);
+  // the state diagram of a UML course keeps its rounded boxes
+  assert.ok(!parseUml(DIAGRAMS.state).automaton && !parseUml(DIAGRAMS.state2).automaton);
 });
 
 test('the direction of each arrow is right, in words and in the model', () => {

@@ -5,7 +5,7 @@
 import { translate, uiLanguage } from './i18n.js';
 import { detectLang, detectLangSure } from './lang-detect.js';
 import { SpeechChunker } from './chunker.js';
-import { toSpeakable, spokenParts, tableReader, isLogicTopic, isGrammarTopic } from './speechmath.js';
+import { toSpeakable, spokenParts, tableReader, topicsOf } from './speechmath.js';
 import { renderMarkdown } from './markdown.js';
 import { wireCards, showStep, fullCard, stepForPiece } from './uml-view.js';
 import { prepareImage, blobToBase64 } from './image.js';
@@ -68,6 +68,7 @@ function applyLanguage() {
   updateNotice();
   refreshStatus();
   updateTransport();
+  if (!$('error').hidden && S.lastError) showError(S.lastError);
   if (S.isExample && !S.busy) showExample();
 }
 
@@ -193,12 +194,12 @@ function addSpoken(item) {
 /** How an answer is read: dictation, logic words, the voice of code words. */
 function spokenOptions(md) {
   const codeVoice = ['mixed', 'answer', 'english'].includes(S.settings.codeVoice) ? S.settings.codeVoice : 'mixed';
-  return { dictation: S.settings.dictation, logic: isLogicTopic(md), grammar: isGrammarTopic(md), codeVoice };
+  return { dictation: S.settings.dictation, ...topicsOf(md, S.settings.course), codeVoice };
 }
 
 /** Splits a complete Markdown answer into spoken pieces. */
 function toItems(md, lang, prefix) {
-  const chunker = new SpeechChunker();
+  const chunker = new SpeechChunker({ tables: true });
   const pieces = chunker.push(md).concat(chunker.flush());
   const items = [];
   const row = tableReader();
@@ -411,7 +412,7 @@ async function ask() {
   });
   // the language of the answer when it is known already: chosen in Settings, or by the course
   const fixed = decided === 'auto' ? null : decided;
-  const chunker = new SpeechChunker();
+  const chunker = new SpeechChunker({ tables: true });
   let lang = fixed;
   let sure = !!fixed;          // decided from clear evidence (or fixed in Settings)
   let switched = false;
@@ -451,6 +452,9 @@ async function ask() {
     }
     updateTransport();
   };
+
+  // Cancel: what has arrived can still be listened to, up to its last word
+  S.finish = () => { emit(chunker.flush(), true); reader.end(); };
 
   const tick = () => setStatus('thinking', { s: Math.round((performance.now() - started) / 1000) });
   tick();
@@ -521,6 +525,7 @@ async function ask() {
     }
   } finally {
     if (gen === S.gen) {
+      S.finish = null;
       clearInterval(S.timer);
       if (S.controller === ctl) S.controller = null;
       setBusy(false);
@@ -561,6 +566,7 @@ const ERRORS = {
 const CLAUDE_DETAIL = ['invalid_request', 'transform_error', 'prompt_too_large', 'queue_overflow'];
 
 function showError(e) {
+  S.lastError = e;
   const kind = e && e.kind;
   let key = ERRORS[kind];
   if (!key && kind && S.claude && !CLAUDE_DETAIL.includes(kind) && e.name === 'ClaudeError') key = 'errClaudeBusy';
@@ -715,6 +721,10 @@ function saveKeyFromField() {
   $('keyInput').value = k;
   $('keyStatus').textContent = t('keySaved');
   updateNotice();
+  // the refused key was replaced: its error goes, and the photo can be sent again
+  if (!$('error').hidden && S.lastError && ['key_invalid', 'key_permission', 'key_missing'].includes(S.lastError.kind)) {
+    if (S.photo) $('retryBtn').hidden = false; else hideError();
+  }
   return true;
 }
 
@@ -787,6 +797,8 @@ function wire() {
     S.gen++;                                   // the cancelled request must not touch the screen afterwards
     cancelRequest();
     reader.stop();
+    if (S.finish) S.finish();
+    S.finish = null;
     setBusy(false);
     setStatus('stopped');
     renderNow();

@@ -146,6 +146,33 @@ try {
     Math.ceil(document.getElementById('answer').getBoundingClientRect().height)]);
   assert.equal(posted, real);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nothing sticks out');
+
+  // Whatever comes right after a table is not one more row of it.
+  for (const after of ['```plantuml\n@startuml\nclass A\n@enduml\n```', '```js\nlet a = 1;\n```', 'Fin.', '$$x = 1$$', '- un']) {
+    for (const gap of ['\n', '\n\n']) {
+      const rows = await page.evaluate((t) => {
+        window.SnapAnswer.show(t, [], 'fr', false, -1);
+        return document.querySelectorAll('table tr').length;
+      }, `| a | b |\n|---|---|\n| 1 | 2 |${gap}${after}\n`);
+      assert.equal(rows, 2, `rows of the table before ${JSON.stringify(gap + after)}`);
+    }
+  }
+  // signs, bars and code that a page could take for something else
+  const shown = async (md, pieces = []) => page.evaluate(([t, p]) => {
+    window.SnapAnswer.show(t, p, 'fr', false, p.length ? p[p.length - 1].id : -1);
+    const el = document.getElementById('answer');
+    return { text: el.textContent, cells: [...el.querySelectorAll('td')].map((x) => x.textContent), marked: [...el.querySelectorAll('.now')].map((x) => x.textContent).join('|') };
+  }, [md, pieces]);
+  assert.match((await shown('Si x<a et n<b, alors List<String> et <b>gras</b>.')).text, /Si x<a et n<b, alors List<String> et gras\./);
+  assert.deepEqual((await shown('| code | sens |\n|---|---|\n| `a || b` | ou |\n| `x | y` | bits |\n')).cells, ['a || b', 'ou', 'x | y', 'bits']);
+  for (const md of ['1. Compiler :\n\n    ```bash\n    gcc main.c\n    ls -l\n    ```\n\n2. Fin.', 'Texte.\n\n    int a = 1;\n    int b = 2;\n']) {
+    const pieces = globalThis.SnapSpeech.speakPieces(md, 'fr').map((x, k) => ({ id: k + 1, md: x.md }));
+    for (const p of pieces) {
+      const { marked } = await shown(md, pieces.slice(0, p.id));
+      assert.ok(marked, `nothing marked for ${JSON.stringify(p.md)}`);
+    }
+  }
+  await page.evaluate(([md, p]) => window.SnapAnswer.show(md, p, 'fr', false, 7), [ANSWER, list]);
   await page.setViewportSize({ width: 330, height: real + 20 });
   await page.screenshot({ path: path.join(out, 'answer-light.png') });
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -156,6 +183,38 @@ try {
   await page.evaluate(() => window.SnapAnswer.show('On a $\\truc{x} + 1$ et $\\ce{H2O}$ et $a &= b \\\\ c &= d$.', [], 'fr', false, -1));
   assert.equal(await page.evaluate(rawCode), '');
   assert.equal(await page.locator('.said').count(), 1);
+
+  // 5b. what an answer can hold that Markdown would spoil
+  const rendered = (md) => page.evaluate((m) => {
+    window.SnapAnswer.show(m, [{ id: 1, md: m }], 'fr', false, -1);
+    const copy = document.getElementById('answer').cloneNode(true);
+    for (const el of copy.querySelectorAll('.katex')) el.replaceWith(`[${el.querySelector('annotation').textContent.trim()}]`);
+    return {
+      text: copy.textContent.replace(/\s+/g, ' ').trim(), html: copy.innerHTML,
+      items: [...copy.querySelectorAll('li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()),
+      starts: [...copy.querySelectorAll('ol')].map((ol) => ol.children.length),
+      cells: [...copy.querySelectorAll('td')].map((c) => c.textContent.trim()),
+      code: [...copy.querySelectorAll('pre')].map((c) => c.textContent.trim()),
+      em: [...copy.querySelectorAll('em')].map((c) => c.textContent),
+    };
+  }, md);
+  let got = await rendered('1. Calcul :\n\n   $$x = 1$$\n\n   donc un.\n2. Suite\n   $$y = 2$$\n   fin\n3. $$z = 3$$\n4. b');
+  assert.deepEqual(got.starts, [4], 'a displayed formula stays in its list');
+  assert.deepEqual(got.items, ['Calcul : [x = 1] donc un.', 'Suite [y = 2] fin', '[z = 3]', 'b']);
+  got = await rendered('- a\n  - b\n    $$k = 1$$\n    c\n- d');
+  assert.deepEqual(got.items, ['a b [k = 1] c', 'b [k = 1] c', 'd']);
+  got = await rendered('| $a$ | b |\n|---|---|\n| q_0 | q_1 |\n| 2^24 - 2 | O(n^2) |\n| $$x^2$$ | a \\| b |');
+  assert.deepEqual(got.cells, ['[q_0]', '[q_1]', '[2^24 - 2]', '[O(n^2)]', '[x^2]', 'a | b']);
+  got = await rendered('La balise <h1> puis <!-- un commentaire --> et <ul><li>x</li></ul>, <img src=x> <b>gras</b> et H<sub>2</sub>O');
+  assert.equal(got.text, 'La balise <h1> puis <!-- un commentaire --> et <ul><li>x</li></ul>, <img src=x> gras et H2O');
+  assert.match(got.html, /<b>/);
+  got = await rendered('Voici :\n\n    if (a < b) x = a*b*c;\n\n~~~c\nint a < b;\n~~~\n\nfin');
+  assert.deepEqual(got.code, ['if (a < b) x = a*b*c;', 'int a < b;']);
+  got = await rendered('a*b*, 2*3*4, (a|b)*c*d, 2*x + 3*y, *mot* et *deux mots*');
+  assert.deepEqual(got.em, ['mot', 'deux mots']);
+  assert.ok(got.text.startsWith('a*b*, 2*3*4, (a|b)*c*d, 2*x + 3*y,'), got.text);
+  assert.equal((await rendered('Donc $\\frac{a}{b')).text, 'Donc …');
+  assert.equal((await rendered('Le prix est 5 $ et voilà')).text, 'Le prix est 5 $ et voilà');
 
   // 6. UML: each diagram drawn, and its steps following the voice
   await page.setViewportSize({ width: 350, height: 900 });

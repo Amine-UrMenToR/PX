@@ -2,9 +2,12 @@
 // keys, Linux permissions and options, vi commands, numbers in any base, Boolean algebra, and
 // products of numbers in probability. Snippets written for these tests.
 import { test } from 'node:test';
+import { rawPieces } from '../src/js/chunker.js';
 import assert from 'node:assert/strict';
 import { codeToSpeech, stripVoices } from '../src/js/codespeech.js';
-import { toSpeakable, spokenParts, isLogicTopic } from '../src/js/speechmath.js';
+import { toSpeakable, spokenParts, isLogicTopic, topicsOf } from '../src/js/speechmath.js';
+import '../src/js/native-bridge.js';
+import { isNetworkTopic } from '../src/js/netspeech.js';
 import { buildPrompt, languageRule } from '../src/js/prompt.js';
 
 test('a French answer keeps English terms in italics, said by the English voice', () => {
@@ -263,4 +266,126 @@ test('English terms said by the French voice keep a sentence in one piece', asyn
   const parts = stream.push(`${md}\n\n`).concat(stream.finish());
   assert.equal(parts.length, 1);
   assert.equal(parts[0].segments, undefined);
+});
+
+test('a networks answer: addresses, bits, bytes and frame fields are said digit by digit, arrows are directions', () => {
+  const say = (md, o = {}) => toSpeakable(md, 'fr', { network: true, ...o });
+  assert.equal(say('Le réseau 192.168.64.0/27'), 'Le réseau 192 point 168 point 64 point 0 slash 27.');
+  assert.equal(say('`02:1A:2B:3C:4D:5E`'), '0 2 deux-points 1 A deux-points 2 B deux-points 3 C deux-points 4 D deux-points 5 E.');
+  assert.equal(say('`04 D2 00 35`'), '0 4, D 2, 0 0, 3 5.');
+  assert.equal(say('bloc émis 11010110111110'), 'bloc émis 1 1 0 1, 0 1 1 0, 1 1 1 1, 1 0.');
+  assert.equal(say('1 000 000 bits et 1000 octets'), '1000000 bits et 1000 octets.');
+  assert.equal(say('$P_0 = A \\oplus C$'), 'P indice 0 égale A ou exclusif C.');
+  assert.equal(say('`I, N(S)=0, N(R)=3` ; `RR(3)`'), 'I, N de S égale 0, N de R égale 3; RR 3.');
+  assert.equal(say('A → B → D'), 'A vers B vers D.');
+  assert.equal(say('30 dB'), '30 décibels.');
+  assert.equal(say('```\n10011\n-----\n01001\n```'), '1 0 0 1 1, retour à la ligne. un trait, retour à la ligne. 0 1 0 0 1.');
+  // written as it is on paper: the brackets are said
+  assert.equal(say('`RR(3)`', { dictation: true }), 'RR parenthèse ouvrante 3 parenthèse fermante.');
+  assert.equal(toSpeakable('N(R)=3', 'en', { network: true }), 'N of R equals 3.');
+});
+
+test('a set written without $ is said as a set, its signs too', () => {
+  assert.equal(toSpeakable('Premier(S) = {a, b, ε}', 'fr'), "Premier(S) égale l'ensemble a, b, epsilon.");
+  assert.equal(toSpeakable('Suivant(F) = {+, *, $}', 'fr', { }), "Suivant(F) égale l'ensemble plus, étoile, dollar.");
+  assert.equal(toSpeakable('M = {A, C}', 'en'), 'M equals the set A, C.');
+});
+
+test('network notation is recognised by the words of the answer, and the XOR of a CRC is not Boolean algebra', () => {
+  assert.ok(isNetworkTopic('Le CRC de la trame') && isNetworkTopic('an IP address') && isNetworkTopic('table ARP'));
+  assert.ok(!isNetworkTopic('La limite de f en 0') && !isNetworkTopic('un grape') && !isNetworkTopic('un tri par fusion'));
+  assert.ok(!isLogicTopic('CRC de la trame : division XOR') && isLogicTopic('la porte logique XOR'));
+  assert.equal(toSpeakable('Quand $x \\to 0$, 1011 cas', 'fr'), 'Quand X tend vers 0, 1011 cas.');
+});
+
+const heard = (md, lang, course) => {
+  const stream = globalThis.SnapSpeech.createStream(lang, lang, false, 'answer', false, undefined, course);
+  return [...stream.push(md), ...stream.finish()].flatMap((p) => [].concat(p)).map((p) => p.text).join(' / ');
+};
+const says = (md, course, ...wanted) => {
+  const said = heard(md, 'fr', course);
+  for (const w of wanted) assert.ok(said.includes(w), `${md}\n  said: ${said}\n  wanted: ${w}`);
+  return said;
+};
+
+test('networks: bits are spelled, numbers of octets are not', () => {
+  says('Un paquet de 1,000 bytes en 0,001 s, 100 % et 1100 octets', 'reseau', '1,000 bytes', '0,001 seconde', '100 %', '1100 octets');
+  says('Débit : $1100 \\times 8 = 8800$ bits', 'reseau', '1100 fois 8 égale 8800');
+  says('$1101 \\oplus 1011 = 0110$ et `1101 ⊕ 1011`', 'reseau', '1 1 0 1 ou exclusif 1 0 1 1 égale 0 1 1 0 et 1 1 0 1 ou exclusif 1 0 1 1');
+  says('Complément : ~1011 = 0100, bit faux 10**1**0010', 'reseau', 'complément de 1 0 1 1 égale 0 1 0 0', '1 0 1 0, 0 1 0');
+  says('Bloc `4500 003c 1c46` et N - 1 trames', 'reseau', '4 5 0 0, 0 0 3 C, 1 C 4 6', 'N moins 1');
+});
+
+test('networks: addresses, prefixes and ranges, with or without $', () => {
+  says('$172.16.37.200$ et $/26$, $192.168.1.0/26$', 'reseau', '172 point 16 point 37 point 200 et slash 26', '192 point 168 point 1 point 0 slash 26');
+  says('192.168.1.65-192.168.1.126 puis .0, .64, .128', 'reseau', 'point 65 à 192 point', 'point 0, point 64, point 128');
+  says('Gain $10^{20/10}$ et $10^{20}/10$', 'reseau', '20 sur 10', '10 puissance 20, divisé par 10');
+  says('| N° | Sens |\n|---|---|\n| 1 | A → B |', 'reseau', 'numéro, Sens', 'A vers B');
+  assert.match(heard('| N° | Way |\n|---|---|\n| 1 | A → B |', 'en', 'reseau'), /number, Way/);
+});
+
+test('compilation: every bracket of an item is said, and a set is no decimal', () => {
+  says('$\\{F \\to (\\bullet E), E \\to \\bullet E + T\\}$', 'compilation', 'F donne parenthèse ouvrante point E parenthèse fermante, E donne point E plus T');
+  says('$\\text{transition}(I_4, () = I_4$ et $S \\to [ \\bullet L ]$', 'compilation', 'I indice 4, parenthèse ouvrante', 'crochet ouvrant point L crochet fermant');
+  says('$\\Sigma = \\{0,1\\}$ et $\\{0,25, 0,5\\}$', 'compilation', 'ensemble 0, 1', '0,25, 0,5');
+  assert.ok(!/divise/.test(says('$\\{B,C\\} \\mid \\{A\\}$', 'compilation', 'B, C')));
+  says('$S \\Rightarrow^* w$, $L = \\{w \\mid S \\Rightarrow^* w\\}$', 'compilation', 'S se dérive étoile en W', 'tels que S se dérive étoile en W');
+});
+
+test('compilation: a and A are told apart in rules, stacks and tables; plain rules are read as rules', () => {
+  says('Règle $A \\to a$, pile `0 a 2 A 3`', 'compilation', 'grand A donne A', '0 A 2 grand A 3');
+  says('| État | a | $\\$$ | A |\n|---|---|---|---|\n| 0 | s3 | | 2 |', 'compilation', 'a, dollar, grand A', 'grand A, 2');
+  says("| | id | ( |\n|---|---|---|\n| E | E → TE' | |", 'compilation', 'id, parenthèse ouvrante', 'E donne T E prime');
+  says('S → a S b | ε, puis B → b', 'compilation', 'S donne A S B ou epsilon', 'donne B');
+});
+
+test('the chosen course settles how an answer is read; a table forgets the one before', () => {
+  says("La machine 10.0.0.1 a une adresse IP : $S' \\to E$", 'compilation', 'S prime donne E');
+  assert.equal(topicsOf('$110$ et le reste', 'reseau').network, true);
+  assert.equal(topicsOf('$110$ et le reste', '').network, false);
+  assert.equal(topicsOf('Une porte NAND en technologie TTL').logic, true);
+  const said = heard('| x | y |\n|---|---|\n| 1 | |\n\n| u | v | w |\n|---|---|---|\n| 2 | | 3 |', 'fr', '');
+  assert.ok(/u, 2|2/.test(said) && !/x, 2|y, 3/.test(said), said);
+});
+
+test('signs of comparison in prose are said, tags and types are left alone', () => {
+  says('Avec 0<p<1 et f(x)>0, si n<b', '', '0 est inférieur à p est inférieur à 1', 'f(x) est supérieur à 0', 'n est inférieur à b');
+  says('Un texte <b>gras</b> et List<String>', '', 'texte gras', 'List<String>');
+});
+
+test('a long run of rule-like letters stays fast', () => {
+  const from = Date.now();
+  toSpeakable(`A → ${'Ab'.repeat(3000)}! ${'A → '.repeat(400)}`, 'fr', { grammar: true });
+  assert.ok(Date.now() - from < 1500, `${Date.now() - from} ms`);
+});
+
+test('items, cells of the table and sets of a grammar answer', () => {
+  says('`S → a.Sb` et $S \\to a \\cdot S b$ ; $\\{F \\to (. E), E \\to . T\\}$', 'compilation',
+    'S donne A point S B', 'F donne parenthèse ouvrante point E parenthèse fermante, E donne point T');
+  says("$M[E', )] = E' \\to \\varepsilon$ et M[T', *] = T' → * F T'", 'compilation',
+    'M de E prime et parenthèse fermante égale E prime donne epsilon', 'M de T prime et étoile égale T prime donne étoile F T prime');
+  says("$[S' \\to \\bullet S, \\$]$", 'compilation', "l'item S prime donne point S, avec dollar");
+  says("A → Aα | β devient A → βA', A' → αA' | ε.", 'compilation', 'A donne A alpha ou bêta', 'A donne bêta A prime', 'A prime donne alpha A prime ou epsilon');
+  says('On réduit par T → F (4) dans la table SLR(1). Si A → a il y a conflit', 'compilation', 'T donne F (4) dans la table', 'grand A donne A il y a conflit');
+  says('| État | a | $ |\n|---|---|---|\n| 1 | d2 | acc |\n| 2 | $ | r1 |', 'compilation', 'accepter', '2, dollar');
+});
+
+test('ranges, minus signs and long divisions of a network answer', () => {
+  says('Ports : 0 – 1023, 49152–65535. N - 1 = 7 et N – 1. 2^8 - 2 = 254', 'reseau',
+    '0 à 1023', '49152 à 65535', 'N moins 1 égale 7', 'moins 2 égale 254');
+  says('La fenêtre est de `N-1` trames, `A/B`, `A:1`, `N(S)-1`, `SYN-ACK`.', 'reseau',
+    'N moins 1 trames', 'A slash B', 'A deux-points 1', 'N de S moins 1', 'SYN-ACK');
+  says('$\\lim_{\\rho \\to 1} T = +\\infty$ et $f : \\mathbb{R} \\to \\mathbb{R}$', 'reseau', 'tend vers 1', 'de R dans R');
+  says('```\n1101011011 0000 | 10011\n⊕ 10011\n```', 'reseau', 'barre verticale', 'ou exclusif 1 0 0 1 1');
+});
+
+test('a decimal comma in a set is not a separator', () => {
+  says('$S = \\{2,5\\}$, soit $x = 2,5$. $S=\\{0,75\\}$', '', "l'ensemble 2,5", "l'ensemble 0,75");
+  says('$A=\\{1,2,3\\}$', '', "l'ensemble 1, 2, 3");
+});
+
+test('a block of code between ~~~ is one piece, read as code like the ``` ones', () => {
+  const md = 'Voici :\n\n~~~c\nint a = 1;\nif (a < b) a++;\n~~~\n\nfin';
+  assert.deepEqual(rawPieces(md).map((s) => s.trim()), ['Voici :', '~~~c\nint a = 1;\nif (a < b) a++;\n~~~', 'fin']);
+  assert.deepEqual(spokenParts('~~~c\nint a = 1;\n~~~', 'fr'), spokenParts('```c\nint a = 1;\n```', 'fr'));
 });
