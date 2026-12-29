@@ -3,12 +3,46 @@
 // Reading can then start after the first sentence instead of after the whole answer.
 
 const ABBREVIATIONS = new Set(['e.g', 'i.e', 'etc', 'vs', 'cf', 'dr', 'mr', 'mrs', 'ms', 'st', 'fig', 'eq', 'p', 'pp',
-  'approx', 'resp', 'm', 'mme', 'mlle', 'ex', 'env', 'no', 'n°', 'c.-à-d', 'c-à-d', 'c.à.d', 'cad']);
+  'approx', 'resp', 'm', 'mme', 'mlle', 'ex', 'env', 'no', 'n°', 'apt', 'c.-à-d', 'c-à-d', 'c.à.d', 'cad']);
 
 function wordBefore(text, i) {
   let j = i;
   while (j > 0 && /[A-Za-zÀ-ÿ.°-]/.test(text[j - 1])) j--;
   return text.slice(j, i).toLowerCase();
+}
+
+// "S. Martin", "J.-P. Morel": the point after an initial does not end the sentence. Words that start a
+// sentence after a letter that is no name ("le groupe B. Le projet…", "la droite A. Montrons que…"):
+const STARTERS = new Set(('le la les un une des du de ce cet cette ces cela ça il elle ils elles on je tu nous vous mon ma mes ton ta tes son sa ses notre nos votre vos '
+  + 'leur leurs donc or car mais et ou si alors ainsi puis ensuite enfin comme pour par dans en sur avec sans à au aux soit soient quand lorsque quel quelle quels quelles '
+  + 'qui que quoi où comment pourquoi chaque tout toute tous toutes plusieurs aucun aucune ici voici voilà après avant selon d\'après oui non faux vrai '
+  + 'the a an this that these those it he she they we you i in at of for with by from as so then thus hence but and now let there here when where what who which how why '
+  + 'its his her our their my your each every all some no yes not true false if is are after before because however finally').split(' '));
+// before the initial of a name: nothing, a sign, or (in a language course) one of these
+const BEFORE_NAME = /(?:^|[^\p{L}'’])(?:par|de|et|ou|à|avec|chez|selon|pour|contre|que|chercheur|monsieur|madame|m|mm|mme|mlle|dr|pr|prof|mr|mrs|ms|by|of|and|or|with|to|from|for|against|that|professor)\.?\s+$/iu;
+
+/** "Ms. Martin", "Apt. 4": the point of a title before a name, or of a short word before a number. */
+export function isShortened(text, i) {
+  const before = text.slice(Math.max(0, i - 6), i), after = text.slice(i + 1, i + 6).trimStart();
+  return (/(?:^|[^\p{L}])(?:Mrs?|Ms|Dr|Prof|Pr|St|Mme|Mlle|MM)$/u.test(before) && /^\p{Lu}/u.test(after))
+    || (/(?:^|[^\p{L}])(?:[Aa]pt|[Ff]ig|[Vv]ol|pp?)$/u.test(before) && /^\d/.test(after));
+}
+
+/** Is the point at `i` the one of an initial before a name? null: the next word has not arrived whole. */
+export function isInitial(text, i, final = false, prose = false) {
+  const head = /(^|[\s(«"“'’])((?:\p{Lu}h?\.[ -]?)*\p{Lu}h?)$/u.exec(text.slice(Math.max(0, i - 40), i));
+  if (!head) return false;
+  const before = text.slice(Math.max(0, i - 40), i).slice(0, head.index + head[1].length);
+  if (/[\p{L}\p{N}]\s+$/u.test(before) && !/\n[ \t]*$/.test(before) && !(prose && BEFORE_NAME.test(before))) return false;
+  const after = /^[ \t\u00a0]+(\p{Lu}[\p{L}'’-]*\.?)?/u.exec(text.slice(i + 1, i + 42));
+  if (!after) return false;
+  if (i + 1 + after[0].length >= text.length && !final) return null;
+  const next = after[1];
+  if (!next) return false;
+  if (/^\p{Lu}h?\.$/u.test(next) || /^(?:\p{Lu}h?\.-)/u.test(text.slice(i + 1).trimStart().slice(0, 4))) return true;    // "J. R. Martin"
+  const word = next.replace(/\.$/, '').toLowerCase();
+  // "Montrons", "Posez": an instruction, not a name
+  return word.length > 1 && (prose || before.trim() || !/(?:ons|ez)$/.test(word)) && !STARTERS.has(word) && !/^(?:[cdjlmnst]|qu)['’]/.test(word);
 }
 
 function isListMarker(text, i) {
@@ -23,7 +57,7 @@ function isListMarker(text, i) {
  * Where the first complete piece of `text` ends (an index to cut at), or -1 when more text is
  * needed. `final` means no more text will come.
  */
-export function findCut(text, final = false, { minLen = 24, maxLen = 320 } = {}) {
+export function findCut(text, final = false, { minLen = 24, maxLen = 320, prose = false } = {}) {
   const n = text.length;
   let mode = null;          // null | '$' | '$$' | '\\(' | '\\[' | 'env:name' | '```' | '~~~' | '`'
   let lastSoft = -1, lastSpace = -1;
@@ -61,6 +95,10 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320 } = {})
         if (nx === undefined) break;                       // can't tell yet whether the sentence ends here
         if (/\s/.test(nx) && i + 1 >= minLen) {
           if (c === '.' && (ABBREVIATIONS.has(wordBefore(text, i)) || isListMarker(text, i))) continue;
+          const initial = c === '.' && isInitial(text, i, final, prose);
+          if (initial === null) break;
+          if (initial) continue;
+          if (prose && !final && /^[ \t\u00a0]+$/.test(text.slice(i + 1, i + 8))) break;   // (a closing mark may follow)
           // « Le chat dort. » — the closing quote or bracket belongs to this sentence
           const close = /^\s*[»”’)\]]+/.exec(text.slice(i + 1, i + 8));
           return i + 1 + (close ? close[0].length : 0);
@@ -114,12 +152,15 @@ export function rawPieces(text, options) {
   return out;
 }
 
+const breaksIn = (space) => space.split('\n').length - 1;
+
 /** Feed it text as it streams in; it hands back finished pieces. */
 export class SpeechChunker {
   constructor(options = {}) {
     this.buffer = '';
     this.options = options;
     this.tables = !!options.tables;                       // '' before a table that follows a blank line
+    this.breaks = 0;                                      // line breaks since the last piece
   }
 
   /** Add newly received text; returns the pieces that are now complete. */
@@ -138,8 +179,13 @@ export class SpeechChunker {
     for (let guard = 0; guard < 5000; guard++) {
       const cut = findCut(this.buffer, final, this.options);
       if (cut <= 0) break;
-      const piece = this.buffer.slice(0, cut).trim();
+      const raw = this.buffer.slice(0, cut), piece = raw.trim();
       if (this.tables && /^[ \t]*\n\s*\|/.test(this.buffer)) out.push('');
+      else if (this.options.prose && piece) {              // a language course: '' after a blank line, '\n' on a new line
+        const gap = this.breaks + breaksIn(raw.slice(0, raw.length - raw.trimStart().length));
+        if (gap) out.push(gap > 1 ? '' : '\n');
+      }
+      this.breaks = piece ? breaksIn(raw.slice(raw.trimEnd().length)) : this.breaks + breaksIn(raw);
       this.buffer = this.buffer.slice(cut);
       if (piece) out.push(piece);
     }

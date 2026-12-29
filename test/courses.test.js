@@ -96,14 +96,14 @@ test('a compilers answer: items, closures, cells, attributes, stacks and tables 
   assert.equal(say('$A = \\varepsilon\\text{-f}(\\{0\\}) = \\{0, 1\\}$'), "A égale epsilon-fermeture de l'ensemble 0, égale l'ensemble 0, 1.");
   assert.equal(say('$\\varepsilon\\text{-f}(\\text{trans}(E, c))$'), 'epsilon-fermeture de trans de E et C.');
   assert.equal(say('$M[S, a]$'), 'M de S et A.');
-  assert.equal(say('$M[S, a]$', { dictation: true }), 'M crochet ouvrant S, A crochet fermant.');
+  assert.equal(say('$M[S, a]$', { dictation: true }), 'grand M crochet ouvrant grand S, A crochet fermant.');
   assert.equal(say('$E.\\text{val} = E_1.\\text{val} + T.\\text{val}$'), 'E point val égale E indice 1 point val plus T point val.');
   assert.equal(say("`$ E' T' id`"), 'dollar E prime T prime I D.');
   assert.equal(say("`S' → a•S b`"), 'S prime donne A point S B.');
   assert.equal(say('`acc`'), 'accepter.');
   assert.doesNotMatch(say('`$ gcc lex.yy.c`'), /dollar/, 'a command keeps its silent prompt');
   assert.equal(say('$E \\to (E) \\mid a$', { dictation: true, shapes: true }),
-    'E donne (une flèche vers la droite) parenthèse ouvrante E parenthèse fermante ou (une barre verticale) A.');
+    'grand E donne (une flèche vers la droite) parenthèse ouvrante grand E parenthèse fermante ou (une barre verticale) A.');
   const row = tableReader();
   row('| AFN | AFD | a |', 'fr', { grammar: true }); row('|---|---|---|', 'fr', { grammar: true });
   assert.match(row('| → {0, 1} | A | B |', 'fr', { grammar: true }), /état initial/);

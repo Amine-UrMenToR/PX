@@ -24,13 +24,13 @@ function piece(md, { text, slow, pause, segments }) {
 function speakPieces(markdown, lang, dictation = false, codeVoice = 'answer', shapes = false, termVoice, course = '') {
   const voices = VOICES.has(codeVoice) ? codeVoice : 'answer';
   const terms = termVoiceOf(termVoice);
-  const chunker = new SpeechChunker({ tables: true });
+  const topics = topicsOf(markdown, course);
+  const chunker = new SpeechChunker({ tables: true, prose: topics.prose });
   const pieces = chunker.push(String(markdown || '')).concat(chunker.flush());
   const out = [];
   const row = tableReader();
-  const topics = topicsOf(markdown, course);
   for (const md of pieces) {
-    for (const p of spokenParts(row(md, lang, topics), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
+    for (const p of spokenParts(row(md, lang, { ...topics, dictation: !!dictation }), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
       out.push(piece(md, p));
     }
   }
@@ -44,7 +44,7 @@ function speakPieces(markdown, lang, dictation = false, codeVoice = 'answer', sh
  * than guessing from the phone's language, and switches once if an early guess proves wrong.
  */
 function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = 'answer', shapes = false, termVoice, course = '') {
-  const chunker = new SpeechChunker({ tables: true });
+  const chunker = new SpeechChunker({ tables: true, prose: topicsOf('', course).prose });
   const voices = VOICES.has(codeVoice) ? codeVoice : 'answer';
   const terms = termVoiceOf(termVoice);
   let lang = fixedLang === 'fr' || fixedLang === 'en' ? fixedLang : null;
@@ -58,7 +58,7 @@ function createStream(fixedLang, fallbackLang, dictation = false, codeVoice = 'a
     const out = [];
     const topics = topicsOf(seen, course);
     for (const md of pieces) {
-      for (const p of spokenParts(row(md, lang, topics), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
+      for (const p of spokenParts(row(md, lang, { ...topics, dictation: !!dictation }), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
         out.push(piece(md, p));
       }
     }

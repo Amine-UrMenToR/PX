@@ -49,11 +49,11 @@ test('to someone who writes, the end of a root, an exponent, an index or a fract
 test('dictated commands: a space is said where two spelled things would run together', () => {
   const typed = (code, lang) => toSpeakable('```bash\n' + code + '\n```', lang, { dictation: true }).replace(/^Code [^.]*\. /, '');
   assert.equal(typed('cp a.txt b.txt', 'fr'), 'C P espace A point T X T espace B point T X T.');
-  assert.equal(typed('cpa.txt', 'fr'), 'cpa point T X T.', 'one name, no space said');
+  assert.equal(typed('cpa.txt', 'fr'), 'C P A point T X T.', 'one name, no space said');
   assert.equal(typed('mv f1 f2', 'en'), 'M V space F 1 space F 2.');
-  assert.equal(typed('chmod 755 f.sh', 'fr'), 'C H mod, en un seul mot, 7 5 5 espace F point S H.');
-  assert.equal(typed('ls -l', 'fr'), 'L S tiret L.', 'a flag is clear');
-  assert.equal(typed('echo a', 'fr'), 'echo A.', 'a word is clear');
+  assert.equal(typed('chmod 755 f.sh', 'fr'), 'C H mod, en un seul mot, espace 7 5 5 espace F point S H.');
+  assert.equal(typed('ls -l', 'fr'), 'L S espace tiret L.', 'a flag is clear');
+  assert.equal(typed('echo a', 'fr'), 'echo espace A.', 'only two plain words need no space');
   assert.equal(toSpeakable('```bash\ncp a.txt b.txt\n```', 'fr'), 'C P A point T X T B point T X T.', 'the normal reading stays short');
 });
 
@@ -85,8 +85,8 @@ test('there exists a unique, n-th derivatives, growth rates, inner products', ()
   assert.equal(en('\\langle u \\mid v \\rangle'), 'the inner product of U and V.');
   assert.equal(fr('(AB) \\parallel (CD)'), 'la droite A B est parallèle à la droite C D.');
   assert.equal(fr('[AB]'), 'le segment A B.');
-  assert.equal(fr('[AB)', { dictation: true }), 'ouvrez le crochet A B fermez la parenthèse.');
-  assert.equal(fr('C_n^k', { dictation: true }), 'C, N en bas, K en haut.');
+  assert.equal(fr('[AB)', { dictation: true }), 'ouvrez le crochet grand A grand B fermez la parenthèse.');
+  assert.equal(fr('C_n^k', { dictation: true }), 'grand C, N en bas, K en haut.');
   assert.equal(fr('C_n^k'), 'C N K.');
 });
 

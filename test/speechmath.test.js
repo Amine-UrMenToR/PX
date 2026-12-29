@@ -257,9 +257,9 @@ test('set theory and measure theory: quiz solutions and lecture notes', () => {
 
 test('dictation: brackets in formulas are said where they open and close', () => {
   assert.equal(toSpeakable(String.raw`$\forall x\,[\neg(x \in A \wedge x \notin B) \vee x \in C]$`, 'fr', { dictation: true }),
-    "pour tout X, ouvrez le crochet non ouvrez la parenthèse X appartient à A et X n'appartient pas à B fermez la parenthèse, ou X appartient à C fermez le crochet.");
+    "pour tout X, ouvrez le crochet non ouvrez la parenthèse X appartient à grand A et X n'appartient pas à grand B fermez la parenthèse, ou X appartient à grand C fermez le crochet.");
   assert.equal(toSpeakable(String.raw`$\forall x\,[x \in A \Rightarrow x \in B \cup C]$`, 'en', { dictation: true }),
-    'for all X, open bracket X is in A implies X is in B union C close bracket.');
+    'for all X, open bracket X is in capital A implies X is in capital B union capital C close bracket.');
   // outside dictation the reading stays short
   assert.equal(toSpeakable(String.raw`$\forall x\,[x \in A \Rightarrow x \in B]$`, 'fr'), 'pour tout X, X appartient à A implique X appartient à B.');
 });
@@ -269,9 +269,9 @@ test('dictation: a proof is read in short groups, cut at its logical steps, each
   assert.deepEqual(parts.map((p) => p.text), [
     'si et seulement si pour tout X,',
     'ouvrez le crochet non',
-    'ouvrez la parenthèse X appartient à A',
-    "et X n'appartient pas à B fermez la parenthèse,",
-    'ou X appartient à C fermez le crochet (loi conditionnelle).',
+    'ouvrez la parenthèse X appartient à grand A',
+    "et X n'appartient pas à grand B fermez la parenthèse,",
+    'ou X appartient à grand C fermez le crochet (loi conditionnelle).',
   ]);
   assert.ok(parts.every((p) => p.slow && p.pause >= 1.5 && p.pause <= 20));
   // never cut inside "fermez le crochet" or after "de"

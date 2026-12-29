@@ -4,7 +4,7 @@
 // the width of a text, and a page passes a real one.
 
 import dagre from '@dagrejs/dagre';
-import { actorSides, activityOrder } from './uml.js';
+import { actorSides, associationLinks, activityOrder } from './uml.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -114,7 +114,7 @@ function nodeShape(n, type) {
   if (n.kind === 'bar') return { w: 90, h: 6, draw: (x, y) => rect(x - 45, y - 3, 90, 6, { cls: 'ink' }) };
   if (n.kind === 'choice') return { w: 28, h: 28, draw: (x, y) => shape([{ x, y: y - 14 }, { x: x + 14, y }, { x, y: y + 14 }, { x: x - 14, y }], 'box') };
   if (n.kind === 'actor') {
-    const lines = wrap(n.label, 110);
+    const lines = [...(n.stereo ? [`«${n.stereo}»`] : []), ...wrap(n.label, 110)];
     const w = Math.max(30, widest(lines, 13)), h = 48 + lines.length * 17;
     return { w, h, draw: (x, y) => stick(x, y - h / 2) + block(x, y - h / 2 + 48 + lines.length * 8.5, lines, { cls: 'lab' }) };
   }
@@ -257,20 +257,43 @@ const ENDS = {
   transition: { end: 'open' }, assoc: {},
 };
 
+/* The messages of a communication diagram stand one under the other beside their link, each after a
+ * small arrow that goes the way of the message. */
+const ARROW = 28;
+function messageRows(e) {
+  const rows = e.messages.map((m) => { const lines = wrap(m.text, 170, 12); return { m, lines, h: Math.max(26, lines.length * 15 + 4) }; });
+  return { rows, height: rows.reduce((s, x) => s + x.h, 0) };
+}
+function drawMessages(e, x, y, way) {
+  const { rows, height } = messageRows(e);
+  let at = y - height / 2, out = '';
+  for (const { m, lines, h } of rows) {
+    const cx = x + ARROW / 2 - 3, cy = at + h / 2, u = way(m);
+    out += line([{ x: cx - u.x * 11, y: cy - u.y * 11 }, { x: cx + u.x * 11, y: cy + u.y * 11 }], { end: 'open' });
+    out += lines.map((l, n) => text(x + ARROW, cy + 4 + (n - (lines.length - 1) / 2) * 15, l, { size: 12, anchor: 'start', cls: 'lab' })).join('');
+    at += h;
+  }
+  return out;
+}
+
 function drawGraph(model) {
   const { nodes, edges, groups, notes, type } = model;
   const g = new dagre.graphlib.Graph({ multigraph: true, compound: true });
-  const mults = edges.some((e) => e.multFrom || e.multTo);
-  g.setGraph({ rankdir: 'TB', nodesep: 34, ranksep: (mults ? 62 : 44) + (groups.length ? 26 : 0), edgesep: 22, marginx: 0, marginy: 0 });
+  const mults = edges.some((e) => e.multFrom || e.multTo || e.roleFrom || e.roleTo);
+  // at an end: how many and the role; the qualifier in a small box against the class
+  const endText = (e, side) => [e[`mult${side}`], e[`role${side}`]].filter(Boolean).join(' ');
+  const qualBox = (q) => ({ w: widthOf(q, 12) + 12, h: 20 });
+  const quals = edges.some((e) => e.qualFrom || e.qualTo);
+  g.setGraph({ rankdir: 'TB', nodesep: 34, ranksep: (mults ? 62 : 44) + (groups.length ? 26 : 0) + (quals ? 20 : 0), edgesep: 22, marginx: 0, marginy: 0 });
   g.setDefaultEdgeLabel(() => ({}));
   const shapes = new Map();
   groups.forEach((x, k) => { g.setNode(`g${k}`, {}); });
   groups.forEach((x, k) => { if (x.parent >= 0) g.setParent(`g${k}`, `g${x.parent}`); });
-  const labels = edges.map((e) => (e.label ? wrap(e.label, 150, 12) : []));
+  const labels = edges.map((e) => (e.messages ? e.messages.flatMap((m) => wrap(m.text, 170, 12)) : e.label ? wrap(e.label, 150, 12) : []));
   for (const n of nodes) {
     const s = nodeShape(n, type);
     shapes.set(n.id, s);
-    const self = Math.max(0, ...edges.map((e, k) => (e.from === n.id && e.to === n.id ? 36 + widest(labels[k], 12) : 0)));
+    const self = Math.max(0, ...edges.map((e, k) => (e.from === n.id && e.to === n.id ? Math.max(36 + (e.messages ? ARROW : 0) + widest(labels[k], 12), 12 + widthOf(endText(e, 'From'), 12), 12 + widthOf(endText(e, 'To'), 12)) + (e.qualFrom || e.qualTo ? qualBox(e.qualFrom || e.qualTo).w : 0) : 0)));
     g.setNode(n.id, { width: s.w + 2 * self, height: s.h });
     if (n.group >= 0) g.setParent(n.id, `g${n.group}`);
   }
@@ -286,13 +309,10 @@ function drawGraph(model) {
     const pick = leaving ? mine[mine.length - 1] : mine.find((n) => n.kind === 'initial') || mine[0];
     return pick.id;
   };
-  const size = (k) => (labels[k].length ? { width: widest(labels[k], 12) + 10, height: labels[k].length * 15 + 4, labelpos: 'c' } : {});
+  const size = (k) => (edges[k].messages ? { width: ARROW + widest(labels[k], 12) + 6, height: messageRows(edges[k]).height + 4, labelpos: 'r', labeloffset: 4 } : labels[k].length ? { width: widest(labels[k], 12) + 10, height: labels[k].length * 15 + 4, labelpos: 'c' } : {});
   // an association that has a class of its own passes through a point, where the dashed line starts
   const joints = new Map();
-  edges.forEach((e, k) => {
-    if (e.kind !== 'assocclass') return;
-    const [a, b] = e.pair;
-    const on = edges.findIndex((x, n) => ['assoc', 'directed', 'aggregate', 'compose'].includes(x.kind) && x.from !== x.to && !joints.has(n) && ((x.from === a && x.to === b) || (x.from === b && x.to === a)));
+  associationLinks(edges).forEach(({ on }, k) => {
     if (on >= 0) { joints.set(on, k); g.setNode(`j${on}`, { width: 2, height: 2 }); }
   });
   const up = (e) => e.kind === 'inherit' || e.kind === 'realize';         // the parent is drawn above
@@ -343,6 +363,27 @@ function drawGraph(model) {
     return atEnd ? kept : kept.reverse();
   };
   let links = '';
+  const texts = [];                                                      // where the ends of links are written: never one on another
+  const taken = (r) => texts.some((o) => r.x < o.x + o.w + 3 && o.x < r.x + r.w + 3 && r.y < o.y + o.h && o.y < r.y + r.h);
+  const lines = edges.map((e, k) => {
+    const [a, b] = ends[k] || [];
+    if (e.kind === 'assocclass' || a === null || b === null || a === b) return [];
+    if (joints.has(k)) return [...g.edge(a, `j${k}`, `e${k}a`).points, ...g.edge(`j${k}`, b, `e${k}b`).points];
+    return (up(e) ? g.edge(b, a, `e${k}`) : g.edge(a, b, `e${k}`)).points;
+  });
+  /** The qualifier at the start of `p`, a box against the class `id`: its drawing, and the line that is left. */
+  const qualify = (p, id, q) => {
+    const b = boxesAt.find((o) => o.id === id);
+    if (!q || !b) return { p, svg: '' };
+    const { w, h } = qualBox(q), [o] = p;
+    const flat = o.y > b.y + 1 && o.y < b.y + b.h - 1, way = flat ? (o.x > b.x + b.w / 2 ? 1 : -1) : o.y > b.y + b.h / 2 ? 1 : -1;
+    const x = flat ? (way > 0 ? b.x + b.w : b.x - w) : Math.max(b.x, Math.min(b.x + b.w - w, o.x - w / 2)), y = flat ? o.y - h / 2 : way > 0 ? b.y + b.h : b.y - h;
+    const edge = flat ? { x: way > 0 ? x + w : x, y: o.y } : { x: Math.max(x + 2, Math.min(x + w - 2, o.x)), y: way > 0 ? y + h : y };
+    let k = 1;                                                           // the points that the box covers are left out
+    while (k < p.length - 1 && (flat ? (p[k].x - edge.x) * way <= 4 : (p[k].y - edge.y) * way <= 4)) k++;
+    box.add(x, y, w, h);
+    return { p: [edge, ...p.slice(k)], svg: rect(x, y, w, h, { cls: 'box' }) + text(x + w / 2, y + 14, q, { size: 12 }) };
+  };
   const boxesAt = nodes.map((n) => { const c = g.node(n.id), s = shapes.get(n.id); return { id: n.id, x: c.x - s.w / 2, y: c.y - s.h / 2, w: s.w, h: s.h }; });
   const free = (points, except) => points.slice(1).every((q, n) => boxesAt.every((b) => b.id === except || !crosses(points[n], q, b)));
   edges.forEach((e, k) => {
@@ -366,11 +407,14 @@ function drawGraph(model) {
     if (a === null || b === null) return;
     if (a === b) {                                                         // from a box to itself: a loop on its right
       const c = boxesAt[Number(a)], x = c.x + c.w, y = c.y + c.h / 2, d = Math.min(12, c.h / 3);
-      const lines = labels[k], w = widest(lines, 12);
-      const loop = [{ x, y: y - d }, { x: x + 24, y: y - d }, { x: x + 24, y: y + d }, { x, y: y + d }];
-      links += element(`e:${k}`, line(loop, ENDS[e.kind] || {}) + lines.map((l, n) => text(x + 30, y + 4 + (n - (lines.length - 1) / 2) * 15, l, { size: 12, anchor: 'start', cls: 'lab' })).join('')
-        + (e.multFrom ? text(x + 5, y - d - 5, e.multFrom, { size: 12, anchor: 'start', cls: 'lab' }) : '') + (e.multTo ? text(x + 5, y + d + 14, e.multTo, { size: 12, anchor: 'start', cls: 'lab' }) : ''));
-      box.add(x, y - d - 16, 34 + w, 2 * d + 32);
+      const lines = labels[k], w = widest(lines, 12) + (e.messages ? ARROW : 0);
+      const from = qualify([{ x, y: y - d }, { x: x + 24, y: y - d }], a, e.qualFrom), to = qualify([{ x, y: y + d }, { x: x + 24, y: y + d }], a, e.qualTo);
+      const wide = Math.max(0, ...[e.qualFrom, e.qualTo].filter(Boolean).map((q) => qualBox(q).w)), one = endText(e, 'From'), two = endText(e, 'To');
+      const loop = [from.p[0], { x: x + 24 + wide, y: y - d }, { x: x + 24 + wide, y: y + d }, to.p[0]];
+      links += element(`e:${k}`, from.svg + to.svg + line(loop, ENDS[e.kind] || {}) + (e.messages ? drawMessages(e, x + 30, y, () => ({ x: 0, y: 1 })) : '') + (e.messages ? [] : lines).map((l, n) => text(x + 30 + wide, y + 4 + (n - (lines.length - 1) / 2) * 15, l, { size: 12, anchor: 'start', cls: 'lab' })).join('')
+        + (one ? text(x + 5 + wide, y - d - 5, one, { size: 12, anchor: 'start', cls: 'lab' }) : '') + (two ? text(x + 5 + wide, y + d + 14, two, { size: 12, anchor: 'start', cls: 'lab' }) : ''));
+      box.add(x, y - d - 16, wide + Math.max(34 + w, 5 + widthOf(one, 12), 5 + widthOf(two, 12)), 2 * d + 32);
+      if (e.messages) box.add(x, y - messageRows(e).height / 2, 34 + w, messageRows(e).height);
       return;
     }
     if (joints.has(k)) {
@@ -378,27 +422,47 @@ function drawGraph(model) {
       points = [...one.points.slice(0, -1), { x: j.x, y: j.y }, ...two.points.slice(1)];
       at = one;
     } else if (up(e)) { at = g.edge(b, a, `e${k}`); points = [...at.points].reverse(); } else { at = g.edge(a, b, `e${k}`); points = at.points; }
+    if (e.messages && at.x !== undefined && points.length > 2) {           // straight beside its messages: it never crosses an arrow
+      const n = points.slice(1, -1).reduce((best, q, i) => (Math.abs(q.y - at.y) < Math.abs(points[best].y - at.y) ? i + 1 : best), 1);
+      const { x } = points[n], half = Math.sign(points[points.length - 1].y - points[0].y) * messageRows(e).height / 2;
+      points = [...points.slice(0, n), { x, y: at.y - half }, { x, y: at.y + half }, ...points.slice(n + 1)];
+    }
     const whole = points;
     points = cut(cut(points, e.from, false), e.to, true);
+    const bare = points;
+    const first = qualify(points, e.from, e.qualFrom);
+    const last = qualify([...first.p].reverse(), e.to, e.qualTo);
+    points = [...last.p].reverse();
     points.forEach((q) => box.add(q.x, q.y));
-    let inner = line(points, ENDS[e.kind] || {});
-    if (labels[k].length) {
-      const c = at.x !== undefined && points === whole ? { x: at.x, y: at.y } : along(points, 0.5);
+    let inner = first.svg + last.svg + line(points, ENDS[e.kind] || {});
+    if (e.messages) {
+      const c = at.x !== undefined ? at : along(points, 0.5), w = ARROW + widest(labels[k], 12), h = messageRows(e).height;
+      const p = points[0], q = points[points.length - 1], len = Math.hypot(q.x - p.x, q.y - p.y) || 1, u = { x: (q.x - p.x) / len, y: (q.y - p.y) / len };
+      inner += drawMessages(e, c.x - w / 2, c.y, (m) => (m.from === e.from ? u : { x: -u.x, y: -u.y }));
+      box.add(c.x - w / 2, c.y - h / 2, w, h);
+    } else if (labels[k].length) {
+      const c = at.x !== undefined && bare === whole ? { x: at.x, y: at.y } : along(points, 0.5);
       inner += block(c.x, c.y, labels[k], { size: 12, gap: 15, cls: 'lab' });
       box.add(c.x - widest(labels[k], 12) / 2, c.y - labels[k].length * 8, widest(labels[k], 12), labels[k].length * 16);
     }
-    for (const [m, p, gap, id] of [[e.multFrom, points, e.kind === 'compose' || e.kind === 'aggregate' ? 28 : 14, e.from], [e.multTo, [...points].reverse(), e.kind === 'directed' ? 18 : 14, e.to]]) {
+    for (const [m, p, gap, id] of [[endText(e, 'From'), points, e.kind === 'compose' || e.kind === 'aggregate' ? 28 : 14, e.from], [endText(e, 'To'), [...points].reverse(), e.kind === 'directed' ? 18 : 14, e.to]]) {
       if (!m) continue;
       const len = p.slice(1).reduce((s, q, n) => s + Math.hypot(q.x - p[n].x, q.y - p[n].y), 0) || 1;
-      const q = along(p, Math.min(0.45, gap / len));
       // beside the line, on the side it leans away from
       const b = boxesAt.find((o) => o.id === id);
       const flat = !!b && p[0].y > b.y + 1 && p[0].y < b.y + b.h - 1;             // the line leaves the box by its side
-      const right = flat ? p[1].x > p[0].x : p[1].x <= p[0].x + 1;
-      const x = flat ? p[0].x + (right ? 7 : -7) + (gap > 20 ? (right ? 20 : -20) : 0) : q.x + (right ? 6 : -6);
-      const y = flat ? Math.min(p[0].y, q.y) - 8 : q.y + (p[1].y < p[0].y ? 0 : 8);
-      inner += text(x, y, m, { size: 12, anchor: right ? 'start' : 'end', cls: 'lab' });
-      box.add(right ? x : x - widthOf(m, 12), y - 12, widthOf(m, 12), 16);
+      const lean = flat ? p[1].x > p[0].x : p[1].x <= p[0].x + 1, wide = widthOf(m, 12);
+      const spot = (more, right) => {
+        const q = along(p, Math.min(0.45, (gap + more) / len));
+        const x = flat ? p[0].x + (right ? 7 : -7) + (gap > 20 ? (right ? 20 : -20) : 0) : q.x + (right ? 6 : -6);
+        const y = flat ? Math.min(p[0].y, q.y) - 8 - more : q.y + (p[1].y < p[0].y ? 0 : 8);
+        return { right, tx: x, ty: y, x: right ? x : x - wide, y: y - 12, w: wide, h: 16 };
+      };
+      const spots = [0, 16, 32].flatMap((more) => (flat ? [spot(more, lean)] : [spot(more, lean), spot(more, !lean)]));
+      const at = spots.find((r) => !taken(r) && !lines.some((x, n) => n !== k && x.slice(1).some((o, i) => crosses(x[i], o, r)))) || spots.find((r) => !taken(r)) || spots[0];
+      texts.push(at);
+      inner += text(at.tx, at.ty, m, { size: 12, anchor: at.right ? 'start' : 'end', cls: 'lab' });
+      box.add(at.x, at.y, at.w, at.h);
     }
     links += element(`e:${k}`, inner);
   });
@@ -632,10 +696,11 @@ function drawUseCases(model) {
 function drawSequence(model) {
   const { heads, events } = model;
   const boxes = heads.map((h) => {
-    if (h.kind === 'actor') return { ...nodeShape({ kind: 'actor', label: h.label }), actor: true };
+    if (h.kind === 'actor') return { ...nodeShape({ kind: 'actor', label: h.label, stereo: h.stereo }), actor: true };
     const lines = wrap(h.label, 120, 13, true);
-    const w = Math.max(64, widest(lines, 13, true) + 20), h2 = lines.length * 17 + 14;
-    return { w, h: h2, draw: (x, y) => rect(x - w / 2, y - h2 / 2, w, h2) + block(x, y, lines, { cls: 'b' }) };
+    const stereo = h.stereo ? `«${h.stereo}»` : '', over = stereo ? 15 : 0;
+    const w = Math.max(64, widest(lines, 13, true) + 20, widthOf(stereo, 12) + 20), h2 = lines.length * 17 + 14 + over;
+    return { w, h: h2, draw: (x, y) => rect(x - w / 2, y - h2 / 2, w, h2) + (stereo ? text(x, y - h2 / 2 + 17, stereo, { size: 12 }) : '') + block(x, y + over / 2, lines, { cls: 'b' }) };
   });
   const words = events.map((e) => (e.t === 'message' ? (e.text ? wrap(e.text, 190, 12) : []) : e.t === 'note' ? [] : []));
   // room between the lifelines: what is written on the arrows

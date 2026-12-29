@@ -50,7 +50,7 @@ export const COURSES = [
     fr: 'Programmation C', en: 'C programming',
     blocks: ['programs', 'c'], material: true,
     rules: [
-      'Every program is in C, in one ```c block per exercise. When the numbered steps of an exercise build one program (read ' +
+      'Every program is in C, in one ```c block per program. When the numbered steps of an exercise build one program (read ' +
         'the array, then remove, count, search…), give one heading for the exercise and one complete program, each step ' +
         'under its comment with its number (`// 2. ...`): this replaces the heading for each question.',
       'Simple code, as in the first year of C: `for`, `while`, `do while`, `if`, one variable for each idea, arrays with a ' +
@@ -88,7 +88,8 @@ export const COURSES = [
         '`display: flex`, `justify-content`, `gap`, `flex-wrap`; a page layout with `display: grid`, `grid-template-columns`, ' +
         '`grid-column`.',
       'JavaScript: a small exercise in a `<script>` at the end of `<body>` with `let n = parseInt(prompt("…"));` (or ' +
-        '`parseFloat`) and `alert("…" + n);`, `switch` with its `break` and `default`. A page with events: `script.js`, ' +
+        '`parseFloat`) and `alert("…" + n);`; when the sheet asks to refuse what is not a number, `Number(text)` with `isNaN`, ' +
+        'and an empty text refused (`parseFloat("7abc")` gives 7); `switch` with its `break` and `default`. A page with events: `script.js`, ' +
         '`const x = document.getElementById("…");`, `x.addEventListener("input", function () { … });` (`submit` with ' +
         '`event.preventDefault()`, `focus`, `blur`), `createElement`, `textContent`, `className`, `appendChild`, a message in ' +
         'green or red with `style.color`. A check of the values typed only where the sheet asks for it or the ' +
@@ -107,7 +108,7 @@ export const COURSES = [
         '$F_i$ cumulative frequencies, $c_i$ class centre, $a_i$ width, $d_i = \\frac{n_i}{a_i}$, $\\overline{X}$, $Mo$, ' +
         '$Me$, $Q_1$, $Q_3$, $EI = Q_3 - Q_1$, $C_v = \\frac{\\sigma_X}{|\\overline{X}|}$; classes $[a ; b[$. If the sheet ' +
         'writes one of them differently, write it as the sheet does.',
-      'The exact fraction first, then the decimal with a comma: up to 4 decimals for a probability, 2 for a statistic, ' +
+      'The exact fraction first, then the decimal (a comma in a French answer, a point in an English one): up to 4 decimals for a probability, 2 for a statistic, ' +
         'and an exact decimal as it is ($0{,}032$, not $0{,}0320$). Keep the exact values inside the calculation and round only ' +
         'the result.',
       'Median and quartiles of a list or of counts: the value at rank $N/4$ and $3N/4$, the first $x_i$ whose cumulative ' +
@@ -126,7 +127,8 @@ export const COURSES = [
         'Discrete: $\\mathcal{U}\\{1, \\ldots, n\\}$, $\\text{Bern}(p)$, $\\mathcal{B}(n ; p)$, $\\mathcal{G}(p)$ with ' +
         '$P(X = k) = (1-p)^{k-1}p$ for $k \\geq 1$, $\\mathcal{H}(N ; K ; n)$ (draws without replacement, $K$ good ones out ' +
         'of $N$), $\\mathcal{P}(\\lambda)$ ($\\lambda$ in proportion to the duration), which replaces $\\mathcal{B}(n ; p)$ with ' +
-        '$\\lambda = np$ when $n$ is large and $p$ small. If the sheet writes $\\leadsto$, $\\text{Bin}$, ' +
+        '$\\lambda = np$ when $n$ is large and $p$ small: only when the sheet asks for the approximation or gives its table, ' +
+        'and then with $\\approx$, never $=$. Asked for "la loi de X": also $X(\\Omega)$ and $P(X = k)$. If the sheet writes $\\leadsto$, $\\text{Bin}$, ' +
         '$\\text{Poiss}$ or $\\text{Var}$, write the same.',
       'Any other discrete variable: $X(\\Omega)$, the calculation of each probability, the law in a table with ' +
         'the sum checked, $E(X) = \\sum x_i P(X = x_i)$, ' +
@@ -137,7 +139,8 @@ export const COURSES = [
       'A continuous variable: the constant from $\\int f_X = 1$, $F_X$ by integration in three cases, then ' +
         '$P(a \\leq X \\leq b) = F_X(b) - F_X(a)$. Uniform $\\mathcal{U}([a ; b])$ and exponential $\\mathcal{E}(\\lambda)$ ' +
         '(a mean of 10 is $\\lambda = 0{,}1$): $f_X$, $F_X$, $E(X)$ and $V(X)$ at once from their formulas. Normal ' +
-        '$\\mathcal{N}(\\mu, \\sigma^2)$: the second parameter is the variance; $z$ with 2 decimals, the table $\\Phi(z)$, ' +
+        '$\\mathcal{N}(\\mu, \\sigma^2)$: the second parameter is the variance; $z$ calculated from $x$ with 2 decimals; $z$ read from a ' +
+        'probability as the table gives it ($1{,}645$ for $0{,}95$, $1{,}96$ for $0{,}975$); the table $\\Phi(z)$, ' +
         '$\\Phi(-z) = 1 - \\Phi(z)$, no continuity correction.',
       'Draws: say the type in brackets (simultaneous: $C_n^p$; one after the other without replacement: $A_n^p$ or the ' +
         'branches of the tree; with replacement: $n^p$, independent draws). Conditional probabilities: total probability ' +
@@ -157,7 +160,8 @@ export const COURSES = [
     fr: 'UML', en: 'UML',
     blocks: ['uml'], material: true,
     rules: [
-      'The answer to a diagram question is the diagram, then one to three sentences only if the sheet asks to justify.',
+      'The answer to a diagram question is the diagram; after it, one short sentence for a choice the text leaves open, and ' +
+        'one to three sentences only if the sheet asks to justify.',
       'Description textuelle of a use case, with these titles in this order: Identification (titre, résumé or objectif, acteurs, ' +
         'version), Préconditions, Scénario nominal (numbered steps, actor and system in turn), Enchaînements alternatifs ' +
         '("A1 : … L\'enchaînement A1 démarre au point 5 du scénario nominal", its steps, "Le scénario nominal reprend au ' +
@@ -180,6 +184,8 @@ export const COURSES = [
       'A scientific definition: the term, a verb of definition (est, désigne, consiste à, indique), the category it belongs ' +
         'to, then its essential properties; neutral, no example and no opinion. A reformulation keeps the meaning with other ' +
         'words and another structure.',
+      'A word that the exercise asks to conjugate, correct, choose or fill in goes in **bold**, alone, in its sentence: the app ' +
+        'spells it aloud. Nothing else is in bold.',
       'A logical connector: the connector, then what it expresses (cause, conséquence, but, opposition, concession, addition, ' +
         'illustration…). Check the mood it needs: afin que, pour que, bien que with the subjunctive; afin de, pour with the ' +
         'infinitive; grâce à, malgré with a noun.',
@@ -198,7 +204,9 @@ export const COURSES = [
     blocks: ['programs', 'c'], compute: true, material: true,
     rules: [
       'Words of the course, unless the sheet uses others: Premier, Suivant, décaler, réduire, transition, axiome; the table ' +
-        'entries `d5`, `r2`, `acc`. Terminals, words, stacks and the end marker always in backticks: `id`, `aab$`, `$`. A ' +
+        'entries `d5`, `r2`, `acc`. Terminals, words, stacks and the end marker in backticks in tables, stacks and sentences: `id`, `aab$`, `$`; inside a LaTeX rule, ' +
+        'item or set they are written `\\text{id}`, `+`, `\\$`. A conflict cell holds both entries with a slash: `d5` / `r2`. The → ' +
+        'before an initial state and the ε of a table header or a diagram are plain characters. A ' +
         'grammar rule in LaTeX, one per line: $E \\to E + T \\mid T$, the empty word $\\varepsilon$; the point of an item is ' +
         '$\\bullet$. In a table, one production per cell, and never a bare | or a bare dollar. The words and table headers ' +
         'written in French in these rules stay in French, not in italics; the rule about English terms is for the other terms.',
@@ -270,7 +278,8 @@ export const COURSES = [
     blocks: [], compute: true, material: false,
     rules: [
       'A formula is given as it is typed, in backticks, with the cell it goes in: "`C2` : `=SI(B2>=10;"Admis";"Ajourné")`, ' +
-        'recopier jusqu\'à `C20`". With several formulas: a table with the cell and the formula.',
+        'recopier jusqu\'à `C20`". With several formulas in the same question: a table with the cell and ' +
+        'the formula. Always say in which cell a formula goes.',
       'French Excel when the sheet is in French: French function names (SI, SOMME, MOYENNE, NB.SI, SOMME.SI, RECHERCHEV, ' +
         'RECHERCHEX, INDEX, EQUIV, SIERREUR, ARRONDI, AUJOURDHUI) and ; between the arguments. English names and commas when ' +
         'the sheet is in English.',
@@ -278,7 +287,7 @@ export const COURSES = [
         'match in RECHERCHEV (`FAUX`), and SIERREUR only when the sheet asks to hide errors. Check each formula on one ' +
         'line of the table and give the value it shows if the sheet asks for it.',
       'A manipulation (pivot table, chart, filter, conditional format, data validation): the exact path, "Insertion › Tableau ' +
-        'croisé dynamique", then which field goes where (Lignes, Colonnes, Valeurs, Filtres). A macro: the complete VBA ' +
+        'croisé dynamique", then which field goes where (Lignes, Colonnes, Valeurs, Filtres). A macro (when it copies cells, it keeps their number format: times, dates): the complete VBA ' +
         'procedure in a ```vba block.',
     ],
   },
@@ -286,7 +295,11 @@ export const COURSES = [
     id: 'java', semester: 'S5', icon: 'cup.and.saucer',
     fr: 'Java (POO)', en: 'Java (OOP)',
     blocks: ['programs', 'java'], material: true,
-    rules: ['A question about a notion of object-oriented programming: one or two sentences, with two or three lines of Java only if they are needed.'],
+    rules: [
+      'A question about a notion of object-oriented programming: one or two sentences, with two or three lines of Java only if they are needed.',
+      'Only the imports the file needs; a window that also uses `List` needs `import java.util.List;` by name. When the sheet ' +
+        'shows decimals with a point, `String.format(Locale.US, …)`: without it a French computer prints a comma.',
+    ],
   },
   {
     id: 'anglais', semester: 'S5', icon: 'character.book.closed',
@@ -295,7 +308,8 @@ export const COURSES = [
     rules: [
       'Everything is in correct English, at the level of the sheet, with one spelling (British or American, as the sheet).',
       'A gap, a tense or a form to find: the whole sentence with the answer in it, and the rule in a few words in brackets ' +
-        'only if the sheet asks for a justification. Transformations (passive, reported speech, conditionals, relative ' +
+        'only if the sheet asks for a justification. The words of the answer in **bold** (the app spells them aloud), nothing else ' +
+        'in bold. Transformations (passive, reported speech, conditionals, relative ' +
         'clauses): the new sentence only, with the tenses checked.',
       'A text with questions: each answer in one or two full sentences, from the text and in your own words; true or false with ' +
         'the sentence of the text that proves it. Vocabulary: the word and its meaning or synonym in this text.',
@@ -308,9 +322,12 @@ export const COURSES = [
     fr: 'Recherche opérationnelle', en: 'Operations research',
     blocks: ['maths'], compute: true, material: false,
     rules: [
+      'In a French answer these names are written in French: variables d’écart, variable entrante, variable sortante, pivot, ' +
+        'région réalisable, dual, chemin critique, marge totale, marge libre, flot maximum, coupe minimale.',
       'A linear programme: the decision variables with their meaning and unit, then $\\max Z = \\ldots$ or $\\min Z = ' +
         '\\ldots$, then one constraint per line, then the signs of the variables.',
-      'Graphical method: for each constraint its line and two points of it, then the vertices of the feasible region in a table ' +
+      'Graphical method: the axes and their scale, for each constraint its line, two points of it and the side to keep, then the feasible region by ' +
+        'its vertices, in a table ' +
         'with $Z$ at each one, then the optimum.',
       'Simplex: the standard form with the slack variables $e_1, e_2, \\ldots$ (and the artificial variables $a_1, \\ldots$ with ' +
         'big M or two phases when the origin is not feasible), then each tableau as a table (base, one column per variable, ' +
@@ -404,7 +421,8 @@ export const COURSES = [
     fr: 'UML et génie logiciel', en: 'UML and software engineering',
     blocks: ['uml', 'java'], material: true,
     rules: [
-      'The answer to a diagram question is the diagram, then one to three sentences only if the sheet asks to justify.',
+      'The answer to a diagram question is the diagram; after it, one short sentence for a choice the text leaves open, and ' +
+        'one to three sentences only if the sheet asks to justify.',
       'Description textuelle of a use case, with these titles in this order: Objectif, Acteurs, Préconditions, Postconditions, ' +
         'Scénario nominal (numbered steps), Scénarios alternatifs (A1… with the point where each starts and where the nominal ' +
         'one goes on), Scénarios d\'exception (E1… "se termine en échec").',

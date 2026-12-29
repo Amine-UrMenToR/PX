@@ -19,7 +19,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** The reading of `md`, without the marks that switch voices, the opening notice and the final full stop. */
 function said(md, lang, options) {
   const text = toSpeakable(md, lang, options).replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim();
-  return text.replace(/^Code (en minuscules, sauf si je dis majuscule|in lower case unless I say capital)\.\s*/, '')
+  return text.replace(/^Code (en minuscules|in lower case)[^.]*\.\s*/, '').replace(/^(Lettres en majuscules|Letters in capitals)\.\s*/, '')
     .replace(/^,\s*/, '').replace(/([^.])\.$/, '$1');
 }
 
@@ -162,8 +162,16 @@ ${essentials()}
 <dt>Speed</dt><dd>How fast the words themselves are said.</dd>
 </dl>
 <h3>Small or capital letter?</h3>
-<p>In formulas, “grand F” or “capital F” is said only when the small f is there too. Otherwise the letter alone doesn't tell you: sets, matrices, events and points are normally capitals (A, B, M), variables and indices small (x, n, i).</p>
+<p>In Dictation: “grand F” or “capital F” is a capital, and a letter without it is small. When an answer has only capitals, the reading says so once at the start (“Lettres en majuscules”, “Letters in capitals”) and then just the letters. In the normal reading “grand” is said only when the small letter is there too.</p>
 </div>
+<h2>Words that tell you how to write <i>In Dictation</i></h2>
+<dl>
+<dt>Code</dt><dd>“Code en minuscules et sans accent, sauf si je le dis” holds for the whole block. Then only “majuscule” and “avec accent” are said.</dd>
+<dt>Spaces</dt><dd>In a command or in what a program prints, “espace” is a space. If nothing is said before or after a sign, there is no space.</dd>
+<dt>Names</dt><dd>“en un seul mot”: no space inside the name (dateNaissance).</dd>
+<dt>Tables</dt><dd>“ligne A”: the row that starts with A. “vide”: an empty cell. “le reste vide”: all the other cells of the row are empty.</dd>
+<dt>Paragraphs</dt><dd>In French and English language answers, “Nouveau paragraphe” and “À la ligne” are said, and the word asked for is spelled after its sentence.</dd>
+</dl>
 ${lookAlikes()}
 ${SECTIONS.filter((s) => !s.code).map((s) => table(s) + (s.title.startsWith('Brackets') ? greek() : '')).join('\n')}
 ${typing()}

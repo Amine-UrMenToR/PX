@@ -123,8 +123,8 @@ test('the iPhone app gets the voices of code words: segments the Swift Speaker r
   const out = [...stream.push(code), ...stream.finish()];
   assert.ok(out.every((p) => p.slow));
   assert.deepEqual(JSON.parse(JSON.stringify(out.map((p) => p.segments))), [
-    [{ text: 'Code in lower case unless I say capital.', lang: 'en' }],
-    [{ text: 'liste dot append Child, one word, with a capital C, open paren item close paren semicolon double slash,', lang: 'en' },
-      { text: 'ajoute un élément.', lang: 'fr' }],
+    [{ text: 'Code in lower case and without accents, unless I say so.', lang: 'en' }],
+    [{ text: 'liste dot append Child, one word, with a capital C, open paren item close paren semicolon', lang: 'en' }],
+    [{ text: 'double slash,', lang: 'en' }, { text: 'ajoute un élément,', lang: 'fr' }, { text: 'with the accents.', lang: 'en' }],
   ]);
 });

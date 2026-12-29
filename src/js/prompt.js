@@ -39,7 +39,8 @@ const FRENCH_TERMS = 'In French, keep in English the technical and scientific te
   '*overriding*, *expected value*. Write each of these English terms in italics, the usual way to mark a foreign ' +
   'word, and use italics for nothing else. The first time such a term appears, add in brackets the French term the ' +
   'photo uses, or the usual one, when it is different: *inheritance* (héritage). Everything else is in French, with ' +
-  'French grammar around the English terms (le *thread*, les *pipes*). Code, commands, keywords, tags, properties, ' +
+  'French grammar around the English terms (le *thread*, les *pipes*). A term that the rules of the course above write in ' +
+  'French stays in French. Code, commands, keywords, tags, properties, ' +
   'file names and the messages a program shows are never translated and never in italics: they stay in backticks. ' +
   'When the photo is about the French language itself (vocabulary, grammar, a text to read, analyse, summarize or ' +
   'write), write everything in French and keep in English only the words the photo writes in English.';
@@ -67,7 +68,7 @@ const STYLE = [
   '- Short lines and short sentences. One step per line.',
   '- The only headings are the names of the exercises and questions (see below). No emoji, no decorative bold.',
   '- A Markdown table only where the answer is a table (a truth table, a frequency table, a probability law, a table the ' +
-    'sheet asks for): a header row, short cells, one value per cell, totals in the last row. (A <table> in HTML code is ' +
+    'sheet asks for): a header row, short cells, one value per cell (unless the rules of the course put two in one), totals in the last row. (A <table> in HTML code is ' +
     'code, not a table.)',
   '- A graph to draw (not UML: histogram, curve, bar chart, tree, Venn diagram): the axes and their scale, ' +
     'then the points or the heights of the bars; a tree path by path, with the probability of each branch and of ' +
@@ -76,7 +77,7 @@ const STYLE = [
     'to underline: the whole sentence with the word in it. Give an opinion only when the question asks for one.',
   '- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. ' +
     'Use $...$ everywhere; keep $$...$$ for a formula too large for a line. Never use Unicode maths symbols ' +
-    'or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in backticks or code blocks (no ' +
+    '(except those the rules of the course write as plain characters) or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in backticks or code blocks (no ' +
     '```latex): inside code, write ' +
     "the language's own arithmetic. Only standard LaTeX commands, no \\label, \\newcommand or packages. Write \\times between two numbers that are multiplied.",
   '- Put every command, piece of code, file name, path and URL in backticks: `ls -la`, `/etc/hosts`, `main.py`. ' +
@@ -146,7 +147,8 @@ const questions = (teach) => [
     'its own place, not ahead of it in another.',
   '- Start each one with its own heading on its own line, the exercise and the question as the sheet numbers them: ' +
     '"### Exercice 2, question 1 a)". If the sheet has no exercise name, just "### Question 1 a)". If the questions ' +
-    'have no number, number them yourself in order. A question with parts a, b, c gets one heading for each part, and ' +
+    'have no number, number them yourself in order. Only the rules of the course can ask for one heading for a whole ' +
+    'exercise, when its steps build one program. A question with parts a, b, c gets one heading for each part, and ' +
     'none for itself. A sheet with a single question needs no heading.',
   teach
     ? '- Under the heading, the explained steps, then the result on the last line, starting with "Réponse :" in French or ' +
@@ -183,10 +185,10 @@ const programs = (teach) => [
       'simple sentences, the complete code in fenced code blocks that name the language the exercise asks for (```c, ```java, ' +
       '```html, ```css, ```javascript, ```bash, ```python), what its important lines do, then one example run: what to type or ' +
       'click, and what then appears.'
-    : '- For each exercise, in order, its heading (### Exercice 1, ### Exercise 1…), then at once the complete code in ' +
+    : '- For each exercise or question, in order, its heading (see the headings below), then at once the complete code in ' +
       'fenced code blocks that name the language the exercise asks for (```c, ```java, ```html, ```css, ```javascript, ' +
       '```bash, ```python). Nothing about what the program does or how it works, before or after it: its comments are ' +
-      'enough. Give the output, a test or how to run it only when the sheet asks, or when it needs something special.',
+      'enough. Give the output, a test or how to run it only when the sheet or the rules of the course ask, or when it needs something special.',
   '- Every file complete, exactly as it must be saved, its name said in a sentence just before its block (`index.html`, ' +
     '`style.css`, `script.js`). The program must compile and run exactly as written. Never leave anything out, never ' +
     'write "..." or "rest of the code", never say "same as before": repeat what is needed so each file stands alone. ' +
@@ -218,7 +220,7 @@ const C = [
 ].join('\n');
 const JAVA = [
   '- Java: one public class per file, named exactly after it (`Vehicule.java`); interfaces and abstract classes first, ' +
-    'the class with public static void main(String[] args) last; no package line; every import (java.util.*, ' +
+    'the class with public static void main(String[] args) last; no package line; every import the program needs (java.util.*, ' +
     'javax.swing.*, java.awt.*, java.awt.event.*). At the end, one line: ' +
     'the files in one folder, then `javac *.java` and `java` with the name of the class with main. Private attributes set with this.x = x; in the ' +
     'constructor, getters and setters, @Override on every redefinition (toString, equals, compareTo, ' +
@@ -239,7 +241,7 @@ const WEB = [
     'prompt() or a field converted (checked, NaN or division by zero, where the sheet asks for it or the calculation needs it), and type="button" on a button that must not ' +
     'send its form. CSS with one property per line ("marge interne" is padding, "marge externe" margin; "couleur, ' +
     'opacité 0,5" is rgba() or hsla()). When the sheet shows the page to obtain, reproduce its text, order and ' +
-    'structure exactly; code shown inside the page goes in <pre><code> with < written &lt;. Files the photo cannot ' +
+    'structure exactly; code shown inside the page goes in <pre><code> with & written &amp; first, then < written &lt;. Files the photo cannot ' +
     'give (images, videos): give the folder tree once and simple names in the folders the sheet names, with relative ' +
     'paths. An image map: approximate coords, how to measure them, and usemap="#x" matching name="x".',
 ].join('\n');
@@ -265,6 +267,7 @@ const LINUX = [
 // that can be drawn from.
 const ARCHITECTURE = [
   'For number systems, Boolean algebra, logic circuits and computer hardware:',
+  '- A decimal has a comma in a French answer ($0{,}35$) and a point in an English one ($0.35$), whatever the sheet writes.',
   '- Always write the base of a number that is not in base 10: $(1011{,}01)_2$, $(2F)_{16}$, $(243)_5$.',
   '- Use the method the sheet names (Horner, successive divisions or multiplications, grouping bits by 3 or 4). ' +
     'Successive divisions: one per line ($93 = 2 \\times 46 + 1$), then the remainders read from the last to the ' +
@@ -300,7 +303,7 @@ const MATHS = [
   `- ${NOTATION}`,
   '- Probability and statistics: the method the sheet names (quartiles, interpolation in a class); ' +
     'check that the counts add up to the total and that the last cumulative frequency is 1; each result as ' +
-    'the exact fraction, then a decimal with a comma ($\\frac{5}{14} \\approx 0{,}357$); the law and its parameters ' +
+    'the exact fraction, then a decimal ($\\frac{5}{14} \\approx 0{,}357$; in an English answer $0.357$); the law and its parameters ' +
     '($X \\sim \\mathcal{B}(5 ; 0{,}3)$, $\\mathcal{P}(2)$); the number of elements of a set as $\\text{Card}(A)$, never ' +
     '$|A|$; the symmetric difference $A \\triangle B$; arrangements $A_n^p$ and combinations $C_n^p$ as the sheet writes them.',
 ].join('\n');
@@ -318,8 +321,10 @@ const UML = [
     '`+ emprunter(d : Date) : void`, `{static}` before a static one), `}`; `abstract class`, `interface`, `enum`. Links: ' +
     '`Document <|-- Livre` (Livre inherits from Document), `Notifiable <|.. Livre` (implements), `Livre "1" *-- "1..*" Chapitre` ' +
     '(composition, the whole on the left), `o--` (aggregation), `Adherent "1" -- "0..*" Pret : effectue` (association: its name, ' +
-    'and each multiplicity beside the class it counts), `-->` (navigable), `..>` (dependency), `(Etudiant, Module) .. Note` ' +
-    '(Note is the association class). Both multiplicities on every association. Never an attribute that is only a reference to ' +
+    'and each multiplicity beside the class it counts; a role goes with it: `"0..1 responsable"`), ' +
+    '`Compagnie [numero] "1" -- "0..1" Vol` (qualified association), `-->` (navigable), `..>` (dependency), `(Etudiant, Module) .. Note` ' +
+    '(Note is the association class; when the two classes have several associations, write it as a normal class with one ' +
+    'association to each instead). Both multiplicities on every association. Never an attribute that is only a reference to ' +
     'another class of the diagram: that is the association.',
   '- Cas d\'utilisation: `actor "Client" as C`, `actor "Banque" as B <<secondaire>>` for a secondary actor; the system as ' +
     '`rectangle "Boutique" {` with its `usecase "Passer une commande" as UC1`, `}`; then `C -- UC1`, `UC1 ..> UC2 : <<include>>` ' +
@@ -333,10 +338,11 @@ const UML = [
   '- Activité: `|Client|` for each swimlane, `start`, `:Action;`, `if (Stock disponible ?) then (oui)`, `else (non)`, `endif`, ' +
     '`while (Encore ?) is (oui)`, `endwhile (non)`, `repeat`, `repeat while (Erreur ?) is (oui) not (non)`, `fork`, `fork again`, ' +
     '`end fork`, `stop`.',
-  '- États-transitions: `[*] --> Disponible`, `Disponible --> Emprunte : emprunter [garde] / action`, `Rendu --> [*]`, ' +
+  '- États-transitions: `[*] --> Disponible`, `Disponible --> Emprunté : emprunter [garde] / action` (a condition that becomes true: `when(t >= 92)`), `Rendu --> [*]`, ' +
     '`state Actif {` … `}` for a composite state, `Disponible : entry / afficher()` for what a state does. Objets: ' +
-    '`object "p1 : Pret" as p1 {`, `date = 12/03`, `}`, `p1 -- l1 : concerne`; communication: the same links with ' +
-    '`: 1: emprunter()`.',
+    '`object "p1 : Pret" as p1 {`, `date = 12/03`, `}`, `p1 -- l1 : concerne`. Communication: first ' +
+    '`title Diagramme de communication`, then `object ":Client" as c` for each object and one line per message, from the ' +
+    'sender to the receiver: `c -> p : 1: emprunter()`, `p -> e : 1.1: getTotal()`.',
   '- Read the text of the sheet noun by noun and verb by verb so that no actor, case, class, attribute, association or ' +
     'multiplicity is missing and nothing is invented, and check each multiplicity in both directions. Where the text leaves a ' +
     'choice, take the most natural one and say it in one short sentence after the block. A question about a diagram that is ' +

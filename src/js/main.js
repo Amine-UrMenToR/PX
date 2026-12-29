@@ -199,11 +199,11 @@ function spokenOptions(md) {
 
 /** Splits a complete Markdown answer into spoken pieces. */
 function toItems(md, lang, prefix) {
-  const chunker = new SpeechChunker({ tables: true });
+  const options = spokenOptions(md);
+  const chunker = new SpeechChunker({ tables: true, prose: options.prose });
   const pieces = chunker.push(md).concat(chunker.flush());
   const items = [];
   const row = tableReader();
-  const options = spokenOptions(md);
   for (const p of pieces) {
     for (const { text, slow, pause, segments } of spokenParts(row(p, lang, options), lang, options)) {
       items.push({ id: `${prefix}${items.length + 1}`, md: p, text, lang, slow, pause, ...(segments ? { segments } : {}) });
@@ -412,7 +412,7 @@ async function ask() {
   });
   // the language of the answer when it is known already: chosen in Settings, or by the course
   const fixed = decided === 'auto' ? null : decided;
-  const chunker = new SpeechChunker({ tables: true });
+  const chunker = new SpeechChunker({ tables: true, prose: spokenOptions('').prose });
   let lang = fixed;
   let sure = !!fixed;          // decided from clear evidence (or fixed in Settings)
   let switched = false;

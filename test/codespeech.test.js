@@ -72,16 +72,16 @@ test('a new line is announced between the lines of a block', () => {
 test('dictation: indentation and blank lines are said, code is read slowly line by line', () => {
   const py = 'def f(x):\n    if x > 0:\n        return x\n\n    return -x';
   assert.equal(codeToSpeech(py, 'fr', { language: 'python', dictation: true }),
-    'Code en minuscules, sauf si je dis majuscule. ' +
+    'Code en minuscules et sans accent, sauf si je le dis. ' +
     'def F parenthèse ouvrante X parenthèse fermante deux-points, retour à la ligne. ' +
     'indentation de 4 espaces, if X supérieur à 0 deux-points, retour à la ligne. ' +
     'indentation de 8 espaces, return X, retour à la ligne. ligne vide. indentation de 4 espaces, return moins X.');
   assert.equal(codeToSpeech('\tx = 1', 'en', { language: 'python', dictation: true }), 'Code in lower case unless I say capital. indent 1 tab, X equals 1.');
   const parts = spokenParts('```bash\nls\ncd /tmp\n```', 'fr', { dictation: true });
   assert.deepEqual(parts, [
-    { text: 'Code en minuscules, sauf si je dis majuscule.', slow: true, pause: 4 },
+    { text: 'Code en minuscules et sans accent, sauf si je le dis.', slow: true, pause: 5.5 },
     { text: 'L S, retour à la ligne.', slow: true, pause: 3 },
-    { text: 'C D slash T M P.', slow: true, pause: 3 },
+    { text: 'C D espace slash T M P.', slow: true, pause: 3.5 },
   ]);
   // in dictation the prose is read slowly too, with time to write it
   assert.deepEqual(spokenParts('Bonjour.', 'fr', { dictation: true }), [{ text: 'Bonjour.', slow: true, pause: 2 }]);
@@ -89,14 +89,14 @@ test('dictation: indentation and blank lines are said, code is read slowly line 
 });
 
 test('dictation: a beginner can type a C program exactly as heard', () => {
-  const c = (code) => codeToSpeech(code, 'fr', { language: 'c', dictation: true }).replace(/^Code en minuscules, sauf si je dis majuscule\. /, '');
+  const c = (code) => codeToSpeech(code, 'fr', { language: 'c', dictation: true }).replace(/^Code en minuscules et sans accent, sauf si je le dis\. /, '');
   // %d is lower case, DH is in capitals, printf is one word, the string's limits are said
   assert.equal(c('printf("Prix TTC : %.2f DH\\n", ttc);'),
-    'print F, en un seul mot, parenthèse ouvrante ouvrez les guillemets majuscule Prix en majuscules T T C deux-points ' +
-    'pourcent point 2 F en majuscules D H antislash N fermez les guillemets, virgule T T C parenthèse fermante point-virgule.');
+    'print F, en un seul mot, parenthèse ouvrante ouvrez les guillemets majuscule Prix espace en majuscules T T C espace deux-points espace ' +
+    'pourcent point 2 F espace en majuscules D H antislash N fermez les guillemets, virgule T T C parenthèse fermante point-virgule.');
   // the apostrophe in a message is typed too
   assert.equal(c('printf("%d n\'est pas premier", n);'),
-    'print F, en un seul mot, parenthèse ouvrante ouvrez les guillemets pourcent D N apostrophe est pas premier fermez les guillemets, ' +
+    'print F, en un seul mot, parenthèse ouvrante ouvrez les guillemets pourcent D espace N apostrophe est pas premier fermez les guillemets, ' +
     'virgule N parenthèse fermante point-virgule.');
   // comments are said with their signs, not as the word "commentaire" (and their capitals, like a dictée)
   assert.equal(c('/* Lire le prix */'), 'slash étoile, majuscule Lire le prix, étoile slash.');
@@ -145,12 +145,12 @@ test('computer architecture: bases, units, Boolean algebra', () => {
 
 // Web programming and Linux, as a lab solution is dictated (snippets written for these tests).
 const dict = (code, language, lang = 'fr') => codeToSpeech(code, lang, { language, dictation: true })
-  .replace(/^(?:Code en minuscules, sauf si je dis majuscule|Code in lower case unless I say capital)\. /, '');
+  .replace(/^(?:Code en minuscules et sans accent, sauf si je le dis|Code in lower case unless I say capital)\. /, '');
 
 test('HTML in dictation: every chevron, the page text in its own words, a pause before the attributes', () => {
-  assert.equal(dict('<!DOCTYPE html>', 'html'), "chevron ouvrant point d'exclamation en majuscules doctype H T M L chevron fermant.");
+  assert.equal(dict('<!DOCTYPE html>', 'html'), "chevron ouvrant point d'exclamation en majuscules doctype en minuscules H T M L chevron fermant.");
   assert.equal(dict('<h1>Bienvenue - Accueil</h1>', 'html'),
-    'chevron ouvrant H 1 chevron fermant, majuscule Bienvenue tiret majuscule Accueil, chevron ouvrant slash H 1 chevron fermant.');
+    'chevron ouvrant H 1 chevron fermant, majuscule Bienvenue espace tiret espace majuscule Accueil, chevron ouvrant slash H 1 chevron fermant.');
   assert.equal(dict('<ul id="liste"></ul>', 'html'),
     'chevron ouvrant U L, I D égal ouvrez les guillemets liste fermez les guillemets, chevron fermant, chevron ouvrant slash U L chevron fermant.');
   assert.equal(dict('<input type="text" required />', 'html'),
@@ -178,7 +178,7 @@ test('HTML: comments over several lines, and the JavaScript or CSS inside <scrip
 
 test('CSS: properties, units (1 pixel, 2 pixels), variables, selectors and !important', () => {
   assert.equal(dict('  border: 1px solid #3f51b5;', 'css'),
-    'indentation de 2 espaces, border deux-points 1 pixel solid dièse 3 F 5 1 B 5 point-virgule.');
+    'indentation de 2 espaces, border deux-points 1 P X solid dièse 3 F 5 1 B 5 point-virgule.');
   assert.equal(codeToSpeech('grid-template-columns: repeat(2, 1fr);', 'fr', { language: 'css' }),
     'grid tiret template tiret columns deux-points repeat parenthèse ouvrante 2 virgule 1 F R parenthèse fermante point-virgule.');
   assert.equal(codeToSpeech('color: var(--fond); margin: -4px auto;', 'fr', { language: 'css' }),
@@ -198,7 +198,7 @@ test('JavaScript in dictation: comparisons, i--, the signs of !== and =>, ${…}
   assert.equal(dict('const f = () => x;', 'javascript'),
     'const F égal parenthèse ouvrante parenthèse fermante égal supérieur X point-virgule.');
   assert.equal(dict('let t = `Total : ${n}`;', 'javascript'),
-    'let T égal accent grave majuscule Total deux-points dollar accolade ouvrante N accolade fermante accent grave, point-virgule.');
+    'let T égal accent grave majuscule Total espace deux-points espace dollar accolade ouvrante N accolade fermante accent grave, point-virgule.');
   assert.equal(dict('if (isNaN(x)) {}', 'javascript'),
     'if parenthèse ouvrante is N a N, en un seul mot, avec N et N en majuscules, parenthèse ouvrante X parenthèse fermante parenthèse fermante ' +
     'accolade ouvrante accolade fermante.');
@@ -222,7 +222,7 @@ test('Linux: permissions digit by digit, redirections, special variables, ls -l 
     'tiret R W tiret R tiret tiret R tiret tiret 1 root root 220 point bash R C.');
   assert.equal(dict('#!/bin/bash', 'bash'), "dièse point d'exclamation slash bin slash bash.");
   assert.equal(dict('echo "Nombre de fichiers : $n"', 'bash'),
-    'echo ouvrez les guillemets majuscule Nombre de fichiers deux-points dollar N fermez les guillemets.');
+    'echo espace ouvrez les guillemets majuscule Nombre de fichiers espace deux-points espace dollar N fermez les guillemets.');
 });
 
 test('nothing is skipped: every sign of a lab solution is said', () => {

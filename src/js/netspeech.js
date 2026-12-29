@@ -15,8 +15,8 @@ export function isNetworkTopic(text) {
 }
 
 const WORDS = {
-  fr: { bar: 'barre verticale', colon: 'deux-points', until: 'à', minus: 'moins', not: 'complément de', point: 'point', slash: 'slash', to: 'vers', arrow: 'flèche vers', equals: 'égale', of: 'de', dash: 'tiret', open: 'parenthèse ouvrante', close: 'parenthèse fermante', plus: 'plus', rule: 'un trait', xor: 'ou exclusif' },
-  en: { bar: 'vertical bar', colon: 'colon', until: 'to', minus: 'minus', not: 'complement of', point: 'dot', slash: 'slash', to: 'to', arrow: 'arrow to', equals: 'equals', of: 'of', dash: 'dash', open: 'open parenthesis', close: 'close parenthesis', plus: 'plus', rule: 'a line', xor: 'xor' },
+  fr: { apart: ' espace ', bar: 'barre verticale', colon: 'deux-points', until: 'à', minus: 'moins', not: 'complément de', point: 'point', slash: 'slash', to: 'vers', arrow: 'flèche vers', equals: 'égale', of: 'de', dash: 'tiret', open: 'parenthèse ouvrante', close: 'parenthèse fermante', plus: 'plus', rule: 'un trait', xor: 'ou exclusif' },
+  en: { apart: ' space ', bar: 'vertical bar', colon: 'colon', until: 'to', minus: 'minus', not: 'complement of', point: 'dot', slash: 'slash', to: 'to', arrow: 'arrow to', equals: 'equals', of: 'of', dash: 'dash', open: 'open parenthesis', close: 'close parenthesis', plus: 'plus', rule: 'a line', xor: 'xor' },
 };
 const wordsOf = (lang) => WORDS[String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'];
 
@@ -59,7 +59,8 @@ function sayFields(s, w, dictation) {
 export function networkCode(code, lang, { dictation = false, after = '' } = {}) {
   const w = wordsOf(lang), s = String(code).trim();
   if (/^[01]+$/.test(s)) return s.length > 2 && (s[0] === '0' || !COUNTED.test(after)) ? sayBits(s) : null;
-  if (/^[01]+(?: [01]+)+$/.test(s)) return s.split(' ').map(sayBits).join(', ');
+  // the fields of a frame: written apart
+  if (/^[01]+(?: [01]+)+$/.test(s)) return s.split(' ').map(sayBits).join(dictation ? w.apart : ', ');
   if (/^[01]{4,8}(?:\.[01]{4,8}){1,3}(?:\/\d{1,2})?$/.test(s)) return sayBinaryAddress(s, w);
   if (/^[0-9A-Fa-f]{4}(?: [0-9A-Fa-f]{4})+$/.test(s)) return s.split(' ').map(spell).join(', ');
   if (HEX_PAIRS.test(s)) return s.split(' ').map(spell).join(', ');
