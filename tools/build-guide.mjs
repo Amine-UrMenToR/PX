@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import katex from 'katex';
 import { ESSENTIALS, GREEK, LOOK_ALIKES, SECTIONS, TYPING } from './guide-rows.mjs';
 import { toSpeakable } from '../src/js/speechmath.js';
+import '../src/js/native-bridge.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -18,23 +19,29 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The reading of `md`, without the marks that switch voices, the opening notice and the final full stop. */
 function said(md, lang, options) {
-  const text = toSpeakable(md, lang, options).replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim();
+  return tidy(toSpeakable(md, lang, options));
+}
+
+function tidy(reading) {
+  const text = reading.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim();
   return text.replace(/^Code (en minuscules|in lower case)[^.]*\.\s*/, '').replace(/^(Lettres en majuscules|Letters in capitals)\.\s*/, '')
     .replace(/^,\s*/, '').replace(/([^.])\.$/, '$1');
 }
 
 const markdown = (row) => (typeof row === 'string' ? `$${row}$` : row.inline ? '`' + row.inline + '`' : '```' + row.lang + '\n' + row.code + '\n```');
 
-function spoken(entry, { logic = false } = {}) {
+function spoken(entry, { logic = false, course = '' } = {}) {
   const [row, note = ''] = Array.isArray(entry) ? entry : [entry];
   const isCode = typeof row === 'object';
   const md = markdown(row);
   const base = isCode ? { codeVoice: 'mixed' } : { logic };
   const out = { write: isCode ? row.inline || row.code : row, isCode, note };
+  // (a section about a course is read the way the app reads an answer of that course)
+  const say = (lang, how) => (course ? tidy(SnapSpeech.speakPieces(md, lang, Boolean(how.dictation), 'mixed', Boolean(how.shapes), undefined, course).map((piece) => piece.text).join(' ')) : said(md, lang, { ...base, ...how }));
   for (const lang of ['fr', 'en']) {
-    const normal = said(md, lang, base);
-    const dictation = said(md, lang, { ...base, dictation: true });
-    const simple = isCode ? normal : said(md, lang, { ...base, shapes: true });
+    const normal = say(lang, {});
+    const dictation = say(lang, { dictation: true });
+    const simple = isCode ? normal : say(lang, { shapes: true });
     for (const text of [normal, dictation, simple]) {
       if (!text || /[\\$_{}^]/.test(text)) throw new Error(`${out.write} [${lang}]: “${text}” is not a reading`);
     }
@@ -84,7 +91,7 @@ ${Array.from({ length: Math.ceil(GREEK.length / 2) }, (_, i) => `<tr>${[GREEK[i]
 </tbody></table></section>`;
 
 const lookAlikes = () => `<section><h2>Easy to mix up <i>À ne pas confondre</i></h2>
-<p>As read with Dictation on. A comma is a short pause. In the normal reading there is no “fin de…” or “end of…”: only the pause tells them apart, so turn on Dictation or Simple symbols when you copy formulas.</p>
+<p>As read with Dictation on. A comma is a short pause. In the normal reading many of these ends are only a pause, so turn on Dictation or Simple symbols when you copy formulas.</p>
 <table class="pairs"><thead><tr><th>You hear</th><th>You write</th><th>You hear</th><th>You write</th></tr></thead><tbody>
 ${LOOK_ALIKES.map((pair) => `<tr>${pair.map((tex) => {
     const r = spoken(tex);
@@ -169,7 +176,9 @@ ${essentials()}
 <dt>Code</dt><dd>“Code en minuscules et sans accent, sauf si je le dis” holds for the whole block. Then only “majuscule” and “avec accent” are said.</dd>
 <dt>Spaces</dt><dd>In a command or in what a program prints, “espace” is a space. If nothing is said before or after a sign, there is no space.</dd>
 <dt>Names</dt><dd>“en un seul mot”: no space inside the name (dateNaissance). “avec S à la fin”: write the silent S (notes, Factures).</dd>
-<dt>Tables</dt><dd>“ligne A”: the row that starts with A. “vide”: an empty cell. “le reste vide”: all the other cells of the row are empty.</dd>
+<dt>Tables</dt><dd>First the columns: “Tableau de 3 colonnes: Tâche; Durée; Prédécesseurs”. Then each row starts with its name (“ligne A”, “Tâche B”) and its cells follow in the order of the columns; “vide” is an empty cell. When the cells are said with their column (“colonne b: …”), the columns that are not said stay empty.</dd>
+<dt>Drawings</dt><dd>For a graph, an automaton, a tree or a curve, the app says how to draw it, step by step. The finished drawing is under the text on the screen.</dd>
+<dt>Big numbers</dt><dd>Said in parts: “mille 23” is 1023, “18 mille 500” is 18500, “2 millions, 300 mille” is 2300000.</dd>
 <dt>Paragraphs</dt><dd>In French and English language answers, “Nouveau paragraphe” and “À la ligne” are said, and the word asked for is spelled after its sentence.</dd>
 </dl>
 ${lookAlikes()}

@@ -124,6 +124,20 @@ export const SECTIONS = [
     ],
   },
   {
+    title: 'Compilers: grammars and automata', fr: 'Compilation : grammaires et automates', course: 'compilation',
+    rows: [
+      'E \\to E + T \\mid T', "E' \\to + T E' \\mid \\varepsilon", 'F \\to ( E ) \\mid \\text{id}', 'S \\to a S b', 'S \\Rightarrow a S b \\Rightarrow a a b b', '\\text{Expr} \\to \\text{Expr} + \\text{Terme}',
+      'A \\to \\alpha \\bullet \\beta', 'M[E, \\text{id}]', { inline: '$ E + T' }, { inline: 'id * id $' }, { inline: '(a|b)*abb' }, { inline: '[0-9]+' },
+      'q_0 \\xrightarrow{a} q_1', '\\delta(q_0, a) = q_1', 'L = \\{ a^n b^n \\mid n \\geq 0 \\}', '|w|_a', '\\Sigma^*', 'E.\\text{val} = E_1.\\text{val} + T.\\text{val}',
+    ],
+  },
+  {
+    title: 'Operations research', fr: 'Recherche opérationnelle', course: 'ro',
+    rows: [
+      '\\max Z = 3x_1 + 2x_2', '2x_1 + x_2 \\leq 8', 'x_1, x_2 \\geq 0', 'x_1 + e_1 = 4', '\\Delta_j = c_j - z_j', 'G = (S, A)', 'A \\xrightarrow{5} B', '\\lambda(B) = \\min(5, 3 + 1) = 4', '\\varphi(s, A) = 5',
+    ],
+  },
+  {
     title: 'Code: the signs', fr: 'Code : les signes', code: true,
     rows: [
       c('f()'), c('f(x);'), c('t[0]'), c('{ x }'), c('a, b'), c('s.age'), c('a: b', 'python'), c('x = 5;'), c('a == b'), c('a != b'), c('a === b', 'javascript'), c('a !== b', 'javascript'),
