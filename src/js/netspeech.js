@@ -115,7 +115,10 @@ export function networkProse(text, lang, { say, keep, xor, dictation = false }) 
     .replace(/(\d{1,3}(?:\.\d{1,3}){3}) ?[-–] ?(?=\d{1,3}(?:\.\d{1,3}){3})/g, `$1 ${w.until} `)
     .replace(/(^|[^\p{L}\p{N}_.,^])([A-Za-z]|\d+)( ?)([-−–])\3(\d+)(?![\p{L}\p{N}]|\.\d|[–-]\d)/gu, (all, pre, a, space, dash, b, at, whole) => {
       const after = whole.slice(at + all.length), before = whole.slice(0, at + pre.length);
-      if (dash !== '–' && !space) return all;
+      // bits 0-15, | 16-31 |: from one to the other
+      if (dash !== '−' && /^\d+$/.test(a) && Number(a) < Number(b) && (/(?:^|[^\p{L}])(?:bits?|octets?|bytes?|ports?|pages?)\s*$/iu.test(before) || (/\|\s*$/.test(before) && /^\s*\|/.test(after)))) return `${pre}${a} ${w.until} ${b}`;
+      // 2^(32 - 24): the formula is read whole, later
+      if ((dash !== '–' && !space) || /\^\s*\([^()]*$/.test(before)) return all;
       if (dash === '−' || /^\s*=/.test(after)) return `${pre}${a} ${w.minus} ${b}`;
       if (/^\s*(?:points?|pts|marks?)(?!\p{L})/iu.test(after) || /(?:exercices?|exo|questions?|parties?|exercises?|parts?|chapitres?|chapters?|td|tp|q)\s*(?:n°\s*)?$/iu.test(before)) return all;
       if (/[A-Za-z]/.test(a)) return `${pre}${a} ${w.minus} ${b}`;

@@ -47,6 +47,15 @@ export function isInitial(text, i, final = false, prose = false) {
   return word.length > 1 && (prose || before.trim() || !/(?:ons|ez)$/.test(word)) && !STARTERS.has(word) && !/^(?:[cdjlmnst]|qu)['’]/.test(word);
 }
 
+/** T → . T * F: the dot of a parser's item, typed with a space before it, ends no sentence. Null: can't tell yet. */
+function isItemMarker(text, i, final) {
+  if (!/\s/.test(text[i - 1] || '')) return false;
+  if (!/(?:→|⟶|->)[^.→>]*$/.test(text.slice(text.lastIndexOf('\n', i - 1) + 1, i))) return false;
+  const rest = text.slice(i + 1);
+  if (!final && /^[ \t\u00a0\u202f]*[A-ZÀ-Ý]?$/.test(rest)) return null;
+  return !/^\s*(?:[A-ZÀ-Ý][a-zà-ÿ’']|\n|$)/.test(rest);              // (S' → S . On réduit: a new sentence)
+}
+
 function isListMarker(text, i) {
   let j = i;
   while (j > 0 && /\d/.test(text[j - 1])) j--;
@@ -106,6 +115,9 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320, prose 
             if (!after && !final) break;
             if (/[=≈≠≤≥<>∈×÷+*/−–,;-]/.test(after) && after) continue;
           }
+          const marker = c === '.' && !prose && isItemMarker(text, i, final);
+          if (marker === null) break;
+          if (marker) continue;
           const initial = c === '.' && isInitial(text, i, final, prose);
           if (initial === null) break;
           if (initial) continue;

@@ -19,11 +19,15 @@ const EN_WORDS = new Set(('the and is are was were be been of to in that it for 
 // A word a French answer may put in italics without it being English (French emphasis, a term
 // being defined): in the list above, a few more, or a French ending (pragmatique, rédactionnelle
 // once written without its accents). Endings English shares (-ion, -ment, -el, -ive) are left out.
-const FR_MORE = new Set('exemple exemples langue langues texte textes mot mots cours'.split(' '));
+const FR_MORE = new Set(('exemple exemples langue langues texte textes mot mots cours langage langages automate automates ' +
+  'jeton jetons axiome axiomes arbre arbres sommet sommets graphe graphes flot flots coupe coupes contrainte contraintes ' +
+  'chemin chemins marge marges gauche lexicale ambigu forme formes ordonnancement couvrant minimale maximale loi lois ' +
+  'uniforme classe abstraite attribut attributs processus noyau tampon tas pile piles liste listes tableau tableaux ' +
+  'boucle boucles trame trames paquet paquets routage adresse adresses masque passerelle').split(' '));
 const FR_ENDING = /(?:iques?|eux|euses?|eurs?|aires?|oires?|elles?|ettes?|ismes?|istes?|tifs?)$/;
 export function looksFrench(term) {
   return String(term || '').toLowerCase().split(/[\s'’-]+/).filter(Boolean)
-    .some((w) => (FR_WORDS.has(w) && !EN_WORDS.has(w)) || FR_MORE.has(w) || FR_ENDING.test(w));
+    .some((w) => (FR_WORDS.has(w) && !EN_WORDS.has(w)) || FR_MORE.has(w) || FR_ENDING.test(w) || /[àâçéèêëîôùûœ]/.test(w));
 }
 
 /**

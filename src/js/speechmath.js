@@ -18,6 +18,7 @@ import { umlSource, parseUml, umlSteps, umlIntro } from './uml.js';
 import { graphSource, parseGraph, graphSteps, graphIntro, graphLines } from './graph.js';
 import { sayLongNumbers } from './numbers.js';
 import { builtSetAt, derivationOf, formulaOf, regexOf, tokensOf, typedGrammar } from './grammartext.js';
+import { boldRules, boldSigns, joinedRules, signCell, wrappedSigns } from './signs.js';
 import { codeToSpeech, dictatedCode, BREAK, CODE_IN_PROSE, stripVoices, voiceSegments, VOICE } from './codespeech.js';
 
 /* ───────────────────────────── vocabulary tables ───────────────────────────── */
@@ -155,14 +156,45 @@ const QUANTIFIERS = new Set(['forall', 'exists', 'nexists', 'existsOne']);
 const TYPED_SIGNS = /[×÷±∓≤≥⩽⩾≠≈≃≡→⟶←↔⇒⟹⇐⇔⟺∈∉⊂⊆∪∩∖∅∀∃√∞·²³ⁿ₀-₉½¼¾ℝℕℤℚℂ\u0391-\u03A9\u03B1-\u03C9]|[<>!:]=|=>|->|[\p{L}\p{N})\]]\s*[+=<>]\s*[\p{L}\p{N}(]|\d\s+-\s+\d/u;
 // Z = 3x₁ + 2x₂, x₁ - x₂ ≤ 4, 3x - 2y = 6 typed without $: one formula, not names between signs
 const COEFFICIENT = '(?:\\d+(?:[.,]\\d+)?)?', ALONE = '(?![\\p{L}\\p{N}_])';
-const TYPED_OPERAND = `(?:(?:\\d+(?:[.,]\\d+)?[ \\u00a0]?)?[A-Za-z][${DOWN}]+['’′]?\uE0F5?${ALONE}|${COEFFICIENT}(?!m[²³])[A-Za-z][${UP}]+${ALONE}|${COEFFICIENT}[A-Za-z]['’′]?\uE0F5?${ALONE}|\\d+(?:[.,]\\d+)?${ALONE})`;
-const TYPED_SUM = new RegExp(`(^|[^\\p{L}\\p{N}_$\\\\.,/${DOWN}${UP}])([-−]?${TYPED_OPERAND}(?:(?:[ \\u00a0]*(?:[<>]=?|[+*×·/=≤≥⩽⩾≠−])[ \\u00a0]*[-−]?|[ \\u00a0]+[-–][ \\u00a0]+)${TYPED_OPERAND})+)(?![\\p{L}\\p{N}_]|[ \\u00a0]*[({])`, 'gu');
+const TYPED_OPERAND = `(?:(?:\\d+(?:[.,]\\d+)?[ \\u00a0]?)?[A-Za-z][${DOWN}]+['’′]{0,3}[${UP}]*\uE0F5?${ALONE}|${COEFFICIENT}(?!m[²³])[A-Za-z][${UP}]+${ALONE}|${COEFFICIENT}[A-Za-z]['’′]?\uE0F5?${ALONE}|\\d+(?:[.,]\\d+)?${ALONE})`;
+const TYPED_SUM = new RegExp(`(^|[^\\p{L}\\p{N}_$\\\\.,/${DOWN}${UP}])([-−]?${TYPED_OPERAND}(?:(?:[ \\u00a0]*(?:(?:<(?!/?[a-z]{1,6}>)|>)=?|[+*×·/=≤≥⩽⩾≠−])[ \\u00a0]*[-−]?|[ \\u00a0]+[-–][ \\u00a0]+)${TYPED_OPERAND})+)(?![\\p{L}\\p{N}_]|['’]\\p{L}|[ \\u00a0]*[({])`, 'gu');
+// x = x' - x'', Z' = 2x1 + 3x2' and y'' - 3y' + 2y = 0 typed without $: with a mark on a name, one formula too
+const PRIMED_OPERAND = `(?:(?:\\d+(?:[.,]\\d+)?[ \\u00a0]?)?[A-Za-z](?:(?:[${DOWN}]+|\\d{1,2})['’′]{1,3}|['’′]{1,3}[${DOWN}]*)[${UP}]*${ALONE}|${COEFFICIENT}(?!m[²³])[A-Za-z](?:[${DOWN}]+|\\d{1,2})?[${UP}]*\uE0F5?${ALONE}|\\d+(?:[.,]\\d+)?${ALONE})`;
+const PRIMED_SUM = new RegExp(TYPED_SUM.source.split(TYPED_OPERAND).join(PRIMED_OPERAND).replace("['’]\\p{L}", "['’′]"), 'gu');
+const PRIME_MARK = /(?:^|[^\p{L}\p{N}_])(?:\d+(?:[.,]\d+)?)?[A-Za-z][\d₀-₉]{0,2}['’′]{1,3}(?!\p{L})/u;
+const OPENS_QUOTE = /(?:^|[\s([{,;:=+])['‘](?=[^\s'’])/g;
+/** Is what follows this start of a line inside 'quotes'? */
+function inQuote(before) {
+  let open = 0;
+  for (const m of `${before}x`.matchAll(OPENS_QUOTE)) open = m.index + m[0].length;
+  return !!open && !/[^\s([{,;:=+]['’](?![\p{L}\p{N}])/u.test(before.slice(open));
+}
+const nearBefore = (whole, end) => whole.slice(Math.max(0, end - 120), end).split('\n').pop();
+/** A sum typed inside quotes, without the mark that closes them; null when they close inside it ('B' + 1). */
+function unquoted(sum, before) {
+  if (!/['’]/.test(sum) || !inQuote(before)) return [sum, ''];
+  return /^[^'’]*['’]$/.test(sum) ? [sum.slice(0, -1), sum.slice(-1)] : null;
+}
+// l'*interface*, d'**une**, l'`int`, l'«état», l'$x$: a word glued to its apostrophe, whatever its style
+const STYLED_WORD = /^(?:\*{2,3}\p{L}|\*\p{L}[^*\n]*\*|_{1,3}\p{L}|~~\p{L}|["«“][ \u00a0]?\p{L}|<\p{L}|[`\uE000-\uF8FF])/u;
+const elided = (written, next, formula) => /(?:^|[^\p{L}\p{N}])[cdjlmnst]['’]$/iu.test(written) && (next ? STYLED_WORD.test(next) : formula && !/[ST]['’]$/.test(written));
+const sumTex = (sum) => smallScripts(sum).replace(/[–−]/g, '-').replace(/\*/g, '\\times ').replace(/\uE0F5/g, '^*').replace(/[’′]/g, "'");
 const SMALL_SIGN = new RegExp(`[${DOWN}${UP}]`), WRITTEN_MATHS = /(\\\$|\$\$[\s\S]*?\$\$|\$(?:\\[\s\S]|[^$\\])*\$)/;
 // Z* = 2600, x₁* and x₂*: the best value (not the end of *some words*)
 const TYPED_STAR = new RegExp(`(^|[\\s(=,;:*])([A-Za-z][${DOWN}]*)\\*(?=[ \\u00a0]*[=≤≥]|[\\s).,;:]|$)`, 'gm');
 const TYPED_STARRED = new RegExp(`([A-Za-z][${DOWN}]*)\\uE0F5(?![^$\\n]*\\^\\*\\$)`, 'g');
 /** The same text with these sums between $ signs. */
-function typedSums(text) {
+function typedSums(text, vertices) {
+  if (PRIME_MARK.test(text)) {
+    text = text.split(WRITTEN_MATHS).map((part, k, parts) => (k % 2 ? part : part.replace(PRIMED_SUM, (all, pre, typed, at, whole) => {
+      if (elided(typed, whole.slice(at + all.length, at + all.length + 80), k + 1 < parts.length)) return all;
+      const [sum, end] = unquoted(typed, nearBefore(whole, at + pre.length)) || ['', ''];
+      if (!PRIME_MARK.test(sum)) return all;
+      // E - E' - T: a list or a path, unless it is compared with something
+      if (/[-–−]/.test(sum) && !(/[=≤≥⩽⩾<>≠]/.test(sum) && (!vertices || /[a-zZ]/.test(sum)))) return all;
+      return `${pre}$${sumTex(sum.replace(/([A-Za-z])(\d{1,2})(?!\d)/g, '$1_{$2}'))}$${end}`;
+    }))).join('');
+  }
   if (/[\p{L}₀-₉]\*(?!\*)/u.test(text)) {
     text = text.split('\n').map((line) => {
       let taken = 0;
@@ -175,10 +207,25 @@ function typedSums(text) {
     }).join('\n');
   }
   if (!SMALL_SIGN.test(text) && !text.includes('\uE0F5') && !/[a-z][ \u00a0]+[-–−][ \u00a0]+[\da-z]|\d[ \u00a0]+[-–−][ \u00a0]+\d*[a-z]/.test(text)) return text;
-  return text.split(WRITTEN_MATHS).map((part, k) => (k % 2 ? part : part.replace(TYPED_SUM, (all, pre, sum) => {
+  return text.split(WRITTEN_MATHS).map((part, k, parts) => (k % 2 ? part : part.replace(TYPED_SUM, (all, pre, typed, at, whole) => {
+    if (elided(typed, whole.slice(at + all.length, at + all.length + 80), k + 1 < parts.length)) return all;
+    const [sum, end] = unquoted(typed, nearBefore(whole, at + pre.length)) || ['', ''];
     const minus = /[a-z\d][ \u00a0]+[-–−][ \u00a0]+(?:\d|[a-z])/.test(sum) && /[=≤≥⩽⩾<>≠]/.test(sum) && /[a-z]/.test(sum);
-    return SMALL_SIGN.test(sum) || sum.includes('\uE0F5') || minus ? `${pre}$${smallScripts(sum).replace(/[–−]/g, '-').replace(/\*/g, '\\times ').replace(/\uE0F5/g, '^*')}$` : all;
+    return SMALL_SIGN.test(sum) || sum.includes('\uE0F5') || minus ? `${pre}$${sumTex(sum)}$${end}` : all;
   }).replace(TYPED_STARRED, (_, name) => `$${smallScripts(name)}^*$`))).join('');
+}
+// E', T'' or x₁' typed without $: a voice says nothing of the mark, so the name becomes a formula ("E prime").
+// Left alone: 'E' between quotes, l' arbre, the students' answers.
+const PRIMED = /(^|[^\p{L}\p{N}_$\\'’′‘"“«])(\p{L}(?:[₀-₉]{1,2}|\d{1,2})?)(['’′]{1,3})([₀-₉ᵢⱼₖₙₘ]{0,3})(?![\p{L}\p{N}_'’′])/gu;
+function typedPrimes(text) {
+  if (!/\p{L}[\d₀-₉]{0,2}['’′]/u.test(text)) return text;
+  return text.split(WRITTEN_MATHS).map((part, k, parts) => (k % 2 ? part : part.replace(PRIMED, (all, pre, name, marks, low, at, whole) => {
+    if (elided(name + marks + low, whole.slice(at + all.length, at + all.length + 80), k + 1 < parts.length)) return all;
+    if ((low && name.length > 1) || inQuote(nearBefore(whole, at + pre.length))) return all;
+    const next = whole.slice(at + all.length, at + all.length + 12);
+    if (!low && /^[cdjlmnst]$/.test(name) && /^[ \u00a0]+(?!(?:et|ou|puis|sont|vaut|and|or|then|is|are)(?!\p{L}))\p{L}{2}/u.test(next)) return all;
+    return `${pre}$${smallScripts(name).replace(/^(\p{L})(\d+)$/u, '$1_{$2}')}${"'".repeat(marks.length)}${smallScripts(low)}$`;
+  }))).join('');
 }
 const MATHS_OR_CODE = /(`+[^`\n]*`+|\\\$|\$\$[\s\S]*?\$\$|\$(?:\\[\s\S]|[^$\\])*\$)/;
 const TYPED_BARS = new RegExp(`(^|[\\s(=+\\-−*/≤≥<>,;:[{])\\|((?=[^\\s|])[^|\\n]{0,40}[^\\s|])\\|(?![\\p{L}\\p{N}(|])`, 'gu');
@@ -193,13 +240,23 @@ function typedBars(text, letters) {
   }).join('\n');
 }
 /** {w | w contient aa}, D = {(x, y) ∈ ℝ² | x ≤ y} typed without $: one formula. */
-function typedSets(text) {
-  if (!/\{[^\n]*[|∣][^\n]*\}/.test(text)) return text;
+const VERTEX = String.raw`(?:[A-Za-z](?:_?\d{1,2}|[₀-₉]{1,2})?['’]?|\d{1,3})`;
+// (sA and Bt: the arcs of a source and of a sink)
+const LISTED_ONE = String.raw`(?:${VERTEX}|[A-Zs][A-Z]|[A-Z]t|\(\s*${VERTEX}\s*,\s*${VERTEX}\s*\))`;
+const LISTED = new RegExp(String.raw`\{\s*(${LISTED_ONE}(?:\s*,\s*${LISTED_ONE})*)\s*\}(?![\p{L}\p{N}_({[^])`, 'uy');
+/** {s, A, B}, {(s, A), (A, B)}: the vertices of a cut, the arcs of a tree. */
+function listedSet(s, i) {
+  LISTED.lastIndex = i;
+  const m = /[_^}\]]/.test(s[i - 1] || ' ') ? null : LISTED.exec(s);
+  return m && { tex: `\\{${m[1]}\\}`, end: LISTED.lastIndex };
+}
+function typedSets(text, lists) {
+  if (!(lists ? /\{[^\n]*\}/ : /\{[^\n]*[|∣][^\n]*\}/).test(text)) return text;
   return text.split(WRITTEN_MATHS).map((part, k) => {
     if (k % 2) return part;
     let done = '', from = 0;
     for (let i = part.indexOf('{'); i >= 0; i = part.indexOf('{', i + 1)) {
-      const set = /[\\$\p{L}\p{N}]/u.test(part[i - 1] || ' ') ? null : builtSetAt(part, i);
+      const set = /[\\$\p{L}\p{N}]/u.test(part[i - 1] || ' ') ? null : builtSetAt(part, i) || (lists && listedSet(part, i));
       if (!set) continue;
       const name = (/(?:^|[\s(,;:])([A-ZΣΓ][\w₀-₉]{0,2}(?:\([A-Za-z]\))?\s*=\s*)$/.exec(part.slice(from, i)) || ['', ''])[1];
       done += `${part.slice(from, i - name.length)}$${name}${set.tex}$`;
@@ -239,8 +296,8 @@ const DERIVED_LETTERS = new Set([...FUNC_LETTERS, 'u', 'v', 'w', 'y', 'z']);
 
 // Words said here only (speech-locales.js holds the others)
 const SAID = {
-  fr: { allOf: 'le tout', leSign: 'inférieur ou égal', geSign: 'supérieur ou égal', neSign: 'différent', endSet: "fin de l'ensemble", openAngle: 'chevron ouvrant', closeAngle: 'chevron fermant', emptyCall: 'parenthèses vides', cardinal: 'le cardinal', size: "le nombre d'éléments de", topBottom: 'la fraction, en haut {n}, en bas {d}', upTo: "jusqu'à", sequence: 'la suite', setOf: "l'ensemble", arrow: 'flèche', arrowTo: 'flèche vers', arrowTyped: 'tiret supérieur', rangeTo: 'à', cutOut: 'points de suspension entre crochets', paragraph: 'Nouveau paragraphe.', newLine: 'À la ligne.', allCapsNote: 'Lettres en majuscules.', row: 'ligne {x}', none: 'vide', restNone: 'le reste vide', columns: 'Tableau de {n} colonnes', column: 'colonne {x}', dashes: '{n} tirets', empties: '{n} cases vides', charDot: 'le caractère point', endMin: 'fin du {f}', inBrackets: 'entre parenthèses', ofParen: ', entre parenthèses,', leftArrow: 'flèche vers la gauche', sameCell: 'et aussi', logical: '{x} logique', runOf: '{n} fois le chiffre {x}', barTwice: 'double barre sur {x}, fin de la barre,', squareOf: 'le carré de {x}', cubeOf: 'le cube de {x}', inParens: '{x} entre parenthèses', overUnder: 'la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,', endSum: 'fin de la somme', endProd: 'fin du produit', allCaps: 'en majuscules', small: 'petit', comma2: 'virgule', dash: 'tiret', bar: 'barre sur {x}, fin de la barre,', barAll: '{x}, le tout barre,', rowsCols: 'lignes {a}, colonnes {b}', perSecond: 'par seconde', fill: 'à compléter', openQuote: 'ouvrez les guillemets', closeQuote: 'fermez les guillemets', supPlus: 'exposant plus', supMinus: 'exposant moins', zeros: '{n} zéros', ones: '{n} fois 1', then: 'puis', comma: 'virgule', assign: 'deux-points égal', approxFollows: 'suit à peu près', approxIs: 'est à peu près', tendsTo: 'tend vers' },
-  en: { allOf: 'all', leSign: 'less than or equal', geSign: 'greater than or equal', neSign: 'not equal', endSet: 'end of set', openAngle: 'open angle bracket', closeAngle: 'close angle bracket', emptyCall: 'empty parentheses', cardinal: 'the number of elements', size: 'the number of elements in', topBottom: 'the fraction, on top {n}, below {d}', upTo: 'up to', sequence: 'the sequence', setOf: 'the set', arrow: 'arrow', arrowTo: 'arrow to', arrowTyped: 'dash greater than', rangeTo: 'to', cutOut: 'an ellipsis in square brackets', paragraph: 'New paragraph.', newLine: 'New line.', allCapsNote: 'Letters in capitals.', row: 'row {x}', none: 'empty', restNone: 'the rest empty', columns: 'Table with {n} columns', column: 'column {x}', dashes: '{n} dashes', empties: '{n} empty cells', charDot: 'the character dot', endMin: 'end of the {f}', inBrackets: 'in parentheses', ofParen: ', in parentheses,', leftArrow: 'an arrow to the left', sameCell: 'and also', logical: 'logical {x}', runOf: '{n} times the digit {x}', barTwice: 'double bar over {x}, end of bar,', squareOf: 'the square of {x}', cubeOf: 'the cube of {x}', inParens: '{x} in parentheses', overUnder: 'the fraction, numerator {n}, denominator {d}, end of fraction,', endSum: 'end of the sum', endProd: 'end of the product', allCaps: 'in capitals', small: 'small', comma2: 'comma', dash: 'dash', bar: 'bar over {x}, end of bar,', barAll: '{x}, all under a bar,', rowsCols: 'rows {a}, columns {b}', perSecond: 'per second', fill: 'to fill in', openQuote: 'open quote', closeQuote: 'close quote', supPlus: 'superscript plus', supMinus: 'superscript minus', zeros: '{n} zeros', ones: '{n} ones', then: 'then', comma: 'point', assign: 'colon equals', approxFollows: 'approximately follows', approxIs: 'is approximately', tendsTo: 'tends to' },
+  fr: { bothWays: 'flèche dans les deux sens', chevrons: 'entre chevrons', when: 'quand', withIt: 'avec', over: 'au-dessus', under: 'en dessous', edge: 'arête', allOf: 'le tout', leSign: 'inférieur ou égal', geSign: 'supérieur ou égal', neSign: 'différent', endSet: "fin de l'ensemble", openAngle: 'chevron ouvrant', closeAngle: 'chevron fermant', emptyCall: 'parenthèses vides', cardinal: 'le cardinal', size: "le nombre d'éléments de", topBottom: 'la fraction, en haut {n}, en bas {d}', upTo: "jusqu'à", sequence: 'la suite', setOf: "l'ensemble", arrow: 'flèche', arrowTo: 'flèche vers', arrowTyped: 'tiret supérieur', rangeTo: 'à', cutOut: 'points de suspension entre crochets', paragraph: 'Nouveau paragraphe.', newLine: 'À la ligne.', allCapsNote: 'Lettres en majuscules.', row: 'ligne {x}', none: 'vide', restNone: 'le reste vide', columns: 'Tableau de {n} colonnes', column: 'colonne {x}', dashes: '{n} tirets', empties: '{n} cases vides', charDot: 'le caractère point', endMin: 'fin du {f}', inBrackets: 'entre parenthèses', ofParen: ', entre parenthèses,', leftArrow: 'flèche vers la gauche', sameCell: 'et aussi', logical: '{x} logique', runOf: '{n} fois le chiffre {x}', barTwice: 'double barre sur {x}, fin de la barre,', squareOf: 'le carré de {x}', cubeOf: 'le cube de {x}', inParens: '{x} entre parenthèses', overUnder: 'la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,', endSum: 'fin de la somme', endProd: 'fin du produit', allCaps: 'en majuscules', small: 'petit', comma2: 'virgule', dash: 'tiret', bar: 'barre sur {x}, fin de la barre,', barAll: '{x}, le tout barre,', rowsCols: 'lignes {a}, colonnes {b}', perSecond: 'par seconde', fill: 'à compléter', openQuote: 'ouvrez les guillemets', closeQuote: 'fermez les guillemets', supPlus: 'exposant plus', supMinus: 'exposant moins', zeros: '{n} zéros', ones: '{n} fois 1', then: 'puis', comma: 'virgule', assign: 'deux-points égal', approxFollows: 'suit à peu près', approxIs: 'est à peu près', tendsTo: 'tend vers' },
+  en: { bothWays: 'an arrow both ways', chevrons: 'between angle brackets', when: 'as', withIt: 'with', over: 'above', under: 'below', edge: 'edge', allOf: 'all', leSign: 'less than or equal', geSign: 'greater than or equal', neSign: 'not equal', endSet: 'end of set', openAngle: 'open angle bracket', closeAngle: 'close angle bracket', emptyCall: 'empty parentheses', cardinal: 'the number of elements', size: 'the number of elements in', topBottom: 'the fraction, on top {n}, below {d}', upTo: 'up to', sequence: 'the sequence', setOf: 'the set', arrow: 'arrow', arrowTo: 'arrow to', arrowTyped: 'dash greater than', rangeTo: 'to', cutOut: 'an ellipsis in square brackets', paragraph: 'New paragraph.', newLine: 'New line.', allCapsNote: 'Letters in capitals.', row: 'row {x}', none: 'empty', restNone: 'the rest empty', columns: 'Table with {n} columns', column: 'column {x}', dashes: '{n} dashes', empties: '{n} empty cells', charDot: 'the character dot', endMin: 'end of the {f}', inBrackets: 'in parentheses', ofParen: ', in parentheses,', leftArrow: 'an arrow to the left', sameCell: 'and also', logical: 'logical {x}', runOf: '{n} times the digit {x}', barTwice: 'double bar over {x}, end of bar,', squareOf: 'the square of {x}', cubeOf: 'the cube of {x}', inParens: '{x} in parentheses', overUnder: 'the fraction, numerator {n}, denominator {d}, end of fraction,', endSum: 'end of the sum', endProd: 'end of the product', allCaps: 'in capitals', small: 'small', comma2: 'comma', dash: 'dash', bar: 'bar over {x}, end of bar,', barAll: '{x}, all under a bar,', rowsCols: 'rows {a}, columns {b}', perSecond: 'per second', fill: 'to fill in', openQuote: 'open quote', closeQuote: 'close quote', supPlus: 'superscript plus', supMinus: 'superscript minus', zeros: '{n} zeros', ones: '{n} ones', then: 'then', comma: 'point', assign: 'colon equals', approxFollows: 'approximately follows', approxIs: 'is approximately', tendsTo: 'tends to' },
 };
 
 /** 6 or 10⁻³: what a unit can follow ("10⁻³ mol" is still moles). */
@@ -324,6 +381,17 @@ function tokenize(src, decimalComma) {
 const sym = (k) => ({ t: 'sym', k });
 const isCh = (tok, v) => !!tok && tok.t === 'ch' && tok.v === v;
 const isCs = (tok, v) => !!tok && tok.t === 'cs' && tok.v === v;
+const LONG_ARROWS = { xrightarrow: 'to', xleftarrow: 'gets', xRightarrow: 'implies', xLeftarrow: 'impliedby', xleftrightarrow: 'leftrightarrow', xLeftrightarrow: 'iff', xmapsto: 'mapsto', xhookrightarrow: 'to' };
+/** What stands over or under a sign is kept with it: \xrightarrow{5}, \overset{\text{iid}}{\sim}, \underset{n \to \infty}{\longrightarrow}. */
+function labelled(main, over, under) {
+  const one = main.length === 1 ? main[0] : null;
+  if (!over.length && !under.length) return one || { t: 'brace', body: main };
+  // \overset{\rightarrow}{AB}, \overset{-}{X}: an accent
+  const accent = over.length === 1 && over[0].t === 'sym' && !(one && one.t === 'sym') && { to: 'vec', minus: 'bar', neg: 'bar', sim: 'tilde' }[over[0].k];
+  if (accent) return { t: 'accent', k: accent, body: main };
+  if (one && (one.t === 'sym' || one.t === 'labelled')) return { ...one, over: over.length ? over : one.over || [], under: under.length ? under : one.under || [] };
+  return { t: 'labelled', body: main, over, under };
+}
 
 function pairBars(nodes, type, glyph) {
   const isBar = (x) => x.t === type || (x.t === 'script' && x.base && x.base.t === type);
@@ -466,6 +534,13 @@ class Parser {
     // x^{\prime\prime} is the same as x''
     if (sup && sup.length && sup.every((x) => x.t === 'sym' && x.k === 'prime')) { primes += sup.length; sup = null; }
     return { t: 'script', base, sub, sup, primes };
+  }
+
+  /** (a star over an arrow is no product) */
+  parseLabel() {
+    const from = this.i, label = this.parseArg();
+    const written = this.toks.slice(from, this.i).filter((x) => x.t !== 'ws' && !isCh(x, '{') && !isCh(x, '}'));
+    return written.length === 1 && (isCh(written[0], '*') || isCs(written[0], 'ast') || isCs(written[0], 'star')) ? [{ t: 'text', v: getLocale(this.lang).grammar.star }] : label;
   }
 
   parseArg() {
@@ -675,19 +750,27 @@ class Parser {
     }
     if (TRANSPARENT_CS.has(name)) return { t: 'brace', body: this.parseArg() };
     if (DROP_ARG_CS.has(name)) { this.readRawGroup(); return null; }
-    if (name === 'textcolor' || name === 'colorbox' || name === 'stackrel' || name === 'overset' || name === 'href') {
+    if (name === 'textcolor' || name === 'colorbox' || name === 'href') {
       this.readRawGroup();
       return { t: 'brace', body: this.parseArg() };
+    }
+    if (name === 'stackrel' || name === 'overset') {
+      const over = this.parseLabel();
+      return labelled(this.parseArg(), over, []);
     }
     if (name === 'underset') {                           // \underset{x \to 0}{\lim}
       const under = this.parseArg(), main = this.parseArg();
       if (main.length === 1 && (main[0].t === 'fn' || main[0].t === 'bigop')) return { t: 'script', base: main[0], sub: under, sup: null, primes: 0 };
-      return { t: 'brace', body: main };
+      return labelled(main, [], under);
     }
-    if (name === 'xrightarrow' || name === 'xleftarrow') {
-      if (isCh(this.peek(), '[')) { while (!this.eof() && !isCh(this.toks[this.i], ']')) this.i++; this.i++; }
-      this.readRawGroup();
-      return sym(name === 'xrightarrow' ? 'to' : 'gets');
+    if (LONG_ARROWS[name]) {
+      let under = [];
+      if (isCh(this.peek(), '[')) {
+        this.i++;
+        under = this.parseSeq({ bracket: true });
+        if (isCh(this.toks[this.i], ']')) this.i++;
+      }
+      return labelled([sym(LONG_ARROWS[name])], this.parseLabel(), under);
     }
     if (name === 'pmod') return { t: 'brace', body: [sym('mod'), ...this.parseArg()] };
     if (name === 'not') {
@@ -788,10 +871,10 @@ const AS_TYPED = { signs: Object.fromEntries([...'()[]*+/'].map((c) => [c, c])),
 function twins(text) {
   const seen = new Set();
   let mixed = false;
-  const marked = typedGrammar(text.replace(/```[\s\S]*?(?:```|$)/g, ' '), replaceMath, AS_TYPED);
+  const marked = typedGrammar(typedRules(text.replace(/```[\s\S]*?(?:```|$)/g, ' ')), replaceMath, AS_TYPED);
   for (const [part] of marked.matchAll(/\$(?:\\.|[^$\\\n])+\$|`[^`\n]+`|^\s*\|.*$/gm)) {
     const bare = part.replace(/\\(?:text[a-z]*|mathrm|operatorname)\s*\{[^{}]*\}|\\[A-Za-z]+/g, ' ');
-    if (/→|->|\\(?:to|rightarrow)(?![A-Za-z])/.test(part)) mixed = mixed || (/(?:^|[^A-Za-z])[A-Z](?![A-Za-z0-9.])/.test(bare) && /(?:^|[^A-Za-z])[a-z](?![A-Za-z0-9._^])/.test(bare)) || /(?:^|[^A-Za-z])(?:[a-z]+[A-Z]|[A-Z]+[a-z](?![a-z]))/.test(bare);
+    if (/→|->|⇒|=>|\\(?:to|(?:long|x)?rightarrow|(?:Long|xR|R)ightarrow|Longrightarrow)(?![A-Za-z])/.test(part)) mixed = mixed || (/(?:^|[^A-Za-z])[A-Z](?![A-Za-z0-9.])/.test(bare) && /(?:^|[^A-Za-z])[a-z](?![A-Za-z0-9._^])/.test(bare)) || /(?:^|[^A-Za-z])(?:[a-z]+[A-Z]|[A-Z]+[a-z](?![a-z]))/.test(bare);
     for (const [w] of bare.matchAll(/[A-Za-zÀ-ÿ]+(?![A-Za-zÀ-ÿ0-9.])/g)) {
       // (the state AC of a table)
       if (w.length === 1 || (part[0] !== '$' && part[0] !== '`' && isStateSet(w)) || (w.length < 5 && /^[A-Za-z]+$/.test(w) && /[a-z]/.test(w) && /[A-Z]/.test(w.slice(1)))) for (const c of w) seen.add(c);
@@ -907,7 +990,7 @@ export function topicsOf(text, course = '') {
   return { grammar, network, caps,
     plain: allCapitals(String(text || ''), formulas, grammar, logic), decimals: formulas.some(commaDecimals),
     bits: !network && !grammar && !chances && (course === 'architecture' || BINARY_WORDS.test(String(text || ''))), logic,
-    prose: course === 'langue' || course === 'anglais', proba, vertices };
+    prose: course === 'langue' || course === 'anglais', program: /^(?:c|java|web|systeme)$/.test(course), proba, vertices };
 }
 // An answer about graphs and tasks: s → a → t is a path, not a limit
 const VERTEX_WORDS = /(?:^|[^\p{L}])(?:plus (?:courts?|longs?) chemins?|(?:shortest|longest) paths?|dijkstra|bellman|ford[- ]fulkerson|kruskal|arbres? couvrants?|spanning trees?|flots? max(?:imum|imal|imaux)?|max(?:imum|imal)? flow|simplexe|simplex (?:method|algorithm|tableaux?)|(?:m[ée]thode|algorithme|tableaux?) (?:du )?simplex|chemins? critiques?|critical path)(?!\p{L})/iu;
@@ -932,6 +1015,7 @@ const GRAMMAR_RULE = /^\s*(?:\(?\d+\s*[:.)]\s*)?[A-Z][A-Za-z]*(?:'|_\{?\w+\}?)*\
 // (a|b)^*, a^+, \{a, b\}^*: the star and the plus of a language (not ℝ^*, nor a derivation ⇒^*)
 const KLEENE = /(?:(?:^|[^A-Za-z\\])(?:[A-Za-z0-9]|\\(?:Sigma|varepsilon|epsilon)|[A-Z]_\{?\w\}?)|[)\]]|\\\})\s*\^\s*(?:[*+]|\\(?:ast|star)(?![A-Za-z])|\{\s*(?:[*+]|\\(?:ast|star))\s*\})/;
 // a sign alone in a set of terminals: Suivant(E) = {+, *, $}
+// (the </b> of a tag followed by a letter compares nothing: see where it is used)
 const COMPARED = /(^|[^\p{L}\p{N}_<>$])(-?(?:\d+(?:[.,]\d+)?|[A-Za-z]\d?)(?:\([A-Za-z]\))?(?:\s*[<>]=?\s*-?(?:\d+(?:[.,]\d+)?|[A-Za-z]\d?)(?:\([A-Za-z]\))?)+)(?![\p{L}\p{N}_<>(])/gu;
 const SET_SIGN = {
   fr: { '+': 'plus', '-': 'moins', '*': 'étoile', '/': 'slash' },
@@ -939,7 +1023,7 @@ const SET_SIGN = {
 };
 // for someone who writes, and wherever "égale" or "sur" would be heard as a calculation
 const TERMINAL = {
-  fr: { __proto__: null, ...SET_SIGN.fr, '/': 'barre oblique', '=': 'signe égal', '<': 'signe inférieur', '>': 'signe supérieur',
+  fr: { __proto__: null, ...SET_SIGN.fr, '=': 'signe égal', '<': 'signe inférieur', '>': 'signe supérieur',
     '!': "point d'exclamation", '&': 'et commercial', '?': "point d'interrogation", ';': 'point-virgule', ':': 'deux-points', ',': 'virgule', '{': 'accolade ouvrante', '}': 'accolade fermante',
     '|': 'barre verticale', '.': 'point', ':=': 'deux-points égal', '::=': 'deux-points deux-points égal', '<=': 'inférieur égal', '>=': 'supérieur égal',
     '<>': 'inférieur supérieur', '==': 'double égal', '!=': "point d'exclamation égal", '->': 'tiret supérieur', '=>': 'égal supérieur',
@@ -987,7 +1071,9 @@ const RANGE_CLASS = /\[\^?[^\][\\{}]*(?:[a-z]\s*-\s*[a-z]|[A-Z]\s*-\s*[A-Z]|\d\s
 
 /** The regular expressions of a formula, in words. A rule keeps its own reading, but for a class of characters. */
 function readRegexes(tex, L, shapes, writing) {
-  tex = tex.replace(DERIVES, (_, a, b) => `\\Rightarrow^{${(a || b) === '+' ? '+' : '*'}} `);
+  tex = tex.replace(DERIVES, (_, a, b) => `\\Rightarrow^{${(a || b) === '+' ? '+' : '*'}} `)
+    // \stackrel{a}{\to}, like \xrightarrow{a}
+    .replace(/\\(?:overset|stackrel)\s*(\{[^{}]*\})\s*(?:\{\s*\\(?:to|(?:long)?rightarrow)\s*\}|\\(?:to|(?:long)?rightarrow)(?![A-Za-z]))/g, (_, by) => `\\xrightarrow${by} `);
   if (!/[|*?[⁺∗⋆]|\^\s*\{?\s*\+|\\(?:mid|vert|ast|star)(?![A-Za-z])/.test(tex)) return tex;
   const { signs, word, code } = grammarWords(L, shapes, writing);
   if (BNF.test(tex) || isRule(tex)) {
@@ -1216,6 +1302,53 @@ const NUMBERED_RULE = /(^|\\q?quad(?![A-Za-z])|\\\\|[,;](?=(?:\s|~|\\[ ,;:!])*\(
 /** S \to A ; A \to b: a semicolon between two rules, not a sign of the first one. */
 const RULE_AFTER = /(^|[^\\])(?:;|\\text\s*\{\s*;\s*\})(?=(?:\s|~|\\[ ,;:!]|\\q?quad(?![A-Za-z]))*[A-Z](?:'|\^\{?\\prime\}?|_\{?\w+\}?)*\s*(?:\\(?:to|(?:long)?rightarrow)(?![A-Za-z])|→))/g;
 
+// what a stack or an input is made of: symbols, states, signs and the end marker
+const HELD_SYMBOL = /\\\$|\\(?:text|mathrm|mathbf|mathtt|texttt)\s*\{\s*[^\s{}\\]{1,10}\s*\}|[A-Z](?:'|_\d|_\{\d+\})*|[a-z]+|\d+|\\ast(?![A-Za-z])|\\[{}]|:=|[()[\]+*/=<>,;:!?-]/g;
+
+/** \$ ( L , S and * id \$ and T *: the stack or the input of a parser. Its comma and its star are symbols to write. */
+function isHeld(tex) {
+  const t = tex.replace(/\\[ ,;:!]/g, ' ').trim();
+  if (!(/^\\\$\s*\S|\S\s*\\\$$|^(?:[*/]|\\ast(?![A-Za-z]))|(?:[*/]|\\ast)$/.test(t)) || t.replace(HELD_SYMBOL, '').trim()) return false;
+  const names = t.replace(/\\[A-Za-z]+/g, ' ');
+  // (+, ), \$ is a list of symbols: its commas separate them; a word of the language has no other name in it)
+  return /[A-Za-z]|\\\$/.test(names) && !(names.match(/[a-z]{4,}/g) || []).some((w) => !/^[a-d]+$/.test(w) && !/\\/.test(t))
+    && !(t.includes(',') && t.split(',').every((x) => (x.match(HELD_SYMBOL) || []).length === 1));
+}
+
+/**
+ * The brackets of a stack or of a word that nothing else reads: $\$ ( E$, $E )$, $( E )$, $((a))$. They are
+ * symbols to write. Those of L(G), of (E, +), of a label (1) or (G) keep their own reading.
+ */
+function looseBrackets(s, sign) {
+  if (!/[()[\]]/.test(s)) return s;
+  const bare = s.replace(/\\(?:text|mathrm|mathit|mathbf|mathtt)\s*\{[^{}]*\}|\\[A-Za-z]+/g, (m) => 'x'.repeat(m.length));
+  const open = [], pairs = [], alone = [];
+  for (let k = 0; k < bare.length; k++) {
+    const c = bare[k];
+    if (c === '(' || c === '[') open.push(k);
+    else if (c === ')' || c === ']') {
+      const from = open[open.length - 1];
+      if (from !== undefined && bare[from] === (c === ')' ? '(' : '[')) { open.pop(); pairs.push([from, k]); } else alone.push(k);
+    }
+  }
+  alone.push(...open);
+  const inside = (/^\s*\((.+)\)\s*$/.exec(bare) || [])[1];
+  const whole = inside && pairs.some(([a, b]) => !bare.slice(0, a).trim() && !bare.slice(b + 1).trim()) && !inside.includes(',')
+    && (/^\s.*\s$|\(/.test(inside) || (/^[A-FH-Z]'*$/.test(inside) && !/^[IVX]$/.test(inside)));
+  // \$ 0 ( 4 E 8 ) 11: what a stack holds; (E) + T, (S)S: a symbol alone in brackets, they are written
+  const symbols = pairs.length && !/[=<>]|\\(?:in|notin|ni|subset\w*|cup|cap|neq?|leq?|geq?|equiv|sim|mid|xrightarrow|delta|vdash)(?![A-Za-z])/.test(s);
+  const stack = symbols && /^\s*(?:\\\$|\\text\s*\{\s*dollar\s*\})/.test(s);
+  const touches = stack ? /[\p{L}}'_]$/u : /[\p{L}\p{N}}'_]$/u;
+  const single = ([a, b]) => symbols && /^\s*(?:[A-Z](?:'|_\d|_\{\d\})*|id|num|nb)\s*$/.test(s.slice(a + 1, b).replace(/\\(?:text|mathrm|mathbf)\s*\{([^{}]*)\}/g, '$1'))
+    && !/^\s*\^/.test(s.slice(b + 1)) && Boolean(bare.slice(0, a).trim() || bare.slice(b + 1).trim());
+  const apart = pairs.filter(([a]) => !touches.test(bare.slice(0, a)));
+  if (!alone.length && !whole && !stack && !apart.some(single)) return s;
+  // (a bracket that touches a name is the one of a call)
+  const said = new Set(alone);
+  for (const [a, b] of apart) if ((alone.length || whole || stack || single([a, b])) && !bare.slice(a, b).includes(',')) { said.add(a); said.add(b); }
+  return s.split('').map((c, k) => (said.has(k) ? sign(c) : c)).join('');
+}
+
 /** $S \to a S b \mid \varepsilon$ → "S donne a S b ou epsilon"; $q_0 \xrightarrow{a} q_1$ → "par a, vers". */
 function readGrammar(tex, L, shapes, writing) {
   const g = L.grammar, { code, word, signs } = grammarWords(L, shapes, writing), SAY = SAID[L.code === 'fr' ? 'fr' : 'en'];
@@ -1328,7 +1461,8 @@ function readGrammar(tex, L, shapes, writing) {
       .replace(/\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, () => word(g.or, g.bar));
   } else {
     s = sayLengths(s, L, word, writing);
-    if (!calculates) s = wordsOfTerminals(s, ruleSigns);
+    if (isHeld(tex)) s = ruleSigns(s).replace(/,\s*$/, () => word(signs[','])).replace(/\\([{}])/g, (_, c) => word(signs[c]));
+    else if (!calculates) s = wordsOfTerminals(s, ruleSigns);
     if (writesWords(s)) {
       s = readChoices(s, () => word(g.or, g.bar))
         .replace(/\[([^\][]*)\]/g, (_, set) => `[${set.replace(/([A-Za-z0-9])\s*-\s*([A-Za-z0-9])/g, `$1 \\text{ ${g.range} } $2`)}]`);
@@ -1371,6 +1505,7 @@ function readGrammar(tex, L, shapes, writing) {
     if (/\\(?:Right|Longright)arrow(?![A-Za-z])/.test(s)) s = s.replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => (up ? all : word(g.star)));
     s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])/g, () => word(g.derives, g.doubleArrow));
   }
+  s = looseBrackets(s, sign);
   return s.replace(/\\xrightarrow\s*\{([^{}]*)\}/g, (_, by) => (writing
     // 5 \xrightarrow{a, b} P, 6 \xrightarrow{b} P: the only commas heard are between two arrows
     ? ` \\text{ ${g.by} } ${by.replace(/,/g, () => word(SAID[L.code === 'fr' ? 'fr' : 'en'].comma2))} \\text{ ${g.towards} } ` : ` \\text{, ${g.by} } ${by} \\text{, ${g.towards} } `)).replace(/\uE0D9/g, ',');
@@ -1458,8 +1593,8 @@ class Speaker {
     if (this.proba) s = s.replace(/[ \t]*(?:[→⟶]|->)[ \t]*/g, () => `, ${SAY.arrow}, `);
     else if (!this.shapes) s = this.network ? gluedArrows(s, L, this.literal) : plainArrows(s, L, { vertices: this.vertices, dictation: this.literal });
     s = s.replace(/\s*:=\s*/g, () => ` ${SAY.assign} `)
-      .replace(SMALL_AFTER_NAME, (all, pre, name, signs) => (/[^⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]/.test(signs) ? `${pre}${name}${smallScripts(signs)}` : all))
-      .replace(COMPARED, (_, pre, all) => pre + all.replace(/\s*([<>])(=?)\s*/g, (__, c, eq) => ` ${this.w(eq ? (c === '<' ? 'le' : 'ge') : c === '<' ? 'lt' : 'gt')} `));
+      .replace(SMALL_AFTER_NAME, (all, pre, name, signs) => (/[^⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]|^⁻$/.test(signs) ? `${pre}${name}${smallScripts(signs)}` : all))
+      .replace(COMPARED, (whole, pre, all, at, line) => (pre === '/' && line[at - 1] === '<' ? whole : pre + all.replace(/\s*([<>])(=?)\s*/g, (__, c, eq) => ` ${this.w(eq ? (c === '<' ? 'le' : 'ge') : c === '<' ? 'lt' : 'gt')} `)));
     s = convertBareLatex(s, L.code, { caseSet: this.caseSet, literal: this.literal, logic: this.logic, shapes: this.shapes, plain: this.plain, glue: this.glue, proba: this.proba, bits: this.bits });
     return replacePlainSymbols(s, this, L.code).replace(/\s+/g, ' ').replace(/^\s*,\s*|\s+(?=,)/g, '').trim();
   }
@@ -1831,7 +1966,7 @@ class Speaker {
         const law = under ? 'U' : this.lawName(next);
         const g = under || nodes[i + 2];
         if (law && g && g.t === 'group' && (g.open === '(' || g.open === '[' || (law === 'U' && (g.open === '{' || g.open === '⟦' || g.open === ']')))) {
-          out.push({ t: 'law', letter: law, args: g });
+          out.push({ t: 'law', letter: law, args: g, mark: n.over && n });
           i += under ? 1 : 2;
           continue;
         }
@@ -1841,7 +1976,7 @@ class Speaker {
         const next = nodes[i + 1], g = nodes[i + 2];
         const law = next && next.t !== 'id' && !(next.t === 'font' && !this.isScriptLetter(next) && next.body.length < 2) ? this.lawName(next) : null;
         if (law && g && g.t === 'group' && g.open === '(' && this.isLawArgs(g.body, law === 'H' ? 3 : 2)) {
-          out.push({ t: 'law', letter: law, args: g, by: n.k === 'to' ? 'tendsTo' : prev && prev.t === 'law' ? 'approxIs' : 'approxFollows' });
+          out.push({ t: 'law', letter: law, args: g, mark: n.over && n, by: n.k === 'to' ? 'tendsTo' : prev && prev.t === 'law' ? 'approxIs' : 'approxFollows' });
           i += 2;
           continue;
         }
@@ -1863,7 +1998,7 @@ class Speaker {
       }
       // f : ℝ → ℝ → "f, de R dans R"
       if (n.t === 'sym' && n.k === 'colon' && prev && /^(?:id|greek)$/.test((prev.t === 'script' && prev.base ? prev.base : prev).t)) {
-        const to = nodes.findIndex((x, k) => k > i && x.t === 'sym' && x.k === 'to');
+        const to = nodes.findIndex((x, k) => k > i && x.t === 'sym' && x.k === 'to' && !x.over);
         if (to > i + 1 && to < nodes.length - 1) {
           out.push({ t: 'signature', from: nodes.slice(i + 1, to), to: nodes.slice(to + 1) });
           i = nodes.length;
@@ -1876,7 +2011,7 @@ class Speaker {
         continue;
       }
       // Cu²⁺ + 2e⁻ → Cu: in a chemical equation the arrow "gives"
-      if (chemistry && n.t === 'sym' && n.k === 'to') { out.push(sym('yields')); continue; }
+      if (chemistry && n.t === 'sym' && n.k === 'to') { out.push(n.over ? { ...n, k: 'yields' } : sym('yields')); continue; }
 
       const isFn = n.t === 'fn' || (n.t === 'script' && n.base && n.base.t === 'fn');
       if (isFn) {
@@ -2247,10 +2382,11 @@ class Speaker {
           if (lead === 'name' && !this.writing) return `${law === 'Uon' ? named.replace(/^.*?(?= (?:sur|on|over) )/, '').trim() : params},`;
           return `${n.letter} ${params},`;
         }
+        if (n.mark && n.by) return `${this.labelled(n.mark, {})} ${this.tpl('law' + law, { args })},`;
         if (n.by) return `${this.say(n.by)} ${this.tpl('law' + law, { args })},`;
         // "avec $X \sim \mathcal{B}(n, p)$": "avec X suivant la loi…"; "Let X follow…"
         const verb = !ctx.inSetHead ? 'follows' : ctx.inSetHead === 'let' && this.L.code === 'en' ? 'letFollow' : 'following';
-        return `${this.w(verb)} ${this.tpl('law' + law, { args })},`;
+        return `${this.w(verb)}${n.mark ? this.labelled({ ...n.mark, t: 'labelled', body: [] }, {}) : ''} ${this.tpl('law' + law, { args })},`;
       }
       case 'terms': {
         const args = splitTop(n.args.body, ',;').map((p) => this.seq(p)).join(', ');
@@ -2305,12 +2441,25 @@ class Speaker {
       case 'fnapply': return this.fnapply(n, ctx);
       case 'fn': return this.fnapply({ fn: n, arg: null });
       case 'bigop': return this.bigop(n.k, null, null);
+      case 'labelled': return this.labelled(n, ctx);
       default: return '';
     }
   }
 
+  /** "par 5, vers"; "quand n tend vers plus l'infini, tend vers"; "égale, avec déf au-dessus,". */
+  labelled(n, ctx) {
+    const { over, under, ...bare } = n, cut = this.writing ? '' : ',';
+    const limit = under.some((x) => x.t === 'sym' && (x.k === 'to' || x.k === 'towards'));
+    const [above, below] = [over, under].map((x) => this.seq(x)).map((x) => (/[\p{L}\p{N}]/u.test(x) ? x : '')), arrow = !this.shapes && /^(?:to|towards|gets)$/.test(n.k);
+    const said = (limit && below ? `${cut} ${this.say('when')} ${below}` : '') + (arrow && above ? `${cut} ${this.L.grammar.by} ${above}` : '');
+    const main = n.t === 'labelled' ? this.seq(n.body) : arrow && above ? (n.k === 'gets' ? this.say('leftArrow') : this.L.grammar.towards) : this.sym(bare, ctx);
+    const rest = [above && !arrow && `${above} ${this.say('over')}`, below && !limit && `${below} ${this.say('under')}`].filter(Boolean);
+    return (said && `${said}${cut} `) + main + (rest.length ? `${cut} ${this.say('withIt')} ${rest.join(` ${this.w('and')} `)}${cut}` : '');
+  }
+
   sym(n, ctx) {
     const k = n.k;
+    if (n.over) return this.labelled(n, ctx || {});
     if (k === 'assign') return this.say(k);
     if (k === 'towards') return this.writing ? this.say('arrowTo') : this.L.grammar.towards;
     if (k === 'endSet') return `, ${this.say(k)},`;
@@ -3008,6 +3157,9 @@ function matchInterval(src, from, open) {
     else if (c === '\\' && (src.startsWith('\\right[', j) || src.startsWith('\\right]', j))) { closeChar = src[j + 6]; closeLen = 7; }
     if (!closeChar) continue;
     const sep = semi >= 0 ? semi : lastComma;
+    // [10 - 20[: a class typed with a dash
+    const dashed = sep < 0 && /^\s*(\d+(?:[.,]\d+)?)\s*(?:--?|–)\s*(\d+(?:[.,]\d+)?)\s*$/.exec(src.slice(from, j));
+    if (dashed && (open === ']' || closeChar === '[') && Number(dashed[1].replace(',', '.')) < Number(dashed[2].replace(',', '.'))) return { kind: (open === ']' ? 'O' : 'C') + (closeChar === '[' ? 'O' : 'C'), a: dashed[1], b: dashed[2], end: j + closeLen };
     if (sep < 0) return null;
     const a = src.slice(from, sep).trim(), b = src.slice(sep + 1, j).trim();
     if (!a || !b) return null;
@@ -3281,13 +3433,73 @@ function plainArrows(text, L, { vertices, dictation }) {
     return words(from) <= 3 && words(to) <= 3 && !/[=<>≤≥]/.test(from + to) ? ` ${towards} ` : `, ${say.arrow}, `;
   }) : line)).join('\n');
 }
+// A -5-> B, Client --SYN--> Serveur, q0 —a→ q1: the label of an arrow drawn with dashes
+const DRAWN_LABEL = String.raw`((?:<<|«\s?)[^<>«»\n]{1,20}(?:>>|\s?»)|[^\s\-–—─<>→|$](?:(?:[^\n\-–—─<>→|$]|[\p{L}\p{N}]-(?=[\p{L}\p{N}])){0,28}[^\s\-–—─<>→|$])?)`;
+const DRAWN_ARROWS = new RegExp(String.raw`([^\s!<>\-–—─|])[ \t]*(?:[-–—─]{2,3}[ ]?${DRAWN_LABEL}[ ]?[-–—─]{2,3}[>→]|[-–—─]{2,3}${DRAWN_LABEL}(?:[-–—─][>→]|→)|[–—─]${DRAWN_LABEL}(?:[–—─]?[>→]))[ \t]*(?=[^\s>|])`, 'gu');
+const DRAWN_THIN = new RegExp(String.raw`([^\s!<>\-–—─|])([ \t]*)-${DRAWN_LABEL}->[ \t]*(?=[^\s>|])`, 'gu');
+// A →(5) B; A -5- B, an edge that goes no way
+const ARROW_THEN = new RegExp(String.raw`(^|[^\p{L}\p{N}_])(${VERTEX})[ \t]*(?:→|-{1,2}>)[ \t]?\(([^()\n]{1,8})\)(?=[ \t]*${VERTEX}(?![\p{L}\p{N}_({[]))`, 'gu');
+const DRAWN_EDGE = /(^|[^\p{L}\p{N}_])([A-Z][₀-₉\d]?|s)[ \t]*(?:-(\d{1,3}(?:[/,.]\d{1,3})?)-|[-–—─]{2,3}[ ]?(\d{1,3}(?:[/,.]\d{1,3})?)[ ]?[-–—─]{2,3}|[–—─](\d{1,3}(?:[/,.]\d{1,3})?)[–—─])(?=[ \t]*(?:[A-Z][₀-₉\d]?|t)(?![\p{L}\p{N}_({[]))/gu;
+/** -->, ==>, <--: the arrows of a keyboard; between two machines or two vertices, <-> is no equivalence. */
+// (q0 --a--> q1 keeps its label)
+const LONG_DASHED = /(^[ \t]*|[^\s<!-][ \t]+)[-–—─]{2,}[>→](?=[ \t])/gm, LONG_GLUED = /^([ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]+)?\**[A-Z]'*\**)-{2,}>/gm;
+const HAS_LABEL = /[-–—─]{2,}[ ]?[^\n\-–—─>→]{1,30}$/;
+/** In a grammar S --> aSb is a rule and S ==> aSb a derivation, as with the short arrows. */
+const shortArrows = (text) => (/[-–—─]{2,}[>→]|={2,}>/.test(text) ? text.split(MATHS_OR_CODE).map((part, k) => (k % 2 ? part : part
+  .replace(LONG_DASHED, (all, before, at, whole) => (HAS_LABEL.test(whole.slice(Math.max(0, at - 40), at) + before) ? all : `${before}→`))
+  .replace(LONG_GLUED, (_, before) => `${before} → `)
+  .replace(/(^|[ \t])={2,}>(?=[ \t])/gm, (_, before) => `${before}=>`))).join('') : text);
+/** The rules of a grammar, however they are typed: long arrows, names in bold, one formula per name. */
+const typedRules = (text) => joinedRules(boldRules(shortArrows(text)));
+function keyboardArrows(text, L, { program, net, vertices }) {
+  if (!/[-–—─=]>|[-–—─]→|<[-–—─]|[↔⇄⇆]|←|⟵/.test(text)) return text;
+  const say = SAID[L.code === 'fr' ? 'fr' : 'en'];
+  return text.split('\n').map((line) => {
+    if (line.includes('<!--')) return line;
+    let s = line.replace(/([ \t]*)<[-–—─]{2,}>([ \t]*)/g, ' <-> ')
+      .replace(/([ \t]*)(?:[-–—─]{2,}[>→]|[–—─]>)[ \t]*/g, (all, gap, at) => (!gap && at && program ? '-- > ' : ' → '))
+      .replace(/([ \t])={2,}>(?=[ \t])/g, '$1=>')
+      .replace(/([ \t])<[-–—─]+(?=[ \t])/g, '$1←');
+    if (net || vertices) s = s.replace(/([\p{L}\p{N})*])[ \t]*(?:↔|⇄|⇆|<->)[ \t]*(?=[\p{L}\p{N}(*])/gu, (_, a) => `${a}, ${say.bothWays}, `);
+    if (net) s = s.replace(/((?:^|[^\p{L}\p{N}])\p{Lu}[\p{L}\p{N}]*\**)[ \t]*[←⟵][ \t]*(?=\**\p{Lu})/gu, (_, a) => `${a}, ${say.leftArrow}, `);
+    return s;
+  }).join('\n');
+}
+function drawnArrows(text, L, { dictation, vertices, program }) {
+  if (!/[-–—─→]/.test(text)) return text;
+  const g = L.grammar, say = SAID[L.code === 'fr' ? 'fr' : 'en'], cut = dictation ? '' : ',';
+  const by = (label) => `${cut} ${g.by} ${label === 'a' && L.code !== 'fr' ? '\uE0D8' : label.trim().replace(/^\[(.*)\]$|^\((.+)\)$/, '$1$2')}${cut} ${g.towards} `;
+  return text.split('\n').map((line) => {
+    if (!/[-–—─→]/.test(line) || /^\s*[-–—─]{3,}\s*$/.test(line)) return line;
+    let s = line.replace(DRAWN_ARROWS, (_, before, a, b, c) => before + by(a || b || c))
+      .replace(DRAWN_THIN, (all, before, gap, label) => (!gap && (program || !/[\p{L}\p{N})]/u.test(before) || !/^[\p{L}\p{N}/,.]+$/u.test(label)) ? all : before + by(label)));
+    if (vertices) {
+      s = s.replace(ARROW_THEN, (_, pre, from, label) => pre + from + by(label));
+      if (!/=/.test(s)) s = s.replace(DRAWN_EDGE, (_, pre, from, a, b, c) => (dictation ? `${pre}${from} ${say.dash} ${a || b || c} ${say.dash} ` : `${pre}${from}, ${say.edge} ${a || b || c}, `));
+    }
+    return s;
+  }).join('\n');
+}
 const EDGE_WORDS = /(?:^|[^\p{L}])(?:arêtes?|arcs?|edges?|kruskal|prim|arbre couvrant|spanning tree)(?!\p{L})/iu;
+const PATH_WORDS = /(?:^|[^\p{L}])(?:chemins?|cycles?|circuits?|cha[iî]nes?|tourn[ée]es?|paths?)(?!\p{L})/iu;
+const CAPITAL_WORDS = /^(?:PERT|MPM|CPM|GANTT|PRIM|FORD|FLOYD|LIFO|FIFO|DEBUT|FIN|COURT|LONG|OUI|NON|VRAI|FAUX|MIN|MAX|TOTAL|DATE|YES|TRUE|FALSE|START|END)$/;
+const NAMED_PATH = /^(\**)((?=..)s?[A-Z]{1,9}t?)(\**)$/;
+const SOURCE_ARC = /(?:^|[^\p{L}\p{N}])s[A-Z](?![\p{L}\p{N}])/u;
 /** "l'arête AB", "le chemin ACBD", "arêtes AB, BC et CD": vertices, not words. */
 function edgeNames(text) {
   const outside = (line, fn) => line.split(/(\$[^$]*\$)/).map((part, k) => (k % 2 ? part : fn(part))).join('');
   return text.split('\n').map((line) => outside(line, (part) => {
-    let s = part.replace(/((?:^|[^\p{L}])(?:chemins?|cycles?|circuits?|cha[iî]nes?|paths?)\s+(?::\s*)?\*{0,2})([A-Z]{2,6})(?![\p{L}\p{N}])/giu, (all, pre, names) => (/^[A-Z]+$/.test(names) ? `${pre}$${names}$` : all));
-    if (EDGE_WORDS.test(line)) s = outside(s, (p) => p.replace(/(^|[^\p{L}\p{N}$-])([A-Z]{2})(?![\p{L}\p{N}$-])/gu, (all, pre, names) => (/^(?:PL|LP|RO|OR|MT|ML|OK|TD|TP|ET|OU|IF)$/.test(names) ? all : `${pre}$${names}$`)));
+    let s = part.replace(/((?:^|[^\p{L}])(?:chemins?|cycles?|circuits?|cha[iî]nes?|paths?)\s+(?::\s*)?\*{0,2})(s?[A-Z]{1,6}t?)(?![\p{L}\p{N}])/giu, (all, pre, names) => (/^(?=..)s?[A-Z]+t?$/.test(names) && !/\p{Lu}{2}\s+$/u.test(pre) ? `${pre}$${names}$` : all));
+    // "le chemin critique est ABDF", "les chemins ABD et ACD" (a title all in capitals has words, not vertices)
+    if (PATH_WORDS.test(line)) s = outside(s, (p) => p.replace(/(^|[^\p{L}\p{N}$-])(s?[A-Z]{1,8}t?)(?![\p{L}\p{N}$-])/gu, (all, pre, names, at) => {
+      const before = line.slice(0, line.indexOf(p) + at + pre.length);
+      if (names.length < 3 || CAPITAL_WORDS.test(names) || (names.length > 6 && names[0] !== names[names.length - 1] && !/^s?[A-H]+t?$/.test(names))) return all;
+      return !PATH_WORDS.test(before) || /\p{Lu}{2}['’]?\s*$/u.test(before) || /^\s+\p{Lu}{2}/u.test(p.slice(at + all.length)) ? all : `${pre}$${names}$`;
+    }));
+    // (the edges of a set, {AB, BC}, are read with its braces)
+    if (EDGE_WORDS.test(line)) s = outside(s, (p) => p.split(/(\{[^{}]*\})/).map((bit, k) => (k % 2 && listedSet(bit, 0) ? bit
+      : bit.replace(/(^|[^\p{L}\p{N}$-])([A-Zs][A-Z]|[A-Z]t)(?![\p{L}\p{N}$-])/gu, (all, pre, names) => (
+        (/^(?:PL|LP|RO|OR|MT|ML|OK|TD|TP|ET|OU|IF|[EI]t)$/.test(names) || (names === 'At' && !SOURCE_ARC.test(line))) ? all : `${pre}$${names}$`)))).join(''));
     return s;
   })).join('\n');
 }
@@ -3296,21 +3508,49 @@ const gluedArrows = (text, L, dictation) => text.replace(/([\p{Lu}\d]['’′]?)
   .replace(/(^|[^\p{L}\p{N}_])([a-z_]\w*(?:\[\w+\])?)->(?=[a-z_]\w)(?!inf)/gu, (_, pre, name) => `${pre}${name} ${SAID[L.code === 'fr' ? 'fr' : 'en'][dictation ? 'arrowTyped' : 'arrow']} `);
 
 // 0–4, 1939–1945, pages 10-12: from … to …
-const RANGE = /(^|[\s(«"“:;,])(\d{1,4}(?:[.,]\d{1,2})?)[ \u00a0]?(–|-)[ \u00a0]?(\d{1,4}(?:[.,]\d{1,2})?)(?=$|[\s)»"”:;,.!?%])(?![.,]\d)/gm;
-const RANGE_WORD = /(?:pages?|pp?\.|lignes?|lines?|questions?|exercices?|exercises?|chapitres?|chapters?|articles?|vers|verses|de|entre|from|between|années?|years?|minutes?|semaines?|weeks?)\s*$/iu;
+const RANGE = /(^|[\s(«"“:;,])(\d{1,4}(?:[.,]\d{1,2})?)[ \u00a0]?(–|-|\u2012)[ \u00a0]?(\d{1,4}(?:[.,]\d{1,2})?)(?=$|[\s)»"”:;,.!?%])(?![.,]\d)/gm;
+const RANGE_WORD = /(?:pages?|pp?\.|bits?|octets?|ports?|classes?|tranches?|bytes?|lignes?|lines?|questions?|exercices?|exercises?|chapitres?|chapters?|articles?|vers|verses|de|entre|from|between|années?|years?|minutes?|semaines?|weeks?)\s*$/iu;
+// 10 - 20 ans, 3-5 minutes
+const COUNTED_RANGE = /^[ \u00a0]?(?:%|€)|^[ \u00a0](?:ans?|ann[ée]es?|mois|semaines?|jours?|heures?|min(?:utes?)?|secondes?|personnes?|[ée]l[èe]ves?|[ée]tudiants?|clients?|points?|pts|km|cm|mm|kg|euros?|dinars?|DA|MAD|DH|lignes?|pages?|fois|bits?|octets?|years?|months?|weeks?|days?|hours?|seconds?|people|students?|customers?|times|lines?|bytes?)(?!\p{L})/u;
+// classe 10 - 20 = 5 élèves
+const RANGE_NAME = /(?:^|[^\p{L}])(?:pages?|bits?|octets?|bytes?|ports?|classes?|tranches?)\s*$/iu;
+// chemin critique : 1-2-4-6, les arcs 1-2 et 2-3, | Arc | … | 1-2 |: vertices or steps that have numbers
+const NUMBERED = /(?:^|[^\p{L}])(?:chemins?|circuits?|cycles?|tourn[ée]es?|trajets?|itin[ée]raires?|cha[îi]nes?|arcs?|ar[êe]tes?|liaisons?|paths?|routes?|tours?|edges?|links?)(?!\p{L})/iu;
+const NUMBERED_END = new RegExp(`${NUMBERED.source}[ \\u00a0]*:?[ \\u00a0]*$`, 'iu');
+const NUMBERED_ROWS = /^\**(?:arcs?|ar[êe]tes?|liaisons?|t[âa]ches?|activit[ée]s?|op[ée]rations?|edges?|links?|tasks?|activit(?:y|ies))(?!\p{L})/iu;
+const TWO_ENDS = /^\**\d{1,2}[ \u00a0]?[-–][ \u00a0]?\d{1,2}\**$/;
+const sayNumbered = (path, dash) => { const names = path.split(/[ \u00a0]?[-–][ \u00a0]?/); return names.join(names.length > 2 ? ', ' : ` ${dash} `); };
+function numberedPaths(line, dash) {
+  if (!/\d[ \u00a0]?[-–][ \u00a0]?\d/.test(line) || !NUMBERED.test(line)) return line;
+  // (next to a sign it is a calculation: 5 - 3 = 2)
+  const near = (before, after) => !/[=+×*/<>≤≥≈][ \u00a0]*$/.test(before) && !/^[ \u00a0]*[=+×*/<>≤≥≈%]/.test(after);
+  return line.replace(/(^|[\s(«"“:;,|])(\d{1,2}(?:[-–]\d{1,2})+)(?=$|[\s)»"”:;,.!?|])(?![.,]\d)/g, (all, pre, path, at) => {
+    const before = line.slice(0, at + pre.length);
+    // (chemin 1-3-5 = 4 + 3)
+    return near(before, line.slice(at + all.length)) || (NUMBERED_END.test(before) && /-.*-/.test(path)) ? pre + sayNumbered(path, dash) : all;
+  })
+    .replace(/(\d{1,2}(?:[ \u00a0][-–][ \u00a0]\d{1,2})+)(?=$|[\s)»"”:;,.!?|])(?![.,]\d)/g, (all, path, at, whole) => {
+      const before = whole.slice(0, at), lead = before.split(/[|.;=\d]/).pop();
+      return NUMBERED.test(lead) && !/[\d.,=]$/.test(before) && near(before, whole.slice(at + all.length)) ? sayNumbered(path, dash) : all;
+    });
+}
 /** A dash between two numbers ("à"), or between the letters of an edge or of a path: A–B, A - C - D. */
 function saidDashes(text, L, { dictation, vertices }) {
   const say = SAID[L.code === 'fr' ? 'fr' : 'en'];
+  if (vertices) text = text.split('\n').map((line) => numberedPaths(line, say.dash)).join('\n');
   text = text.split('\n').map((line) => (/^\s*\|?[\s|:-]*$/.test(line) ? line : line.replace(RANGE, (all, pre, a, dash, b, at) => {
-    const before = line.slice(0, at + pre.length), after = line.slice(at + all.length);
+    const before = line.slice(0, at + pre.length), after = line.slice(at + all.length), grows = asNumber(a) < asNumber(b);
+    if (grows && RANGE_NAME.test(before)) return `${pre}${a} ${dictation ? say.dash : say.rangeTo} ${b}`;
     if (/[=+×*/<>≤≥≈-]\s*$/.test(before) || /^\s*[=+×*/<>≤≥≈]/.test(after)) return all;
     const years = /^(?:1\d|20)\d\d$/.test(a) && /^(?:1\d|20)\d\d$/.test(b);
-    if (dash === '-' && !years && !RANGE_WORD.test(before)) return dictation ? `${pre}${a} ${say.dash} ${b}` : all;
+    const cell = /\|\s*$/.test(before) && /^\s*\|/.test(after);
+    const counted = grows && (cell || COUNTED_RANGE.test(after));
+    if (dash === '-' && !years && !counted && !RANGE_WORD.test(before)) return dictation ? `${pre}${a} ${say.dash} ${b}` : all;
     return `${pre}${a} ${dictation ? say.dash : say.rangeTo} ${b}`;
   }))).join('\n');
-  return text.replace(/(^|[\s(«"“:;,|])((?:\*{2})?)([A-Z]\d?(?:[ \u00a0]?[–-][ \u00a0]?[A-Z]\d?)+)\2(?=$|[\s)»"”:;,.!?|])/gm, (all, pre, bold, path) => {
+  return text.replace(/(^|[\s(«"“:;,|])((?:\*{2})?)((?:[A-Z]\d?|s(?=[ \u00a0]?[–-][ \u00a0]?[A-Z]))(?:[ \u00a0]?[–-][ \u00a0]?[A-Z]\d?)*[ \u00a0]?[–-][ \u00a0]?(?:[A-Z]\d?|t))\2(?=$|[\s)»"”:;,.!?|])/gm, (all, pre, bold, path) => {
     const names = path.split(/[ \u00a0]?[–-][ \u00a0]?/);
-    if (!dictation && !vertices) return all;
+    if (!vertices && (!dictation || /[a-z]/.test(path))) return all;
     return `${pre}${bold}${names.join(dictation ? ` ${say.dash} ` : names.length > 2 ? ', ' : ' ')}${bold}`;
   });
 }
@@ -3438,7 +3678,7 @@ function stripMarkdownLine(line) {
 // u_n, (u_n), x_1: a lone letter with a subscript (but not snake_case words)
 const STRONG = /\\[a-zA-Z]+|[A-Za-z0-9)\]}]\^|\^\{|_\{|(?:^|[^A-Za-z])[A-Za-z]_[A-Za-z0-9]|[)\]]_[A-Za-z0-9]/;
 const WEAK = /^[A-Za-z0-9+\-*/=<>()[\]{}.,:;|!%^_'\\]+$/;
-const PLAIN_WORD = /^[A-Za-z]{2,}[.,;:!?]?$/;
+const PLAIN_WORD = /^(?:[A-Za-z]{2,}|(?:[cdjlmnst]|qu)['’][a-z]{2,})[.,;:!?]?$/i;
 
 // LaTeX that was written without $ delimiters: "so x^2 + \frac{1}{2} = 0 holds"
 // Plain-text units after a number: 72 km/h, 2 mol/L, 9,81 m/s^2. A lone capital (A, N, V…) is more
@@ -3468,7 +3708,9 @@ const OPERATOR_NEXT = /^(?:[-+*/=<>^_,;:|!)\]]|\\(?:times|cdot|div|pm|mp|in|noti
 export function mapBareMath(line, lang, fn) {
   if (!/\\[a-zA-Z]+|[\^_]/.test(line)) return line;
   const L = getLocale(lang);
-  line = line.replace(/(\d)\s*[xX]\s*(?=10\s*\^)/g, '$1 × ');       // 2 x 10^-3: the x is a times sign
+  line = line.replace(/(\d)\s*[xX]\s*(?=10\s*\^)/g, '$1 × ')       // 2 x 10^-3: the x is a times sign
+    // e^(- λ t): the exponent stays in one piece
+    .replace(/([\^_])\(([^()\n]{1,60})\)/g, (all, mark, inner) => (/\s/.test(inner) && !/\p{L}{3}/u.test(inner) ? `${mark}(${inner.replace(/\s+/g, '')})` : all));
   const toks = [];
   let cur = '', depth = 0;
   for (const ch of line) {
@@ -3510,8 +3752,90 @@ export function mapBareMath(line, lang, fn) {
   return out;
 }
 
+// t1 = a - b, (x - y), b² - 4ac, F(b) - F(a), E - T alone on its line: a dash between two operands, where something is calculated
+const SCRIPTS = `[${UP}${DOWN}]*`, NUMBER_TYPED = String.raw`\d+(?:[.,]\d+)?`;
+const OPERAND_TYPED = String.raw`(?:(?!(?:si|ni|ai|hi|[Oo]k)(?!\p{L}))[A-Za-z](?:[ijk]{1,2}|\d{0,2})['’]?|[\u0391-\u03A9\u03B1-\u03C9](?:[ijk]{1,2}|\d{1,2})?|${NUMBER_TYPED}(?:[a-gi-z]|[abcknpqxyzABC]{2})?|id|num|nb|val)`;
+const CALL_TYPED = String.raw`(?:[A-Za-z]['’]?|cos|sin|tan|ln|log|exp|max|min)\(`;
+const NOT_LONGER = String.raw`(?![\p{L}\p{N}_'’(]|\s*[-–]\s*\p{L}{3})`;
+const BEFORE_TYPED = String.raw`(?:^|[^\p{L}\p{N}_.,/'’-])`;
+const TYPED_MINUS = new RegExp(String.raw`(${BEFORE_TYPED}(?=[\p{L}\d])|(?=[)\]]))(${OPERAND_TYPED}${SCRIPTS}|${NUMBER_TYPED}[ \u00a0]?%|[)\]]${SCRIPTS})(?:([ \u00a0]+)[-–](?=[ \u00a0]+(?:${OPERAND_TYPED}${SCRIPTS}${NOT_LONGER}|${CALL_TYPED}|[(√]))|([ \u00a0]+)[-–](?=${OPERAND_TYPED}${SCRIPTS}${NOT_LONGER}))`, 'gu');
+const ALONE_MINUS = new RegExp(String.raw`^\s*(?:[-*+]\s+)?${OPERAND_TYPED}[ \u00a0]+[-–][ \u00a0]+${OPERAND_TYPED}\s*[.;]?\s*$`, 'u');
+// n-1, 2n-1, a-b, x-y-1 (not a-z, 12-15, a-t-il, c-a-d)
+const GLUED_MINUS = new RegExp(String.raw`(${BEFORE_TYPED})(?!(?:a-[zf]|c-a-d|\d+(?:[.,]\d+)?-\d)(?![\p{L}\p{N}]))((?:\d+)?[a-z]\d?${SCRIPTS}|[NK]|\d+|[)])[-–](?=(?:\d+(?:[.,]\d+)?[a-z]?|[a-z]\d?)${SCRIPTS}(?![\p{L}\p{N}_'’]|[.,]\d|-\p{L}{2}))`, 'gu');
+// (b² is a formula) - 4ac
+const AFTER_FORMULA = new RegExp(`(${PH_CLOSE})([ \\u00a0]+)[-–](?=[ \\u00a0]+\\d+[abcknpqxyz]{1,2}[ \\u00a0]*(?:[=+*/)≤≥<>×]|[.;,]?\\s*$))`, 'g');
+// marge = LS - ES
+const TWO_CAPITALS = /(^|[=+(:]\s*)([A-Z]{2})([ \u00a0]+)[-–](?=[ \u00a0]+[A-Z]{2}(?!\p{L}))/gu;
+// (LS - ES), slack = LFT - EFT
+const DATES_MINUS = /(^|[^\p{L}\p{N}])([EL][SF]T?)([ \u00a0]+)[-–](?=[ \u00a0]+[EL][SF]T?(?![\p{L}\p{N}]))/gu;
+// étendue = max - min, marge = date au plus tard - date au plus tôt: an amount taken away from another one
+const AMOUNT = String.raw`(?:max(?:imum)?|min(?:imum)?|recettes?|revenus?|prix|gains?|co[ûu]ts?|charges|d[ée]penses?|capacit[ée]s?|flots?|dates?|d[ée]but|fin|offre|demande|valeur|temps|dur[ée]e|distance|total|somme|moyenne|earliest|latest|revenue|price|costs?|capacity|flow|supply|demand|value|time|duration|sum|mean)(?!\p{L})`;
+const AMOUNTS_MINUS = new RegExp(String.raw`(=[ \u00a0]*${AMOUNT}(?:[ \u00a0]+[\p{L}\d'’]+){0,8})([ \u00a0]+)[-–](?=[ \u00a0]+${AMOUNT})`, 'gu');
+const HEADINGS = 'exercices?|exos?|questions?|parties?|cas|[ée]tapes?|t[dp]s?|pages?|lignes?|figures?|tableaux?|num[ée]ros?|n°|chapitres?|groupes?|semestres?|it[ée]rations?|phases?|r[èe]gles?|m[ée]thodes?|niveaux?|options?|versions?|solutions?|contraintes?|exemples?|points?|sommets?|t[âa]ches?|sc[ée]narios?|situations?|hypoth[èe]ses?|jours?|[ée]tats?|cours|s[ée]ances?|s[ée]ries?|sections?|annexes?|parts?|steps?|exercises?|problems?|rows?|lines?|tables?|groups?|chapters?|cases?|rules?|methods?|constraints?|examples?|corners?|tasks?|states?|lectures?';
+const HEADING_WORD = new RegExp(`(?:^|[^\\p{L}])(?:${HEADINGS})\\s*(?:n°\\s*)?$`, 'iu');
+const CALCULATES = /(?:^|[^\p{L}])(?:calcul(?:e|er|es|ons|ez)|vaut|donne|fait|est|soit|soustrai[rt]e?|obtient|computes?|gives?|is|equals|subtracts?)\s+$/iu;
+// -x + y ≤ 4, Z = -2x₁ + 3x₂, Δ = - 4: a dash glued to what it takes away. The voices may skip it before a letter
+const LEADING_MINUS = /(^\s*(?:[-*+]\s+)?|[=≤≥<>(:,;]\s*)[-–](?=(?:\d+(?:[.,]\d+)?)?[A-Za-z]['’]?(?:\d{1,2}|[₀-₉]{1,3})?(?![\p{L}\p{N}_-]))/gu;
+const NEGATIVE = /(^\s*(?=-\d[\d.,]*\s*[+×*/=])|[=≤≥<>≈]\s*|\()[-–][ \u00a0]?(?=\d+(?:[.,]\d+)?(?![\p{L}\p{N}_-]|[.,]\d))/gu;
+function typedMinus(line, minus, vertices) {
+  if (!/[-–]/.test(line)) return line;
+  const signs = /[=+≤≥<>×]|\s[*/]\s/.test(line);
+  if (/[=≤≥<>]|\s\+\s/.test(line)) line = line.replace(LEADING_MINUS, (_, pre) => `${pre}${minus} `).replace(NEGATIVE, (_, pre) => `${pre}${minus} `);
+  if (signs && /[^\s(=]\)?[-–][^\s-]/.test(line)) {
+    for (let k = 0; k < 2; k++) {
+      line = line.replace(GLUED_MINUS, (all, pre, left, at, whole) => {
+        const before = whole.slice(0, at + pre.length), after = whole.slice(at + all.length);
+        // a-b may join two vertices, 4-b) may head a line, [a-c] may be a set of characters
+        if (HEADING_WORD.test(before) || /\[[^\]]*$/.test(before) || (vertices && /[a-z]$/.test(left) && /^[a-z]/.test(after))) return all;
+        if (/^\s*(?:[-*+]\s+)?$/.test(before) && /^[A-Za-z\d]{1,2}\)/.test(after)) return all;
+        return `${pre}${left} ${minus} `;
+      });
+    }
+  }
+  if (!/\S[ \u00a0]+[-–][ \u00a0]*\S/.test(line)) return line;
+  if (/=/.test(line)) line = line.replace(TWO_CAPITALS, (_, pre, left, gap) => `${pre}${left}${gap}${minus}`);
+  line = line.replace(AFTER_FORMULA, (_, formula, gap) => `${formula}${gap}${minus}`)
+    .replace(DATES_MINUS, (_, pre, left, gap) => `${pre}${left}${gap}${minus}`);
+  if (/=/.test(line)) line = line.replace(AMOUNTS_MINUS, (_, left, gap) => `${left}${gap}${minus}`);
+  const alone = ALONE_MINUS.test(line);
+  return line.replace(TYPED_MINUS, (all, pre, left, gap, tight, at, whole) => {
+    const before = whole.slice(0, at + pre.length), after = whole.slice(at + all.length).replace(/^\s+/, '');
+    // (Question 1 - a) …: the b) of "(a - b)" closes a bracket)
+    const closed = (before.match(/\(/g) || []).length <= (before.match(/\)/g) || []).length;
+    const call = new RegExp(`^${CALL_TYPED}`).test(after), scripted = SMALL_SIGN.test(left);
+    const label = (/^\s*(?:[-*+]\s+)?$/.test(before) && (call ? /^(?:[A-Ha-h]|[2-9]|\d\d)$/ : /^(?:[A-Ha-h]|\d{1,2})$/).test(left)) || (closed && left !== ')' && /^[A-Za-z\d]{1,2}\)/.test(after));
+    const inBrackets = !closed && (/[([]\s*$/.test(before) || /^[A-Za-z\d'’.,]+\s*\)/.test(after));
+    const less = (/^(?:[i-z]\d?|[NK]|\d+[a-z])$/.test(left) && /^\d/.test(after)) || (call && (/[)%\d]$/.test(left) || scripted)) || (scripted && /^[\d(]|^[a-zα-ω](?!\p{L})/u.test(after));
+    // [0 - 20] is a range
+    const range = /\[\s*$/.test(before) && /^\d[\d.,]*\s*[[\]]/.test(after);
+    const sure = !range && (tight ? signs && !label && !HEADING_WORD.test(before) : alone || inBrackets || (!label && !HEADING_WORD.test(before) && (signs || less || CALCULATES.test(before))));
+    return sure ? `${pre}${left}${gap || tight}${minus}${tight ? ' ' : ''}` : all;
+  });
+}
+// Question 1 - P(A) = 0,2, Cas 2 – x = 3: the dash after the number of a heading takes nothing away
+const LABEL_DASH = new RegExp(`((?:^|[^\\p{L}\\p{N}])(?:${HEADINGS})[ \\u00a0]?(?:n°[ \\u00a0]?)?)([\\dA-Za-z]{1,4}(?:\\.\\d{1,2})?)([ \\u00a0]?[a-h]?\\))?(\\*{0,2}[ \\u00a0]+)[-–](?=[ \\u00a0]+(?!\\*{0,2}\\p{L}{3})\\S)(?![ \\u00a0]+\\d+[ \\u00a0]*(?:[).,;:]|$))`, 'gimu');
+const Q_DASH = /(^[ \t>*#-]*(?:Q\.?[ \u00a0]?\d{1,2}[a-h]?|(?:[2-9]|1\d|[a-h])(?=\*{0,2}[ \u00a0]+[-–][ \u00a0]+[A-Z]\())\*{0,2}[ \u00a0]+)[-–](?=[ \u00a0]+(?!Q\.?\d)\S)/gm;
+// [10 - 20[, [150-160[, [10 ; 20[ typed: a class of values
+const TYPED_CLASS = /(^|[^\p{L}\p{N}\])])([[\]])[ \u00a0]?(\d+(?:[.,]\d+)?)[ \u00a0]?([-–;])[ \u00a0]?(\d+(?:[.,]\d+)?)[ \u00a0]?([[\]])(?![\p{L}\p{N}(])/gu;
+// classe 10 - 20 = 5 élèves
+const CLASS_RANGE = /((?:^|[^\p{L}])(?:classes?|tranches?)[ \u00a0]+)(\d+(?:[.,]\d+)?)[ \u00a0]?[-–][ \u00a0]?(\d+(?:[.,]\d+)?)(?![.,]?\d)/giu;
+const asNumber = (s) => Number(s.replace(',', '.'));
+const readyMaths = (text, proba, prose) => (proba ? probaMaths : fixMath)(prose ? text : labelsAndClasses(String(text), proba));
+function labelsAndClasses(text, proba) {
+  if (proba && /[-–—]>|→/.test(text)) text = text.split(MATHS_OR_CODE).map((part, k) => (k % 2 ? part : part.replace(/([ \t])[-–—]{2,}>(?=[ \t])/g, '$1→')
+    .replace(/(^|[^\p{L}\p{N}_$])(P[ ]?\([^()$\n]{1,40}\))[ \t]*→[ \t]*([+−-]?[ ]?(?:∞|\d+(?:[.,]\d+)?))(?![\p{L}\p{N}%/(]|[ \t]*[→/+*×])/gu, (_, pre, left, right) => `${pre}$${left} \\to ${right}$`))).join('');
+  if (/[-–]/.test(text)) {
+    text = text.replace(LABEL_DASH, (all, head, name, tail = '', gap) => (/^(?:\d{1,3}(?:\.\d{1,2})?[a-h]?|[A-Ha-h]|[IVX]{1,4})$/.test(name) ? `${head}${name}${tail}${gap}—` : all))
+      .replace(Q_DASH, '$1—');
+    if (proba) text = text.replace(CLASS_RANGE, (all, pre, a, b) => (asNumber(a) < asNumber(b) ? `${pre}${a} \u2012 ${b}` : all));
+  }
+  if (!/[[\]][ \u00a0]?\d/.test(text)) return text;
+  return text.split(MATHS_OR_CODE).map((part, k) => (k % 2 ? part : part.replace(TYPED_CLASS, (all, pre, open, a, dash, b, close) =>
+    ((open === ']' || close === '[' || (dash !== ';' && (proba || /[ \u00a0][-–][ \u00a0]/.test(all)))) && asNumber(a) < asNumber(b) ? `${pre}$${open}${a} ; ${b}${close}$` : all)))).join('');
+}
+
 function replacePlainSymbols(line, sp, lang) {
-  let s = line;
+  let s = typedMinus(line, sp.w('minus'), sp.vertices);
   const word = (k) => ` ${sp.sw(k)} `;
   const power = (e) => {
     if (e === '2') return sp.tpl('squared', { b: '' }).trim();
@@ -3519,7 +3843,8 @@ function replacePlainSymbols(line, sp, lang) {
     return sp.tpl('power', { b: '', e: e.replace(/^-/, sp.w('neg') + ' ') }).trim();
   };
   // units first, before "^2" and "/" mean anything else: "72 km/h" → "72 kilomètres par heure"
-  s = s.replace(new RegExp(`(\\d+(?:[.,]\\d+)?|${PH_CLOSE})(\\s*)(${UNIT_TEXT})(?=$|[\\s,;:!?)]|\\.(?:\\s|$))`, 'g'), (m, num, gap, u) => {
+  s = s.replace(new RegExp(`(\\d+(?:[.,]\\d+)?|${PH_CLOSE})(\\s*)(${UNIT_TEXT})(?=$|[\\s,;:!?)]|\\.(?:\\s|$))`, 'g'), (m, num, gap, u, at, whole) => {
+    if (num === PH_CLOSE && sp.measured && !sp.measured.has(whole[at - 1])) return m;
     // "the 1990s", "2g": a single letter glued to a number is not read as a unit
     if (LONE_CAPITAL.test(u.replace(/[²³]$/, '')) || (!gap && (num === PH_CLOSE || u.length === 1 || /^[^m][²³]$/.test(u)))) return m;
     const said = sp.unitWords(u, { force: true, count: num === PH_CLOSE ? null : num });
@@ -3707,11 +4032,16 @@ export function toSpeakable(input, lang = 'en', options = {}) {
   return speakable(input, lang, options).split(GLUE).join(' ').replace(BOLD_MARKS, '');
 }
 
-function speakable(input, lang, { dictation = false, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose = false, codeVoice = 'answer', shapes = false, termVoice, breaks = false } = {}) {
+function speakable(input, lang, { dictation = false, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose = false, program = false, codeVoice = 'answer', shapes = false, termVoice, breaks = false } = {}) {
   if (input == null) return '';
   const L = getLocale(lang);
   const stash = [];
-  const keep = (s) => { stash.push(s); return PH_OPEN + String.fromCharCode(PH_BASE + stash.length - 1) + PH_CLOSE; };
+  const measured = new Set();    // a unit may follow these: formulas, numbers (*langage* L: not litres)
+  const keep = (s, formula) => {
+    const mark = String.fromCharCode(PH_BASE + stash.push(s) - 1);
+    if (formula || /\d\s*$/.test(s)) measured.add(mark);
+    return PH_OPEN + mark + PH_CLOSE;
+  };
   // codeVoice 'mixed' / 'english': code words carry VOICE marks (see codespeech.js)
   const voices = codeVoice;
   const topics = topicsOf(input);                                    // (when the caller doesn't say)
@@ -3724,10 +4054,12 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
   bits = bits ?? topics.bits;
   proba = proba ?? topics.proba;
   sp.proba = proba;
-  vertices = vertices ?? topics.vertices;
+  sp.vertices = vertices = vertices ?? topics.vertices;
+  sp.measured = measured;
   const net = network ?? topics.network, letters = grammar ?? topics.grammar, logical = logic ?? topics.logic;
 
-  let text = (proba ? probaMaths : fixMath)(String(input).replace(/\r\n?/g, '\n'));
+  const written = String(input).replace(/\r\n?/g, '\n');
+  let text = readyMaths(written, proba, prose);
   // Code is read the way a developer dictates it (codespeech.js): blocks line by line, inline
   // code in the sentence. ```bash names the language; ```ls -la``` on one line is code itself.
   text = text.replace(/```([^\n`]*)\n?([\s\S]*?)(?:```|$)/g, (_, info, body) => {
@@ -3741,8 +4073,11 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
   text = text.replace(MULTIPLICITY, (_, pre, mark, a, b) => pre + (dictation
     ? keep(codeToSpeech(`${a}..${b}`, lang, { inline: true, dictation, voices }))
     : sp.tpl('multiplicity', { a: a === 'n' ? 'N' : a, b: b === '*' ? sp.w('many') : b === 'n' ? 'N' : b })));
+  // a sign named on its own, '(' or **;** or $\{$, is said like the code it is
+  if (!prose) text = boldSigns(text, letters);
+  if (!letters) text = wrappedSigns(text, replaceMath, false, program);
   if (!proba && !prose) text = typedBars(text, letters);
-  if (letters) text = grammarProse(text, L);
+  if (letters) text = wrappedSigns(grammarProse(typedRules(text), L), replaceMath, true);
   // M[T', *] = T' → * F T', typed: "M de T prime et étoile, égale …", as in a formula
   if (letters && !dictation) text = text.replace(/\$M\[(?:\\.|[^$\\\n])*\]\$(?=\s*=\s)/g, (cell) => `${cell},`);
   const noted = new Set();       // the names already said "sans accent"
@@ -3760,7 +4095,7 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
   });
 
   if (vertices) text = edgeNames(text);
-  if (!proba && !prose) text = typedSums(typedSets(text));
+  if (!proba && !prose) text = typedPrimes(typedSums(typedSets(text, vertices), vertices));
   // F and f in different formulas of one answer are still told apart ("grand F").
   const fragments = [];
   replaceMath(text, (tex) => { fragments.push(tex); return ''; });
@@ -3786,11 +4121,18 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
     }
     // "la norme de $\|\vec u\|$" → "de" + "la norme…" is fine, but "de" + "le module" must become "du module"
     if (L.code === 'fr' && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before.slice(-40)) && /^(?:les?|vecteur|une?)\b/.test(said)) said = JOIN + said;
-    return display ? `\n${keep(said)}\n` : ` ${keep(said)} `;
+    return display ? `\n${keep(said, true)}\n` : ` ${keep(said, true)} `;
   });
   // x := 5, x <> y, written without $ nor `
   text = text.replace(/[ \t]*:=[ \t]*/g, () => ` ${SAID[L.code === 'fr' ? 'fr' : 'en'].assign} `)
     .replace(/(^|\s)<>(?=[\s.,;:)]|$)/gm, (_, pre) => pre + TERMINAL[L.code === 'fr' ? 'fr' : 'en']['<>']);
+
+  if (!prose) {
+    if (!proba && !shapes) text = drawnArrows(text, L, { dictation, vertices, program });
+    text = keyboardArrows(text, L, { program, net, vertices });
+    // <<include>>, «extend»: a stereotype
+    text = text.replace(/(^|[^\p{L}\p{N}_)<])(?:<<([\p{L}]{2,20})>>(?![\p{L}\p{N}_(>])|«(include|extends?|interface|abstract|enumeration|entity|actor|system|boundary|control|service|use|import|access)»)/gmu, (_, pre, a, b) => `${pre}${a || b}, ${SAID[L.code === 'fr' ? 'fr' : 'en'].chevrons},`);
+  }
 
   if (proba) {
     text = text.replace(/(\d)[ \u00A0\u202F]*€²/g, (_, n) => `${n} euros ${L.code === 'fr' ? 'au carré' : 'squared'}`);
@@ -3871,7 +4213,7 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
   });
 
   // 0<p<1, f(x)>0 written without $
-  text = text.replace(COMPARED, (_, pre, all) => pre + all.replace(/\s*([<>])(=?)\s*/g, (__, c, eq) => ` ${sp.w(eq ? (c === '<' ? 'le' : 'ge') : c === '<' ? 'lt' : 'gt')} `));
+  text = text.replace(COMPARED, (whole, pre, all, at, line) => (pre === '/' && line[at - 1] === '<' ? whole : pre + all.replace(/\s*([<>])(=?)\s*/g, (__, c, eq) => ` ${sp.w(eq ? (c === '<' ? 'le' : 'ge') : c === '<' ? 'lt' : 'gt')} `)));
 
   const lines = [];
   for (const raw of text.split('\n')) {
@@ -3883,7 +4225,7 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
       const core = trail ? code.slice(0, -trail[0].length) : code;
       return `${pre}${keep(codeToSpeech(core, lang, { inline: true, dictation, voices, noted }))}${trail ? trail[0] : ''}`;
     });
-    line = line.replace(SMALL_AFTER_NAME, (all, pre, name, signs) => (/[^⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]/.test(signs) ? `${pre}${name}${smallScripts(signs)}` : all));
+    line = line.replace(SMALL_AFTER_NAME, (all, pre, name, signs) => (/[^⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]|^⁻$/.test(signs) ? `${pre}${name}${smallScripts(signs)}` : all));
     line = convertBareLatex(line, lang, { caseSet, decimals, bits, literal: dictation, logic: logical, shapes, plain, glue: dictation, proba });
     line = replacePlainSymbols(line, sp, lang);
     // nothing a voice would spell out ("underscore", "caret") survives
@@ -3974,6 +4316,9 @@ const TOGETHER = [
   [/ (en|in) (base \d+|code Gray|Gray code)(?![\w,.]\w)/g, (_, a, b) => ` ${a}${GLUE}${b.replace(' ', GLUE)}`],
   [/ point (d'exclamation|d'interrogation)/g, ` point${GLUE}$1`],
   [/(^|[\s\uE0D0\uE00E\uE00F])(barre verticale|vertical bar|se dérive(?: étoile| plus)?(?: en)?)(?=[\s,;:.\uE0D0]|$)/g, (_, pre, x) => pre + x.replace(/ /g, GLUE)],
+  // the name of one sign: double et commercial, tiret supérieur
+  [/(^|[\s\uE0D0\uE00E\uE00F])((?:double )?(?:et commercial|barre verticale|ampersand|vertical bar)|double (?:[ée]gal|étoile|deux-points|inférieur|supérieur|equals|star|colon|less than|greater than)|triple (?:[ée]gal|equals)|(?:égal|tiret) supérieur|tiret bas|accent circonflexe|(?:dash|equals) greater than|(?:exclamation|question) mark|exclamation point)(?=[\s,;:.\uE0D0]|$)/g,
+    (_, pre, x) => pre + x.replace(/ /g, GLUE)],
   // C P I, spelled: one name
   [/(^|\s)([A-Z](?: [A-Z]){1,4})(?=[\s,;:.]|$)/g, (_, pre, name) => pre + name.split(' ').join(GLUE)],
   [/(^|[\s\uE0D0])(le|the) (couple|pair|triplet|triple) (?=\S)/g, `$1$2${GLUE}$3${GLUE}`],
@@ -4222,8 +4567,8 @@ const ROW_NAME = /^\**(?:\$[^$]{1,60}\$|`[A-Za-z]['′]*`|[A-Z]{1,2}['′]*\d*|[
 const namesRow = (c) => ROW_NAME.test(c) && /(?:^|[^\\A-Za-z])[A-Za-zα-ωΔΩ]|\\(?:Delta|alpha|beta|gamma|delta|epsilon|varepsilon|lambda|mu|pi|rho|sigma|theta|omega|varphi|phi)(?![A-Za-z])/.test(c);
 /** [0 ; 10[, $[18\,000 ; 24\,000[$: a class of values. */
 const isInterval = (c) => /^\**\$?\s*[[\]][^[\]]*[;,][^[\]]*[[\]]\s*\$?\**$/.test(c);
-/** 3, A, W1, B', $S_1$: a name so short that the one of its column goes in front of it. */
-const BARE_NAME = /^\**[$`]?(?:\d{1,4}|[A-Za-z]|[A-Z]{1,2}\d{0,2}['′]{0,2}|[A-Z]_\{?[\dA-Za-z]\}?)[$`]?\**$/;
+/** 3, A, W1, B', $S_1$, $sA$: a name so short that the one of its column goes in front of it. */
+const BARE_NAME = /^\**[$`]?(?:\d{1,4}|[A-Za-z]|[A-Z]{1,2}\d{0,2}['′]{0,2}|[A-Z]_\{?[\dA-Za-z]\}?|(?=[^$]*\$)s?[A-Z]{1,8}t?)[$`]?\**$/;
 /** "état" in front of "1", "objet" in front of "3": the first column, when it is one word for one thing. */
 const rowWord = (h) => {
   const s = String(h || '').replace(/[*_]/g, '').trim();
@@ -4271,10 +4616,21 @@ function readRows() {
     if (/^\s*\|/.test(md)) md = md.replace(/(\|\s*)(?:\\([*^_~\\])|([*^_~]))(?=\s*\|)/g, (_, pre, a, b) => `${pre}\`${a || b}\``);
     let cells = rowCells(md);
     if (!cells) { head = null; body = false; bitColumns = [false, false]; letters = new Set(); naming = false; corner = null; return md; }
-    // the column "Arête" of Kruskal's table: AB is an edge
-    if (vertices && head && EDGE_WORDS.test(head.join(' ')) && cells.some((c) => /^\**[A-Z]{2}\**$/.test(c))) { cells = cells.map((c) => c.replace(/^(\**)([A-Z]{2})(\**)$/, (_, a, x, b) => `${a}$${x}$${b}`)); md = `| ${cells.join(' | ')} |`; }
+    // the column "Arête" of Kruskal's table: AB is an edge; "Arc", "Chemin", "Chaîne": sA, ABDF, sABt
+    if (vertices && head && (EDGE_WORDS.test(head.join(' ')) || PATH_WORDS.test(head.join(' '))) && cells.some((c) => NAMED_PATH.test(c))) {
+      const edges = EDGE_WORDS.test(head.join(' '));
+      cells = cells.map((c, k) => c.replace(NAMED_PATH, (all, a, x, b) => (
+        (edges && /^[A-Z]{2}$/.test(x)) || ((EDGE_WORDS.test(head[k] || '') || PATH_WORDS.test(head[k] || '')) && !CAPITAL_WORDS.test(x)) ? `${a}$${x}$${b}` : all)));
+      md = `| ${cells.join(' | ')} |`;
+    }
     // the state AC of a minimal automaton: the states A and C together, not a word
     if (grammar && body && head && (STATE_COLUMN.test(head[0]) || STATE_COLUMN.test(head[1] || 'x')) && cells.some(isStateSet)) { cells = cells.map((c) => (isStateSet(c) ? c.replace(/[A-Z]+/, (x) => `$${x.split('').join('\\ ')}$`) : c)); md = `| ${cells.join(' | ')} |`; }
+    // 1-2 under "Arc" or "Tâche": its two ends
+    if (vertices && cells.some((c) => TWO_ENDS.test(c))) {
+      const names = head || cells;
+      cells = cells.map((c, k) => (TWO_ENDS.test(c) && NUMBERED_ROWS.test(names[head ? k : 0] || '') ? sayNumbered(c, say.dash) : c));
+      md = `| ${cells.join(' | ')} |`;
+    }
     if (cells.some((c) => IN_BRACKETS.test(c))) { const letter = (x) => (/^[A-Z]$/.test(x) ? `$${x}$` : x); cells = cells.map((c) => c.replace(IN_BRACKETS, (_, a, b, x) => `${letter(a || b)} ${say.inBrackets} ${letter(x)}`)); md = `| ${cells.join(' | ')} |`; }
     if (!TABLE_RULE.test(md)) {
       // two rules in one cell of a parsing table
@@ -4289,15 +4645,15 @@ function readRows() {
       if (cells.length < 2 || cells.every((c) => !c) || (!/^\s*\|\s/.test(md) && cells.some((c) => /^[-+−–×·*/=<>≤≥≠∪∩,.]/.test(c)))) return md;
       corner = cornerOf(cells);
       const names = corner ? [say.rowsCols.replace('{a}', () => corner[0]).replace('{b}', () => corner[1]), ...cells.slice(1)] : cells;
-      return `${say.columns.replace('{n}', cells.length)} : ${names.map((c) => (IS_DOT.test(c) ? say.charDot : c || say.none)).join(' ; ')}`;
+      return `${say.columns.replace('{n}', cells.length)} : ${names.map((c) => (IS_DOT.test(c) ? say.charDot : signCell(c, grammar) || say.none)).join(' ; ')}`;
     }
     if (!body) return md;
     // a dash is an empty cell, unless it is the minus of a sign table
     const signs = !grammar && (cells.some((c) => /^(?:\$?\+\$?|\$-\$)$/.test(c)) || /signe|\bsign\b|[A-Za-z]['’′]?\([xtn]\)/i.test(cells[0]) && cells.some((c) => c === '-'));
     if (signs) { md = md.replace(/\|\s*([-–−+])\s*(?=\|)/g, (_, c) => `| $${c === '+' ? '+' : '-'}$ `); cells = rowCells(md); }
-    const first = grammar && STATE_COLUMN.test(head[0]) ? stateName(cells[0], getLocale(lang).grammar) : cells[0];
+    const first = grammar && STATE_COLUMN.test(head[0]) ? stateName(cells[0], getLocale(lang).grammar) : signs ? cells[0] : signCell(cells[0], grammar);
     // the marks may also stand in a second column of states ("AFN | AFD | a | b")
-    const rest = cells.slice(1).map((c, k) => (grammar && k === 0 && c && head[1] && STATE_COLUMN.test(head[1]) ? stateName(c, getLocale(lang).grammar) : c));
+    const rest = cells.slice(1).map((c, k) => (grammar && k === 0 && c && head[1] && STATE_COLUMN.test(head[1]) ? stateName(c, getLocale(lang).grammar) : signs ? c : signCell(c, grammar)));
     // (a dash is said to someone who writes: toSpeakable takes it out for the others)
     const dash = (c) => !signs && /^[-–—]$/.test(c);
     const gaps = rest.map((c) => !dash(c) && (!c || (!signs && EMPTY_CELL.test(c))));
@@ -4316,14 +4672,14 @@ function readRows() {
     if (named) {
       naming = true;
       // (a column with no name: its cell only)
-      const cell = (c, k) => `${head[k] ? `${isSignColumn(head[k]) ? say.column.replace('{x}', () => (IS_DOT.test(head[k]) ? say.charDot : head[k])) : head[k]} : ` : ''}${dash(c) ? say.dash : c}`;
+      const cell = (c, k) => `${head[k] ? `${isSignColumn(head[k]) ? say.column.replace('{x}', () => (IS_DOT.test(head[k]) ? say.charDot : signCell(head[k], grammar))) : head[k]} : ` : ''}${dash(c) ? say.dash : c}`;
       const said = rest.map((c, k) => (gaps[k] ? '' : cell(c, k + 1))).filter(Boolean).join(' ; ');
       return stack && first ? `${cell(first, 0)} ; ${said}` : nameless ? said : `${label} : ${said}`;
     }
     if (stack) return [first || say.none, inOrder(rest, gaps, dash, say)].join(' ; ');
     // "E indice 1 : 1 ; 0 ; 4": with a comma only, the name and the first value would be heard as 1,1
     if ((dictation || corner) && rest.length > 1 || word || first !== cells[0] || namesRow(first) || isInterval(first) || nameless || gaps.includes(true) || rest.some(dash)) return `${label} : ${inOrder(rest, gaps, dash, say)}`;
-    return rest[0] === cells[1] ? md : `| ${[first, ...rest].join(' | ')} |`;
+    return rest.every((c, k) => c === cells[k + 1]) ? md : `| ${[first, ...rest].join(' | ')} |`;
   };
   // the cells one after the other; the dashes and the empty cells are said, and counted from three in a row
   function inOrder(rest, gaps, dash, say) {
@@ -4365,10 +4721,10 @@ export function spokenParts(md, lang, options = {}) {
   return mark === ALL_CAPS_FIRST && parts.length ? [{ text, slow: true, pause: 1.5 }, ...parts] : parts;
 }
 
-function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose, codeVoice = 'answer', shapes = false, termVoice } = {}) {
+function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose, program, codeVoice = 'answer', shapes = false, termVoice } = {}) {
   const data = graphSource(md), graph = data != null && graphSpeech(data, lang);
   // (its lines, as a list, when it can't be drawn)
-  if (data != null && !graph) return graphLines(data).split('\n').flatMap((line) => spokenParts(line, lang, { dictation, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose, codeVoice, shapes, termVoice }));
+  if (data != null && !graph) return graphLines(data).split('\n').flatMap((line) => spokenParts(line, lang, { dictation, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose, program, codeVoice, shapes, termVoice }));
   const drawing = graph || umlSpeech(md, lang, { dictation, voices: codeVoice });
   if (drawing) {                                                     // a UML diagram or a graph: how to draw it, a step at a time
     // the formulas of a graph are those of the answer: said the same way
@@ -4383,9 +4739,9 @@ function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, 
       return one;
     });
   }
-  md = (proba ? probaMaths : fixMath)(md);                                                  // (a formula in a ```latex block isn't dictated as code)
+  md = readyMaths(md, proba, prose);                                                  // (a formula in a ```latex block isn't dictated as code)
   const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
-  const said = sayLongNumbers(speakable(md, lang, { dictation, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose, codeVoice, shapes, termVoice, breaks: dictation }), base, dictation ? GLUE : ' ');
+  const said = sayLongNumbers(speakable(md, lang, { dictation, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose, program, codeVoice, shapes, termVoice, breaks: dictation }), base, dictation ? GLUE : ' ');
   let parts;
   if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
   else if (/^\s*```/.test(String(md || ''))) {

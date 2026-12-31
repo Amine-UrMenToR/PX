@@ -26,31 +26,31 @@ test('rules: typed, in code or as a formula', () => {
 
 test('a derivation: each step is heard, an implication stays one', () => {
   check([
-    [['S ⇒ aSb ⇒ aabb', '`S ⇒ aSb ⇒ aabb`', '$S \\Rightarrow aSb \\Rightarrow aabb$'], 'S se dérive en A S B se dérive en A A B B.'],
+    [['S ⇒ aSb ⇒ aabb', '`S ⇒ aSb ⇒ aabb`', '$S \\Rightarrow aSb \\Rightarrow aabb$'], 'grand S se dérive en A grand S B se dérive en A A B B.'],
     [['S ⇒* aabb', '`S ⇒* aabb`', '$S \\Rightarrow^* aabb$', '$S \\overset{*}{\\Rightarrow} aabb$'], 'S se dérive étoile en A A B B.'],
     ['`S ⇒+ ε`', 'S se dérive plus en epsilon.'],
-    ['$S \\Rightarrow_{lm} w$', 'S se dérive, indice L M, en W.'],
+    ['$S \\Rightarrow_{lm} w$', 'grand S se dérive, indice L M, en W.'],
     ['$S \\Rightarrow_{lm}^{*} aabb$', 'S se dérive étoile, indice L M, en A A B B.'],
     ['- E => T => F => id', 'E se dérive en T se dérive en F se dérive en id.'],
-    ['S ⇒ aSb ⇒ aabb, donc le mot est reconnu.', 'S se dérive en A S B se dérive en A A B B, donc le mot est reconnu.'],
+    ['S ⇒ aSb ⇒ aabb, donc le mot est reconnu.', 'grand S se dérive en A grand S B se dérive en A A B B, donc le mot est reconnu.'],
     ['Dérivation gauche : E ⇒ E + T ⇒ T + T ⇒ id + T ⇒ id + id', 'Dérivation gauche: E se dérive en E plus T se dérive en T plus T se dérive en id plus T se dérive en id plus id.'],
     ["E ⇒ TE' ⇒ FT'E' ⇒ id T'E'", 'E se dérive en T E prime se dérive en F T prime E prime se dérive en id T prime E prime.'],
     ["S' ⇒ S ⇒ L = R", 'S prime se dérive en S se dérive en L signe égal R.'],
-    ['S ⇒ (L) ⇒ (L, S) ⇒ (a, a)', 'S se dérive en parenthèse ouvrante L parenthèse fermante se dérive en parenthèse ouvrante L virgule S parenthèse fermante se dérive en parenthèse ouvrante A virgule A parenthèse fermante.'],
-    ['S ⇒ +SS ⇒ +a*SS', 'S se dérive en plus S S se dérive en plus A étoile S S.'],
+    ['S ⇒ (L) ⇒ (L, S) ⇒ (a, a)', 'grand S se dérive en parenthèse ouvrante grand L parenthèse fermante se dérive en parenthèse ouvrante grand L virgule grand S parenthèse fermante se dérive en parenthèse ouvrante A virgule A parenthèse fermante.'],
+    ['S ⇒ +SS ⇒ +a*SS', 'grand S se dérive en plus grand S grand S se dérive en plus A étoile grand S grand S.'],
     ['`S ⇒ if E then S else S`', 'S se dérive en if E then S else S.'],
-    ['$S \\Rightarrow aSb, S \\Rightarrow \\varepsilon$', 'S se dérive en A S B, S se dérive en epsilon.'],
-    ['(on a S ⇒ aSb ⇒ aabb), donc oui', '(on a S se dérive en A S B se dérive en A A B B), donc oui.'],
-    ['On a S ⇒ aSb qui donne aabb.', 'On a S se dérive en A S B qui donne A A B B.'],
-    ['{w | S ⇒* w}', "l'ensemble des W tels que S se dérive étoile en W."],
+    ['$S \\Rightarrow aSb, S \\Rightarrow \\varepsilon$', 'grand S se dérive en A grand S B, grand S se dérive en epsilon.'],
+    ['(on a S ⇒ aSb ⇒ aabb), donc oui', '(on a grand S se dérive en A grand S B se dérive en A A B B), donc oui.'],
+    ['On a S ⇒ aSb qui donne aabb.', 'On a grand S se dérive en A grand S B qui donne A A B B.'],
+    ['{w | S ⇒* w}', "l'ensemble des W tels que grand S se dérive étoile en W."],
     // implications
     ['Si x ∈ A ⇒ x ∈ B', 'Si x appartient à A implique x appartient à B.'],
     ['A = 3 ⇒ B = 2', 'A égale 3 implique B égale 2.'],
     ['Premier(A) ∩ Suivant(A) ≠ ∅ ⇒ conflit', "Premier de A inter Suivant de A est différent de l'ensemble vide implique conflit."],
     ['$a = b \\Rightarrow b = a$', 'A égale B implique B égale A.'],
-    ['$w \\in L(G) \\Leftrightarrow S \\Rightarrow^* w$', 'W appartient à L de G si et seulement si S se dérive étoile en W.'],
+    ['$w \\in L(G) \\Leftrightarrow S \\Rightarrow^* w$', 'W appartient à grand L de grand G si et seulement si grand S se dérive étoile en W.'],
   ]);
-  assert.equal(one('S ⇒ aSb ⇒ aabb', { lang: 'en' }), 'S derives A S B derives A A B B.');
+  assert.equal(one('S ⇒ aSb ⇒ aabb', { lang: 'en' }), 'capital S derives A capital S B derives A A B B.');
   assert.equal(one('S ⇒ aSb ⇒ aabb', { course: 'ro' }), 'S implique aSb implique aabb.');
   assert.match(written('S ⇒ aSb ⇒ aabb'), /grand S se dérive en A grand S B se dérive en A A B B/);
 });
@@ -91,7 +91,7 @@ test('tokens, BNF, attributes and actions', () => {
     ['$\\{ x := 5 \\}$', 'accolade ouvrante X deux-points égal 5 accolade fermante.'],
     ['Les opérateurs <=, >= et <> sont lus en premier.', 'Les opérateurs inférieur égal, supérieur égal et inférieur supérieur sont lus en premier.'],
   ]);
-  assert.equal(said('Voici la table :\n| Lexème | Unité |\n|---|---|\n| := | <AFF> |').pop(), 'deux-points égal, chevron ouvrant A F F chevron fermant.');
+  assert.equal(said('Voici la table :\n| Lexème | Unité |\n|---|---|\n| := | <AFF> |').pop(), 'deux-points égal: chevron ouvrant A F F chevron fermant.');
 });
 
 test('sets: what they hold, where they end, what they are told by', () => {
@@ -114,7 +114,7 @@ test('sets: what they hold, where they end, what they are told by', () => {
 test('automata: the moves, typed or as a formula', () => {
   check([
     ['q0 -a-> q1 -b-> q2', 'Q 0, par A, vers Q 1, par B, vers Q 2.'],
-    ["(q0, w) ⊢ (q1, w')", "(q0, w) passe à (q1, w')."],
+    ["(q0, w) ⊢ (q1, w')", '(q0, w) passe à (q1, W prime).'],
     ["$(q_0, w) \\vdash (q_1, w')$", 'le couple Q indice 0, W, passe au couple Q indice 1, W prime.'],
   ]);
 });
@@ -159,10 +159,12 @@ test('the end marker: stacks, inputs and sets, with every bracket and comma', ()
 });
 
 test('what only looks like a grammar stays as it is', () => {
-  const same = ['Ranger les valeurs {0, 1, 2} dans la table.', 'La fermeture (voir plus bas) est calculée.', 'Les deux familles (LL, LR) sont vues.',
+  const same = ['La fermeture (voir plus bas) est calculée.', 'Les deux familles (LL, LR) sont vues.',
     'Le type List<String> reste.', 'Si a < b et c > d, on sort.', 'Le fichier scanner.lex est donné.', 'Le prix est de 5 $ par mois.'];
   for (const md of same) assert.doesNotMatch(one(md), /parenthèse|chevron|accolade|l'ensemble|dollar parenthèse|se dérive|étoile/, md);
   assert.equal(one('Lexèmes : x, y et z'), 'Lexèmes: x, y et z.');
+  // braces around a list are written down: they are said
+  assert.equal(one('Ranger les valeurs {0, 1, 2} dans la table.'), "Ranger les valeurs l'ensemble 0, 1, 2 dans la table.");
 });
 
 test('written as it is heard: a sign is never cut in two', () => {

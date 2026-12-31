@@ -1026,7 +1026,7 @@ function speakLine(line, L, ctx, out = []) {
     }
     // (a|b)*abb, 0110: words of a language (a compilers course), letter by letter
     if (ctx.letters && !isWordChar(line[i - 1]) && !/\d[.,]$/.test(line.slice(0, i)) && (m = LANGUAGE_WORD.exec(rest) || (ctx.dictation && line.length < 80 && REGULAR.test(line) && /[*|()+]/.test(line) && /^[01]+/.exec(rest)))) { say(spell(m[0]), 'word'); i += m[0].length; continue; }
-    if (ctx.letters && !ctx.dictation && c === '|' && REGULAR.test(line)) { say(L.or); i++; continue; }
+    if (ctx.letters && !ctx.dictation && c === '|' && REGULAR.test(line) && !/^\|+$/.test(line)) { say(L.or); i++; continue; }
     // %-10s, %6.2f, %05d: characters, not a measure
     if (c === '%' && !/\d/.test(line[i - 1] || '') && (m = /^%([-+#0]*)(\d*)(?:(\.)(\d*|\*))?((?:hh?|ll?|[Lzjt])?[A-Za-z])/.exec(rest)) && (m[1] || m[2] || (m[3] && (m[4] || !/[A-Za-z]/.test(rest[m[0].length] || ''))))) {
       say([L.sym['%'], ...m[1].split('').map((f) => L.sym[f] || f), m[2], m[3] ? L.point : '', m[4] === '*' ? L.star : m[4], spellCase(m[5], L, true)].filter(Boolean).join(' '), 'word');

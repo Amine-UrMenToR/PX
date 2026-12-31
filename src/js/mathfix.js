@@ -368,6 +368,8 @@ export function endMarkers(markdown, table = {}) {
           }
         }
         if ((opens || /^\s/.test(inner)) && fits(inner)) { k++; continue; }
+        // $, a ) \$$ and $id \$ $ are inputs: a dollar right after the marker closes a formula
+        if (/\\\$[ \t]*$/.test(text.slice(p + 1, q)) && !SENTENCE.test(inner) && fits(inner.trim())) { k++; continue; }
       } else if (opens && !cell) {
         // a formula that goes on in the next line
         const next = dollars.find((d) => d > p), inner = next === undefined ? '' : seen.slice(p + 1, next);
@@ -406,7 +408,7 @@ export function fixMath(markdown, table) {
   });
   // "$ x^2 $": spaces just inside the dollars
   s = s.replace(/(^|[^\\$])\$(?!\$)((?:\\.|[^$\\\n])+)\$(?!\$)/g, (m, pre, inner) =>
-    (inner !== inner.trim() && MATHS_INSIDE.test(inner) ? `${pre}$${inner.trim()}$` : m));
+    (inner !== inner.trim() && (MATHS_INSIDE.test(inner) || /\\\$[ \t]+$/.test(inner)) ? `${pre}$${inner.trim()}$` : m));
   if (LOOSE.test(s)) s = s.replace(/(^|[^\\$])(\$\$?)(?!\$)((?:\\[\s\S]|[^$\\])+)\2(?!\$)|(\\[([])([\s\S]+?)(\\[)\]])/g, (m, pre, mark, inner, open, tex, close) =>
     (mark ? (inner.includes('\n\n') || (mark === '$' && inner.includes('\n')) ? m : `${pre}${mark}${tidyTex(inner)}${mark}`) : `${open}${tidyTex(tex)}${close}`));
   return s.replace(/\uE0F0(\d+)\uE0F1/g, (_, i) => code[Number(i)]);

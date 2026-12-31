@@ -81,6 +81,7 @@ const STYLE = [
   '- A rounded decimal has $\\approx$ before it and at most 4 digits after its comma or point, unless the sheet asks for more. An exact ' +
     'result (a power of 2, a number of combinations, $0{,}03125$) is written whole.',
   '- Put every command, piece of code, file name, path and URL in backticks: `ls -la`, `/etc/hosts`, `main.py`. ' +
+    'A sign of a program, a grammar or a command that a sentence or a list names goes in backticks too: `(`, `;`, `*`. ' +
     'Code of more than one line goes in a fenced code block that names its language (```bash, ```python).',
   '- Read the sheet as it is meant: leave out pen and pencil marks, ticks and crosses unless the person asks about ' +
     'them; in code, the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ\'s ' +

@@ -89,7 +89,7 @@ test('tables: where a name ends, and the cells with only a dash', () => {
   const table = '| Tâche | Durée | Début au plus tôt | Marge |\n|---|---|---|---|\n| A | 3 | – | 0 |\n| B | – | – | – |';
   assert.deepEqual(row(table), ['Tableau de 4 colonnes: Tâche; Durée; Début au plus tôt; Marge.', 'Tâche grand A: 3; tiret; 0.', 'Tâche grand B: 3 tirets.']);
   assert.deepEqual(row(table, { dictation: false }).slice(1), ['Tâche A: 3; tiret; 0.', 'Tâche B: 3 tirets.']);
-  assert.equal(row("| x | 0 | 2 |\n|---|---|---|\n| f'(x) | - | + |")[1], "f'(x): moins; plus.");
+  assert.equal(row("| x | 0 | 2 |\n|---|---|---|\n| f'(x) | - | + |")[1], "F prime (x): moins; plus.");
   assert.match(row('| Étape | Sommets |\n|---|---|\n| 2 | {A, C} |')[1], /^Étape 2: l'ensemble grand A, grand C/);
 });
 
@@ -153,10 +153,10 @@ test('where a square, a bar, an index, a sum or a fraction ends is heard', () =>
 
 test('the signs of a language are read as signs, not as operations', () => {
   const g = (md) => say(md, { course: 'compilation' });
-  assert.equal(g('$S \\to a * B \\mid c / B$ et $x$'), 'grand S donne A étoile grand B ou C barre oblique grand B et X.');
+  assert.equal(g('$S \\to a * B \\mid c / B$ et $x$'), 'grand S donne A étoile grand B ou C slash grand B et X.');
   assert.equal(g('$E \\Rightarrow ( T , a )$'), 'grand E se dérive en parenthèse ouvrante grand T virgule A parenthèse fermante.');
   assert.equal(g('$I_3 = \\{ S \\to L \\cdot = R, = \\}$'), "I indice 3 égale l'ensemble S donne L point signe égal R virgule signe égal.");
-  assert.equal(g('$[A \\to b \\cdot, c/d]$'), 'crochet ouvrant grand A donne B point, C barre oblique D crochet fermant.');
+  assert.equal(g('$[A \\to b \\cdot, c/d]$'), 'crochet ouvrant grand A donne B point, C slash D crochet fermant.');
   // an attribute is calculated
   assert.match(g('$A.val := B.val + 1$ et $S \\to a$'), /deux-points égal grand B point val plus 1/);
   assert.equal(g('$5 \\xrightarrow{b} P$, $6 \\xrightarrow{a, b} P$'), '5 par B vers grand P, 6 par A virgule B vers grand P.');

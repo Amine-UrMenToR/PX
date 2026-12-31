@@ -4,6 +4,8 @@
 // stands for, so that it is said like the same thing between dollars. What isn't sure is left as it is.
 // Pure functions, no DOM.
 
+import { ACTING } from './signs.js';
+
 /** The end marker "\$" while a line is read: one character, a symbol like the others. */
 const MARK = '\uE0F3';
 /** In front of a character that stands for a formula or a piece of code put aside. */
@@ -162,6 +164,26 @@ function pairAt(s, i) {
   return x && x.list.length > 1 ? { tex: `(${x.list.join(', ')})`, end: x.end, strong: x.strong } : null;
 }
 
+// *analyse syntaxique*, l'**item LR complet**: words shown in italics or in bold, whose stars are not written
+const PHRASE = /(^|[\s([«"“:,;—–/'’])(\*{1,3})(?![\s*])([^*|\n]*[^\s*|])\2(?![*\p{L}\p{N}])/gu;
+
+/** How many stars wait to be closed before `end`: 1 after "*L = {a, b}", 2 after "**L = {a, b}", 0 after "*mot* de {a, b}". */
+function openStars(s, end) {
+  const before = s.slice(0, end).replace(PHRASE, '$1');
+  const open = [...before.matchAll(/(?:^|[\s([«"“:,;—–/'’])(\*{1,3})(?![\s*])/g)].pop();
+  return open ? open[1].length : 0;
+}
+
+// q_0, \text{id}, 3: one name, not "a b" or "a = 1"
+const ONE = String.raw`(?:\\text\{[^{}]*\}|\\[A-Za-z]+|[A-Za-z]\d{0,3}|\d{1,3})(?:_(?:\w|\{[^{}]*\}))?'*`;
+const ONE_NAME = new RegExp(`^(?:${ONE}|\\(${ONE}(?:, ${ONE})+\\))$`);
+
+/** {q0, q1} in a sentence is a set; x^{2}, \frac{a}{b} and the { Instr } a rule repeats are not. */
+function namesOnly(s, i, list) {
+  return list.length > 0 && !/[\^}\]$]/.test(s[i - 1] || ' ') && list.every((x) => ONE_NAME.test(x))
+    && !(list.length === 1 && /(?:→|->|::=|⟶)[^.;:,]*$/.test(s.slice(0, i)));
+}
+
 /** {a, b}, {S' → .S, S → .CC}, {0, 1}* */
 function setAt(s, i) {
   if (s[i] !== '{') return null;
@@ -172,10 +194,11 @@ function setAt(s, i) {
   if (s[first] === '}' && !/[,}]/.test(s[skip(s, first + 1)] || ' ')) x = { list: [], end: first + 1, strong: false };
   else x = listAt(s, i + 1, '}');
   if (!x) return null;
-  let { end, strong } = x, power = '';
-  // {a, b}* (two stars on the line are italics)
-  const up = at(/\^(?:\{([\w*+-]{1,6})\}|([\w*+]))|([*∗])(?![\w*])|([⁺ⁿ²])/y, s, end);
-  if (up && !(up[3] && s.split('*').length > 2)) {
+  let { end } = x, strong = x.strong || namesOnly(s, i, x.list), power = '';
+  // {a, b}*, **L ⊂ {a, b}***: its own star, not one that ends italics (*L = {a, b}*)
+  const up = at(/\^(?:\{([\w*+-]{1,6})\}|([\w*+]))|([*∗])(?=\**(?![\w*]))|([⁺ⁿ²])/y, s, end);
+  const run = up && up[3] ? /^\**/.exec(s.slice(end + 1))[0].length + 1 : 0, open = run && openStars(s, end);
+  if (up && (!run || (run === 1 ? open !== 1 : run === open + 1))) {
     power = `^{${up[1] || up[2] || (up[3] ? '*' : { '⁺': '+', 'ⁿ': 'n', '²': '2' }[up[4]])}}`;
     end += up[0].length;
     strong = true;
@@ -310,6 +333,7 @@ const isRuleWord = (t) => /^(?:[A-Za-z0-9'α-ω•·.()[\]+*/=<>|,\uE0F3-]{1,12}
   && !/^(?:et|ou|le|la|de|du|si|on|en|un|in|to|is|or|of|by|if[a-z]|il|au|ne|se|ce|at|as|we|it)$/.test(t)
   // "T → F (4)", "(LL(1))": the number of the rule, the kind of the grammar
   && !/^\(?(?:\([rR]?\d+\)|S?L[LR]\(\d\))/.test(t);
+const NEW_SENTENCE = /^[A-Z][a-z]\s+(?!(?:id|num|nb)(?![\w]))[a-zà-ÿ]{2}/;
 // S ⇒ aSb ⇒ aabb, S ⇒* w; not x ∈ A ⇒ x ∈ B
 const DERIVATION = /(^|[\s(:;,«"“|])([A-Z]['’′]*\s*(?:⇒|⟹|=>)\s?[*∗+]?\s+)([^\n`$\uE0F4|;]{1,160})/;
 
@@ -354,8 +378,13 @@ function markRules(text, inTable) {
   const choice = /^si\s/.test(m[3]);                                       // I → si C alors I sinon I
   for (const [all, word] of m[3].matchAll(/(\{[^{}]*\}|\S+)(\s*)/g)) {
     // { E.val = E1.val + T.val }, { print('+') }: what is done with the rule ({+, *} is a set)
+    // E → T { + T }: what a rule repeats
+    const again = /^\{\s*((?:,\s+)?[^\s,][^,]*)\}$/.exec(word);
+    if (again && again[1].trim().split(/\s+/).every((w) => w === ',' || isRuleWord(w))) { tail += all; continue; }
     if (word[0] === '{' && word.length > 1) { if (!/=|\(|['"]/.test(word)) break; tail += all; continue; }
     const bare = word.length > 1 ? word.replace(/[.,:]$/, '') : word;
+    // S' → S . On accepte: a new sentence, not the symbols O and n
+    if (/(?:^|\s)[.•·]\s+$/.test(tail) && NEW_SENTENCE.test(m[3].slice(tail.length))) break;
     if ((inTable && bare.includes('|')) || !(isRuleWord(bare) || (choice && /^(?:si|alors|sinon|fsi)$/.test(bare)))) break;
     tail += bare === word ? all : bare;
     if (bare !== word) break;
@@ -521,7 +550,7 @@ const NAMED_SIGN = new RegExp(String.raw`((?:^|[^\p{L}])${NAMES_SIGN}\s+)(?:(${L
 // …, >= et <>
 const NEXT_SIGN = /((?:,|\s(?:et|ou|and|or|puis|que|than|avant|before|pas|not|comme|as))\s+)(::=|:=|<=|>=|<>|==|!=|&&|\|\||[<>])(?=\s+\p{L}{2,}|\s*(?:[.,;:)]|$))/gu;
 // les symboles ( et ) sont empilés: once a sign is named, those that follow it are too
-const OTHER_SIGN = /((?:,|\s(?:et|ou|and|or|puis|then))\s+)([-+*/=()[\];:])(?=\s*[.,)]|\s+(?:et|ou|and|or|est|sont|is|are|a|ont|has|have|ne|n'est|puis|then)(?!\p{L}))/gu;
+const OTHER_SIGN = /((?:,|\s(?:et|ou|and|or|puis|then))\s+)([-+*/=()[\];:])(?=\s*(?:[.,)]|$)|\s+(?:et|ou|and|or|est|sont|is|are|a|ont|has|have|ne|n'est|puis|then)(?!\p{L}))/gu;
 // on lit <= avant <
 const BEFORE_WORD = new RegExp(String.raw`((?:^|[^\p{L}])\p{L}{2,}\s+)(${LONE})(?=\s+(?:avant|apr[èe]s|before|after|et|ou|and|or|est|is|puis|then|sont|are|comme|as|pour|for|devient|becomes)(?!\p{L}))`, 'gu');
 const markSigns = (line, signs) => {
@@ -529,6 +558,79 @@ const markSigns = (line, signs) => {
   const cells = line.replace(CELL_SIGN, say), named = cells.replace(NAMED_SIGN, say);
   return (named === cells ? named : named.replace(OTHER_SIGN, say).replace(OTHER_SIGN, say)).replace(NEXT_SIGN, say).replace(BEFORE_WORD, say);
 };
+
+/* ─────────────────────────────── signs typed as they are: on lit ( puis id, colonne * : r2 ─────────────────────────────── */
+
+const ALONE = new RegExp(String.raw`(^|[\s(,])(${LONE}|[()[\]{}<>=+*/;|-])(?=$|[\s.,;:!?)\]])`, 'gu');
+// Opérateurs : +, -, * and Priorité : * puis +
+const NAMES_LIST = new RegExp(String.raw`(?:^|[^\p{L}])(?:${NAMES_SIGN}|priorit[ée]s?|associativit[ée]|priority|precedence|associativity)\s+(?:(?:est|sont|is|are)\s+|:\s*)?$`, 'iu');
+// + * ( ) id: a list of terminals without commas (two operators side by side are never a calculation)
+const SIDE_BY_SIDE = /^(?:[+*/] [-+*/)]|- [+*/)]|\( [+*/])$/;
+const BULLET = /^\s*(?:(?:[-*+•–]|\d+[.)])\s+)?$/;
+const TOKEN = String.raw`(?:id|num|nb|nombre|ident|\uE0F4[\uE100-\uF8FF]|[^\s,]{1,2}|\$)`;
+const TOKENS_BEFORE = new RegExp(String.raw`(?:\s*${TOKEN}\s*(?:,|\s(?:et|ou|and|or|puis|then))\s*)+$`, 'u');
+const JOINED = /^\s+(?:et|ou|puis|ni|and|or|nor|then|est|sont|is|are|as|a|has|à|to|on|we|it|alors|donc|so|avant|apr[èe]s|before|after|en|dans|in|at|into|comme|car|because|since|si|if|se|ne|n'|s'|doit|must|devient|becomes|par|by|with|avec|suivie?|followed|attendue?s?|manquante?s?|expected|missing)(?![\p{L}])/iu;
+// (these want a complement: after them ";" isn't the end of a clause)
+const WANTS = /(?:^|[^\p{L}])(?:sur|par|avec|contien(?:t|nent)|contenir|colonnes?|cases?|voit|vois|voir|rencontre[rz]?|remplac(?:e|er|ent)|ajout(?:e|er|ent|ons)|attend(?:re|u|ait)?|manque|est|sont|entre|on|with|contains?|columns?|cells?|sees?|finds?|expect(?:s|ed)?|adds?|replaces?|missing|is|are|by|of|between)\s+$/iu;
+const WANTED = /^\s+(?:attendue?s?|manquante?s?|expected|missing)(?!\p{L})/iu;
+
+/** The brackets of a line that are signs to write: not "(voir la case 3 )", "( cas 2 )", nor the label "a )". */
+const NEAR = 160;                                                    // what stands before a sign is looked at this far: a long line costs no time
+function loneBrackets(line) {
+  const alone = new Set(), open = [], upTo = (i) => line.slice(Math.max(0, i - NEAR), i);
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i], free = !line[i - 1] || /[\s(,]/.test(line[i - 1]), ends = !line[i + 1] || /[\s.,;:!?)\]]/.test(line[i + 1]);
+    if (c === '(' || c === '[' || c === '{') {
+      const close = { '(': ')', '[': ']', '{': '}' }[c];
+      if (!free || !ends || (line[i + 1] === close && !/\([^()\s,]{1,6},\s*$/.test(upTo(i)))) { open.push({ c, i }); continue; } // f(), () => x
+      const end = line.indexOf(close, i + 1), inside = end < 0 ? '' : line.slice(i + 1, end);
+      const ordinary = end > 0 && (c === '{' || (/^\s.*\s$/.test(inside) && /\p{L}{3}/u.test(inside) && !/^\s+(?:et|ou|puis|and|or|then|est|is)(?!\p{L})/iu.test(inside) && !ACTING.test(upTo(i))));
+      if (ordinary) open.push({ c, i }); else alone.add(i);
+    } else if (c === ')' && line[i + 1] === ')' && /\(\s*[^()\s,]{1,6}\s*,\s*$/.test(upTo(i))) { // la case (3, ))
+      alone.add(i);
+    } else if (c === ')' || c === ']' || c === '}') {
+      const pair = { ')': '(', ']': '[', '}': '{' }[c], at = open.map((x) => x.c).lastIndexOf(pair);
+      if (at >= 0) { open.splice(at); continue; }
+      if (free && ends && !(c === ')' && i < NEAR && /^\s*(?:[-*•]\s+)?(?:\p{L}|\d{1,2}|[ivx]{1,4})\s$/iu.test(line.slice(0, i)))) alone.add(i);
+    }
+  }
+  return alone;
+}
+function sideBySide(line) {
+  const found = new Set();
+  let run = [];
+  const close = () => {
+    if (run.some((x, k) => k && SIDE_BY_SIDE.test(`${run[k - 1].t} ${x.t}`))) for (const x of run) found.add(x.i);
+    run = [];
+  };
+  const bullet = (/^\s*(?:[-*+•–]\s+)?/.exec(line) || [''])[0].length;
+  for (const m of line.slice(bullet).matchAll(/[^\s,]+/g)) {
+    if (/^(?:[-+*/()[\]<>=;|$]|id|num|nb|nombre|ident|[A-Z]['’]?|[a-z]|\uE0F4[\uE100-\uF8FF])$/u.test(m[0])) run.push({ t: m[0], i: bullet + m.index }); else close();
+  }
+  close();
+  return found;
+}
+function nameAlone(line, signs) {
+  if (!/(?:^|[\s(,])(?:[()[\]{}<>=+*;|-]|[&=|:!+-]{2}|[<>]=|=>|->)(?:$|[\s.,;:!?)\]])/.test(line) || /^\s*\|.*\|\s*$/.test(line)) return line;
+  const brackets = loneBrackets(line), run = sideBySide(line);
+  return line.replace(ALONE, (all, pre, c, d, whole) => {
+    const at = typeof d === 'number' ? d : 0, from = at + pre.length, left = line.slice(Math.max(0, from - NEAR), from), right = line.slice(from + c.length, from + NEAR), name = signs[c];
+    if (!name) return all;
+    if (run.has(from)) return `${pre}${name}`;
+    if (c === '/') return all;
+    const start = from < NEAR && BULLET.test(left), listed = TOKENS_BEFORE.exec(left), acted = ACTING.test(left) || NAMES_LIST.test(left) || (listed && NAMES_LIST.test(`${left.slice(0, listed.index)} `)) || (listed && (ACTING.test(left.slice(0, listed.index + 1).replace(/\S$/, '')) || ACTING.test(`${left.slice(0, listed.index)} `)));
+    const wanted = WANTED.test(right), ends = /^\s*(?:$|[.,:!?)])/.test(right), inCase = /\(\s*[^()\s,]{1,6}\s*,\s*$/.test(left) && /^\s*\)/.test(right);
+    let sure;
+    if (/^[()[\]{}]$/.test(c)) sure = brackets.has(from);
+    else if (start) sure = /^\s*:/.test(right) || (/^\s+(?:est|is|sont|are)(?!\p{L})/u.test(right) && !/^[-*+]$/.test(c));
+    // T * F, a * (b + c), t1 * 2 (not 3 * 4, nor 3x₁ * 2, a formula of mathematics)
+    else if (c === '*') sure = wanted || inCase || acted || (/(?:^|[^\p{L}\p{N}])(?:[\p{L}_][\w']*|\d+(?:[.,]\d+)?|\))\s+$/u.test(left) && /^\s+(?:[\p{L}_(]|\d+(?![\d\p{L}]))/u.test(right) && !(/\d\s*$/.test(left) && /^\s*\d/.test(right)) && !/[₀-₉⁰-⁹²³¹ᵢⱼₙ]/.test(line));
+    else if (c === '==' || c === '&&' || c === '||') sure = true;
+    else if (c === ';') sure = wanted || inCase || WANTS.test(left) || (acted && (/^\s*(?:$|[.,:)])/.test(right) || /^\s+(?:et|ou|and|or|est|is|on line|à la ligne)(?!\p{L})/u.test(right) || /^\s+(?:puis|then)\s+(?:id|num|nb|[^\p{L}\s]|\p{L}(?!\p{L}))/u.test(right)));
+    else sure = wanted || inCase || (acted && (ends || JOINED.test(right)));
+    return sure ? `${pre}${name}` : all;
+  });
+}
 
 /* ─────────────────────────────── attributes: E.val := E1.val + T.val ─────────────────────────────── */
 
@@ -747,23 +849,39 @@ function sureRegex(text) {
   return list.some((t) => t.k === 'or') && !/[A-ZÀ-Þ][a-zà-ÿ]{2}/.test(text);
 }
 
+/** Where the phrases in italics or in bold of a line start, with where they end. */
+function phrasesOf(line) {
+  const found = new Map();
+  for (const m of line.matchAll(PHRASE)) {
+    if (/\s/.test(m[3]) && /\p{L}{3}/u.test(m[3])) found.set(m.index + m[1].length + m[2].length, m.index + m[0].length);
+  }
+  return found;
+}
+
 /** (a|b)*abb, r = [0-9]+, id → lettre (lettre | chiffre)* typed in a sentence, each as inline code. */
 function markRegexes(line, code) {
   if (!/[|*+∗⁺]|\[[^\]\n]*[-–\\]/.test(line)) return line;
-  const row = /^\s*\|/.test(line);
+  const row = /^\s*\|/.test(line), phrases = phrasesOf(line);
   let done = '', from = 0;
   for (let i = 0; i < line.length; i++) {
+    if (phrases.has(i)) { i = phrases.get(i) - 1; continue; }
     if (!/[([A-Za-zÀ-ÿ01ε∅Σλ.]/.test(line[i])) continue;
+    // l'*axiome*: a word in italics, not the letter l and two stars
+    if (/^(?:[cdjlmnst]|[CDJLMN])['’](?:\*{1,3}|_{1,3})\p{L}{2}/u.test(line.slice(i, i + 8))) continue;
     // **(a|b)*abb**: the stars that open an emphasis close it
     const stars = (/(?:^|[\s([«"“:,;|])(\*{1,3})$/.exec(line.slice(Math.max(0, i - 5), i)) || ['', ''])[1];
     if (!stars && /[\p{L}\p{N}_\\)\]*+?'’|^}]/u.test(line[i - 1] || ' ')) continue;
     const left = (/(?:^|[\s(:,;«])((?:[a-z][a-z_]{0,20}|[A-Z])\d?\s*(?:→|->|=)\s*)$/.exec(line.slice(from, i)) || ['', ''])[1];
+    // **Expression régulière : (a|b)*abb**
+    const bold = stars ? [] : line.slice(0, i).match(/\*{2,3}/g) || [], closing = stars || (bold.length % 2 ? bold[bold.length - 1] : '');
     let text = '';
     for (const end of regexEnds(line, i, row)) {
       text = line.slice(i, end).replace(/[.\s]+$/, '');
-      if (stars && text.endsWith(stars)) text = text.slice(0, -stars.length);
+      if (closing && text.endsWith(closing)) text = text.slice(0, -closing.length);
       // "les mots de (a|b)*", "(a) (a|b)*": the word and the mark of the question stand before it
-      if (sureRegex(text) && !(!left && /^(?:\(\w{1,3}\)|\p{L}{2,})\s+[([\p{L}]/u.test(text) && !CLASS_NAME.test(text))) break;
+      // (on empile | et on avance: a sign of the sentence, not a choice)
+      const spoken = !left && !stars && (ACTING.test(text.split('|')[0]) || /^\s+(?:et|puis|par|car|on|to|we|and|then|because)(?!\p{L})/u.test(text.split('|')[1] || ''));
+      if (!spoken && sureRegex(text) && !(!left && /^(?:\(\w{1,3}\)|\p{L}{2,})\s+[([\p{L}]/u.test(text) && !CLASS_NAME.test(text))) break;
       text = '';
     }
     if (!text) continue;
@@ -797,7 +915,7 @@ export function typedGrammar(text, formulas, say) {
     line = markActions(hideCode(markRules(line, /^\s*\|/.test(line))), code);
     line = markRegexes(line, code);
     line = markAttributes(hideCode(markWords(line)), hide, code);
-    return markStacks(markSigns(line, say.signs), code)
+    return nameAlone(markStacks(markSigns(line, say.signs), code), say.signs)
       .replace(/((?:^|[|,:;])\s*)([()[\]*+/])(?=\s*(?:[|,;]|$))/g, (_, pre, c) => pre + say.signs[c])
       .replace(/(^|[^\w\uE0F4])([A-Z]'*)\s*(?:→|->)\s*/g, (_, pre, left) => `${pre}${left} ${say.to} `)
       .split(MARK).join(say.dollar);

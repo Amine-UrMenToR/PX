@@ -328,7 +328,7 @@ test('compilation: every bracket of an item is said, and a set is no decimal', (
   says('$\\text{transition}(I_4, () = I_4$ et $S \\to [ \\bullet L ]$', 'compilation', 'I indice 4, parenthèse ouvrante', 'crochet ouvrant point L crochet fermant');
   says('$\\Sigma = \\{0,1\\}$ et $\\{0,25, 0,5\\}$', 'compilation', 'ensemble 0, 1', '0,25, 0,5');
   assert.ok(!/divise/.test(says('$\\{B,C\\} \\mid \\{A\\}$', 'compilation', 'B, C')));
-  says('$S \\Rightarrow^* w$, $L = \\{w \\mid S \\Rightarrow^* w\\}$', 'compilation', 'S se dérive étoile en W', 'tels que S se dérive étoile en W');
+  says('$S \\Rightarrow^* w$, $L = \\{w \\mid S \\Rightarrow^* w\\}$', 'compilation', 'S se dérive étoile en W', 'tels que grand S se dérive étoile en W');
 });
 
 test('compilation: a and A are told apart in rules, stacks and tables; plain rules are read as rules', () => {

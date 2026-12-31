@@ -153,7 +153,7 @@ test('a linear programme typed without formula marks is read as the formula', ()
   for (const x of ['x₃', '$x_3$', '**x₃**']) assert.equal(said(table(x)).pop(), 'X indice 3: 2; 3 X indice 1 plus 2 X indice 2 est inférieur ou égal à 12; 4.', x);
   assert.match(written(table('x₃')), /ligne X indice 3: 2; 3 X indice 1/);
   // not formulas
-  check([['Jeton - valeur', 'Jeton - valeur.'], ['TP 3 - TP 4', 'TP 3 - TP 4.'], ['H₂O et CO₂', 'H2O et CO2.']]);
+  check([['Jeton - valeur', 'Jeton - valeur.'], ['TP 3 - TP 4', 'TP 3 — TP 4.'], ['H₂O et CO₂', 'H2O et CO2.']]);
 });
 
 test('the signs inside \\text{} are said', () => {
