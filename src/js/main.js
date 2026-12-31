@@ -153,7 +153,7 @@ function followDrawing(id) {
   if (!now) return;
   for (const card of $('answer').querySelectorAll('.uml-card[data-step]')) {
     const source = card.dataset.source.trim();
-    if (now.md === source) { followedCard = source; showStep(card, stepForPiece(S.chunks.filter((c) => c.md === source).map((c) => c.id), id)); }
+    if (now.md === source) { followedCard = source; showStep(card, stepForPiece(S.chunks.filter((c) => c.md === source).map((c) => c.id), id, card)); }
     else if (followedCard === source) { followedCard = null; showStep(card, -1); }
   }
 }

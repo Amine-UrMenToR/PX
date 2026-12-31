@@ -22,6 +22,15 @@
 .uml-card .uml-steps { list-style: none; margin: 0; padding: 0 12px; }
 .uml-card .uml-steps > li { display: none; margin: 0; padding: 4px 0 12px; }
 .uml-card .uml-steps > li.on { display: block; }
+/* a graph: every step in words, then the drawing under them */
+.graph-card .graph-name { margin: 0; padding: 10px 12px 4px; font-weight: 600; }
+.graph-card:not(.uml-full) .uml-steps { list-style: decimal; padding: 2px 12px 6px 2.5em; }
+.graph-card:not(.uml-full) .uml-steps > li { display: list-item; margin: 0; padding: 3px 6px; border-radius: 6px; overflow-wrap: break-word; }
+.graph-card:not(.uml-full) .uml-steps > li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+.graph-card:not(.uml-full) .uml-steps > li.on { background: color-mix(in srgb, var(--uml-hot) 14%, transparent); }
+.graph-card .uml-scroll { border-top: 1px solid var(--line); padding: 12px 8px; }
+.graph-card.uml-full .uml-steps { order: 3; }
+.graph-card .nobr { white-space: nowrap; }
 /* the whole screen */
 .uml-full { display: flex; flex-direction: column; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
 .uml-full .uml-scroll { flex: 1 1 auto; min-height: 0; }
@@ -38,6 +47,8 @@ svg.uml .b { font-weight: 600; }
 svg.uml .i { font-style: italic; }
 svg.uml .u { text-decoration: underline; }
 svg.uml .lab { paint-order: stroke; stroke: var(--uml-bg); stroke-width: 4px; stroke-linejoin: round; }
+svg.uml .halo { stroke: var(--uml-bg); stroke-width: 4px; stroke-linejoin: round; }
+svg.uml .halo, svg.uml .new .halo { fill: var(--uml-bg); }
 svg.uml .box { fill: var(--uml-bg); stroke: var(--uml-ink); stroke-width: 1.4; }
 svg.uml .frame { fill: none; stroke: var(--uml-ink); stroke-width: 1.4; }
 svg.uml .ink { fill: var(--uml-ink); stroke: var(--uml-ink); stroke-width: 1; stroke-linejoin: round; }
@@ -45,6 +56,16 @@ svg.uml .ln { fill: none; stroke: var(--uml-ink); stroke-width: 1.4; stroke-line
 svg.uml .dash { stroke-dasharray: 6 4; }
 svg.uml .life { stroke-dasharray: 5 5; stroke-width: 1.1; opacity: 0.6; }
 svg.uml .thick { stroke-width: 2.4; }
+/* graphs (graph-draw.js) */
+svg.uml .grid { fill: none; stroke: var(--uml-ink); stroke-width: 1; opacity: 0.16; }
+svg.uml .hatch { fill: none; stroke: var(--uml-ink); stroke-width: 1; opacity: 0.6; }
+svg.uml .fill { fill: color-mix(in srgb, var(--uml-ink) 10%, var(--uml-bg)); stroke: var(--uml-ink); stroke-width: 1.4; }
+svg.uml .over { fill: none; stroke: var(--uml-ink); stroke-width: 1.1; }
+svg.uml .thin { fill: none; stroke: var(--uml-ink); stroke-width: 1; }
+svg.uml .curve { stroke-width: 2; }
+svg.uml .wave { stroke-width: 2; stroke-linejoin: miter; stroke-linecap: square; }
+svg.uml .stick { stroke-width: 4; stroke-linecap: butt; }
+svg.uml .fat { stroke-width: 3.6; }
 /* step by step: what comes later is a faint trace, what this step adds is coloured */
 svg.uml .later { opacity: 0.12; }
 svg.uml .new { --uml-ink: var(--uml-hot); }

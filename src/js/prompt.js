@@ -7,6 +7,7 @@
 // rules it needs are sent.
 
 import { courseById } from './courses.js';
+import { graphRules } from './graph-rules.js';
 
 const MODE_TASKS = {
   auto: 'Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, ' +
@@ -70,9 +71,6 @@ const STYLE = [
   '- A Markdown table only where the answer is a table (a truth table, a frequency table, a probability law, a table the ' +
     'sheet asks for): a header row, short cells, one value per cell (unless the rules of the course put two in one), totals in the last row. (A <table> in HTML code is ' +
     'code, not a table.)',
-  '- A graph to draw (not UML: histogram, curve, bar chart, tree, Venn diagram): the axes and their scale, ' +
-    'then the points or the heights of the bars; a tree path by path, with the probability of each branch and of ' +
-    'each path.',
   '- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer under its number. A gap to fill or a word ' +
     'to underline: the whole sentence with the word in it. Give an opinion only when the question asks for one.',
   '- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. ' +
@@ -137,7 +135,10 @@ const CHECK = [
 ].join('\n');
 // With Gemini's code tool (the courses with calculations).
 const COMPUTE = '- Do every numerical calculation with the Python tool when you have it, before you write the first word of ' +
-  'the answer, and write the steps by hand from its results. Never show or mention Python, the tool or the code.';
+  'the answer, and every method that a program can run too (simplex tableaux, shortest paths, dates and floats, subset ' +
+  'construction, Premier and Suivant, LL(1) and LR tables, the analysis of a word): the whole method, printed step by step ' +
+  'as it will be written. Write the steps by hand from its results. Never make a picture with it, and never show or mention ' +
+  'Python, the tool or the code.';
 
 // An exercise sheet: the listener can't see where one answer ends and the next starts, so each
 // question is a part of its own, with a heading that the app shows and the voice says.
@@ -285,8 +286,8 @@ const ARCHITECTURE = [
   '- A truth table is a table: the inputs in order 000, 001, 010…, then the outputs. ' +
     'A Karnaugh map is a table with its rows and columns in the order 00, 01, 11, 10, then each group with the term it ' +
     'gives, then the result.',
-  '- A logic circuit: the gates from the inputs to the output, each with its inputs and a named output ' +
-    '($X_1 = A \\oplus B$), then the output expressions and what the circuit does.',
+  '- A logic circuit that the sheet shows: the gates from the inputs to the output, each with its inputs and a named output ' +
+    '($X_1 = A \\oplus B$), then the output expressions and what the circuit does. A circuit to draw is a ```graph block.',
   '- Matching words to definitions or naming parts in a picture: one pair per line, in the order of the sheet.',
 ].join('\n');
 
@@ -397,6 +398,7 @@ export function buildPrompt({ mode = 'auto', question = '', lang = 'auto', uiLan
         compute ? `${CHECK}\n${COMPUTE}` : CHECK,
         questions(teach),
         ...(chosen ? chosen.blocks : GENERAL).map((b) => BLOCKS[b](teach)),
+        chosen ? graphRules(chosen.graphs || []) : graphRules(),
         chosen ? courseRules(chosen) : '',
       ]
       : [mode === 'read' ? TRANSCRIBE_MATHS : '']),
@@ -433,11 +435,14 @@ export function buildCheck({ draft = '', photos = 1, course = '' } = {}) {
       '1. Read the sheet yourself first: every number, sign, exponent, unit, word and table cell. Do not trust how the answer ' +
         'read it.',
       '2. Solve every question yourself, completely, before you look at the result the answer gives.' +
-        (compute ? ' Do every numerical calculation with the Python tool.' : ''),
+        (compute ? ' Do every numerical calculation with the Python tool, and every table, set, path or automaton that a program can find.' : ''),
       '3. Compare, question by question: the final results, the values copied from the sheet, the steps, the questions left ' +
         'out. For code: follow it line by line, does it compile, does it do exactly what the sheet asks. For UML (```plantuml): ' +
         'elements of the text that are missing or invented, direction of include, extend and inheritance, each multiplicity ' +
-        'on the right side. For a text or a definition: only what is false or missing.',
+        'on the right side. For a drawing (```graph): it is data that the app draws (`type:`, then one value, branch, arrow or ' +
+        'constraint per line; for classes the plain counts, the app works out densities and cumulative counts): is it the ' +
+        'drawing asked for, and is each value, branch, arrow, label, constraint, initial and final state right and there? For a ' +
+        'text or a definition: only what is false or missing.',
       '4. Two forms of the same result are not a difference (1/2 and 0.5, another valid method, another order, another name, other numbers for the states of an automaton, a ' +
         'rounding at the last digit). Nor is style, layout, length or wording. Where you are not sure that the answer is ' +
         'wrong, do the calculation again.',

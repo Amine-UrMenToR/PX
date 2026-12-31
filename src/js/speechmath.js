@@ -15,6 +15,7 @@ import { stripTags } from './html-tags.js';
 import { isNetworkTopic, NETWORK_WORDS, NETWORK_NAMES, networkBlock, networkCode, networkProse, networkTex, sayBits, SURE_BITS, hasBits } from './netspeech.js';
 import { isInitial, isShortened } from './chunker.js';
 import { umlSource, parseUml, umlSteps, umlIntro } from './uml.js';
+import { graphSource, parseGraph, graphSteps, graphIntro, graphLines } from './graph.js';
 import { sayLongNumbers } from './numbers.js';
 import { codeToSpeech, dictatedCode, BREAK, CODE_IN_PROSE, stripVoices, voiceSegments, VOICE } from './codespeech.js';
 
@@ -162,8 +163,8 @@ const DERIVED_LETTERS = new Set([...FUNC_LETTERS, 'u', 'v', 'w', 'y', 'z']);
 
 // Words said here only (speech-locales.js holds the others)
 const SAID = {
-  fr: { cardinal: 'le cardinal', topBottom: 'la fraction, en haut {n}, en bas {d}', upTo: "jusqu'à", sequence: 'la suite', setOf: "l'ensemble", arrow: 'flèche', cutOut: 'points de suspension entre crochets', paragraph: 'Nouveau paragraphe.', newLine: 'À la ligne.', allCapsNote: 'Lettres en majuscules.', row: 'ligne {x}', none: 'vide', restNone: 'le reste vide', endMin: 'fin du {f}', leftArrow: 'flèche vers la gauche', sameCell: 'et aussi', logical: '{x} logique', runOf: '{n} fois le chiffre {x}', barTwice: 'double barre sur {x}, fin de la barre,', squareOf: 'le carré de {x}', cubeOf: 'le cube de {x}', inParens: '{x} entre parenthèses', overUnder: 'la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,', endSum: 'fin de la somme', endProd: 'fin du produit', allCaps: 'en majuscules', small: 'petit', comma2: 'virgule', dash: 'tiret', bar: 'barre sur {x}, fin de la barre,', barAll: '{x}, le tout barre,', rowsCols: 'lignes {a}, colonnes {b}', perSecond: 'par seconde', fill: 'à compléter', openQuote: 'ouvrez les guillemets', closeQuote: 'fermez les guillemets', supPlus: 'exposant plus', supMinus: 'exposant moins', zeros: '{n} zéros', ones: '{n} fois 1', then: 'puis', comma: 'virgule', assign: 'deux-points égal', approxFollows: 'suit à peu près', approxIs: 'est à peu près', tendsTo: 'tend vers' },
-  en: { cardinal: 'the number of elements', topBottom: 'the fraction, on top {n}, below {d}', upTo: 'up to', sequence: 'the sequence', setOf: 'the set', arrow: 'arrow', cutOut: 'an ellipsis in square brackets', paragraph: 'New paragraph.', newLine: 'New line.', allCapsNote: 'Letters in capitals.', row: 'row {x}', none: 'empty', restNone: 'the rest empty', endMin: 'end of the {f}', leftArrow: 'an arrow to the left', sameCell: 'and also', logical: 'logical {x}', runOf: '{n} times the digit {x}', barTwice: 'double bar over {x}, end of bar,', squareOf: 'the square of {x}', cubeOf: 'the cube of {x}', inParens: '{x} in parentheses', overUnder: 'the fraction, numerator {n}, denominator {d}, end of fraction,', endSum: 'end of the sum', endProd: 'end of the product', allCaps: 'in capitals', small: 'small', comma2: 'comma', dash: 'dash', bar: 'bar over {x}, end of bar,', barAll: '{x}, all under a bar,', rowsCols: 'rows {a}, columns {b}', perSecond: 'per second', fill: 'to fill in', openQuote: 'open quote', closeQuote: 'close quote', supPlus: 'superscript plus', supMinus: 'superscript minus', zeros: '{n} zeros', ones: '{n} ones', then: 'then', comma: 'point', assign: 'colon equals', approxFollows: 'approximately follows', approxIs: 'is approximately', tendsTo: 'tends to' },
+  fr: { cardinal: 'le cardinal', topBottom: 'la fraction, en haut {n}, en bas {d}', upTo: "jusqu'à", sequence: 'la suite', setOf: "l'ensemble", arrow: 'flèche', arrowTo: 'flèche vers', arrowTyped: 'tiret supérieur', rangeTo: 'à', cutOut: 'points de suspension entre crochets', paragraph: 'Nouveau paragraphe.', newLine: 'À la ligne.', allCapsNote: 'Lettres en majuscules.', row: 'ligne {x}', none: 'vide', restNone: 'le reste vide', endMin: 'fin du {f}', inBrackets: 'entre parenthèses', leftArrow: 'flèche vers la gauche', sameCell: 'et aussi', logical: '{x} logique', runOf: '{n} fois le chiffre {x}', barTwice: 'double barre sur {x}, fin de la barre,', squareOf: 'le carré de {x}', cubeOf: 'le cube de {x}', inParens: '{x} entre parenthèses', overUnder: 'la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,', endSum: 'fin de la somme', endProd: 'fin du produit', allCaps: 'en majuscules', small: 'petit', comma2: 'virgule', dash: 'tiret', bar: 'barre sur {x}, fin de la barre,', barAll: '{x}, le tout barre,', rowsCols: 'lignes {a}, colonnes {b}', perSecond: 'par seconde', fill: 'à compléter', openQuote: 'ouvrez les guillemets', closeQuote: 'fermez les guillemets', supPlus: 'exposant plus', supMinus: 'exposant moins', zeros: '{n} zéros', ones: '{n} fois 1', then: 'puis', comma: 'virgule', assign: 'deux-points égal', approxFollows: 'suit à peu près', approxIs: 'est à peu près', tendsTo: 'tend vers' },
+  en: { cardinal: 'the number of elements', topBottom: 'the fraction, on top {n}, below {d}', upTo: 'up to', sequence: 'the sequence', setOf: 'the set', arrow: 'arrow', arrowTo: 'arrow to', arrowTyped: 'dash greater than', rangeTo: 'to', cutOut: 'an ellipsis in square brackets', paragraph: 'New paragraph.', newLine: 'New line.', allCapsNote: 'Letters in capitals.', row: 'row {x}', none: 'empty', restNone: 'the rest empty', endMin: 'end of the {f}', inBrackets: 'in parentheses', leftArrow: 'an arrow to the left', sameCell: 'and also', logical: 'logical {x}', runOf: '{n} times the digit {x}', barTwice: 'double bar over {x}, end of bar,', squareOf: 'the square of {x}', cubeOf: 'the cube of {x}', inParens: '{x} in parentheses', overUnder: 'the fraction, numerator {n}, denominator {d}, end of fraction,', endSum: 'end of the sum', endProd: 'end of the product', allCaps: 'in capitals', small: 'small', comma2: 'comma', dash: 'dash', bar: 'bar over {x}, end of bar,', barAll: '{x}, all under a bar,', rowsCols: 'rows {a}, columns {b}', perSecond: 'per second', fill: 'to fill in', openQuote: 'open quote', closeQuote: 'close quote', supPlus: 'superscript plus', supMinus: 'superscript minus', zeros: '{n} zeros', ones: '{n} ones', then: 'then', comma: 'point', assign: 'colon equals', approxFollows: 'approximately follows', approxIs: 'is approximately', tendsTo: 'tends to' },
 };
 
 /** 6 or 10⁻³: what a unit can follow ("10⁻³ mol" is still moles). */
@@ -696,8 +697,10 @@ export function isGrammarTopic(text) {
   const s = String(text || '');
   // Whole words only, and the abbreviations in capitals: "méthode adaptée", "additionner" and "parser un
   // fichier" are not about grammars, and 0,01 or p^k q^(n-k) would then be read as words of a language.
-  return GRAMMAR_WORDS.test(s) || GRAMMAR_NAMES.test(s);
+  return GRAMMAR_WORDS.test(s) || GRAMMAR_NAMES.test(s) || TRANSITIONS.test(s);
 }
+// The transition table of an automaton: a row per state, → at the initial one, * at the final ones
+const TRANSITIONS = /^\s*\|\s*\**(?:[ÉEée]tats?|states?)\**\s*\|.*(?:\n\s*\|.*)*?\n\s*\|\s*\$?(?:→|->|\\to(?![A-Za-z])|\*)/im;
 
 /** The capitals an answer about grammars uses next to the same small letter (A and a), in its rules, stacks and tables. */
 function twins(text) {
@@ -717,7 +720,11 @@ function twins(text) {
 /** The formulas of an answer, those of its tables too; not its code. */
 function mathsOf(text, proba = false) {
   const all = [];
-  replaceMath((proba ? probaMaths : fixMath)(String(text || '')).replace(/```[\s\S]*?(?:```|$)|`[^`\n]+`/g, ' '), (tex) => { all.push(tex); return ''; });
+  replaceMath((proba ? probaMaths : fixMath)(String(text || '')).replace(/```[\s\S]*?(?:```|$)|`[^`\n]+`/g, (m) => {
+    // (the steps to draw a graph are said too)
+    const data = m.endsWith('```') ? graphSource(m) : null, model = data != null && parseGraph(data, 'en');
+    return model ? graphSteps(model, 'en').map((s) => s.text).join(' ') : ' ';
+  }), (tex) => { all.push(tex); return ''; });
   return all;
 }
 
@@ -801,13 +808,18 @@ export function topicsOf(text, course = '') {
     grammar = !network;
   }
   const proba = chances || (!course && PROBA_WORDS.test(String(text || '')));
+  const vertices = course === 'ro' || (!course && !proba && !grammar && !network && VERTEX_WORDS.test(String(text || '')));
   const logic = course === 'architecture' ? true : chances ? false : network || course === 'reseau' ? STRONG_LOGIC.test(String(text || ''))
     : isLogicTopic(proba ? String(text).replace(/de morgan/gi, ' ') : text);
-  return { grammar, network, caps: new Set([...answerCaps(formulas, grammar ? twins(String(text)) : null, course === 'architecture'), ...(proba ? probaCaps(formulas) : [])]),
+  return { grammar, network, caps: new Set([...answerCaps(formulas, grammar ? twins(String(text)) : null, course === 'architecture'), ...(proba ? probaCaps(formulas) : []),
+      // (the Δ of a simplex tableau and the δ of a transport table: which one it is, always said)
+      ...(vertices ? ['\\delta'] : [])]),
     plain: allCapitals(String(text || ''), formulas, grammar, logic), decimals: formulas.some(commaDecimals),
     bits: !network && !grammar && !chances && (course === 'architecture' || BINARY_WORDS.test(String(text || ''))), logic,
-    prose: course === 'langue' || course === 'anglais', proba };
+    prose: course === 'langue' || course === 'anglais', proba, vertices };
 }
+// An answer about graphs and tasks: s → a → t is a path, not a limit
+const VERTEX_WORDS = /(?:^|[^\p{L}])(?:plus (?:courts?|longs?) chemins?|(?:shortest|longest) paths?|dijkstra|bellman|ford[- ]fulkerson|kruskal|arbres? couvrants?|spanning trees?|flots? max(?:imum|imal|imaux)?|max(?:imum|imal)? flow|simplexe|simplex (?:method|algorithm|tableaux?)|(?:m[ée]thode|algorithme|tableaux?) (?:du )?simplex|chemins? critiques?|critical path)(?!\p{L})/iu;
 // P(A), P(A ∩ B), P(X = 2), but not the parity P(A, B, C) of a circuit
 const PROBA_SIGNS = /(?:^|[^A-Za-z\\])P\s*(?:\\left\s*)?\(\s*(?:\\(?:overline|bar)\s*(?:\{[^{}]*\}|[A-Z])|[A-Z](?:_(?:\{[^{}]*\}|\w))?)\s*(?:\\right\s*)?(?:\)|\\(?:cap|cup|mid|leq?|geq?)(?![A-Za-z])|[|=<>∩∪≤≥])/;
 const PROBA_WORDS = /(?:^|[^\p{L}])(?:probabilit[ée]s?|probability|variables? al[ée]atoires?|random variables?|lois? (?:binomiale|de poisson|g[ée]om[ée]trique|exponentielle|uniforme|de bernoulli)|(?:binomial|poisson|geometric|exponential) distribution|tirages? (?:avec|sans) remise)(?!\p{L})/iu;
@@ -1195,6 +1207,7 @@ class Speaker {
   /** The word for a symbol: with "Symboles simples", also what it looks like ("appartient à (signe E arrondi)"). */
   sw(k) {
     if (k.startsWith('n.')) return this.L.negate(this.sw(k.slice(2)));
+    if (k === 'gets' && this.literal && !this.shapes) return this.say('leftArrow');
     return (this.shapes && this.L.shapes.w[k]) || this.w(k);
   }
 
@@ -2429,8 +2442,8 @@ class Speaker {
     // A(1, 2) is a point with coordinates, f(1, 2) is a function call
     if (!this.network && info && !info.primes && !info.inverse && !info.marked && !this.isScriptLetter(f) && /^[A-Z]$/.test(info.letter) &&
         !FUNC_LETTERS.has(info.letter) && splitTop(n.arg.body, ',;').length >= 2 &&
-        // (to write it, only numbers are coordinates: C(X, \overline{X}) is a call)
-        !(this.literal && splitTop(n.arg.body, ',;').some((p) => p.some((x) => x.t === 'accent' || (x.t === 'id' && /[A-Z]/.test(x.v)))))) {
+        // (only numbers and small letters are coordinates: the cut C(S, \overline{S}) is a call)
+        !splitTop(n.arg.body, ',;').some((p) => p.some((x) => x.t === 'accent' || (x.t === 'id' && /[A-Z]/.test(x.v))))) {
       return this.unit(this.tpl('point', { p: this.node(n.f), x: this.seq(n.arg.body) }));
     }
     // 𝒫(E): the set of all subsets of E
@@ -2472,7 +2485,7 @@ class Speaker {
       phrase = this.tpl('lim', { v: this.seq(sub.slice(0, at)), a: this.seq(sub.slice(at + 1)) });
       endsWithOf = true;
     } else if (LIMOPS.has(k) && sub && sub.length) {
-      phrase = this.tpl('opOver', { op: name, a: this.seq(sub, this.literal ? { inSetHead: true } : {}) });
+      phrase = this.tpl('opOver', { op: name, a: this.seq(sub, { inSetHead: true }) });
       endsWithOf = true;
     } else {
       phrase = name;
@@ -2811,8 +2824,10 @@ const NODE_PATH = new RegExp(String.raw`^\s*(${NODE})(?:\s*(?:-|–)\s*${NODE})*
 const PATH_WORD = /(?:^|[^\p{L}])(?:cycle|cha[iî]ne|chemin|circuit|parcours|trajet|tourn[ée]e|path|chain|route|walk|tour)[^\p{L}]*(?:\p{L}+[^\p{L}]*)?$/iu;
 
 /** S_1 \to D is an arrow from a node to a node ("vers"); a cycle A - B - C - A is no subtraction; 1{,}2 \to 1 gives a bit. */
-function readArrows(tex, L, { writing, before = '', bits }) {
+function readArrows(tex, L, { writing, before = '', bits, vertices }) {
   const say = SAID[L.code === 'fr' ? 'fr' : 'en'], out = tex.trim();
+  // s \to a \to t, 1 \to 3: from a vertex to the next one (M \to +\infty stays a limit)
+  if (vertices && !/\\lim(?![A-Za-z])|\\mathbb|[ℝℕℤ]/.test(tex)) tex = tex.replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])(?!\s*[+-]?\s*\\infty)/g, () => '\\nodeTo ');
   const path = NODE_PATH.exec(tex);
   if (path && ((path[1] === path[2] && out.split(/-|–/).length > 3) || PATH_WORD.test(before))) {
     return tex.replace(/\s*(?:-|–)\s*(?![^(]*\))/g, () => (writing ? ` \\text{ ${say.dash} } ` : ', '));
@@ -2828,6 +2843,58 @@ function readArrows(tex, L, { writing, before = '', bits }) {
   const read = tex.replace(ARROW_NEXT, (_, pre, node, gap) => `${pre}${node}${gap}\\nodeTo `);
   // B \to D \leftarrow A, a chain in a graph
   return writing && read !== tex ? read.replace(/\\(?:left|longleft)arrow(?![A-Za-z])/g, () => `\\text{ ${say.leftArrow} }`) : read;
+}
+
+// "→" in a sentence, with what stands on both sides
+const PLAIN_ARROW = /[ \t]*[→⟶➜➔][ \t]*|[ \t]+->[ \t]+/g;
+/**
+ * An arrow in a sentence: from a name to a name ("Client → Serveur" : "vers"), a limit ("x → 0", left to
+ * the reading of signs: "tend vers"), or what follows from the words before it ("flèche").
+ */
+function plainArrows(text, L, { vertices, dictation }) {
+  const say = SAID[L.code === 'fr' ? 'fr' : 'en'], towards = dictation ? say.arrowTo : L.grammar.towards;
+  const words = (s) => s.trim().split(/\s+/).filter(Boolean).length;
+  return gluedArrows(text, L, dictation).split('\n').map((line) => (/[→⟶➜➔]| -> /.test(line) ? line.replace(PLAIN_ARROW, (all, at) => {
+    const before = line.slice(0, at), after = line.slice(at + all.length);
+    if (/^[ \t>*•|-]*$/.test(before)) return `${/^[ \t]*$/.test(all) ? '' : all.match(/^[ \t]*/)[0]}${say.arrow}, `;
+    const from = before.split(/[,;:.!?()|…]\s|\s[–—-]\s|\||[→⟶➜➔]| -> /).pop(), to = after.split(/[,;:.!?()|…](?:\s|$)|\s[–—-]\s|\||[→⟶➜➔]| -> /)[0];
+    if (/^[+−-]?\s*∞/.test(to) || (!vertices && /(?:^|[^\p{L}\p{N}_)])[a-z](?:\([a-z]\))?$/u.test(from) && (/^[+−-]?\d+(?:[.,]\d+)?[+−-]?\s*$/.test(to)
+      || (/^[a-z]\s*$/.test(to) && /(?:quand|lorsque|si|when|as) \S+$/iu.test(from))))) return all;
+    return words(from) <= 3 && words(to) <= 3 && !/[=<>≤≥]/.test(from + to) ? ` ${towards} ` : `, ${say.arrow}, `;
+  }) : line)).join('\n');
+}
+const EDGE_WORDS = /(?:^|[^\p{L}])(?:arêtes?|arcs?|edges?|kruskal|prim|arbre couvrant|spanning tree)(?!\p{L})/iu;
+/** "l'arête AB", "le chemin ACBD", "arêtes AB, BC et CD": vertices, not words. */
+function edgeNames(text) {
+  const outside = (line, fn) => line.split(/(\$[^$]*\$)/).map((part, k) => (k % 2 ? part : fn(part))).join('');
+  return text.split('\n').map((line) => outside(line, (part) => {
+    let s = part.replace(/((?:^|[^\p{L}])(?:chemins?|cycles?|circuits?|cha[iî]nes?|paths?)\s+(?::\s*)?\*{0,2})([A-Z]{2,6})(?![\p{L}\p{N}])/giu, (all, pre, names) => (/^[A-Z]+$/.test(names) ? `${pre}$${names}$` : all));
+    if (EDGE_WORDS.test(line)) s = outside(s, (p) => p.replace(/(^|[^\p{L}\p{N}$-])([A-Z]{2})(?![\p{L}\p{N}$-])/gu, (all, pre, names) => (/^(?:PL|LP|RO|OR|MT|ML|OK|TD|TP|ET|OU|IF)$/.test(names) ? all : `${pre}$${names}$`)));
+    return s;
+  })).join('\n');
+}
+/** A->B between names is the arrow of a drawing; p->next, written without backticks, is the one of a program. */
+const gluedArrows = (text, L, dictation) => text.replace(/([\p{Lu}\d]['’′]?)->(?=[\p{Lu}\d])/gu, '$1 → ')
+  .replace(/(^|[^\p{L}\p{N}_])([a-z_]\w*(?:\[\w+\])?)->(?=[a-z_]\w)(?!inf)/gu, (_, pre, name) => `${pre}${name} ${SAID[L.code === 'fr' ? 'fr' : 'en'][dictation ? 'arrowTyped' : 'arrow']} `);
+
+// 0–4, 1939–1945, pages 10-12: from … to …
+const RANGE = /(^|[\s(«"“:;,])(\d{1,4}(?:[.,]\d{1,2})?)[ \u00a0]?(–|-)[ \u00a0]?(\d{1,4}(?:[.,]\d{1,2})?)(?=$|[\s)»"”:;,.!?%])(?![.,]\d)/gm;
+const RANGE_WORD = /(?:pages?|pp?\.|lignes?|lines?|questions?|exercices?|exercises?|chapitres?|chapters?|articles?|vers|verses|de|entre|from|between|années?|years?|minutes?|semaines?|weeks?)\s*$/iu;
+/** A dash between two numbers ("à"), or between the letters of an edge or of a path: A–B, A - C - D. */
+function saidDashes(text, L, { dictation, vertices }) {
+  const say = SAID[L.code === 'fr' ? 'fr' : 'en'];
+  text = text.split('\n').map((line) => (/^\s*\|?[\s|:-]*$/.test(line) ? line : line.replace(RANGE, (all, pre, a, dash, b, at) => {
+    const before = line.slice(0, at + pre.length), after = line.slice(at + all.length);
+    if (/[=+×*/<>≤≥≈-]\s*$/.test(before) || /^\s*[=+×*/<>≤≥≈]/.test(after)) return all;
+    const years = /^(?:1\d|20)\d\d$/.test(a) && /^(?:1\d|20)\d\d$/.test(b);
+    if (dash === '-' && !years && !RANGE_WORD.test(before)) return dictation ? `${pre}${a} ${say.dash} ${b}` : all;
+    return `${pre}${a} ${dictation ? say.dash : say.rangeTo} ${b}`;
+  }))).join('\n');
+  return text.replace(/(^|[\s(«"“:;,|])((?:\*{2})?)([A-Z]\d?(?:[ \u00a0]?[–-][ \u00a0]?[A-Z]\d?)+)\2(?=$|[\s)»"”:;,.!?|])/gm, (all, pre, bold, path) => {
+    const names = path.split(/[ \u00a0]?[–-][ \u00a0]?/);
+    if (!dictation && !vertices) return all;
+    return `${pre}${bold}${names.join(dictation ? ` ${say.dash} ` : names.length > 2 ? ', ' : ' ')}${bold}`;
+  });
 }
 
 /**
@@ -3175,7 +3242,7 @@ export function toSpeakable(input, lang = 'en', options = {}) {
   return speakable(input, lang, options).split(GLUE).join(' ').replace(BOLD_MARKS, '');
 }
 
-function speakable(input, lang, { dictation = false, proba, logic, grammar, network, caps, plain, decimals, bits, prose = false, codeVoice = 'answer', shapes = false, termVoice, breaks = false } = {}) {
+function speakable(input, lang, { dictation = false, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose = false, codeVoice = 'answer', shapes = false, termVoice, breaks = false } = {}) {
   if (input == null) return '';
   const L = getLocale(lang);
   const stash = [];
@@ -3192,6 +3259,7 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
   bits = bits ?? topics.bits;
   proba = proba ?? topics.proba;
   sp.proba = proba;
+  vertices = vertices ?? topics.vertices;
   const net = network ?? topics.network, letters = grammar ?? topics.grammar, logical = logic ?? topics.logic;
 
   let text = (proba ? probaMaths : fixMath)(String(input).replace(/\r\n?/g, '\n'));
@@ -3221,10 +3289,13 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
       : codeToSpeech(code, lang, { inline: true, voices, letters, noted }).replace(/, sans accent$/, '$&' + (/^\s*[\p{L}\p{N}(]/u.test(after) ? ',' : ''))));
   });
 
+  if (vertices) text = edgeNames(text);
   // F and f in different formulas of one answer are still told apart ("grand F").
   const fragments = [];
   replaceMath(text, (tex) => { fragments.push(tex); return ''; });
   const caseSet = new Set([...caseLetters(fragments).values()].filter((c) => !plain || c[0] === '\\').concat([...caps]));
+
+  sp.caseSet = new Set([...caps].filter((c) => c[0] === '\\'));       // (Δ written outside a formula)
 
   text = replaceMath(text, (tex, display, before) => {
     const q = QUANT_PROSE.exec(before.replace(/[*_\s]+$/, ' '));
@@ -3232,7 +3303,9 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
     // AB \backslash CD, the corner of a Karnaugh map
     const corner = logical && /^\s*([A-Z](?:[A-Z\s]|_\d)*)\\(?:backslash|setminus)\s*([A-Z](?:[A-Z\s]|_\d)*)$/.exec(tex);
     if (corner) return ` ${keep(SAID[L.code === 'fr' ? 'fr' : 'en'].rowsCols.replace('{a}', latexToSpeech(corner[1], lang, dictation ? { caps, literal: true } : {})).replace('{b}', latexToSpeech(corner[2], lang, dictation ? { caps, literal: true } : {})))} `;
-    if (!letters && !shapes) tex = readArrows(tex, L, { writing: dictation, before, bits });
+    // ("(P) max Z = …", "(S) { …": the name of the program or of the system, then a pause)
+    if (!letters) tex = tex.replace(/^(\s*\([A-Z](?:_\w|_\{\w+\}|'+)?\))\s*(?:\\[;,:!> ]|~|\s)*(?=\\(?:max|min|begin|left\s*\\\{))/, (all, name) => `${name} \\quad `);
+    if (!letters && !shapes) tex = readArrows(tex, L, { writing: dictation, before, bits, vertices });
     let said = latexToSpeech(tex, lang, { caseSet, quantified, proba, law: lawLead(before), logic: logical, grammar: letters, caps, decimals, bits, network: net, literal: dictation, shapes, plain, glue: dictation });
     if (!said) return ' ';
     // "les moyennes $\geq 10$", "des contraintes $\leq$": the subject is in the sentence
@@ -3252,6 +3325,9 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
     // → on conclut: the arrow is drawn, nothing "tend vers" (n → +∞ is already a formula)
     text = text.replace(/(^[ \t>*•-]*|[ \t]*)[→⟶➜➔][ \t]*/gm, (all, pre, at, whole) => (at === 0 || whole[at - 1] === '\n' ? pre : ', ') + `${SAID[L.code === 'fr' ? 'fr' : 'en'].arrow}, `);
   }
+
+  else if (!shapes) text = net ? gluedArrows(text, L, dictation) : plainArrows(text, L, { vertices, dictation });
+  if (!shapes && !net) text = saidDashes(text, L, { dictation, vertices });
 
   // "G est LR(0)", "Bascule D :": a name of one letter in a sentence, a capital like in the formulas
   if ((dictation || proba) && !prose && !plain && caps && caps.size) text = text.split('\n').map((l) => (l.includes('|') ? l : loneNames(l, L, caps, letters))).join('\n');
@@ -3293,7 +3369,7 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
 
   // a cell with only a dash: written, but nothing to hear
   const sayWords = SAID[L.code === 'fr' ? 'fr' : 'en'];
-  text = dictation ? text.replace(/\uE0E0([^\uE0E1]*)[–—-]\uE0E1/g, `$1${sayWords.dash}`) : text.replace(/^.*\uE0E0.*$/gm, (row) => row.replace(/\uE0E0[^\uE0E1]*\uE0E1[ \t]*[;|]?/g, '').replace(/ : *$/, ''));
+  text = dictation ? text.replace(/\uE0E0([^\uE0E1]*)[–—-]\uE0E1/g, `$1${sayWords.dash}`) : text.replace(/^.*\uE0E0.*$/gm, (row) => row.replace(/\uE0E0[^\uE0E1]*\uE0E1[ \t]*[;|]?/g, '').replace(/[ \t]*;[ \t]*$/, '').replace(/ : *$/, ''));
   // 10^9 octets/s
   text = text.replace(/(^|[^\p{L}])((?:[kKMGT]?(?:bits?|octets?|bytes?)))\/s(?![\p{L}\p{N}])/gu, `$1$2 ${sayWords.perSecond}`);
   if (dictation) {
@@ -3638,12 +3714,16 @@ function lineReader() {
 }
 /** What names the row of a table: a formula, a letter, a number, a piece of code (not a word, which names itself). */
 const ROW_NAME = /^\**(?:\$[^$]{1,60}\$|`[A-Za-z]['′]*`|[A-Z]{1,2}['′]*\d*|\d{1,4}|[01](?: [01]){1,3})\**$/;
+/** The same without the numbers: $e_1$, $\\Delta_j$, `A`, O1 (not 3, nor $\\frac{1}{2}$). */
+const namesRow = (c) => ROW_NAME.test(c) && /(?:^|[^\\A-Za-z])[A-Za-z]|\\(?:Delta|alpha|beta|gamma|delta|epsilon|varepsilon|lambda|mu|pi|rho|sigma|theta|omega|varphi|phi)(?![A-Za-z])/.test(c);
+// 4 (A), $\\infty$ (B), 20 (4): a length and where it comes from, a quantity and its cost
+const IN_BRACKETS = /^(?:(\$[^$]{1,40}\$|[^\s()$`|]{1,8}) |(\d{1,5}(?:[.,]\d+)?))\((\$[^$]{1,30}\$|[A-Z]\d?|\d{1,5}(?:[.,]\d+)?)\)$/;
 const TOTAL_ROW = /^\**(?:sous-)?(?:total|totaux|somme|sum|totals)(?![\p{L}])/iu;
 function readRows() {
   let head = null, body = false;
   // which columns hold bits (0 the names of the rows, then all the others), the letters said alone in this table
   let bitColumns = [false, false], letters = new Set();
-  return (md, lang, { grammar = false, caps, plain = false, dictation = false } = {}) => {
+  return (md, lang, { grammar = false, caps, plain = false, dictation = false, vertices } = {}) => {
     const say = SAID[String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'];
     if (dictation) caps = new Set(plain ? '' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
     // (a column A next to a column a)
@@ -3652,6 +3732,9 @@ function readRows() {
     if (/^\s*\|/.test(md)) md = md.replace(/(\|\s*)(?:\\([*^_~\\])|([*^_~]))(?=\s*\|)/g, (_, pre, a, b) => `${pre}\`${a || b}\``);
     let cells = rowCells(md);
     if (!cells) { head = null; body = false; bitColumns = [false, false]; letters = new Set(); return md; }
+    // the column "Arête" of Kruskal's table: AB is an edge
+    if (vertices && head && EDGE_WORDS.test(head.join(' ')) && cells.some((c) => /^\**[A-Z]{2}\**$/.test(c))) { cells = cells.map((c) => c.replace(/^(\**)([A-Z]{2})(\**)$/, (_, a, x, b) => `${a}$${x}$${b}`)); md = `| ${cells.join(' | ')} |`; }
+    if (cells.some((c) => IN_BRACKETS.test(c))) { const letter = (x) => (/^[A-Z]$/.test(x) ? `$${x}$` : x); cells = cells.map((c) => c.replace(IN_BRACKETS, (_, a, b, x) => `${letter(a || b)} ${say.inBrackets} ${letter(x)}`)); md = `| ${cells.join(' | ')} |`; }
     if (dictation && !TABLE_RULE.test(md)) {
       // two rules in one cell of a parsing table
       const now = writtenCells(cells).map((c) => (grammar ? c.replace(/(\$|`)\s*\/\s*(?=[$`])/g, (_, end) => `${end}, ${say.sameCell}, `) : c));
@@ -3671,7 +3754,7 @@ function readRows() {
     // (a dash is said to someone who writes: toSpeakable takes it out for the others)
     const dash = (c) => !signs && /^[-–—]$/.test(c);
     const empty = (c) => !c || (!signs && EMPTY_CELL.test(c));
-    const gaps = rest.map(empty);
+    const gaps = rest.map((c) => empty(c) && !(dictation && dash(c)));
     const filled = gaps.lastIndexOf(false);
     // only the last cells empty (the "Rapport" of a simplex row): the order still says it all
     const few = gaps.filter(Boolean).length * 2 <= rest.length;
@@ -3683,6 +3766,8 @@ function readRows() {
     }
     const named = (dictation && rest.length > 1 && TOTAL_ROW.test(first)) || gaps.slice(0, filled + 1).includes(true) || gaps.filter(Boolean).length * 2 > rest.length
       || (rest.length > 1 && rest.some((c) => SEVERAL.test(c.replace(/\$[^$]*\$/g, ''))));
+    // "E indice 1 : 1 ; 0 ; 4": with a comma only, the name and the first value would be heard as 1,1
+    if (!named && !dictation && rest.length > 1 && (namesRow(first) || first !== cells[0])) return `${first} : ${rest.map((c, k) => (dash(c) ? `\uE0E0${c}\uE0E1` : gaps[k] ? '' : c)).filter(Boolean).join(' ; ')}`;
     if (!named) return first === cells[0] && rest[0] === cells[1] && !gaps.includes(true) ? md : `| ${[first, ...rest.map((c, k) => (dash(c) ? `\uE0E0${c}\uE0E1` : gaps[k] ? '' : c)).filter(Boolean)].join(' | ')} |`;
     const said = rest.map((c, k) => (dash(c) ? `\uE0E0${head[k + 1] ? `${head[k + 1]}, ` : ''}${c}\uE0E1` : gaps[k] ? '' : head[k + 1] ? `${head[k + 1]}, ${c}` : c)).filter(Boolean).join(' ; ');
     return empty(first) ? said : said ? `${label(first)} : ${said}` : first;
@@ -3713,11 +3798,16 @@ export function spokenParts(md, lang, options = {}) {
   return mark === ALL_CAPS_FIRST && parts.length ? [{ text, slow: true, pause: 1.5 }, ...parts] : parts;
 }
 
-function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, caps, plain, decimals, bits, prose, codeVoice = 'answer', shapes = false, termVoice } = {}) {
-  const drawing = umlSpeech(md, lang, { dictation, voices: codeVoice });
-  if (drawing) {                                                     // a UML diagram: how to draw it, a step at a time
+function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose, codeVoice = 'answer', shapes = false, termVoice } = {}) {
+  const data = graphSource(md), graph = data != null && graphSpeech(data, lang);
+  // (its lines, as a list, when it can't be drawn)
+  if (data != null && !graph) return graphLines(data).split('\n').flatMap((line) => spokenParts(line, lang, { dictation, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose, codeVoice, shapes, termVoice }));
+  const drawing = graph || umlSpeech(md, lang, { dictation, voices: codeVoice });
+  if (drawing) {                                                     // a UML diagram or a graph: how to draw it, a step at a time
+    // the formulas of a graph are those of the answer: said the same way
+    const how = graph ? { proba, logic, grammar, network, vertices, caps, plain, decimals, bits } : {};
     return drawing.flatMap((step) => {
-      const parts = spokenParts(step, lang, { dictation: false, codeVoice, shapes, termVoice });
+      const parts = spokenParts(step, lang, { ...how, dictation: false, codeVoice, shapes, termVoice });
       const text = parts.map((p) => p.text).join(' ');
       const one = { text, slow: dictation, pause: dictation ? writingPause(text, {}) : 0 };
       if (parts.some((p) => p.segments)) one.segments = parts.flatMap((p) => p.segments || [{ text: p.text, lang: String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en' }]);
@@ -3726,7 +3816,7 @@ function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, 
   }
   md = (proba ? probaMaths : fixMath)(md);                                                  // (a formula in a ```latex block isn't dictated as code)
   const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
-  const said = sayLongNumbers(speakable(md, lang, { dictation, proba, logic, grammar, network, caps, plain, decimals, bits, prose, codeVoice, shapes, termVoice, breaks: dictation }), base, dictation ? GLUE : ' ');
+  const said = sayLongNumbers(speakable(md, lang, { dictation, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose, codeVoice, shapes, termVoice, breaks: dictation }), base, dictation ? GLUE : ' ');
   let parts;
   if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
   else if (/^\s*```/.test(String(md || ''))) {
@@ -3747,6 +3837,12 @@ function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, 
   return parts.map((p, k) => (voiced[k].segments
     ? { ...p, text: voiced[k].text, segments: voiced[k].segments }
     : { ...p, text: voiced[k].text }));
+}
+
+/** What the data of a ```graph block is read as: what it is, then each step to draw it. Null when it can't be drawn. */
+function graphSpeech(data, lang) {
+  const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en', model = parseGraph(data, base);
+  return model && [graphIntro(model, base), ...graphSteps(model, base).map((s) => s.text)];
 }
 
 /** What a ```plantuml block is read as: what it is, then each step to draw it. Null for any other text. */

@@ -5,6 +5,7 @@
 // id        kept in the app's settings: never change one
 // icon      the SF Symbol shown by the iPhone app
 // blocks    general rules the course needs (prompt.js): only these are sent with its photos
+// graphs    the kinds of drawings its sheets may ask for (graph-rules.js)
 // compute   calculations matter: the AI may run Python to check them (Gemini's code tool)
 // terms     'course': the words of the photo are used as they are (a French answer otherwise keeps the
 //           subject's technical terms in English)
@@ -18,7 +19,7 @@ export const COURSES = [
   {
     id: 'architecture', semester: 'S3', icon: 'cpu',
     fr: 'Architecture des ordinateurs', en: 'Computer architecture',
-    blocks: ['architecture'], compute: true, material: true,
+    blocks: ['architecture'], graphs: ['circuit', 'timing'], compute: true, material: true,
     rules: [
       'Topics: number systems and conversions, binary arithmetic, signed numbers and IEEE 754, Boolean algebra, ' +
         'Karnaugh maps, combinational and sequential circuits, the parts of a computer, memory, Von Neumann and Harvard.',
@@ -100,6 +101,7 @@ export const COURSES = [
     id: 'proba', semester: 'S3', icon: 'chart.bar.xaxis',
     fr: 'Probabilités et statistiques', en: 'Probability and statistics',
     blocks: ['maths'], compute: true, material: true,
+    graphs: ['bars', 'histogram', 'cumulative', 'cdf', 'curve', 'tree', 'venn', 'box', 'pie', 'scatter'],
     rules: [
       'Each question is its lines of calculation: the formula, the values put into it, the result. Usually one to four ' +
         'lines. Name an event or a variable only when it is used: "$A$ : « les deux boules sont rouges »".',
@@ -155,6 +157,9 @@ export const COURSES = [
         'and Bayes written with the system of events. Independent: $P(A \\cap B) = P(A) \\times P(B)$; incompatible: ' +
         '$A \\cap B = \\varnothing$; compare, then conclude in one short sentence ("donc $A$ et $B$ sont indépendants").',
       'A frequency table is a table with the total $N$ in its last row.',
+      'The drawing that goes with the data: a discrete law or whole values, bars; classes, the histogram, and the cumulative ' +
+        'curve for $N_i$ or $F_i$; $F_X$ of a discrete variable, its staircase; $f_X$ and $F_X$ of a continuous one, their curves; ' +
+        'draws one after the other or causes, the tree; two or three events with counts, the Venn diagram.',
       'Before writing, check: every probability is between 0 and 1; the branches that leave a node, the values of a law and ' +
         'the probabilities of a system of events add up to 1; $P(A \\cap B)$ is not above $P(A)$ or $P(B)$; $E(X)$ is between ' +
         'the smallest and the largest value; $V(X) \\geq 0$; the law fits the experiment (with or without replacement, ' +
@@ -213,7 +218,7 @@ export const COURSES = [
   {
     id: 'compilation', semester: 'S5', icon: 'gearshape.2',
     fr: 'Compilation', en: 'Compilers',
-    blocks: ['programs', 'c'], compute: true, material: true,
+    blocks: ['programs', 'c'], graphs: ['automaton', 'syntax', 'network'], compute: true, material: true,
     rules: [
       'Words of the course, unless the sheet uses others: Premier, Suivant, décaler, réduire, transition, axiome; the table ' +
         'entries `d5`, `r2`, `acc`. Terminals, words, stacks and the end marker in backticks in tables, stacks and sentences: `id`, `aab$`, `$`; inside a LaTeX rule, ' +
@@ -227,8 +232,7 @@ export const COURSES = [
         'est régulier": the expression (or the automaton), then the conclusion.',
       'Automaton (AFN, AFD): the transition table, one row per state, the initial state marked → and each final state marked ' +
         '*, $\\varnothing$ where there is no transition. When the sheet asks for the automaton, its graph too, in a ' +
-        '```plantuml block: @startuml, `[*] --> A` for the initial state, `state C <<final>>` for each final state, ' +
-        '`A --> B : a, b` for an arrow, `A --> A : a` for a loop, @enduml. The table and the graph must agree.',
+        '```graph block (`type: automaton`). The table and the graph must agree, arrow by arrow.',
       'Thompson: the states numbered, every ε-transition written. AFN to AFD, one line per calculation: ' +
         '$A = \\varepsilon\\text{-f}(\\{0\\}) = \\{0, 1, 3\\}$, then ' +
         '$\\varepsilon\\text{-f}(\\text{trans}(A, a)) = \\varepsilon\\text{-f}(\\{2\\}) = \\{2\\} = B$ for each state and each ' +
@@ -238,8 +242,9 @@ export const COURSES = [
         '$P_1$, … with what separates the states, until two partitions are equal; then the merged table. Simulation of a ' +
         'word: the set of states after each symbol, accepted if the last one holds a final state.',
       'Derivation: one replacement per step, with $\\Rightarrow$, always the leftmost (gauche) or always the rightmost ' +
-        '(droite) non-terminal; a syntax tree is an indented text tree in a code block. Ambiguous: one word with two ' +
-        'different trees, or two leftmost derivations, written out. Left recursion or a conflict in a table does not prove ' +
+        '(droite) non-terminal; a syntax tree is a ```graph block (`type: tree`): each node is the left side of a rule and ' +
+        'its children are the whole right side, and its leaves read from left to right give the word. Ambiguous: one word with ' +
+        'two different trees (two blocks), or two leftmost derivations, written out. Left recursion or a conflict in a table does not prove ' +
         'ambiguity; a table without conflict proves that the grammar is not ambiguous. Left recursion: ' +
         '$A \\to A\\alpha \\mid \\beta$ becomes $A \\to \\beta A\'$, $A\' \\to \\alpha A\' \\mid \\varepsilon$, the indirect ' +
         'one too; then left factoring.',
@@ -258,7 +263,10 @@ export const COURSES = [
         'sheet asks for both: the LR(0) table, then for SLR(1) first the Suivant of each left side that is reduced, then the ' +
         'complete SLR(1) table; only the changed rows when the sheet asks just for the difference. Two ' +
         'entries in a cell: a conflict (décaler/réduire or réduire/réduire), named with its state and its symbol; none: ' +
-        'the grammar is LR(0), or SLR(1). LR(1) and LALR(1) only when the sheet names them.',
+        'the grammar is LR(0), or SLR(1). LR(1) and LALR(1) only when the sheet names them: an item with its symbol, ' +
+        '$[A \\to \\alpha \\bullet B \\beta, a]$, the closure adding $[B \\to \\bullet \\gamma, b]$ for each $b$ in Premier(βa); LALR(1) ' +
+        'joins the sets that differ only by these symbols. The graph of the sets, when it is asked for: a `type: automaton` block ' +
+        '(`I_0 -> I_1 : S`).',
       'Analysis of a word by an LR table: Pile | Entrée | Action, the stack as `0 a 3 S 4`. A reduction by ' +
         '$A \\to \\beta$ takes off as many pairs as β has symbols, then puts A and the successor of the state now on top. ' +
         'Check each row against the table before you write the next one.',
@@ -267,14 +275,17 @@ export const COURSES = [
         'inherited: from the parent or the siblings. S-attribuée: synthesized only; L-attribuée: each inherited attribute ' +
         'uses only inherited attributes of the parent and any attributes, synthesized or inherited, of the siblings on its left. ' +
         'The value of an ' +
-        'expression: the decorated tree, from the leaves to the root. An abstract tree (AST) keeps operators and operands ' +
-        'only. A dependency graph with a cycle cannot be evaluated.',
+        'expression: the decorated tree, from the leaves to the root, a `type: tree` block with the attribute in each node ' +
+        '(`E.val = 14`). An abstract tree (AST) keeps operators and operands only, a `type: tree` block too. A dependency ' +
+        'graph is a `type: network` block, an arrow from each attribute to the ones calculated from it (`F.val -> T.val`); with a cycle it ' +
+        'cannot be evaluated.',
       'Intermediate code: postfix (`a b + c *`); three-address code, one operator per line, `t1 = b * c`, `if a < b goto ' +
         'L1`, labels; quadruples No | Op | Arg1 | Arg2 | Résultat (`uminus` for the unary minus); triplets without the ' +
         'result, a line used as `(0)`. An array element: offset = index × size of an element, ' +
         'address = base + offset. ' +
         'Optimization: one change at a time with its name (common subexpression, dead code, loop invariant, induction ' +
-        'variable), then the final code. Target code: the machine of the sheet; when it writes `op source, destination`, ' +
+        'variable), then the final code. Basic blocks: a block starts at the first line, at the target of a jump and after a ' +
+        'jump; the flow graph is a `type: network` block (`B1 -> B2`). Target code: the machine of the sheet; when it writes `op source, destination`, ' +
         '`ADD R1, R0` leaves the result in R0; cost of an instruction = 1 + 1 for each operand that is a constant or a ' +
         'memory address (`*R0` counts 0, unless the sheet says otherwise), then the total.',
       'Flex and Bison: the complete file, its parts separated by `%%`; keywords before identifiers and `<=` before `<`, ' +
@@ -332,37 +343,90 @@ export const COURSES = [
   {
     id: 'ro', semester: 'S5', icon: 'function',
     fr: 'Recherche opérationnelle', en: 'Operations research',
-    blocks: ['maths'], compute: true, material: false,
+    blocks: ['maths'], graphs: ['lp', 'network', 'dates', 'gantt', 'bounds'], compute: true, material: false,
     rules: [
-      'In a French answer these names are written in French: variables d’écart, variable entrante, variable sortante, pivot, ' +
-        'région réalisable, dual, chemin critique, marge totale, marge libre, flot maximum, coupe minimale.',
-      'A linear programme: the decision variables with their meaning and unit, then $\\max Z = \\ldots$ or $\\min Z = ' +
-        '\\ldots$, then one constraint per line, then the signs of the variables.',
-      'Graphical method: the axes and their scale, for each constraint its line, two points of it and the side to keep, then the feasible region by ' +
-        'its vertices, in a table ' +
-        'with $Z$ at each one, then the optimum.',
-      'Simplex: the standard form with the slack variables $e_1, e_2, \\ldots$ (and the artificial variables $a_1, \\ldots$ with ' +
-        'big M or two phases when the origin is not feasible), then each tableau as a table (base, one column per variable, ' +
-        'second member, ratio) with the line of $\\Delta_j$ last; under each tableau one line: entering variable, leaving ' +
-        'variable, pivot. Stop when no $\\Delta_j$ can improve $Z$. Then the solution, $Z$, and the values of the slack ' +
-        'variables. Use the sign convention and the layout of the sheet when it shows one.',
-      'Duality: the dual written in full, each sign and each constraint matched with the primal; the dual solution read in the ' +
-        'last tableau or by complementary slackness; strong duality to check $Z = W$.',
-      'Transport and assignment: the starting solution by the method the sheet names (coin nord-ouest, moindre coût, ' +
-        'Balas-Hammer) as a table, its cost, then the potentials $u_i + v_j$ and each improvement until no marginal cost is ' +
-        'negative. Assignment: the Hungarian method, each reduced matrix.',
-      'Graphs: Dijkstra or Bellman as a table, one row per step, then the path and its length; Kruskal or Prim, the edges in ' +
-        'the order they are taken and the total; Ford-Fulkerson, each augmenting path with its flow, then the maximum flow and ' +
-        'the minimum cut that proves it.',
-      'Scheduling (MPM, PERT): a table with each task, its predecessors, earliest and latest dates, total float and free float, ' +
-        'then the critical path and the duration.',
-      'Put the final solution back into every constraint and into $Z$ before giving it.',
+      'In a French answer these names are written in French: programme linéaire, variable d’écart, variable artificielle, ' +
+        'variable entrante, variable sortante, pivot, région réalisable, sommet, dual, chemin critique, au plus tôt, au plus ' +
+        'tard, marge totale, marge libre, flot maximum, coupe minimale, arbre couvrant.',
+      'Exact numbers: a fraction stays a fraction ($\\frac{7}{3}$) in every tableau, vertex and solution, with a decimal only ' +
+        'beside a final result. With the Python tool, run the whole method in exact fractions (`fractions.Fraction`), copy every ' +
+        'tableau and step from its output, and find the optimum again another way (all the vertices, ' +
+        '`scipy.optimize.linprog`, all the paths).',
+      'A linear programme from a text: the decision variables with their meaning and unit ("$x_1$ : nombre de tables ' +
+        'produites par jour"), then $\\max Z = \\ldots$ or $\\min Z = \\ldots$, then "Sous les contraintes :" and one constraint per ' +
+        'line, the variables on the left, the number on the right, what it stands for in brackets, then the signs. "Au plus", ' +
+        '"disponible": $\\leq$; "au moins": $\\geq$. A proportion becomes a linear constraint, and all the quantities have the ' +
+        'same units. $x_j \\in \\mathbb{N}$ only when the sheet asks for whole numbers. Read the text again, sentence by ' +
+        'sentence: no condition is missing and none is invented.',
+      'Graphical method: for each constraint the equation of its line, two points of it and the side to keep; the drawing ' +
+        '(`type: lp`); then the vertices of the region, each with the two lines that give it and its calculation; a table ' +
+        'Sommet | $x_1$ | $x_2$ | $Z$; then the optimum. Empty region: no solution. Region open in the direction that improves ' +
+        '$Z$: no finite optimum. The same best $Z$ at two vertices: every point of the segment between them.',
+      'Standard form: a negative second member is first multiplied by −1; then $\\leq$ gives $+ e_i$, $\\geq$ gives ' +
+        '$- e_i + a_i$, $=$ gives $+ a_i$, all of them $\\geq 0$. A free variable is $x = x\' - x\'\'$.',
+      'Simplex: the standard form, then each tableau as a table Base | one column per variable | $b$ | Ratio, its last row ' +
+        '$\\Delta_j$, with "$Z = 36$" in the column $b$; under it one line "Variable entrante : $x_2$, variable sortante : ' +
+        '$e_2$, pivot : $2$". Unless the sheet shows another layout or other signs: $\\Delta_j = c_j - z_j$; the entering variable ' +
+        'has the largest $\\Delta_j > 0$ in a max, the most negative in a min; the leaving one has the smallest ratio ' +
+        '$\\frac{b_i}{a_{ij}}$, only where $a_{ij} > 0$; the pivot row is divided by the pivot, then its column becomes 0 in all ' +
+        'the other rows. Stop when no $\\Delta_j$ is positive (max) or negative (min). Then the solution: every variable with its ' +
+        'value, the slack variables too, and $Z$.',
+      'Special cases, named when they happen: no $a_{ij} > 0$ in the entering column: no finite optimum; an artificial ' +
+        'variable not 0 at the end: no solution; $\\Delta_j = 0$ outside the base: several optimal solutions; a base variable at ' +
+        '0: degenerate. Big M: the artificial variables cost $-M$ in a max and $+M$ in a min, $M$ stays a letter in the row ' +
+        '$\\Delta_j$. Two phases: phase 1 brings $\\min W = \\sum a_i$ to 0; phase 2 starts from its last tableau without the ' +
+        '$a_i$, the row $\\Delta_j$ calculated again from $Z$.',
+      'Duality: one dual variable per constraint, one dual constraint per variable, costs and second members exchanged, the ' +
+        'matrix transposed. A max with $\\leq$ and $x \\geq 0$ gives a min with $\\geq$ and $y \\geq 0$, and the reverse; $=$ gives a ' +
+        'free variable, a free variable gives $=$; a constraint written the other way gives a variable $\\leq 0$. The dual ' +
+        'solution: in the last tableau ($y_i = -\\Delta_{e_i}$ for a max with $\\leq$ and the signs above), or by complementary ' +
+        'slackness (a constraint that is not tight gives $y_i = 0$; $x_j > 0$ makes the dual constraint j an equality). Check ' +
+        '$Z = W$. $y_i$ is what one more unit of resource i adds to $Z$.',
+      'Sensitivity: the interval of a cost that keeps the sign of every $\\Delta_j$; the interval of a second member that keeps ' +
+        '$B^{-1}b \\geq 0$ ($B^{-1}$ is under the slack variables of the last tableau).',
+      'Whole numbers: the optimum without this condition first, then branch and bound: for each node the constraint added ' +
+        '($x_1 \\leq 2$ or $x_1 \\geq 3$), its solution, its $Z$ and what ends it (entière, pas de solution, borne moins bonne), then ' +
+        'its drawing (`type: tree`). Gomory cut: from the row with the largest fractional part, $\\sum_j f_{ij} x_j \\geq f_i$, then ' +
+        'the dual simplex. Knapsack: the objects by decreasing value ÷ weight; by dynamic programming: the recurrence, a table ' +
+        'with a row per object and a column per capacity, then the choice read back.',
+      'Transport: total supply = total demand, otherwise a fictive origin or destination at cost 0. The starting solution by ' +
+        'the method of the sheet (coin nord-ouest, moindre coût, Balas-Hammer with the differences of each step) as a table of ' +
+        'the quantities, – in an empty cell, the supplies in the last column and the demands in the last row, then its cost. ' +
+        '$m + n - 1$ cells are filled; if there are fewer, a 0 is put in one more. Then $u_i + v_j = c_{ij}$ on the filled cells ' +
+        'with $u_1 = 0$, $\\delta_{ij} = c_{ij} - (u_i + v_j)$ on the empty ones; the most negative enters, its cycle with + and −, the ' +
+        'quantity moved (the smallest one on a −), the new table and its cost, until every $\\delta_{ij} \\geq 0$.',
+      'Assignment (Hungarian method): the matrix after the rows, then after the columns are reduced; the zeros covered by the ' +
+        'fewest lines; if there are fewer than n, the smallest number not covered is taken from the ones not covered and added ' +
+        'where two lines cross, again until n; then the pairs and the total on the first matrix. A max: first the largest ' +
+        'value minus each cell.',
+      'Shortest path: Dijkstra (no negative length) as a table Étape | Sommet fixé | one column per vertex, each cell the ' +
+        'length and the vertex it comes from, `4 (A)`, $\\infty$ if unknown, – once the vertex is fixed; then the path ' +
+        '(A → C → B) and its length. Bellman when there is no circuit: the vertices by level, each with its min; Bellman-Ford with ' +
+        'negative lengths: one row per round, and a value that still changes at round n is a negative circuit. Floyd: one ' +
+        'matrix per vertex.',
+      'An edge is written $AB$, an arc or a path A → B. Spanning tree: Kruskal, the edges in increasing order, each one taken or refused (cycle), or Prim, the edges in the ' +
+        'order taken from the first vertex; n − 1 edges and their total. Flow: Ford-Fulkerson, each augmenting path with what it ' +
+        'adds, the flow of each arc at the end over its capacity (`3/5`), the maximum flow, then the set $S$ of marked vertices and the minimum cut ' +
+        '$C(S, \\overline{S})$ with the same value. Colouring (Welsh-Powell): the vertices by decreasing degree, one colour ' +
+        'at a time.',
+      'Scheduling: a table Tâche | Prédécesseurs | Durée | Au plus tôt | Au plus tard | Marge totale | Marge libre. Earliest ' +
+        'start: the largest earliest start + duration of the predecessors (0 for a first task). Duration of the project: the largest earliest start + ' +
+        'duration. Latest start: the smallest latest start of the successors − its duration (for a last task, the duration of the project − its own). ' +
+        'Total float: latest − earliest. Free float: the smallest earliest start of the successors (or the end of the ' +
+        'project) − its earliest start − its duration. A calculation shown is written $\\text{MT}(A) = 5 - 2 = 3$. Then the ' +
+        'critical path (float 0) and the duration. In MPM the circles are the tasks, in PERT they are the steps; the drawing the sheet asks for ' +
+        'has the same dates as the table.',
+      'Queue M/M/1: $\\rho = \\frac{\\lambda}{\\mu} < 1$, $P_n = (1 - \\rho)\\rho^n$, $L = \\frac{\\rho}{1 - \\rho}$, ' +
+        '$L_q = \\frac{\\rho^2}{1 - \\rho}$, $W = \\frac{1}{\\mu - \\lambda}$, $W_q = \\frac{\\rho}{\\mu - \\lambda}$, $\\lambda$ and ' +
+        '$\\mu$ in the same unit of time.',
+      'Before writing, put the final solution back into every constraint and into $Z$; the length of a path, the cost of a ' +
+        'table, a flow or a cut is added up again on the data of the sheet.',
     ],
   },
   {
     id: 'reseau', semester: 'S5', icon: 'network',
     fr: 'Réseaux', en: 'Networks',
-    blocks: ['programs', 'linux'], compute: true, material: true,
+    blocks: ['programs', 'linux'], graphs: ['signal', 'network'], compute: true, material: true,
     rules: [
       'Addresses, masks, prefixes, MAC addresses, bit strings, bytes in hexadecimal and commands go in backticks: ' +
         '`192.168.1.64/26`, `255.255.255.192`, `01111110`, `04 D2`, `0x0800`. A direction or a path is written with →: ' +

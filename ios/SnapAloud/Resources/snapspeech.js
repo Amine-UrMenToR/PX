@@ -28,7 +28,7 @@
       ll: "is much less than",
       gg: "is much greater than",
       to: "goes to",
-      gets: "comes from",
+      gets: "becomes",
       leftrightarrow: "corresponds to",
       implies: "implies",
       impliedby: "is implied by",
@@ -111,6 +111,8 @@
       closeParen: "close parenthesis",
       openBracket: "open bracket",
       closeBracket: "close bracket",
+      openBrace: "open brace",
+      closeBrace: "close brace",
       cartesian: "cross",
       existsOne: "there exists a unique",
       bigO: "big O",
@@ -187,6 +189,10 @@
       intervalOpen: "the open interval from {a} to {b}",
       intervalLeftOpen: "the interval from {a}, excluded, to {b}, included",
       intervalRightOpen: "the interval from {a}, included, to {b}, excluded",
+      inBrackets: "in square brackets {x}",
+      inBraces: "in braces {x}",
+      indicator: "the indicator function of",
+      indicatorAt: "at",
       evalAt: "{x}, evaluated at {a}",
       evalFromTo: "{x}, evaluated from {a} to {b}",
       lawB: "the binomial distribution with parameters {args}",
@@ -389,7 +395,7 @@
         impliedby: "is implied by (a double arrow to the left)",
         iff: "if and only if (a double arrow both ways)",
         to: "tends to (an arrow to the right)",
-        gets: "comes from (an arrow to the left)",
+        gets: "becomes (an arrow to the left)",
         leftrightarrow: "corresponds to (an arrow both ways)",
         mapsto: "maps to (an arrow with a small bar at its start)",
         lt: "is less than (a less-than sign pointing left)",
@@ -488,7 +494,7 @@
       ll: "est très inférieur à",
       gg: "est très supérieur à",
       to: "tend vers",
-      gets: "provient de",
+      gets: "reçoit",
       leftrightarrow: "correspond à",
       implies: "implique",
       impliedby: "est impliqué par",
@@ -571,6 +577,8 @@
       closeParen: "fermez la parenthèse",
       openBracket: "ouvrez le crochet",
       closeBracket: "fermez le crochet",
+      openBrace: "ouvrez l'accolade",
+      closeBrace: "fermez l'accolade",
       cartesian: "croix",
       existsOne: "il existe un unique",
       bigO: "grand O",
@@ -647,6 +655,10 @@
       intervalOpen: "l'intervalle ouvert de {a} à {b}",
       intervalLeftOpen: "l'intervalle de {a}, exclu, à {b}, inclus",
       intervalRightOpen: "l'intervalle de {a}, inclus, à {b}, exclu",
+      inBrackets: "entre crochets {x}",
+      inBraces: "entre accolades {x}",
+      indicator: "l'indicatrice de",
+      indicatorAt: "en",
       evalAt: "{x}, évalué en {a}",
       evalFromTo: "{x}, évalué de {a} à {b}",
       lawB: "la loi binomiale de paramètres {args}",
@@ -859,7 +871,7 @@
         impliedby: "est impliqué par (double flèche vers la gauche)",
         iff: "si et seulement si (double flèche dans les deux sens)",
         to: "tend vers (flèche vers la droite)",
-        gets: "provient de (flèche vers la gauche)",
+        gets: "reçoit (flèche vers la gauche)",
         leftrightarrow: "correspond à (flèche dans les deux sens)",
         mapsto: "a pour image (flèche avec un petit trait au départ)",
         lt: "est inférieur à (signe inférieur pointé vers la gauche)",
@@ -1152,27 +1164,467 @@
     if (/\\\\|\\begin\{/.test(text)) return `$$${/\\begin\{/.test(text) ? text : `\\begin{aligned}${text}\\end{aligned}`}$$`;
     return lines.map((l) => `$$${l}$$`).join("\n");
   }
+  var TEX_ACCENTS = { "`": ["̀", /[aeu]/i], "'": ["́", /e/i], "^": ["̂", /[aeiou]/i], '"': ["̈", /[aeiou]/i], "~": ["̃", /n/i] };
+  var AFTER_ACUTE = new RegExp("^(?:e?s?(?!\\p{L})|[aeiouyàâèéêîïôûü]|(?:[bcdfgjklmnpqrstvz]|[bcdfgkptv][lr]|ch|ph|th|gn|qu)[aeiouyàâèéêîïôûü\\\\])", "iu");
+  var isLetter = (c) => new RegExp("\\p{L}", "u").test(c);
+  function texAccents(tex2) {
+    if (!/\\[`'^"~c]/.test(tex2)) return tex2;
+    return tex2.replace(/\\([`'^"~])(?:\{\\?([A-Za-z])\}|\\?([A-Za-z])|)/g, (all, sign, a, b, at, whole2) => {
+      const [mark2, letters] = TEX_ACCENTS[sign], c = a || b || "";
+      const before = whole2[at - 1] ?? "", after = whole2.slice(at + all.length);
+      const touches = isLetter(before) || isLetter(after[0] ?? "");
+      const ok = c && letters.test(c) && (a || touches || sign === "`" && /^a$/i.test(c) && /^\s+[a-zà-ÿ]/.test(after)) && !(/[A-Z]/.test(c) && /[a-zà-ÿ]/.test(before)) && (sign !== "'" || AFTER_ACUTE.test(after)) && (sign !== '"' || isLetter(before));
+      if (ok) return (c + mark2).normalize("NFC");
+      return sign === "'" || sign === '"' ? sign + all.slice(2) : all;
+    }).replace(/\\c(?:\{([cC])\}|[ \t]+([cC])(?![A-Za-z]))/g, (_, a, b) => (a || b) === "c" ? "ç" : "Ç");
+  }
+  var MACRON = "ĀāĒēĪīŌōŪūȲȳḠḡ";
+  var HAT = "ĈĉĜĝĤĥĴĵŜŝŴŵŶŷẐẑ";
+  var BARRED = `(?:[${MACRON}]|[A-Za-z][₀-₉]+[\\u0304\\u0305]|[^\\s$\`\\\\{}()\\u0300-\\u036f][\\u0304\\u0305])`;
+  var BAR_RUN = new RegExp(`${BARRED}(?:[ \\u0304\\u0305]*${BARRED})*`, "gu");
+  var MARKED = new RegExp(`[${MACRON}${HAT}\\u0302-\\u0305\\u20d7]|\\p{L}[¯‾ˉ]`, "u");
+  var MARKED_RUN = new RegExp(`(?:[^\\s$\`\\\\{}()\\u0300-\\u036f][\\u0302-\\u0305\\u20d7]|[${MACRON}${HAT}])+`, "gu");
+  var FOREIGN_WORD = new RegExp(`[\\p{Ll}][${MACRON}${HAT}]|[${MACRON}${HAT}][\\p{Ll}]`, "u");
+  var unmarked = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  function markedLetters(tex2) {
+    if (!MARKED.test(tex2)) return tex2;
+    return tex2.replace(new RegExp("(\\p{L})[¯‾ˉ]", "gu"), "$1̅").replace(/([A-Za-z]?)\(([^()$]*(?:\([^()$]*\)[^()$]*)*)\)[\u0304\u0305]/g, (_, f, x) => f ? `${f}(\\overline{${unmarked(x)}})` : `\\overline{${unmarked(x)}}`).replace(BAR_RUN, (run) => {
+      const bare3 = unmarked(run).trim();
+      return /[^\p{L}\s]/u.test(bare3) ? `\\overline{${bare3}}` : bare3.replace(/\S/gu, "\\overline{$&}");
+    }).replace(new RegExp(`[${HAT}]|\\p{L}\\u0302`, "gu"), (c) => `\\hat{${unmarked(c)}}`).replace(new RegExp("(\\p{L})\\u0303", "gu"), "\\tilde{$1}").replace(/([A-Z]{2})\u20d7/g, "\\overrightarrow{$1}").replace(new RegExp("(\\p{L})\\u20d7", "gu"), "\\vec{$1}").replace(/([_^])(\\(?:overline|hat|tilde|vec|overrightarrow)\{[^{}]*\})/g, "$1{$2}");
+  }
+  var FORMULA_WORD = /^[A-Za-z0-9\u0370-\u03ff()[\]{}=<>≤≥≠≈+\-−*/·×∩∪∈|,;.^_'′\\²³¹⁰-ₜ\u02b0-\u02e3\u1d2c-\u1d6aⱼ~∼]+$/;
+  var balanced = (s) => s.split("(").length === s.split(")").length && s.split("[").length === s.split("]").length;
+  function markedWords(text) {
+    if (!MARKED.test(text)) return text;
+    const long = (run) => /\s/.test(run) && /[^\p{L}\s]/u.test(unmarked(run)) ? `$${markedLetters(run)}$` : run;
+    return text.replace(/[A-Za-z]?\([^()$\n]*\)[\u0304\u0305]/g, (m) => `$${markedLetters(m)}$`).replace(BAR_RUN, long).replace(/[^\s$]+/g, (word) => {
+      if (!MARKED.test(word) || FOREIGN_WORD.test(word) && !/[\u0302-\u0305\u20d7]/.test(word)) return word;
+      const [, before, inside2, end] = /^([«"“'’*_]*)([\s\S]*?)([.,;:!?»"”*_]*)$/.exec(word);
+      const tex2 = markedLetters(inside2);
+      if (balanced(inside2) && FORMULA_WORD.test(tex2) && !/[a-z]{2}/.test(tex2.replace(/\\[a-z]+/g, " "))) return `${before}$${tex2}$${end}`;
+      return word.replace(MARKED_RUN, (run) => `$${markedLetters(run)}$`);
+    });
+  }
+  var TEXT_GROUP = /\\(?:text(?:rm|bf|it|sf|tt|normal)?|mbox|operatorname\*?)\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g;
+  var L = "A-Za-zÀ-ÖØ-öø-ÿœŒ";
+  var A_WORD = `(?:(?:[ldnscjmtLDNSCJMT]|[Qq]u)['’][${L}]{2,}|[${L}]{2,}(?:-[${L}]{2,})+|[${L}]+)`;
+  var WORD_RUN = new RegExp(`\\\\[A-Za-z]+|\\\\[^A-Za-z]|${A_WORD}(?: +(?:\\d+(?= +[${L}])|${A_WORD}))*`, "g");
+  var ACCENTED = /[À-ÖØ-öø-ÿœŒ]/;
+  var LINKING = /^(?:et|ou|si|sinon|avec|pour|donc|car|alors|sachant|où|and|or|if|then|else|given|where|otherwise)$/;
+  var LITTLE = /^(?:une?|des?|du|les?|la|aux?|en|par|sur|est|sont|the|of|is|are|an|by|on|at|to|in)$/;
+  var FUNCTION = /^(?:ln|log|exp|sin|cos|tan|max|min|Pr)$/;
+  var NAME = /^(?:[Vv]ar|[Cc]ov|[Cc]ard|Esp)$/;
+  var MAYBE_WORDS = new RegExp(`[À-ÖØ-öø-ÿœŒ]|(?:^|[^\\\\A-Za-z])(?:${[LINKING, LITTLE, FUNCTION, NAME].map((r) => r.source.slice(1, -1)).join("|")})(?![A-Za-z])|\\d\\s?%`);
+  function wordsInMaths(tex2) {
+    if (!MAYBE_WORDS.test(tex2)) return tex2;
+    return tex2.replace(/(\d\s?)%/g, "$1\\%").replace(WORD_RUN, (run, at, whole2) => {
+      if (run[0] === "\\") return run;
+      const before = whole2.slice(0, at), after = whole2.slice(at + run.length);
+      const words = run.split(/ +/), several = (w) => w.length > 1 && !/^(?:[A-Z]+|\d+)$/.test(w) && !FUNCTION.test(w) && !NAME.test(w);
+      const calls = /^\s*(?:\\left\s*)?[([]|^\s*\\\{/.test(after);
+      const sentence = words.some((w) => w === "à" || w.length > 1 && ACCENTED.test(w)) || words.filter(several).length > 1 && words.some((w) => LITTLE.test(w)) && words.some((w) => /^[a-z'’-]{3,}$/.test(w) && !LINKING.test(w));
+      const wordy = words.map((w, i2) => sentence ? w === "à" || several(w) : LINKING.test(w) && words.length + (/[^\s({[]\s*$/.test(before) ? 1 : 0) + (/^\s*[^\s)}\]]/.test(after) ? 1 : 0) > 1 && (i2 > 0 || /(?:^|[\s()[\]{}|,;=\d])$/.test(before)) && (i2 < words.length - 1 || /^(?:$|[\s()[\]{}|,;=\d\\])/.test(after)) && (words.length > 1 || /\s$/.test(before) || /^\s/.test(after)));
+      let out = "", i = 0;
+      const space = (k) => k > 0 || /\s$/.test(before) ? " " : "";
+      while (i < words.length) {
+        if (wordy[i]) {
+          const end = sentence ? wordy.lastIndexOf(true) : i;
+          const more = end < words.length - 1 || /^\s/.test(after);
+          const text = `\\text{${space(i)}${words.slice(i, end + 1).join(" ")}${more ? " " : ""}}`;
+          out += /[_^]\s*$/.test(before) && i === 0 ? `{${text}}` : text;
+          i = end + 1;
+          continue;
+        }
+        const w = words[i], last = i === words.length - 1, next2 = words[i + 1];
+        const called = last ? calls || /^\s+[\d\\]/.test(after) && w !== "max" && w !== "min" || w === "log" && /^\s*_/.test(after) : /^(?:\d+|[A-Za-z])$/.test(next2);
+        const asked = called && !(i === 0 && /[_^]\s*$/.test(before));
+        out += (i > 0 && !wordy[i - 1] ? " " : "") + (asked && FUNCTION.test(w) ? `\\${w}` : asked && NAME.test(w) && (last || /^[A-Z]$/.test(next2)) ? `\\operatorname{${w}}` : w);
+        i++;
+      }
+      return out;
+    });
+  }
+  var LOOSE = /[_^]\s*(?:\d\d|[-−]\s*[\dA-Za-z\\]|\()|[<>!=]=|=<|[=-]>|\\(?:sum|prod)\s*_[a-z]\s*=/;
+  var CODE_IN_IT = /&&|\|\||["#;]\s*$|==/;
+  var NUMBER = "\\d+(?:(?:[.,]|\\{,\\})\\d+)?";
+  var LOOSE_E = new RegExp(`((?:^|[^A-Za-z\\\\])e\\s*\\^)\\s*([-−](?:${NUMBER})?(?:\\\\[a-z]+ ?|[a-z](?![a-z]))?(?:[a-z](?![a-z]))?)(?![\\d}])`, "g");
+  var LOOSE_POWER = new RegExp(`([_^])\\s*((?:[-−]\\s*)?${NUMBER}|[-−]\\s*[A-Za-z](?![A-Za-z]))`, "g");
+  function tidyTex(tex2) {
+    if (!LOOSE.test(tex2) || CODE_IN_IT.test(tex2)) return tex2;
+    const tidy3 = (part) => part.replace(/(\\(?:sum|prod)\s*)_([a-z])\s*=\s*(\w)(?=\s*\^)/g, "$1_{$2=$3}").replace(/(.?)\s*([_^])\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g, (_, base, sign, x) => {
+      const named2 = sign === "^" ? /[a-dfghuvxyzA-Z]/.test(base) : /[X-Z]/.test(base) && /^\s*\w\s*$/.test(x);
+      return `${base}${sign}{${named2 ? `(${x})` : x}}`;
+    }).replace(LOOSE_E, "$1{$2}").replace(LOOSE_POWER, (all, sign, x) => x.length === 1 ? all : `${sign}{${x.replace("−", "-")}}`).replace(/<=+>/g, "\\Leftrightarrow ").replace(/=+>/g, "\\Rightarrow ").replace(/<=|=</g, "\\leq ").replace(/>=/g, "\\geq ").replace(/(.?)!=/g, (all, before) => /[\dnk)}]/.test(before) ? all : `${before}\\neq `).replace(/-+>/g, "\\to ");
+    let out = "", last = 0;
+    for (const m of tex2.matchAll(TEXT_GROUP)) {
+      out += tidy3(tex2.slice(last, m.index)) + m[0];
+      last = m.index + m[0].length;
+    }
+    return out + tidy3(tex2.slice(last));
+  }
+  var FOLLOWS = /([A-Z](?:_\{?\w+\}?)?)\s*~\s*(?=\\(?:mathcal|mathscr|mathrm|text|operatorname)\s*\{|[BPGEUHN]\s*(?:\\left\s*)?\()/g;
+  function fixTex(tex2, words = true) {
+    tex2 = tidyTex(tex2);
+    if (!/[\\`´~]/.test(tex2) && !MARKED.test(tex2) && !(words && MAYBE_WORDS.test(tex2))) return tex2;
+    const s = texAccents(tex2).replace(FOLLOWS, "$1 \\sim ");
+    let out = "", last = 0;
+    const maths2 = (part) => {
+      const said2 = markedLetters(part.replace(/([A-Za-z\d)\]}])[`´]/g, "$1'"));
+      return words ? wordsInMaths(said2) : said2;
+    };
+    for (const m of s.matchAll(TEXT_GROUP)) {
+      out += maths2(s.slice(last, m.index)) + m[0];
+      last = m.index + m[0].length;
+    }
+    return out + maths2(s.slice(last));
+  }
+  var SEGMENT = /\\\$|``(?!`)[^\n]*?[^`]``(?!`)|([A-Za-z])`(?=[\s),;:=.|∩∪]|$)|`[^`\n]+`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?:\\.|[^$\\\n])+\$/g;
+  function fixMarks(text) {
+    const s = text.replace(new RegExp("(\\p{L}?)\\\\`(?:\\{([aeuAEU])\\}|([aeuAEU]))(?=(\\p{L}?)(\\s+[a-zà-ÿ])?)", "gu"), (m, before, a, b, after, next2) => before || after || next2 && /a/i.test(a || b) ? before + ((a || b) + "̀").normalize("NFC") : m).replace(new RegExp("\\p{L}[\\u0300-\\u036f]+", "gu"), (m) => m.normalize("NFC"));
+    let out = "", last = 0;
+    const words = (part) => markedWords(/\\['"^c]/.test(part) ? texAccents(part) : part);
+    const add = (part) => {
+      out += (out.endsWith("$") && part.startsWith("$") ? " " : "") + part;
+    };
+    for (const m of s.matchAll(SEGMENT)) {
+      add(words(s.slice(last, m.index)));
+      last = m.index + m[0].length;
+      if (m[1]) add(`${m[1]}'`);
+      else if (/^(?:\\\$|`)/.test(m[0])) add(m[0]);
+      else {
+        const two = m[0].startsWith("$") && m[0][1] !== "$" ? 1 : 2, inside2 = m[0].slice(two, -two);
+        const sure = two === 2 || !/^\s|\s$/.test(inside2) && !/^\d/.test(s.slice(last)) || MATHS_INSIDE.test(inside2);
+        add(m[0].slice(0, two) + fixTex(inside2, sure) + m[0].slice(-two));
+      }
+    }
+    add(words(s.slice(last)));
+    return out;
+  }
+  var HAS_MARKS = new RegExp(`\\\\[\`'^"~]|\\\\c[ {]|[A-Za-z][\`´]|[A-Z}]\\s*~|[\\u0300-\\u036f]|${MARKED.source}`, "u");
   var MATHS_INSIDE = /\\[a-zA-Z]+|[A-Za-z0-9)\]}]\s*[\^_=<>+]|^\s*[A-Za-z]\s*$|^\s+-?\d+(?:[.,]\d+)?\s+$/;
   function fixMath(markdown) {
     let s = String(markdown ?? "");
     if (s.includes("~~~")) s = s.replace(/^([ \t]*)~~~+([^\n~]*)\n([\s\S]*?\n)[ \t]*~~~+[ \t]*$/gm, "$1```$2\n$3$1```");
-    if (!/[`$]/.test(s)) return s;
+    const marks = HAS_MARKS.test(s);
+    if (!marks && !/[`$]|\\[([]/.test(s)) return s;
     const code = [];
     const keep = (m) => {
       code.push(m);
       return `${code.length - 1}`;
     };
     s = s.replace(/```([^\n`]*)\n([\s\S]*?)```/g, (m, info, body) => {
-      const maths = fencedFormulas(info, body);
-      return maths == null ? keep(m) : maths;
+      const maths2 = fencedFormulas(info, body);
+      return maths2 == null ? keep(m) : maths2;
     });
     s = s.replace(/```[\s\S]*$/, keep);
+    if (marks || /[$\\]/.test(s) && MAYBE_WORDS.test(s)) s = fixMarks(s);
     s = s.replace(/`([^`\n]+)`/g, (m, c) => {
-      const tex = inlineFormula(c);
-      return tex == null ? keep(m) : `$${tex}$`;
+      const tex2 = inlineFormula(c);
+      return tex2 == null ? keep(m) : `$${tex2}$`;
     });
     s = s.replace(/(^|[^\\$])\$(?!\$)([^$\n]+)\$(?!\$)/g, (m, pre, inner) => inner !== inner.trim() && MATHS_INSIDE.test(inner) ? `${pre}$${inner.trim()}$` : m);
+    if (LOOSE.test(s)) s = s.replace(/(^|[^\\$])(\$\$?)(?!\$)([^$]+)\2(?!\$)|(\\[([])([\s\S]+?)(\\[)\]])/g, (m, pre, mark2, inner, open, tex2, close) => mark2 ? inner.includes("\n\n") || mark2 === "$" && inner.includes("\n") ? m : `${pre}${mark2}${tidyTex(inner)}${mark2}` : `${open}${tidyTex(tex2)}${close}`);
     return s.replace(/\uE0F0(\d+)\uE0F1/g, (_, i) => code[Number(i)]);
+  }
+
+  // src/js/probamath.js
+  var L2 = "A-Za-zÀ-ÖØ-öø-ÿœŒ";
+  var WORD = `(?:(?:[ldnscjmtLDNSCJMT]|[Qq]u)['’])?[${L2}]{2,}(?:-[${L2}]+)*`;
+  var ORDINAL = `\\d+(?:ère|er|re|nde|nd|ème|e|st|rd|th)(?![${L2}])`;
+  var PHRASE = new RegExp(`\\\\[A-Za-z]+|(?:${ORDINAL} +)?${WORD}(?: +(?:${WORD}|${ORDINAL}|\\d+(?![\\d.,])|[${L2}](?![${L2}(_^])))*`, "g");
+  var KEPT = /(\\(?:text[a-z]*|mbox|operatorname\*?|math[a-z]+|begin|end|color)\s*\{[^{}]*\})/;
+  var isWord = (w) => w.length > 3 && /[a-zà-ÿ]{3}/.test(w) && /[aeiouyà-ÿœ]/i.test(w) || /^(?:as|roi|six|dix|sac|non|oui|pas|ace|red|odd|win)$/i.test(w);
+  function plainWords(tex2) {
+    return tex2.split(KEPT).map((part, k) => k % 2 ? part : part.replace(PHRASE, (run, at, whole2) => {
+      if (run[0] === "\\" || !run.split(/ +/).some(isWord)) return run;
+      return /[_^]\s*$/.test(whole2.slice(0, at)) ? `{\\text{${run}}}` : `\\text{${run}}`;
+    })).join("");
+  }
+  var UP = "²³¹⁰ⁱ⁴-⁾ⁿᵃᵇᶜᵈᵉᵏˡᵐᵒᵖʳˢᵗᵘᵛʷˣʸᶻʲ";
+  var DOWN = "₀-₎ₐ-ₜᵢᵣᵤᵥⱼ";
+  var GAP = "[ \\t\\u00a0\\u202f]";
+  var RAISED = new RegExp(`^[${UP}](?:[·.,/]?[${UP}])*`);
+  var LOWERED = new RegExp(`^[${DOWN}](?:[,.]?[${DOWN}])*`);
+  var SPACES = new RegExp(`^${GAP}*`);
+  var fullSize = (small2) => small2.normalize("NFKC").replace(/\u2212/g, "-").replace(/(\d)[·.](?=\d)/g, "$1{,}");
+  var HELD = /^\uE0F2\d+\uE0F3/;
+  var PAIR = { "(": ")", "{": "}", "[": "]" };
+  function closing(s, i) {
+    const open = [PAIR[s[i]]];
+    for (let k = i + 1; k < s.length; k++) {
+      const c = s[k];
+      if (c === "(" || c === "{" || c === "[" && s[i] === "[") open.push(PAIR[c]);
+      else if (c === open[open.length - 1]) {
+        open.pop();
+        if (!open.length) return k + 1;
+      } else if (c === ")" || c === "}") return -1;
+    }
+    return -1;
+  }
+  function list(text, ctx) {
+    const s = /^\s*\d+(?:,\d+){2,}/.test(text) ? text.replace(/,(?=\S)/g, ", ") : text;
+    for (let i = 0, tex2 = ""; ; ) {
+      const start = i + /^\s*/.exec(s.slice(i))[0].length, x = maths(s, start, ctx, true);
+      if (!x) return null;
+      const between = /^\s*(?:[,;]|\\?\||\\mid(?![A-Za-z]))\s*/.exec(s.slice(x.end));
+      tex2 += x.tex + (between ? between[0].replace("\\|", "|") : "");
+      if (!between) return /\S/.test(s.slice(x.end)) ? null : tex2;
+      i = x.end + between[0].length;
+    }
+  }
+  var said = (s, ctx) => through(s, ctx, true, (x) => x.sure || x.relation || x.op || /^[A-Z](?![A-Za-z])/.test(x.tex), (tex2) => tex2);
+  var inside = (s, ctx) => (s.includes("\\") ? s : list(s, ctx) ?? said(s, ctx)).trim();
+  var EXPONENT = /^\^\s*(?:(\*|[-+−]?∞|[-+−](?:\d+(?:[.,]\d+)?)?[a-zλμθ]{0,2}(?![A-Za-z]))|(\d+(?:[.,]\d+)?|[A-Za-zλμ]))/;
+  var AFTER_E = /^\^\s*([-+−]?(?:\d+(?:[.,]\d+)?)?[a-zλμθ]{0,2})(?![A-Za-z])/;
+  function hung(s, k, base, ctx) {
+    const got = { end: k, tex: "", index: false, power: false };
+    for (; ; ) {
+      const t = s.slice(got.end, got.end + 200);
+      let m = /^([_^]) *([({])/.exec(t), more;
+      if (m) {
+        const end = closing(s, got.end + m[0].length - 1);
+        if (end < 0) return got;
+        more = `${m[1]}{${inside(s.slice(got.end + m[0].length, end - 1), ctx)}}`;
+        got.end = end;
+      } else if (m = RAISED.exec(t)) more = `^{${fullSize(m[0])}}`;
+      else if (m = LOWERED.exec(t)) more = `_{${fullSize(m[0])}}`;
+      else if (m = /^_([A-Za-z0-9\u0370-\u03ff]+)/.exec(t)) more = `_{${m[1]}}`;
+      else if ((m = base === "e" ? AFTER_E.exec(t) : EXPONENT.exec(t)) && (m[1] || m[2])) more = `^{${(m[1] || m[2]).replace("−", "-")}}`;
+      else if (/[A-Za-z}]$/.test(base) && (m = new RegExp("^['′’](?!\\p{LC})", "u").exec(t))) more = "'";
+      else if (/(?:^.|\d|\))$/.test(base) && (m = /[\dnk)]$/.test(base) ? /^!/.exec(t) : /^!(?!=)/.exec(t))) more = "!";
+      else return got;
+      if (more[0] === "_") got.index = true;
+      if (more[0] === "^") got.power = true;
+      if (!/^[_^] *[({]/.test(t)) got.end += m[0].length;
+      got.tex += more;
+    }
+  }
+  var FUNCTION2 = /^(?:ln|log|exp|max|min)$/;
+  var WORDY = /^(?:P|E|V|N|n|Var|Card|card|Esp)$/;
+  var CALL = /^(?:[Vv]ar|[Cc]ov|[Cc]ard|[Cc]orr|Esp|exp|ln|log|max|min|[PpEVFfgGhHQσΦφρ])(?![\p{LC}\d])/u;
+  var LAW = /^(?:\\mathcal\{[A-Z]\}|[BPGEUHN]|[A-Z][a-zé]{2,}) ?(?=\()/;
+  var PRODUCT = /^(?:npq|np|nq|pq|nk|kp|kx|xf|xy|[ab][XYxy])(?![\p{LC}\d])/u;
+  var SHORT = /^(?:Med|Me|Mo|EI|IQR|CV|Cv|[xynfpcdaNF]i)(?![\p{LC}\d])/u;
+  var SETS = { ℕ: "N", ℝ: "R", ℤ: "Z", ℚ: "Q" };
+  function atom(s, k, ctx, loose) {
+    const t = s.slice(k, k + 400), c = t[0];
+    const give = (end2, tex2, what) => {
+      const h = hung(s, end2, tex2, ctx);
+      return { ...what, end: h.end, tex: tex2 + h.tex, index: h.index, power: h.power, sure: !!what.sure || h.power && !/^[mshgldc]$/.test(tex2) || h.index && new RegExp("\\p{LC}", "u").test(tex2) };
+    };
+    let m = HELD.exec(t);
+    if (m) return { ...give(k + m[0].length, m[0], { named: true }), held: true };
+    if (/^[-−–+](?=[\d\p{LC}(√∞Σ∑∫\\\uE0F2])/u.test(t)) {
+      const x = atom(s, k + 1, ctx, loose);
+      return x && { ...x, tex: (c === "+" ? "+" : "-") + x.tex };
+    }
+    if (m = /^(?:√|(?:sqrt|racine)(?= *\()) */.exec(t)) {
+      const at = k + m[0].length, end2 = s[at] === "(" ? closing(s, at) : -1;
+      if (end2 > 0) return give(end2, `\\sqrt{${inside(s.slice(at + 1, end2 - 1), ctx)}}`, { named: true, sure: true });
+      let x = atom(s, at, ctx, loose), more;
+      if (!x) return null;
+      while (!x.number && s[x.end] === "(" && (more = atom(s, x.end, ctx, loose))) x = { ...more, tex: x.tex + more.tex };
+      return { ...x, tex: `\\sqrt{${x.tex}}`, number: false, named: true, sure: true };
+    }
+    if (m = /^[Σ∑∏∫] ?/.exec(t)) {
+      const at = k + 1, sign = { "∏": "\\prod", "∫": "\\int" }[c] ?? "\\sum";
+      const range = /^ *\( *([a-z]) *(?:=|allant de|de) *([\w-]+) *(?:à|to|→|->|\.\.\.?|…) *([\w+∞-]+) *\)/.exec(s.slice(at)) ?? /^_([a-z]) *= *(\d+)\^([\w+∞-]+)/.exec(s.slice(at));
+      const h = range ? { end: at + range[0].length, tex: `_{${range[1]} = ${range[2]}}^{${range[3]}}` } : hung(s, at, sign, ctx);
+      const x = atom(s, h.end + SPACES.exec(s.slice(h.end))[0].length, ctx, loose);
+      return x && { ...x, tex: `${sign}${h.tex} ${x.tex}`, number: false, named: true, sure: true, sum: true, integral: c === "∫" };
+    }
+    if (m = new RegExp("^lim(?!\\p{LC})", "u").exec(t)) {
+      const to = /^ *_? *[({]? *([a-z]|[ₙₖₓₜ]) *(?:→|⟶|->|\\to(?![A-Za-z])) *([-+−]?) *(∞|\\infty|\d+|[a-z](?![a-z]))[⁺⁻]? *[)}]?/.exec(s.slice(k + 3));
+      const at = k + 3 + (to ? to[0].length : 0), x = atom(s, at + SPACES.exec(s.slice(at))[0].length, ctx, loose);
+      return x && { ...x, tex: `\\lim${to ? `_{${fullSize(to[1])} \\to ${to[2].replace("−", "-")}${to[3]}}` : ""} ${x.tex}`, number: false, named: true, sure: true, sum: true };
+    }
+    if (m = /^([CA])\( *(\d+|[a-zN](?: ?[-+−] ?\d+)?) *[,;] *(\d+|[a-zN](?: ?[-+−] ?\d+)?) *\)/.exec(t)) return give(k + m[0].length, `${m[1]}_{${m[2]}}^{${m[3]}}`, { named: true, call: true, sure: true });
+    if (m = CALL.exec(t)) {
+      const h = hung(s, k + m[0].length, m[0], ctx), apart = s[h.end] === " ", at = h.end + (apart ? 1 : 0);
+      const end2 = /[([{]/.test(s[at] ?? "") && !(s[at] === "{" && !/^P/.test(c)) ? closing(s, at) : -1;
+      if (end2 > 0) {
+        const words = s.slice(at + 1, end2 - 1), all2 = list(words, ctx), some = all2 ?? (WORDY.test(m[0]) && !apart ? said(words, ctx) : null);
+        if (some != null && !(apart && !/[A-ZΩ\uE0F2]|^x$/.test(words))) {
+          const name = FUNCTION2.test(m[0]) ? `\\${m[0]}` : m[0].length > 1 ? `\\operatorname{${m[0]}}` : m[0];
+          return give(end2, `${name}${h.tex}${s[at] === "{" ? "\\{" : s[at]}${some}${s[at] === "{" ? "\\}" : PAIR[s[at]]}`, { named: true, call: true, sure: true });
+        }
+      }
+    }
+    if (m = /^\d{1,3}(?:[\u00a0\u202f]\d{3})+(?:[.,]\d+)?|^\d+(?:[.,]\d+(?![.,]?\d))?/.exec(t)) {
+      const end2 = k + m[0].length;
+      if (/^(?:e|er|re|ère|ème|nde?|st|th|rd)(?![\p{LC}\d^⁻²³¹⁰-⁹ˣᵗᵏⁿ])/u.test(s.slice(end2)) || new RegExp("^\\p{LC}{2}", "u").test(s.slice(end2)) && !atom(s, end2, ctx, loose)) return null;
+      return give(end2, m[0], { number: true });
+    }
+    if (c === "\\") {
+      m = /^\\(?:[dt]?frac|binom)(?=\{)|^\\(?:overline|bar|hat|text|math[a-z]+|sqrt|operatorname|vec|tilde)(?=\{)|^\\(?:[a-z]*(?:alpha|beta|gamma|delta|lambda|mu|sigma|theta|phi|rho|pi)|Omega|Phi|Sigma|omega|infty|emptyset|varnothing|[lc]?dots)(?![A-Za-z])/.exec(t);
+      if (!m) return null;
+      let end2 = k + m[0].length;
+      for (let n = /frac|binom/.test(m[0]) ? 2 : s[end2] === "{" ? 1 : 0; n > 0; n--) {
+        if (s[end2] !== "{" || (end2 = closing(s, end2)) < 0) return null;
+      }
+      return give(end2, s.slice(k, end2), { named: true, sure: true });
+    }
+    if (m = /^([ℕℝℤℚ])([*⁺₊]*)/.exec(t)) return { end: k + m[0].length, tex: `\\mathbb{${SETS[m[1]]}}${m[2] ? `^{${m[2].normalize("NFKC")}}` : ""}`, named: true, sure: true };
+    if (m = /^(?:∅|∞|…|\.\.\.)/.exec(t)) return { end: k + m[0].length, tex: m[0], number: true };
+    if (m = PRODUCT.exec(t) ?? (loose ? /^[A-Z]{2,3}(?![\p{LC}\d])/u.exec(t) : null)) return give(k + m[0].length, m[0], { named: true });
+    if (m = SHORT.exec(t)) return give(k + m[0].length, m[0][1] === "i" ? `${m[0][0]}_{i}` : m[0], { named: true });
+    if (m = /^([A-Za-z])(\d+)(?![\p{LC}\d]|[.,]\d)/u.exec(t)) return { ...give(k + m[0].length, `${m[1]}_{${m[2]}}`, { named: true }), sure: false };
+    if (m = new RegExp("^(?:[\\u0370-\\u03ff]|[A-Za-z](?=[PEVFf]\\()|[A-Za-z](?![\\p{LC}\\d]|['’]\\p{LC}))", "u").exec(t)) return give(k + 1, c, { named: true });
+    if (c === "(") {
+      const end2 = closing(s, k), words = s.slice(k + 1, end2 - 1), all2 = end2 < 0 ? null : list(words, ctx), one = all2 == null ? null : maths(words.trim(), 0, ctx, true);
+      return all2 == null ? null : give(end2, `(${all2})`, { group: true, named: one.named, op: one.op, relation: one.relation, bare: !one.op && !one.call });
+    }
+    if (c === "{") {
+      const end2 = closing(s, k), words = s.slice(k + 1, end2 - 1), all2 = end2 < 0 ? null : list(words, ctx) ?? (/^[\p{LC}\s,;'’-]+$/u.test(words) ? words : null);
+      return all2 == null ? null : give(end2, `\\{${all2}\\}`, { named: true, sure: true });
+    }
+    if (c === "|" && !ctx.row && (m = /^\|([^|]{1,60})\|(?!\|)/.exec(t))) {
+      const all2 = list(m[1], ctx);
+      return all2 == null ? null : give(k + m[0].length, `|${all2}|`, { named: true, sure: true });
+    }
+    if (c !== "[" && c !== "]") return null;
+    let depth = 0, end = k + 1;
+    for (; end < s.length && !(depth === 0 && /[[\]]/.test(s[end])); end++) depth += /[({]/.test(s[end]) ? 1 : /[)}]/.test(s[end]) ? -1 : 0;
+    const body = s.slice(k + 1, end), ends = end < s.length ? /^([^;]+);([^;]+)$/.exec(body) ?? /^ *([-+−]?\d+|[a-z]) *,()? *([-+−]?\d+|[a-z]) *$/.exec(body) : null;
+    if (ends) {
+      const [a, b] = [ends[1], ends[3] ?? ends[2]].map((x) => list(x, ctx));
+      if (a != null && b != null) return { end: end + 1, tex: `${c}${a.trim()} ; ${b.trim()}${s[end]}`, named: true, sure: true };
+    }
+    const close = c === "[" ? closing(s, k) : -1, all = close < 0 ? null : list(s.slice(k + 1, close - 1), ctx);
+    return all == null ? null : give(close, `[${all}]`, { group: true, named: new RegExp("\\p{LC}", "u").test(all), op: true, sure: false });
+  }
+  var SIGN = /^(?:(<=>|⇔|=>|⇒|<=|⩽|>=|⩾|!=|==?|[≠≤≥<>≈≃≅∈∉⊂⊆~∼↪⤳]|→|⟶|->|\\(?:Leftrightarrow|Rightarrow|iff|implies|leq?|geq?|neq?|approx|simeq|in|notin|subset|sim|to)(?![A-Za-z]))|([∩∪∖]|\\(?:cap|cup|setminus)(?![A-Za-z]))|([-−–+×·⋅÷/.*]|\\(?:times|cdot|div|pm)(?![A-Za-z])))/;
+  var AS_TEX = { "<=>": "\\Leftrightarrow ", "⇔": "\\Leftrightarrow ", "=>": "\\Rightarrow ", "⇒": "\\Rightarrow ", "<=": "\\leq ", "⩽": "\\leq ", ">=": "\\geq ", "⩾": "\\geq ", "!=": "\\neq ", "==": "=", "~": "\\sim ", "∼": "\\sim ", "↪": "\\sim ", "⤳": "\\sim ", "→": "\\to ", "⟶": "\\to ", "->": "\\to ", "*": "\\times ", ".": "\\cdot ", "−": "-", "–": "-" };
+  var LETTERS = /^-?(?:[npqkxtuzNλμσθρπ]|npq?|n?q|pq)$/;
+  var solid = (x) => x.number || x.index || x.power || x.group || x.call || x.held || LETTERS.test(x.tex);
+  var follows = (s, end, what) => what.test(s.slice(end, end + 12));
+  function next(s, x, ctx, loose, all) {
+    const c = s[x.end] ?? "", gap = SPACES.exec(s.slice(x.end))[0], at = x.end + gap.length;
+    let y;
+    if (/[\p{LC}([√\\\uE0F2]/u.test(c) && !(c === "\\" && SIGN.test(s.slice(x.end))) && (/[([]/.test(c) || x.number || x.index || x.power || x.group || x.call || /[\u0370-\u03ff]$/.test(x.tex) || /^[A-Za-z]$/.test(x.tex)) && (y = atom(s, x.end, ctx, loose)) && !(y.group && y.bare && x.number)) return { y, between: "", sure: !!(y.group && y.op) };
+    if (gap && c !== "\n") {
+      if (all.integral && follows(s, at, /^d[a-z](?![\p{LC}\d])/u)) return { y: { end: at + 2, tex: s.slice(at, at + 2), named: true }, between: "\\," };
+      if (follows(s, at, /^x[ \u00a0]+\S/) && (y = atom(s, at + 1 + SPACES.exec(s.slice(at + 1))[0].length, ctx, loose)) && (!ctx.x || (x.number || x.call) && (y.number || y.call))) return { y, between: " \\times ", op: true, sure: solid(x) && solid(y) };
+      const free = loose || all.relation || all.sum || x.power;
+      if ((free || x.call || x.number && /[.,]/.test(x.tex)) && follows(s, at, /^[\p{LC}\d(√Σ∑∫\\]/u) && !(s[at] === "\\" && SIGN.test(s.slice(at))) && (y = atom(s, at, ctx, loose))) {
+        const factor = s[at] === "(" ? y.op && !y.relation : /\d/.test(s[at]) ? y.power && !x.number : y.power || y.index || y.call || y.sum || /^\\(?:sqrt|[dt]?frac|binom)/.test(y.tex) || free && (/^(?:[pqkλμθ]|npq?|pq)$/.test(y.tex) || ctx.x && y.tex === "x" || all.integral && y.tex === "t");
+        if (factor && !((y.call || y.index) && x.number && all.relation && !all.sum && !loose && follows(s, y.end, /^ *(?:[=≈≤≥<>]|\\approx)/))) return { y, between: " " };
+      }
+    }
+    const sign = SIGN.exec(s.slice(at, at + 20));
+    if (!sign || follows(s, at, /^<\/?[a-z]+ *\/?>/)) return null;
+    const from = at + sign[0].length, gap2 = SPACES.exec(s.slice(from))[0], mark2 = sign[0];
+    if (mark2 === "." && (gap || gap2 || x.number || !/[\p{LC}(]/u.test(s[from] ?? ""))) return null;
+    if (mark2 === "*" && (s[from] === "*" || !gap !== !gap2)) return null;
+    const law = /^(?:[~∼↪⤳→⟶]|->|\\sim)$/.test(mark2) && /^[A-Z](?:_\{[^{}]*\})?$|^\uE0F2\d+\uE0F3$/.test(x.tex) ? LAW.exec(s.slice(from + gap2.length)) : null;
+    if (law) {
+      const open = from + gap2.length + law[0].length, end = closing(s, open), args = end < 0 ? null : list(s.slice(open + 1, end - 1), ctx), name = law[0].trim();
+      if (args != null) return { y: { end, tex: `${name[0] === "\\" ? name : name.length > 1 ? `\\text{${name}}` : `\\mathcal{${name}}`}(${args})`, named: true, sure: true }, between: " \\sim ", relation: true };
+    }
+    y = atom(s, from + gap2.length, ctx, loose);
+    if (!y || /^(?:→|⟶|->)$/.test(mark2) && !(LETTERS.test(x.tex) && /^[-+]?(?:∞|\d)/.test(y.tex))) return null;
+    const numbers = x.number && y.number, bothSolid = solid(x) && solid(y);
+    const sure = !!sign[2] || (/^[+÷×]$/.test(mark2) ? true : /^[-−–]$/.test(mark2) ? bothSolid && !numbers : !!sign[3] && bothSolid);
+    return { y, between: gap + (AS_TEX[mark2] ?? mark2) + gap2, relation: !!sign[1], op: !!sign[3], sure };
+  }
+  function maths(s, i, ctx, loose = false) {
+    let x = atom(s, i, ctx, loose), tex2 = "";
+    if (!x) return null;
+    const all = { sure: false, named: false, typed: false, relation: false, op: false, sum: false, integral: false, call: false };
+    const take = (y, step = {}) => {
+      const percent = /^[ \u00a0\u202f]?\\?%/.exec(s.slice(y.end, y.end + 3));
+      tex2 += (step.between ?? "") + y.tex + (percent ? " \\%" : "");
+      if (percent) y.end += percent[0].length;
+      all.sure = all.sure || !y.held && y.sure || !!step.sure;
+      all.named = all.named || !!y.named;
+      all.typed = all.typed || !y.held || !!step.between;
+      all.relation = all.relation || !!step.relation;
+      all.op = all.op || !!step.op;
+      all.sum = all.sum || !!y.sum;
+      all.integral = all.integral || !!y.integral;
+      all.call = all.call || !!y.call;
+      x = y;
+    };
+    take(x);
+    for (let step; step = next(s, x, ctx, loose, all); ) take(step.y, step);
+    const more = all.relation && x.number && !loose ? /^(?: *, *(?:\d+(?![.,]?\d)|…|\.\.\.|[nNk](?: *[-+] *1)?(?![\p{LC}\d'’])))+/u.exec(s.slice(x.end)) : null;
+    if (more && /…|\.\.\./.test(more[0])) {
+      tex2 += more[0];
+      x = { ...x, end: x.end + more[0].length };
+    }
+    return { ...all, end: x.end, tex: tex2, sure: all.typed && (all.sure || all.relation) };
+  }
+  var VARIABLE = new RegExp("(?:^|[^\\p{LC}])[A-Za-z]\\( *x *[)|]|[^\\p{LC}]x[²³⁴ⁿ^₀-₉_]|(?:^|[^\\p{LC}])dx(?!\\p{LC})|\\dx(?![\\p{LC}\\d])|(?:^|[^\\p{LC}])x *(?:[<>≤≥∈=]|\\\\[lg]eq)|[<>≤≥=∈] *x(?![\\p{LC}])(?! +[\\d(])", "u");
+  function through(s, ctx, loose, take, write) {
+    let out = "";
+    for (let i = 0; i < s.length; ) {
+      const before = s.slice(Math.max(0, i - 2), i);
+      const x = new RegExp("[\\p{LC}\\d_\\\\'’^]$|\\p{LC}-$", "u").test(before) || /^(?:\d{1,2}\/\d{1,2}\/\d{2,4}|(?:19|20)\d\d[/-](?:19|20)\d\d)(?!\d)/.test(s.slice(i, i + 12)) ? null : maths(s, i, ctx, loose);
+      if (x && take(x) && !new RegExp("^-\\p{LC}", "u").test(s.slice(x.end))) {
+        out += write(x.tex, out, s[x.end] ?? "");
+        i = x.end;
+        continue;
+      }
+      const skip = /^(?:\d{1,2}\/\d{1,2}\/\d{2,4}(?!\d)|(?:19|20)\d\d[/-](?:19|20)\d\d(?!\d)|(?:[ldnscjmtLDNSCJMT]|[Qq]u)['’](?=[A-Zσ](?:[(₀-₉_]))|[\p{LC}\d]+(?:['’.,-]?[\p{LC}\d]+)*|\\[A-Za-z]+|\uE0F2\d+\uE0F3|\uE0F6\d+\uE0F7|[\s\S])/u.exec(s.slice(i))[0];
+      out += skip;
+      i += skip.length;
+    }
+    return out;
+  }
+  var STYLED = /[ℬℰℋ𝒜-𝔃ℙ𝔸-𝕫𝐀-𝑧𝚨-𝟋𝟙]/gu;
+  var SCRIPT = /[ℬℰℋ𝒜-𝔃]/u;
+  var OVER = /(^|[=(] *)(\(?)((?:\d+ )?[\p{LC}][\p{LC}\d '’-]{2,70}?)(\)?) *\/ *(\(?)((?:\d+ )?[\p{LC}][\p{LC}\d '’-]{2,70}?)(\)?)(?= *(?:[=≈.,;)]|$))/gu;
+  var COUNTED = /cas|nombre|effectif|total|somme|issues|tirages|number|cases|outcomes|sum/i;
+  function convert(line, held) {
+    let s = line.replace(STYLED, (c) => c === "𝟙" ? "\\mathbb{1}" : SCRIPT.test(c) ? `\\mathcal{${c.normalize("NFKC")}}` : c.normalize("NFKC")).replace(/<(su[bp])>([^<>]{1,30})<\/\1>/g, (_, how, x) => /^(?:e|er|re|ère|ème|nde?|st|th|rd)$/.test(x) ? x : `${how === "sub" ? "_" : "^"}{${x}}`);
+    const ctx = { x: VARIABLE.test(s), row: /^\s*\|.*\|\s*$/.test(s) };
+    if (ctx.row) s = s.replace(/(\| *)([xynfpcdaNF])i(?= *\|)/g, (_, bar, x) => `${bar}${x}_{i}`);
+    if (s.includes("/")) s = s.replace(OVER, (all, before, a, up, b, c, down, d) => !!a !== !!b || !!c !== !!d || !(before.includes("=") || COUNTED.test(up) && COUNTED.test(down) || /^\d/.test(up) && /^\d/.test(down)) || !new RegExp("\\p{LC}{3}", "u").test(up) || !new RegExp("\\p{LC}{3}", "u").test(down) ? all : `${before}${held.push(`\\frac{\\text{${up.trim()}}}{\\text{${down.trim()}}}`) - 1}`);
+    const write = (tex2, out, after) => `${/[$\uE0F3]$/.test(out) ? " " : ""}$${plainWords(fixTex(tex2.replace(/\uE0F2(\d+)\uE0F3/g, (_, n) => ` ${held[n]} `))).trim()}$${/[$\uE0F2]/.test(after) ? " " : ""}`;
+    const start = /^[\s>*-]*(?=[=≈≤≥<>])/.exec(s), sign = start && SIGN.exec(s.slice(start[0].length));
+    if (sign && sign[1]) {
+      const at = start[0].length + sign[0].length + SPACES.exec(s.slice(start[0].length + sign[0].length))[0].length, x = maths(s, at, ctx);
+      if (x && (x.sure || x.op)) return start[0] + write(`${sign[0]} ${x.tex}`, "", s[x.end] ?? "") + through(s.slice(x.end), ctx, false, (y) => y.sure, write);
+    }
+    return through(s, ctx, false, (x) => x.sure, write);
+  }
+  var CODE = /==|&&|\|\||"|;\s*$|^\s*=\s*[A-Z]{2}|[A-Za-z_]\w*\.[a-z_]\w*\(|[A-Z]{3,}[.(]|\b(?:import|print|def|while|return|range|select|from)\b/;
+  var ONLY_WORDS = /^[\p{LC}\s\d,.:;'’()«»?!-]*$/u;
+  function noCode(line) {
+    if (CODE.test(line)) return null;
+    const s = probaMaths(line);
+    return s.includes("$") && ONLY_WORDS.test(s.replace(/\$[^$]+\$/g, " ")) ? s : null;
+  }
+  function codeMaths(code) {
+    const s = code.trim();
+    if (/^[A-Za-zΩλμσθ](?:_\w)?['′]?$/.test(s)) return `$${s}$`;
+    return noCode(s);
+  }
+  function blockMaths(block) {
+    const m = /^```[ \t]*(?:text|txt|plaintext|maths?)?[ \t]*\n([\s\S]*?)\n?[ \t]*```$/.exec(block);
+    const lines = m ? m[1].split("\n").filter((l) => l.trim()) : [], read = lines.map(noCode);
+    return read.some((l) => l != null) && lines.every((l, k) => read[k] != null || !CODE.test(l) && ONLY_WORDS.test(l)) ? lines.map((l, k) => read[k] ?? l).join("\n") : null;
+  }
+  var LAW_CALL = /((?:^|[^\p{LC}])(?:[Ll]ois?|suit|suivent|suivant|binomiale|[Pp]oisson|g[ée]om[ée]trique|exponentielle|uniforme|[Bb]ernoulli|distribution|follows)\s+)([BPGEUHN])(\((?:[^()A-Z=]|\([^()]*\))*\))/gu;
+  var PART = /```[\s\S]*?(?:```|$)|``(?!`)[^\n]*?[^`]``(?!`)|`[^`\n]+`|\\\$|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?:\\.|[^$\\\n])+\$/g;
+  var PRIMED = /(^|[\s(«"“,;:])([A-Z])['’′](?=$|[\s.,;:!?)»"”])/gm;
+  var usual = (tex2) => tex2.replace(/\\(?:text|mathrm|mathbf|mathsf|operatorname)\s*\{\s*([PEV])\s*\}(?=\s*(?:\\left\s*)?[([_])/g, "$1").replace(/\\Pr(?![A-Za-z])/g, "P").replace(/(^|[^\w^{\\])(\d+|n) ?C ?(\d+|k)(?!\w)/g, "$1C_{$2}^{$3}");
+  var TYPED = new RegExp("[$`(=∩∪<>≤≥≈~√Σ∑∫|{[\\]^_×+²³¹⁰-₎ₐ-ₜᵢᵏᵗˣⱼℕ]|\\d *\\/ *\\d|\\p{LC} *\\/ *\\p{LC}|\\d!|(?:^|[^\\p{LC}])[\\dnpkxt] *[-−] *[\\dnpkxt](?![\\p{LC}\\d])|[A-Z]['’′](?![A-Za-zÀ-ÿ])", "u");
+  function probaMaths(text) {
+    const s = fixMath(text);
+    if (!TYPED.test(s)) return s;
+    const held = [], kept = [];
+    const hold = (tex2) => `${held.push(tex2) - 1}`, keep = (m) => `${kept.push(m) - 1}`;
+    return s.replace(PART, (m) => {
+      if (m.startsWith("```")) return keep(blockMaths(m) ?? m);
+      if (m[0] === "`") {
+        const read = m[1] === "`" ? null : codeMaths(m.slice(1, -1)), one = read && /^\$([^$]+)\$$/.exec(read);
+        return one ? hold(plainWords(fixTex(one[1]))) : keep(read ?? m);
+      }
+      if (m === "\\$") return keep(m);
+      return /^\$[^$]/.test(m) ? hold(plainWords(usual(m.slice(1, -1)))) : keep(m.slice(0, 2) + plainWords(usual(m.slice(2, -2))) + m.slice(-2));
+    }).replace(PRIMED, (_, before, letter) => `${before}${hold(`${letter}'`)}`).replace(LAW_CALL, (_, before, law, args) => `${before}${hold(`\\mathcal{${law}}${args}`)}`).split("\n").map((line) => convert(line, held)).join("\n").replace(/\uE0F2(\d+)\uE0F3/g, (_, n) => `$${held[n]}$`).replace(/\uE0F6(\d+)\uE0F7/g, (_, n) => kept[n]);
   }
 
   // src/js/html-tags.js
@@ -1217,7 +1669,7 @@
   }
   var SURE_BITS = /^(?:0[01]{2,}|(?!10+$)[01]{4,})$/;
   var HEX_PAIRS = /^[0-9A-Fa-f]{2}(?: [0-9A-Fa-f]{2})+$/;
-  var COUNTED = /^\s*(?:bits?|octets?|bytes?|bauds?|[kMG]?(?:bit|bps|o|B|Hz)(?:\/s)?|[mµn]?s|m|km|stations?|h[ôo]tes?|hosts?|paquets?|packets?|trames?|frames?|segments?)(?![\p{L}\p{N}])|^\s*[%€×÷]/u;
+  var COUNTED2 = /^\s*(?:bits?|octets?|bytes?|bauds?|[kMG]?(?:bit|bps|o|B|Hz)(?:\/s)?|[mµn]?s|m|km|stations?|h[ôo]tes?|hosts?|paquets?|packets?|trames?|frames?|segments?)(?![\p{L}\p{N}])|^\s*[%€×÷]/u;
   var FIELD = "SYN(?:[-_ ]SENT|[-_ ]RCVD|[-_ ]RECEIVED)?|ACK|FIN(?:[-_]WAIT[-_ ]?[12])?|RST|PSH|URG|Seq|Ack|seq|ack|SEQ|win|Win|WIN|len|Len|LEN|cwnd|ssthresh|rwnd|MSS|RTT|RTO|TTL|MF|DF|OFFSET|Offset|offset|HLEN|MTU|ISN|LISTEN|ESTABLISHED|CLOSED|CLOSE[-_]WAIT|LAST[-_]ACK|TIME[-_]WAIT|SREJ|REJ|RNR|RR|UA|DISC|DM|FRMR|SABME?|FCS|CRC|BCC|LRC|VRC|SOH|STX|ETX|ETB|EOT|ENQ|NAK|DLE|Fanion|P\\/F|N\\([SR]\\)|V\\([SRA]\\)|[A-Z]\\d?\\d?";
   var FIELDS = new RegExp(`^(?:(?:${FIELD}|\\d+)(?![\\p{L}\\p{N}_])|[\\s,;:=+→()/-])+$`, "u");
   function sayFields(s, w, dictation) {
@@ -1229,7 +1681,7 @@
   }
   function networkCode(code, lang, { dictation = false, after = "" } = {}) {
     const w = wordsOf(lang), s = String(code).trim();
-    if (/^[01]+$/.test(s)) return s.length > 2 && (s[0] === "0" || !COUNTED.test(after)) ? sayBits(s) : null;
+    if (/^[01]+$/.test(s)) return s.length > 2 && (s[0] === "0" || !COUNTED2.test(after)) ? sayBits(s) : null;
     if (/^[01]+(?: [01]+)+$/.test(s)) return s.split(" ").map(sayBits).join(dictation ? w.apart : ", ");
     if (/^[01]{4,8}(?:\.[01]{4,8}){1,3}(?:\/\d{1,2})?$/.test(s)) return sayBinaryAddress(s, w);
     if (/^[0-9A-Fa-f]{4}(?: [0-9A-Fa-f]{4})+$/.test(s)) return s.split(" ").map(spell).join(", ");
@@ -1239,20 +1691,20 @@
     return null;
   }
   function networkBlock(body, lang, newLine) {
-    const w = wordsOf(lang), said = [];
+    const w = wordsOf(lang), said2 = [];
     for (const raw of body.split("\n")) {
       const line = raw.trim();
       if (!line) continue;
       if (/^[-─—=_\s|+]{2,}$/.test(line)) {
-        said.push(w.rule);
+        said2.push(w.rule);
         continue;
       }
-      const parts = /[01]/.test(line) && /^(?:[01]+|⊕|XOR|[|=]|\s+)+$/i.test(line) ? line.match(/[01]+|⊕|XOR|[|=]/gi) : null;
-      if (parts) said.push(parts.map((p) => /^[01]/.test(p) ? sayBits(p) : p === "|" ? w.bar : p === "=" ? w.equals : w.xor).join(", ").replace(new RegExp(`${w.xor}, `, "g"), `${w.xor} `));
-      else if (HEX_PAIRS.test(line.replace(/\s+/g, " "))) said.push(line.split(/\s+/).map(spell).join(", "));
+      const parts2 = /[01]/.test(line) && /^(?:[01]+|⊕|XOR|[|=]|\s+)+$/i.test(line) ? line.match(/[01]+|⊕|XOR|[|=]/gi) : null;
+      if (parts2) said2.push(parts2.map((p) => /^[01]/.test(p) ? sayBits(p) : p === "|" ? w.bar : p === "=" ? w.equals : w.xor).join(", ").replace(new RegExp(`${w.xor}, `, "g"), `${w.xor} `));
+      else if (HEX_PAIRS.test(line.replace(/\s+/g, " "))) said2.push(line.split(/\s+/).map(spell).join(", "));
       else return null;
     }
-    return said.length ? `${said.join(`, ${newLine}. `)}.` : null;
+    return said2.length ? `${said2.join(`, ${newLine}. `)}.` : null;
   }
   function sayBinaryAddress(s, w) {
     const [bits, prefix] = s.split("/");
@@ -1265,8 +1717,8 @@
   var THOUSANDS_OR_BITS = new RegExp(`${BEFORE}([1-9]\\d{0,2}(?:[ \\u00A0\\u202F]\\d{3})+(?!\\d)|[01]{3,})(?![\\p{L}\\p{N}_/:-]|[.,]\\d)`, "gu");
   function networkProse(text, lang, { say, keep, xor, dictation = false }) {
     const w = wordsOf(lang);
-    let s = text.replace(/([01]+)\*\*([01])\*\*([01]*)|\*\*([01])\*\*([01]{2,})/g, (_, a, b, c, d, e) => d ? d + e : a + b + c).replace(/(^|[^\p{L}\p{N}_])~(?=0?[01]{4,}(?!\d))/gu, `$1${w.not} `).replace(/(\d{1,3}(?:\.\d{1,3}){3}) ?[-–] ?(?=\d{1,3}(?:\.\d{1,3}){3})/g, `$1 ${w.until} `).replace(/(^|[^\p{L}\p{N}_.,^])([A-Za-z]|\d+)( ?)([-−–])\3(\d+)(?![\p{L}\p{N}]|\.\d|[–-]\d)/gu, (all, pre, a, space, dash, b, at, whole) => {
-      const after = whole.slice(at + all.length), before = whole.slice(0, at + pre.length);
+    let s = text.replace(/([01]+)\*\*([01])\*\*([01]*)|\*\*([01])\*\*([01]{2,})/g, (_, a, b, c, d, e) => d ? d + e : a + b + c).replace(/(^|[^\p{L}\p{N}_])~(?=0?[01]{4,}(?!\d))/gu, `$1${w.not} `).replace(/(\d{1,3}(?:\.\d{1,3}){3}) ?[-–] ?(?=\d{1,3}(?:\.\d{1,3}){3})/g, `$1 ${w.until} `).replace(/(^|[^\p{L}\p{N}_.,^])([A-Za-z]|\d+)( ?)([-−–])\3(\d+)(?![\p{L}\p{N}]|\.\d|[–-]\d)/gu, (all, pre, a, space, dash, b, at, whole2) => {
+      const after = whole2.slice(at + all.length), before = whole2.slice(0, at + pre.length);
       if (dash !== "–" && !space) return all;
       if (dash === "−" || /^\s*=/.test(after)) return `${pre}${a} ${w.minus} ${b}`;
       if (new RegExp("^\\s*(?:points?|pts|marks?)(?!\\p{L})", "iu").test(after) || /(?:exercices?|exo|questions?|parties?|exercises?|parts?|chapitres?|chapters?|td|tp|q)\s*(?:n°\s*)?$/iu.test(before)) return all;
@@ -1275,7 +1727,7 @@
     }).replace(/([01]{3,})\*\*(?=[01]{3,})/g, "$1**, ").replace(/ ?⊕ ?/g, ` ${xor} `).replace(BINARY_ADDRESS, (_, pre, a) => pre + keep(sayBinaryAddress(a, w))).replace(ADDRESS, (_, pre, a) => pre + keep(say(a))).replace(PAIRS_IN_PROSE, (_, pre, bytes) => pre + keep(bytes.split(" ").map(spell).join(", ")));
     s = s.split("\n").map((line) => {
       let sure = false;
-      const isNumber = (all, pre, d, at) => !/^[01]+$/.test(d) || /[.,]/.test(pre) && /\d$/.test(line.slice(0, at)) || d[0] !== "0" && (COUNTED.test(line.slice(at + all.length)) || /[×÷]\s*$/.test(line.slice(0, at + pre.length)));
+      const isNumber = (all, pre, d, at) => !/^[01]+$/.test(d) || /[.,]/.test(pre) && /\d$/.test(line.slice(0, at)) || d[0] !== "0" && (COUNTED2.test(line.slice(at + all.length)) || /[×÷]\s*$/.test(line.slice(0, at + pre.length)));
       line.replace(THOUSANDS_OR_BITS, (all, pre, d, at) => {
         if (SURE_BITS.test(d) && !isNumber(all, pre, d, at)) sure = true;
         return "";
@@ -1285,16 +1737,16 @@
     }).join("\n");
     return s;
   }
-  function networkTex(tex, lang, { xor, say, dictation = false }) {
+  function networkTex(tex2, lang, { xor, say, dictation = false }) {
     const w = wordsOf(lang);
-    return tex.replace(/(^|[^\d.,])(\d{1,3}(?:\.\d{1,3}){3}(?:\s*\/\s*\d{1,2})?)(?![\d.])/g, (_, pre, a) => `${pre} \\text{ ${say(a.replace(/\s/g, ""))} } `).replace(/(^|[=,(;]\s*|\\(?:to|rightarrow)\s*)\/\s*(\d{1,2})(?![\d.])/g, (_, pre, n) => `${pre} \\text{ ${w.slash} ${n} } `).replace(/\\(?:text|mathtt|texttt|mathrm)\s*\{\s*([01]{3,}(?: [01]+)*)\s*\}/g, (_, d) => ` \\text{ ${d.split(" ").map(sayBits).join(", ")} } `).replace(/\\oplus(?![A-Za-z])|⊕/g, () => ` \\text{ ${xor} } `).replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])|→/g, (arrow, at, whole) => {
-      const before = whole.slice(0, at), after = whole.slice(at + arrow.length);
+    return tex2.replace(/(^|[^\d.,])(\d{1,3}(?:\.\d{1,3}){3}(?:\s*\/\s*\d{1,2})?)(?![\d.])/g, (_, pre, a) => `${pre} \\text{ ${say(a.replace(/\s/g, ""))} } `).replace(/(^|[=,(;]\s*|\\(?:to|rightarrow)\s*)\/\s*(\d{1,2})(?![\d.])/g, (_, pre, n) => `${pre} \\text{ ${w.slash} ${n} } `).replace(/\\(?:text|mathtt|texttt|mathrm)\s*\{\s*([01]{3,}(?: [01]+)*)\s*\}/g, (_, d) => ` \\text{ ${d.split(" ").map(sayBits).join(", ")} } `).replace(/\\oplus(?![A-Za-z])|⊕/g, () => ` \\text{ ${xor} } `).replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])|→/g, (arrow, at, whole2) => {
+      const before = whole2.slice(0, at), after = whole2.slice(at + arrow.length);
       return /_\s*\{[^{}]*$/.test(before) || /^\s*[+-]?\s*\\infty/.test(after) || /[A-Za-z)}]\s*$/.test(before) && /^\s*0(?![\d.,])/.test(after) || /(?:^|[^A-Za-z\\}])[a-z]\s*(?::|\\colon(?![A-Za-z]))[^:,]*$/.test(before) ? arrow : ` \\text{ ${dictation ? w.arrow : w.to} } `;
     });
   }
-  function hasBits(tex) {
-    if (!/\\(?:times|cdot|div|d?frac|approx|l?ceil|lfloor|%)|[/×÷]/.test(tex)) return true;
-    return !/[2-9]/.test(tex.replace(/\d+\s*[\^_]\s*(?:\{[^{}]*\}|\w)/g, " ").replace(/[\^_]\s*(?:\{[^{}]*\}|\d)/g, " "));
+  function hasBits(tex2) {
+    if (!/\\(?:times|cdot|div|d?frac|approx|l?ceil|lfloor|%)|[/×÷]/.test(tex2)) return true;
+    return !/[2-9]/.test(tex2.replace(/\d+\s*[\^_]\s*(?:\{[^{}]*\}|\w)/g, " ").replace(/[\^_]\s*(?:\{[^{}]*\}|\d)/g, " "));
   }
 
   // src/js/chunker.js
@@ -1347,10 +1799,10 @@
     const after = new RegExp("^[ \\t\\u00a0]+(\\p{Lu}[\\p{L}'’-]*\\.?)?", "u").exec(text.slice(i + 1, i + 42));
     if (!after) return false;
     if (i + 1 + after[0].length >= text.length && !final) return null;
-    const next = after[1];
-    if (!next) return false;
-    if (new RegExp("^\\p{Lu}h?\\.$", "u").test(next) || new RegExp("^(?:\\p{Lu}h?\\.-)", "u").test(text.slice(i + 1).trimStart().slice(0, 4))) return true;
-    const word = next.replace(/\.$/, "").toLowerCase();
+    const next2 = after[1];
+    if (!next2) return false;
+    if (new RegExp("^\\p{Lu}h?\\.$", "u").test(next2) || new RegExp("^(?:\\p{Lu}h?\\.-)", "u").test(text.slice(i + 1).trimStart().slice(0, 4))) return true;
+    const word = next2.replace(/\.$/, "").toLowerCase();
     return word.length > 1 && (prose || before.trim() || !/(?:ons|ez)$/.test(word)) && !STARTERS.has(word) && !/^(?:[cdjlmnst]|qu)['’]/.test(word);
   }
   function isListMarker(text, i) {
@@ -1360,6 +1812,7 @@
     const lineStart = text.lastIndexOf("\n", j - 1) + 1;
     return /^\s*$/.test(text.slice(lineStart, j));
   }
+  var inFormula = (text, i) => text[i] === "!" ? /(?:[\d)}]|(?:^|[^A-Za-zÀ-ÿ])[A-Za-z])$/.test(text.slice(Math.max(0, i - 2), i)) : text[i] === "…" || text.slice(i - 2, i + 1) === "...";
   function findCut(text, final = false, { minLen = 24, maxLen = 320, prose = false } = {}) {
     const n = text.length;
     let mode = null;
@@ -1417,6 +1870,11 @@
           if (nx === void 0) break;
           if (/\s/.test(nx) && i + 1 >= minLen) {
             if (c === "." && (ABBREVIATIONS.has(wordBefore(text, i)) || isListMarker(text, i))) continue;
+            if (!prose && inFormula(text, i)) {
+              const after = /^[ \t\u00a0\u202f]*([\s\S]?)/.exec(text.slice(i + 1))[1];
+              if (!after && !final) break;
+              if (/[=≈≠≤≥<>∈×÷+*/−–,;-]/.test(after) && after) continue;
+            }
             const initial = c === "." && isInitial(text, i, final, prose);
             if (initial === null) break;
             if (initial) continue;
@@ -1494,15 +1952,15 @@
       for (let guard = 0; guard < 5e3; guard++) {
         const cut = findCut(this.buffer, final, this.options);
         if (cut <= 0) break;
-        const raw = this.buffer.slice(0, cut), piece2 = raw.trim();
+        const raw = this.buffer.slice(0, cut), piece3 = raw.trim();
         if (this.tables && /^[ \t]*\n\s*\|/.test(this.buffer)) out.push("");
-        else if (this.options.prose && piece2) {
+        else if (this.options.prose && piece3) {
           const gap = this.breaks + breaksIn(raw.slice(0, raw.length - raw.trimStart().length));
           if (gap) out.push(gap > 1 ? "" : "\n");
         }
-        this.breaks = piece2 ? breaksIn(raw.slice(raw.trimEnd().length)) : this.breaks + breaksIn(raw);
+        this.breaks = piece3 ? breaksIn(raw.slice(raw.trimEnd().length)) : this.breaks + breaksIn(raw);
         this.buffer = this.buffer.slice(cut);
-        if (piece2) out.push(piece2);
+        if (piece3) out.push(piece3);
       }
       if (final) {
         if (this.buffer.trim()) out.push(this.buffer.trim());
@@ -2528,11 +2986,11 @@
     if (w === w.toUpperCase()) return low;
     return w;
   }
-  var spellCase = (w, L, mark) => w.split("").map((ch) => mark && /[A-Z]/.test(ch) ? `${L.capital} ${ch}` : ch.toUpperCase()).join(" ");
+  var spellCase = (w, L3, mark2) => w.split("").map((ch) => mark2 && /[A-Z]/.test(ch) ? `${L3.capital} ${ch}` : ch.toUpperCase()).join(" ");
   function rawParts(word) {
     return word.split(/_+/).filter(Boolean).flatMap((p) => p.replace(/([a-z\u00E0-\u00FF])([A-Z\u00C0-\u00DE])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").replace(/([A-Za-z])(\d)/g, "$1 $2").replace(/(\d)([A-Za-z])/g, "$1 $2").split(" ").filter(Boolean));
   }
-  var pronIsWord = (said) => /(?:^|\s)[a-z]{2,}(?:\s|$)/.test(said);
+  var pronIsWord = (said2) => /(?:^|\s)[a-z]{2,}(?:\s|$)/.test(said2);
   function nameKind(word) {
     const low = word.toLowerCase();
     if (has(PRON, low)) return pronIsWord(PRON[low]) ? "en" : "letters";
@@ -2563,32 +3021,32 @@
       return rawParts(p).map((w) => wordPart(w, typed)).join(" ");
     }).join(" ");
   }
-  var nameWords = (word, L, typed = false) => identifier(word, typed).replace(/\u0001/g, L.under).replace(/\u0002/g, L.dunder);
-  var list = (items, L) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${L.and} ${items[items.length - 1]}`;
+  var nameWords = (word, L3, typed = false) => identifier(word, typed).replace(/\u0001/g, L3.under).replace(/\u0002/g, L3.dunder);
+  var list2 = (items, L3) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${L3.and} ${items[items.length - 1]}`;
   var BARE_ACCENT = /(?:^|[^aeiouyq])e(?:[bcdfgjklmnpqrstvz]|[bcdfgptv][lr]|[cpt]h|qu)[aeiouy]|(?:i[etr]|ti|ri|li|ni|ai)te$|(?:oe|ee|iere)$/;
   var NO_BARE_ACCENT = /^(?:premier|recette|mesure|petite?|demand|semaine|menu|second|jeton|devis|devoir|devenir|devant|retour|retard|retir|recherch|recharg|remise|remarqu|relation|relev|relat|regard|revenu|revenir|revoir|repos|redimension|mercredi|venir|tenir|cela|celui|cheval|chemin|chemise|besoin|genou|leçon|lecon|melon|niveau|autre|suite|limite|visite|site|traite|droite|ecrite|cette|vite|unite$|w?here|there|tee$|t?h?ree$|free|see$|employee)/;
   var ACCENT = /[À-ÖØ-öø-ÿŒœ]/;
-  var accentsIn = (text, L, ctx) => ctx.dictation && ctx.block && !ctx.told && !(ctx.accents && (ctx.page || ctx.text)) && ACCENT.test(text) ? /\s/.test(text.trim()) ? L.accentedAll : L.accented : "";
-  function accentNote(word, L, ctx) {
+  var accentsIn = (text, L3, ctx) => ctx.dictation && ctx.block && !ctx.told && !(ctx.accents && (ctx.page || ctx.text)) && ACCENT.test(text) ? /\s/.test(text.trim()) ? L3.accentedAll : L3.accented : "";
+  function accentNote(word, L3, ctx) {
     if (!ctx.dictation) return "";
-    if (ctx.block && !(ctx.accents && (ctx.page || ctx.text))) return ACCENT.test(word) && !ctx.told ? L.accented : "";
-    if (!ctx.noted || L !== WORDS2.fr || ACCENT.test(word)) return "";
+    if (ctx.block && !(ctx.accents && (ctx.page || ctx.text))) return ACCENT.test(word) && !ctx.told ? L3.accented : "";
+    if (!ctx.noted || L3 !== WORDS2.fr || ACCENT.test(word)) return "";
     let note = "";
     if (langOfName(word, ctx) === "en") return note;
     for (const part of rawParts(word)) {
       const low = part.toLowerCase().replace(/s$/, "");
       if (!(NO_ACCENT.test(low) || !ctx.prose && !ctx.text && !ctx.phrase && !new RegExp("^\\p{Lu}{2,}$", "u").test(part) && BARE_ACCENT.test(low) && !NO_BARE_ACCENT.test(low)) || ctx.noted.has(low)) continue;
       ctx.noted.add(low);
-      note = L.noAccent;
+      note = L3.noAccent;
     }
     return note;
   }
-  function nameTokens(word, L, ctx) {
+  function nameTokens(word, L3, ctx) {
     const spelled2 = ctx.dictation && TYPED_SPELL.has(word.toLowerCase());
     const lang = spelled2 ? null : ctx.prose && !isCodeLike(word) ? ctx.prose : langOfName(word, ctx);
-    let name = nameWords(word, L, !!ctx.dictation), letters = "";
+    let name = nameWords(word, L3, !!ctx.dictation), letters = "";
     if (ctx.dictation && rawParts(word).some(isOdd)) {
-      if (rawParts(word).length > 1) name = word.split(/(_+)/).filter(Boolean).map((p) => p[0] === "_" ? nameWords(p, L) : rawParts(p).map((x) => isOdd(x) ? spell2(x) : wordPart(x, true)).join(" ")).join(" ");
+      if (rawParts(word).length > 1) name = word.split(/(_+)/).filter(Boolean).map((p) => p[0] === "_" ? nameWords(p, L3) : rawParts(p).map((x) => isOdd(x) ? spell2(x) : wordPart(x, true)).join(" ")).join(" ");
       else if (word.length <= 4) name = spell2(word);
       else if (!ctx.noted || !ctx.noted.has(`abc ${word}`)) {
         if (ctx.noted) ctx.noted.add(`abc ${word}`);
@@ -2599,7 +3057,7 @@
     const tokens = [];
     const allCaps = word.length >= 2 && new RegExp("\\p{Lu}", "u").test(word) && word === word.toUpperCase();
     let hint = "";
-    if (allCaps) tokens.push({ s: L.allCaps, lang: null });
+    if (allCaps) tokens.push({ s: L3.allCaps, lang: null });
     else {
       const caps = [];
       let letters2 = 0;
@@ -2613,21 +3071,21 @@
           letters2++;
         }
       }
-      if (letters2 === 1 && new RegExp("^\\p{Lu}", "u").test(word)) tokens.push({ s: L.capital, lang: null });
-      else if (caps.length) hint = (letters2 === 1 ? L.capsOne : L.capsMany).replace("{x}", list(caps, L));
+      if (letters2 === 1 && new RegExp("^\\p{Lu}", "u").test(word)) tokens.push({ s: L3.capital, lang: null });
+      else if (caps.length) hint = (letters2 === 1 ? L3.capsOne : L3.capsMany).replace("{x}", list2(caps, L3));
     }
     const pieces = name.split(" ").filter((p) => new RegExp("\\p{L}", "u").test(p));
     const oneWord = !word.includes("_") && pieces.length > 1 && pieces.some((p) => p.length > 1);
-    let after = [letters, oneWord ? L.oneWord : "", hint, accentNote(word, L, ctx)].filter(Boolean).join(", ");
+    let after = [letters, oneWord ? L3.oneWord : "", hint, accentNote(word, L3, ctx)].filter(Boolean).join(", ");
     if (after && ctx.names && !ctx.names.twins.has(word.toLowerCase())) {
       if (ctx.names.said.has(word)) after = "";
       else ctx.names.said.add(word);
     }
-    if (L.finalS && lang !== "en" && ctx.names && /[^s]s$/i.test(word) && word.length > 2) {
-      const key = `s ${word}`;
-      if (ctx.names.plurals.has(word.toLowerCase()) || ctx.loneString === word && word.length > 4 && nameKind(word) !== "en" && !ctx.names.said.has(key)) {
-        ctx.names.said.add(key);
-        after = [after, L.finalS].filter(Boolean).join(", ");
+    if (L3.finalS && lang !== "en" && ctx.names && /[^s]s$/i.test(word) && word.length > 2) {
+      const key2 = `s ${word}`;
+      if (ctx.names.plurals.has(word.toLowerCase()) || ctx.loneString === word && word.length > 4 && nameKind(word) !== "en" && !ctx.names.said.has(key2)) {
+        ctx.names.said.add(key2);
+        after = [after, L3.finalS].filter(Boolean).join(", ");
       }
     }
     if (after) tokens.push({ s: `${name},`, lang }, { s: `${after},`, lang: null });
@@ -2667,10 +3125,10 @@
     XLOOKUP: "X lookup"
   };
   var HEX_ADDRESS = /^(?:[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}|(?=[0-9A-Fa-f:]*::|(?:[0-9A-Fa-f]{1,4}:){7})(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:\/\d{1,3})?)(?![\p{L}\p{N}_:])/u;
-  function hexAddress(text, L) {
+  function hexAddress(text, L3) {
     const [address, prefix] = text.split("/");
-    const said = address.split(/(::|:|-)/).filter(Boolean).map((p) => p === "::" ? L.ops["::"] : p === ":" ? L.sym[":"] : p === "-" ? L.dash : spell2(p)).join(" ");
-    return prefix ? `${said} ${L.sym["/"]} ${prefix}` : said;
+    const said2 = address.split(/(::|:|-)/).filter(Boolean).map((p) => p === "::" ? L3.ops["::"] : p === ":" ? L3.sym[":"] : p === "-" ? L3.dash : spell2(p)).join(" ");
+    return prefix ? `${said2} ${L3.sym["/"]} ${prefix}` : said2;
   }
   var LANGUAGE_WORD = /^(?:[abc]{2,}|0[01]+|(?!10+(?!\d))[01]{4,})(?![\p{L}\p{N}_])/u;
   var REGULAR = /^[\sa-d01()|*+?.ε]+$/;
@@ -2681,29 +3139,29 @@
     if (kind === "letters") return null;
     return ctx.textLang || null;
   }
-  function fraction(digits, L, typed) {
+  function fraction(digits, L3, typed) {
     const run = /0{4,}/.exec(digits);
     if (run) {
       const after = digits.slice(run.index + run[0].length);
-      return [digits.slice(0, run.index), L.zeros.replace("{n}", String(run[0].length)), after && fraction(after, L, typed)].filter(Boolean).join(`, ${L.then} `);
+      return [digits.slice(0, run.index), L3.zeros.replace("{n}", String(run[0].length)), after && fraction(after, L3, typed)].filter(Boolean).join(`, ${L3.then} `);
     }
     return typed && digits.length > 6 ? digits.match(/.{1,3}/g).map(spell2).join(", ") : digits;
   }
-  function number(text, L, typed = false) {
+  function number(text, L3, typed = false) {
     if (/^0[xbo][0-9a-f]+$/i.test(text)) return `0 ${spell2(text.slice(1))}`;
     if (typed && /^(?:0\d{3,}|\d{10,})$/.test(text)) return text.match(/.{1,3}/g).map(spell2).join(", ");
-    const parts = text.split(".");
-    if (parts.length === 2) return `${parts[0]} ${L.point} ${fraction(parts[1], L, typed)}`;
-    return parts.join(` ${L.point} `);
+    const parts2 = text.split(".");
+    if (parts2.length === 2) return `${parts2[0]} ${L3.point} ${fraction(parts2[1], L3, typed)}`;
+    return parts2.join(` ${L3.point} `);
   }
-  function url(text, L, ctx, out) {
+  function url(text, L3, ctx, out) {
     if (ctx.dictation) {
       const [, scheme, rest2] = /^([^:]*):\/\/(.*)$/.exec(text);
-      out.push({ s: `${scheme.length > 5 ? scheme : spell2(scheme)} ${L.sym[":"]} ${L.sym["/"]} ${L.sym["/"]}`, lang: null });
-      return speakLine(rest2, L, { ...ctx, shell: true, inUrl: true }, out);
+      out.push({ s: `${scheme.length > 5 ? scheme : spell2(scheme)} ${L3.sym[":"]} ${L3.sym["/"]} ${L3.sym["/"]}`, lang: null });
+      return speakLine(rest2, L3, { ...ctx, shell: true, inUrl: true }, out);
     }
     const rest = text.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
-    return speakLine(rest, L, { ...ctx, shell: true, inUrl: true }, out);
+    return speakLine(rest, L3, { ...ctx, shell: true, inUrl: true }, out);
   }
   var isWordChar = (c) => !!c && /[\p{L}\p{N}_]/u.test(c);
   var proseCtx = (ctx, lang) => ({
@@ -2720,12 +3178,12 @@
     textLang: lang,
     state: { doc: null }
   });
-  function proseNatural(text, L, ctx) {
+  function proseNatural(text, L3, ctx) {
     const plain = { ...ctx, voice: null, prose: null };
-    return String(text).replace(/&(#?\w+);/g, (_, e) => ` ${L.entities[e.toLowerCase()] || ""} `).replace(/<(\/?)([a-z][a-z0-9]*)\s*\/?>/gi, (_, end, name) => ` ${end ? L.endTag : L.tag} ${nameWords(name, L)} `).replace(CODE_IN_PROSE, (_, pre, code) => `${pre}${render(speakLine(code, L, { ...plain, program: false, markup: false }, []), plain)}`).replace(/\s+/g, " ").trim();
+    return String(text).replace(/&(#?\w+);/g, (_, e) => ` ${L3.entities[e.toLowerCase()] || ""} `).replace(/<(\/?)([a-z][a-z0-9]*)\s*\/?>/gi, (_, end, name) => ` ${end ? L3.endTag : L3.tag} ${nameWords(name, L3)} `).replace(CODE_IN_PROSE, (_, pre, code) => `${pre}${render(speakLine(code, L3, { ...plain, program: false, markup: false }, []), plain)}`).replace(/\s+/g, " ").trim();
   }
-  var openAt = (left, mark, close) => {
-    const at = left.lastIndexOf(mark);
+  var openAt = (left, mark2, close) => {
+    const at = left.lastIndexOf(mark2);
     return at >= 0 && left.indexOf(close, at) < 0;
   };
   var saidWhole = (w, ctx) => /^[aày]$/.test(w) && (ctx.text || ctx.prose) || ctx.str && w === "du" ? true : w.length > 1 && !isSpelled(w) && !has(TYPED_PRON, w.toLowerCase()) && !(has(PRON, w.toLowerCase()) && !pronIsWord(PRON[w.toLowerCase()]));
@@ -2733,35 +3191,35 @@
     const a = new RegExp("(?:^|[^\\p{L}\\p{N}_])(\\p{L}+)$", "u").exec(left.slice(-60)), b = new RegExp("^(\\p{L}+)(?![\\p{N}_])", "u").exec(rest.slice(0, 60));
     return !(a && b && saidWhole(a[1], ctx) && saidWhole(b[1], ctx));
   }
-  function saySpaces(line, i, k, L, ctx) {
+  function saySpaces(line, i, k, L3, ctx) {
     const run = line.slice(i, k), a = line[i - 1] || "", b = line[k] || "", rest = line.slice(k, k + 200), left = line.slice(Math.max(0, i - 400), i);
     const tabs = run.split("	").length - 1;
-    const counted = tabs === 1 && run.length === 1 ? L.tabGap : tabs === run.length ? L.tabs.replace("{n}", String(tabs)) : run.length === 1 ? L.gap : [tabs ? L[tabs === 1 ? "tabs1" : "tabs"].replace("{n}", String(tabs)) : "", L[run.length - tabs === 1 ? "spaces1" : "spaces"].replace("{n}", String(run.length - tabs))].filter(Boolean).join(` ${L.and} `);
+    const counted = tabs === 1 && run.length === 1 ? L3.tabGap : tabs === run.length ? L3.tabs.replace("{n}", String(tabs)) : run.length === 1 ? L3.gap : [tabs ? L3[tabs === 1 ? "tabs1" : "tabs"].replace("{n}", String(tabs)) : "", L3[run.length - tabs === 1 ? "spaces1" : "spaces"].replace("{n}", String(run.length - tabs))].filter(Boolean).join(` ${L3.and} `);
     if (ctx.str) return openAt(left, "${", "}") ? null : run.length > 1 || tabs || ctx.classes || spaceCounts(left, rest, ctx) ? counted : null;
     if (!a || !b) return null;
-    if (ctx.page) return /[:;!?»]/.test(b) || a === "«" || [a, b].some((c) => has(L.sym, c) && !/[,.;:!?'’"«»]/.test(c)) ? L.gap : null;
+    if (ctx.page) return /[:;!?»]/.test(b) || a === "«" || [a, b].some((c) => has(L3.sym, c) && !/[,.;:!?'’"«»]/.test(c)) ? L3.gap : null;
     if (ctx.prose) return null;
-    if (ctx.markup) return !ctx.state.inTag && (a === ">" || b === "<") ? L.gap : null;
-    if (ctx.shell) return shellSpace(left, a, b, rest, L, ctx);
+    if (ctx.markup) return !ctx.state.inTag && (a === ">" || b === "<") ? L3.gap : null;
+    if (ctx.shell) return shellSpace(left, a, b, rest, L3, ctx);
     if (ctx.css) {
       const brace = line.indexOf("{");
       const selector = ctx.selector || !/^\s*@/.test(line) && (brace >= 0 ? i < brace : /,\s*$/.test(line) && !line.includes(":"));
-      return selector && !/[>+~,{(]/.test(a + b) ? L.gap : null;
+      return selector && !/[>+~,{(]/.test(a + b) ? L3.gap : null;
     }
     if (ctx.text) {
       if (run.length > 1 || tabs) return counted;
       if (ctx.steps && !(isWordChar(a) && isWordChar(b))) return null;
-      return spaceCounts(left, rest, ctx) ? L.gap : null;
+      return spaceCounts(left, rest, ctx) ? L3.gap : null;
     }
-    if ((ctx.program || ctx.dictation && (/[-+]{2}$/.test(left) || /^[-+]{2}/.test(rest))) && a === b && /[-+&]/.test(a)) return L.gap;
-    if (ctx.vb && /^_\s*$/.test(rest)) return L.gap;
+    if ((ctx.program || ctx.dictation && (/[-+]{2}$/.test(left) || /^[-+]{2}/.test(rest))) && a === b && /[-+&]/.test(a)) return L3.gap;
+    if (ctx.vb && /^_\s*$/.test(rest)) return L3.gap;
     return null;
   }
-  function shellSpace(left, a, b, rest, L, ctx) {
+  function shellSpace(left, a, b, rest, L3, ctx) {
     if (ctx.ini || openAt(left, "((", "))")) return null;
     const token = /\S*$/.exec(left)[0];
-    if (/[\w,]=$/.test(token)) return `${L.nothing}, ${L.gap},`;
-    return spaceCounts(left, rest, ctx) ? L.gap : null;
+    if (/[\w,]=$/.test(token)) return `${L3.nothing}, ${L3.gap},`;
+    return spaceCounts(left, rest, ctx) ? L3.gap : null;
   }
   function classAt(line, i, ctx) {
     const m = /^\[(?:\\.|[^\]\\])+\]/.exec(line.slice(i, i + 200));
@@ -2779,25 +3237,25 @@
     if (/^\^./.test(body) && !/\s/.test(body)) return m[0];
     return /^[+*?{]/.test(line.slice(i + m[0].length)) && !/[\s,]|^\w+$/.test(body) ? m[0] : null;
   }
-  function charName(ch, L, mixed) {
+  function charName(ch, L3, mixed2) {
     if (new RegExp("\\p{L}", "u").test(ch)) {
       const low = ch.toLowerCase(), split = low.normalize("NFD");
-      const said = has(L.ligatures, low) ? L.ligatures[low] : [split[0].toUpperCase(), ...split.slice(1).split("").map((x) => L.accents[x] || "")].filter(Boolean).join(" ");
-      return ch !== low ? `${L.capital} ${said}` : mixed ? `${L.small} ${said}` : said;
+      const said2 = has(L3.ligatures, low) ? L3.ligatures[low] : [split[0].toUpperCase(), ...split.slice(1).split("").map((x) => L3.accents[x] || "")].filter(Boolean).join(" ");
+      return ch !== low ? `${L3.capital} ${said2}` : mixed2 ? `${L3.small} ${said2}` : said2;
     }
-    return ch === " " ? L.gap : ch === "	" ? L.tabGap : L.sym[ch] || L.open[ch] || L.close[ch] || ch;
+    return ch === " " ? L3.gap : ch === "	" ? L3.tabGap : L3.sym[ch] || L3.open[ch] || L3.close[ch] || ch;
   }
-  function sayClass(text, L) {
-    const body = text.slice(1, -1), mixed = new RegExp("\\p{Ll}", "u").test(body.replace(/\\./g, "")) && new RegExp("\\p{Lu}", "u").test(body.replace(/\\./g, ""));
-    const items = (body.match(/\\.|[\s\S]/gu) || []).map((x) => x.length > 1 && x[0] === "\\" ? `${L.sym["\\"]} ${charName(x.slice(1), L, false)}` : charName(x, L, mixed));
-    let said = "";
+  function sayClass(text, L3) {
+    const body = text.slice(1, -1), mixed2 = new RegExp("\\p{Ll}", "u").test(body.replace(/\\./g, "")) && new RegExp("\\p{Lu}", "u").test(body.replace(/\\./g, ""));
+    const items = (body.match(/\\.|[\s\S]/gu) || []).map((x) => x.length > 1 && x[0] === "\\" ? `${L3.sym["\\"]} ${charName(x.slice(1), L3, false)}` : charName(x, L3, mixed2));
+    let said2 = "";
     for (let k = 0; k < items.length; k++) {
-      if (items[k + 1] === L.dash && k + 2 < items.length) {
-        said += `${said && !said.endsWith(",") ? "," : ""} ${items[k]} ${L.dash} ${items[k + 2]}${k + 3 < items.length ? "," : ""}`;
+      if (items[k + 1] === L3.dash && k + 2 < items.length) {
+        said2 += `${said2 && !said2.endsWith(",") ? "," : ""} ${items[k]} ${L3.dash} ${items[k + 2]}${k + 3 < items.length ? "," : ""}`;
         k += 2;
-      } else said += ` ${items[k]}`;
+      } else said2 += ` ${items[k]}`;
     }
-    return `${L.open["["]}${said} ${L.close["]"]}`;
+    return `${L3.open["["]}${said2} ${L3.close["]"]}`;
   }
   var REGEX_LITERAL = /^\/(?![*/\s])((?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\[])+)\/([dgimsuvy]*)(?![\w/])/;
   function patternEnd(line, from) {
@@ -2816,7 +3274,7 @@
     }
     return line.length;
   }
-  function speakLine(line, L, ctx, out = []) {
+  function speakLine(line, L3, ctx, out = []) {
     const n = line.length;
     const st = ctx.state || (ctx.state = {});
     let i = 0;
@@ -2839,11 +3297,11 @@
     let capsOpen = false;
     const sayName = (w) => {
       if (ctx.dictation) {
-        const letters = new RegExp("^(?:\\p{L}|\\d+)(?: (?:\\p{L}|\\d+))*$", "u").test(nameWords(w, L, true));
-        if (/^[a-z][a-z\d]*$/.test(w) && (capsAt === out.length && w.length === 1 || capsOpen && letters)) out.push({ s: w.replace(/\d/g, "").length === 1 ? L.small : L.allSmall, lang: null });
+        const letters = new RegExp("^(?:\\p{L}|\\d+)(?: (?:\\p{L}|\\d+))*$", "u").test(nameWords(w, L3, true));
+        if (/^[a-z][a-z\d]*$/.test(w) && (capsAt === out.length && w.length === 1 || capsOpen && letters)) out.push({ s: w.replace(/\d/g, "").length === 1 ? L3.small : L3.allSmall, lang: null });
         capsOpen = letters && !ctx.sql && !ctx.sheet && /^[A-Z][A-Z\d]+$/.test(w);
       }
-      for (const t of nameTokens(w, L, ctx)) out.push(t);
+      for (const t of nameTokens(w, L3, ctx)) out.push(t);
       prev = "word";
       spaced = false;
       prevWord = w.toLowerCase();
@@ -2854,8 +3312,8 @@
       const lang = proseLang(text, ctx.base);
       if (ctx.dictation) {
         const inner = { ...proseCtx(ctx, lang), page: !!ctx.markup && !st.block, noted: ctx.markup && !st.block ? ctx.noted : null };
-        const note = accentsIn(text, L, inner);
-        speakLine(text, L, note ? { ...inner, told: true } : inner, out);
+        const note = accentsIn(text, L3, inner);
+        speakLine(text, L3, note ? { ...inner, told: true } : inner, out);
         if (note) out.push({ s: `, ${note}`, lang: null });
       } else say(proseNatural(text, WORDS2[lang], ctx), "word", lang);
     };
@@ -2869,7 +3327,7 @@
         if (end < 0) break;
         if (ctx.dictation) {
           say(",");
-          say(L.marks[st.block]);
+          say(L3.marks[st.block]);
         }
         i += end + st.block.length;
         st.block = null;
@@ -2881,7 +3339,7 @@
         const code = close < 0 ? rest : rest.slice(0, close);
         if (code.trim()) {
           const inner = st.inner || (st.inner = { ...context(st.embedded === "script" ? "javascript" : "css", ""), state: {} });
-          speakLine(code, L, { ...ctx, ...inner, prose: null, state: inner.state }, out);
+          speakLine(code, L3, { ...ctx, ...inner, prose: null, state: inner.state }, out);
         }
         i += code.length;
         spaced = true;
@@ -2894,12 +3352,12 @@
         const def = !st.rules && ctx.sections ? /^[A-Za-z_]\w*(?=[ \t]+\S)/.exec(line) : null;
         const end = def ? def[0].length : /^[^\s%]/.test(line) && (ctx.sections ? st.rules === 1 : /^\S.*\s\{/.test(line)) ? patternEnd(line, 0) : 0;
         if (end) {
-          const regex = (t) => speakLine(t, L, { ...ctx, lex: false, regex: true, program: false, slash: false, state: {} }, out);
+          const regex = (t) => speakLine(t, L3, { ...ctx, lex: false, regex: true, program: false, slash: false, state: {} }, out);
           if (def) sayName(def[0]);
           else regex(line.slice(0, end));
           i = end;
           while (i < n && /\s/.test(line[i])) i++;
-          if (i < n && ctx.dictation) say(L.gap);
+          if (i < n && ctx.dictation) say(L3.gap);
           else if (i < n) say(",");
           if (def) {
             regex(line.slice(i).trim());
@@ -2914,8 +3372,8 @@
         let k = i + 1;
         while (k < n && /\s/.test(line[k])) k++;
         if (typed && (i > 0 || ctx.str)) {
-          const said = saySpaces(line, i, k, L, ctx);
-          if (said) out.push({ s: said, lang: null });
+          const said2 = saySpaces(line, i, k, L3, ctx);
+          if (said2) out.push({ s: said2, lang: null });
           else if (out.length > first && !(ctx.str && line[i - 2] === "%" && new RegExp("^[cdjlmnst]['’]\\p{L}{2}", "iu").test(line.slice(k, k + 4)))) gaps.push(out.length);
         }
         cut();
@@ -2929,7 +3387,7 @@
         if (text) {
           say(",", "op");
           proseOf(text);
-          if (ctx.dictation && end >= 0 && /\s$/.test(rest.slice(0, end))) say(L.gap);
+          if (ctx.dictation && end >= 0 && /\s$/.test(rest.slice(0, end))) say(L3.gap);
           say(",", "op");
           prev = "word";
         }
@@ -2938,15 +3396,15 @@
       }
       let m = null;
       if (c === "[" && (m = classAt(line, i, ctx))) {
-        say(sayClass(m, L), "close");
+        say(sayClass(m, L3), "close");
         if (!/^[+*?{]/.test(line.slice(i + m.length, i + m.length + 1))) cut();
         i += m.length;
         continue;
       }
       if (c === "/" && (ctx.script || ctx.lone) && !ctx.str && !ctx.regex && prev !== "num" && prev !== "close" && (prev !== "word" || prevWord === "return") && (m = REGEX_LITERAL.exec(rest)) && (ctx.script || m[0].length === rest.length && /[[\\^$+*?(|]/.test(m[1]))) {
-        say(L.sym["/"]);
-        speakLine(m[1], L, { ...ctx, regex: true, program: false, slash: false, script: false, state: {} }, out);
-        say(L.sym["/"], "word");
+        say(L3.sym["/"]);
+        speakLine(m[1], L3, { ...ctx, regex: true, program: false, slash: false, script: false, state: {} }, out);
+        say(L3.sym["/"], "word");
         if (m[2]) say(spell2(m[2]), "word");
         i += m[0].length;
         continue;
@@ -2954,27 +3412,27 @@
       if (c === "\\" && i + 1 < n) {
         const e = line[i + 1];
         if (/["'`]/.test(e)) {
-          say(`${L.sym["\\"]} ${L.sym[e]}`);
+          say(`${L3.sym["\\"]} ${L3.sym[e]}`);
           i += 2;
           continue;
         }
         if ((ctx.str || ctx.regex) && /[A-Za-z]/.test(e) && !/^[A-Za-z]:\\/.test(line) && (ctx.escapes || ctx.regex || !/[a-z]/.test(line[i + 2] || ""))) {
-          say(`${L.sym["\\"]} ${charName(e, L, false)}`);
+          say(`${L3.sym["\\"]} ${charName(e, L3, false)}`);
           i += 2;
           continue;
         }
       }
       if (ctx.vb && c === "'" || ctx.asm && rest.startsWith(ctx.asm) && (spaced || i === 0) || ctx.hash && c === "#" && spaced && line[i + 1] !== "!" && !ctx.inUrl || ctx.slash && rest.startsWith("//") && (spaced || i === 0) || ctx.dash && rest.startsWith("--") && spaced) {
-        const mark = (/^(?:\/\/|--|#|;|@|')/.exec(rest) || [""])[0];
+        const mark2 = (/^(?:\/\/|--|#|;|@|')/.exec(rest) || [""])[0];
         const text = rest.replace(/^(?:#+|\/\/+|--+|;+|@+|')\s*/, "").trim();
         if (ctx.dictation) {
-          say(`${L.marks[mark] || ""},`);
-          const note = accentsIn(text, L, { ...ctx, text: false });
-          if (text) speakLine(text, L, { ...proseCtx(ctx, proseLang(text, ctx.base)), told: !!note || ctx.told }, out);
+          say(`${L3.marks[mark2] || ""},`);
+          const note = accentsIn(text, L3, { ...ctx, text: false });
+          if (text) speakLine(text, L3, { ...proseCtx(ctx, proseLang(text, ctx.base)), told: !!note || ctx.told }, out);
           if (note) say(`, ${note}`);
         } else if (text) {
           const lang = proseLang(text, ctx.base);
-          say(`${L.comment}:`);
+          say(`${L3.comment}:`);
           say(proseNatural(text, WORDS2[lang], ctx), "word", lang);
         }
         break;
@@ -2983,10 +3441,10 @@
         const html = rest.startsWith("<!--");
         const end = html ? rest.indexOf("-->", 4) : rest.indexOf("*/", 2);
         const body = rest.slice(html ? 4 : 2, end < 0 ? void 0 : end).replace(/^\s*\*+\s?/gm, "").trim();
-        if (ctx.dictation) say(`${L.marks[html ? "<!--" : "/*"]},`);
-        else if (body) say(`${L.comment}:`);
+        if (ctx.dictation) say(`${L3.marks[html ? "<!--" : "/*"]},`);
+        else if (body) say(`${L3.comment}:`);
         if (body) proseOf(body);
-        if (ctx.dictation && end >= 0) say(`, ${L.marks[html ? "-->" : "*/"]}`);
+        if (ctx.dictation && end >= 0) say(`, ${L3.marks[html ? "-->" : "*/"]}`);
         if (end < 0) {
           st.block = html ? "-->" : "*/";
           break;
@@ -2996,7 +3454,7 @@
         continue;
       }
       if (i === 0 && rest.startsWith("#!")) {
-        say(ctx.dictation ? L.marks["#!"] : L.shebang);
+        say(ctx.dictation ? L3.marks["#!"] : L3.shebang);
         i += 2;
         spaced = true;
         continue;
@@ -3006,26 +3464,26 @@
         const end = rest.indexOf(fence, 3);
         const body = rest.slice(3, end < 0 ? void 0 : end).trim();
         if (end < 0) st.doc = fence;
-        if (ctx.dictation) say([L.triple, body, accentsIn(body, L, ctx), end < 0 ? "" : L.triple].filter(Boolean).join(", "), "word", body ? proseLang(body, ctx.base) : null);
-        else say(body ? `${L.doc}: ${body}` : L.doc, "word", body ? proseLang(body, ctx.base) : null);
+        if (ctx.dictation) say([L3.triple, body, accentsIn(body, L3, ctx), end < 0 ? "" : L3.triple].filter(Boolean).join(", "), "word", body ? proseLang(body, ctx.base) : null);
+        else say(body ? `${L3.doc}: ${body}` : L3.doc, "word", body ? proseLang(body, ctx.base) : null);
         i = end < 0 ? n : i + end + 3;
         continue;
       }
       if (m = /^[a-z][a-z0-9+.-]*:\/\/[^\s'"<>()`]+/i.exec(rest)) {
-        url(m[0], L, ctx, out);
+        url(m[0], L3, ctx, out);
         prev = "word";
         spaced = false;
         i += m[0].length;
         continue;
       }
       if (!ctx.dictation && (m = /^\$\{(\w+)\}/.exec(rest))) {
-        say(L.sym.$);
+        say(L3.sym.$);
         sayName(m[1]);
         i += m[0].length;
         continue;
       }
       if (c === "'" && isWordChar(line[i - 1]) && (isWordChar(line[i + 1]) || ctx.prose)) {
-        say(L.sym["'"]);
+        say(L3.sym["'"]);
         i++;
         continue;
       }
@@ -3033,16 +3491,16 @@
         let j = i + 1;
         while (j < n && line[j] !== c) j += line[j] === "\\" ? 2 : 1;
         if (ctx.str && j >= n) {
-          say(L.sym[c]);
+          say(L3.sym[c]);
           i++;
           continue;
         }
         if (c === "'" && isWordChar(line[i - 1]) && j >= n) {
-          say(L.sym["'"]);
+          say(L3.sym["'"]);
           i++;
           continue;
         }
-        stringLiteral(line.slice(i + 1, Math.min(j, n)), c, L, ctx.markup && /\bclass\s*=\s*$/i.test(line.slice(Math.max(0, i - 20), i)) ? { ...ctx, classes: true } : ctx, out);
+        stringLiteral(line.slice(i + 1, Math.min(j, n)), c, L3, ctx.markup && /\bclass\s*=\s*$/i.test(line.slice(Math.max(0, i - 20), i)) ? { ...ctx, classes: true } : ctx, out);
         cut();
         prev = "word";
         spaced = false;
@@ -3051,11 +3509,11 @@
       }
       if (m = /^<!(doctype)\s+([\w-]+)\s*>/i.exec(rest)) {
         if (ctx.dictation) {
-          say(`${L.lt} ${L.sym["!"]}`);
+          say(`${L3.lt} ${L3.sym["!"]}`);
           sayName(m[1]);
-          if (/^[A-Z]+$/.test(m[1]) && /^[a-z]+$/.test(m[2])) say(L.allSmall);
+          if (/^[A-Z]+$/.test(m[1]) && /^[a-z]+$/.test(m[2])) say(L3.allSmall);
           sayName(m[2]);
-          say(L.gt);
+          say(L3.gt);
         } else {
           say("doctype", "word", "en");
           sayName(m[2]);
@@ -3064,22 +3522,22 @@
         continue;
       }
       if (c === "<" && (m = /^<([\w./+-]+\.h(?:pp)?)>/.exec(rest))) {
-        say(L.chevronOpen);
-        speakLine(m[1], L, { ...ctx, program: false }, out);
-        say(L.chevronClose, "word");
+        say(L3.chevronOpen);
+        speakLine(m[1], L3, { ...ctx, program: false }, out);
+        say(L3.chevronClose, "word");
         i += m[0].length;
         continue;
       }
       if (c === "<" && (m = /^<(\/?)([A-Za-z][\w:-]*)/.exec(rest)) && (ctx.markup || !ctx.program && /^<\/?[a-z][a-z0-9-]*(\s[^<>]*)?\/?>/.test(rest))) {
-        const closing = !!m[1];
-        if (ctx.dictation) say(closing ? `${L.lt} ${L.sym["/"]}` : L.lt);
-        else say(closing ? L.endTag : L.tag);
+        const closing2 = !!m[1];
+        if (ctx.dictation) say(closing2 ? `${L3.lt} ${L3.sym["/"]}` : L3.lt);
+        else say(closing2 ? L3.endTag : L3.tag);
         sayName(m[2]);
         i += m[0].length;
-        if (!closing && /^\s+[^\s/>]/.test(line.slice(i))) say(",");
-        if (closing) {
+        if (!closing2 && /^\s+[^\s/>]/.test(line.slice(i))) say(",");
+        if (closing2) {
           const close = line.indexOf(">", i);
-          if (ctx.dictation) say(`${L.gt},`);
+          if (ctx.dictation) say(`${L3.gt},`);
           i = close < 0 ? n : close + 1;
           st.inTag = false;
           if (st.embedded && st.embedded === m[2].toLowerCase()) {
@@ -3093,7 +3551,7 @@
         continue;
       }
       if (st.inTag && rest.startsWith("/>")) {
-        say(ctx.dictation ? `${L.sym["/"]} ${L.gt},` : `${L.tagSelf},`);
+        say(ctx.dictation ? `${L3.sym["/"]} ${L3.gt},` : `${L3.tagSelf},`);
         st.inTag = false;
         i += 2;
         spaced = true;
@@ -3101,7 +3559,7 @@
       }
       if (st.inTag && c === ">") {
         if (ctx.dictation) {
-          say(`${L.gt},`);
+          say(`${L3.gt},`);
           cut();
         }
         st.inTag = false;
@@ -3110,18 +3568,18 @@
         spaced = true;
         continue;
       }
-      if (c === "&" && !ctx.dictation && (m = /^&(#?\w+);/.exec(rest)) && L.entities[m[1].toLowerCase()]) {
-        say(L.entities[m[1].toLowerCase()], "word");
+      if (c === "&" && !ctx.dictation && (m = /^&(#?\w+);/.exec(rest)) && L3.entities[m[1].toLowerCase()]) {
+        say(L3.entities[m[1].toLowerCase()], "word");
         i += m[0].length;
         continue;
       }
       if (c === "#" && (m = /^#([0-9a-f]{3,8})(?![\w-])/i.exec(rest)) && [3, 4, 6, 8].includes(m[1].length)) {
-        say(`${L.sym["#"]} ${spell2(m[1])}`, "word");
+        say(`${L3.sym["#"]} ${spell2(m[1])}`, "word");
         i += m[0].length;
         continue;
       }
       if (/[0-9A-Fa-f:]/.test(c) && !isWordChar(line[i - 1]) && !/[[\]:.]/.test(line[i - 1] || "") && (m = HEX_ADDRESS.exec(rest)) && /\d|^[A-F:-]+$/i.test(m[0]) && !(m[0].startsWith("::") && line[i - 1])) {
-        say(`${/\d\s$/.test(line.slice(0, i)) ? ", " : ""}${hexAddress(m[0], L)}`, "word");
+        say(`${/\d\s$/.test(line.slice(0, i)) ? ", " : ""}${hexAddress(m[0], L3)}`, "word");
         i += m[0].length;
         continue;
       }
@@ -3131,23 +3589,23 @@
         continue;
       }
       if (ctx.letters && !ctx.dictation && c === "|" && REGULAR.test(line)) {
-        say(L.or);
+        say(L3.or);
         i++;
         continue;
       }
       if (c === "%" && !/\d/.test(line[i - 1] || "") && (m = /^%([-+#0]*)(\d*)(?:(\.)(\d*|\*))?((?:hh?|ll?|[Lzjt])?[A-Za-z])/.exec(rest)) && (m[1] || m[2] || m[3] && (m[4] || !/[A-Za-z]/.test(rest[m[0].length] || "")))) {
-        say([L.sym["%"], ...m[1].split("").map((f) => L.sym[f] || f), m[2], m[3] ? L.point : "", m[4] === "*" ? L.star : m[4], spellCase(m[5], L, true)].filter(Boolean).join(" "), "word");
+        say([L3.sym["%"], ...m[1].split("").map((f) => L3.sym[f] || f), m[2], m[3] ? L3.point : "", m[4] === "*" ? L3.star : m[4], spellCase(m[5], L3, true)].filter(Boolean).join(" "), "word");
         i += m[0].length;
         continue;
       }
       if ((m = /^(?:0x[0-9a-f]+|0b[01]+|0o[0-7]+|\d+(?:\.\d+)*)/i.exec(rest)) && !isWordChar(line[i - 1])) {
         const modes = ctx.shell && /^[0-7]{3,4}$/.test(m[0]) && (prevWord === "chmod" || prevWord === "umask");
         if (!ctx.dictation && prev === "num" && spaced && /\.\d+\./.test(m[0])) say(",");
-        say(modes ? m[0].split("").join(" ") : number(m[0], L, !!ctx.dictation), "num", ctx.prose || null);
+        say(modes ? m[0].split("").join(" ") : number(m[0], L3, !!ctx.dictation), "num", ctx.prose || null);
         i += m[0].length;
         const unit = !exLine && !ctx.dictation && /^[a-z%]+(?![\w-])/i.exec(line.slice(i));
-        const key = unit && unit[0].toLowerCase();
-        const word = key && has(L.units, key) && (L.singular(parseFloat(m[0])) && has(L.units1, key) ? L.units1[key] : L.units[key]);
+        const key2 = unit && unit[0].toLowerCase();
+        const word = key2 && has(L3.units, key2) && (L3.singular(parseFloat(m[0])) && has(L3.units1, key2) ? L3.units1[key2] : L3.units[key2]);
         if (word) {
           say(word, "word");
           i += unit[0].length;
@@ -3155,24 +3613,24 @@
         continue;
       }
       if (spaced && (m = /^[-dlcbps]?[-r][-w][-xsStT][-r][-w][-xsStT][-r][-w][-xtT](?![\w-])/.exec(rest)) && /[rwx]/.test(m[0])) {
-        say(m[0].split("").map((ch) => ch === "-" ? L.dash : /[ST]/.test(ch) ? `${L.capital} ${ch}` : ch.toUpperCase()).join(" "), "word");
+        say(m[0].split("").map((ch) => ch === "-" ? L3.dash : /[ST]/.test(ch) ? `${L3.capital} ${ch}` : ch.toUpperCase()).join(" "), "word");
         i += m[0].length;
         continue;
       }
       if (c === "%" && (m = /^%([A-Za-z])(?![A-Za-z])/.exec(rest)) && /[A-Z]/.test(m[1])) {
-        say(`${L.sym["%"]} ${L.capital} ${m[1]}`, "word");
+        say(`${L3.sym["%"]} ${L3.capital} ${m[1]}`, "word");
         i += m[0].length;
         continue;
       }
       if (c === "-" && spaced && (ctx.shell || prev === "word") && !ctx.program && !ctx.asm && !ctx.prose && (m = /^(--?)([A-Za-z][\w-]*|\d+(?![\w.]))/.exec(rest))) {
-        const dashes = m[1].length === 2 ? `${L.dash} ${L.dash}` : L.dash;
+        const dashes = m[1].length === 2 ? `${L3.dash} ${L3.dash}` : L3.dash;
         say(dashes);
-        const parts = m[2].split("-");
-        parts.forEach((p, k) => {
-          if (k) say(L.dash);
+        const parts2 = m[2].split("-");
+        parts2.forEach((p, k) => {
+          if (k) say(L3.dash);
           if (!p) return;
           if (m[1].length === 2 || p.length >= 4 && VOWEL.test(p)) sayName(p);
-          else say(spellCase(p, L, true), "word");
+          else say(spellCase(p, L3, true), "word");
         });
         prev = "word";
         i += m[0].length;
@@ -3180,26 +3638,26 @@
       }
       if (m = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(rest)) {
         if (ctx.sheet && has(SHEET_WORDS, m[0])) {
-          let said = SHEET_WORDS[m[0]];
+          let said2 = SHEET_WORDS[m[0]];
           if (ctx.dictation && m[0] === "AUJOURDHUI") {
-            say(`aujourdhui, ${L.noApostrophe},`, "word");
+            say(`aujourdhui, ${L3.noApostrophe},`, "word");
             i += m[0].length;
             continue;
           }
           if (ctx.dictation && /^(?:ET|OU|AND|OR)$/.test(m[0])) {
-            say(`${L.fn} ${said}`, "word");
+            say(`${L3.fn} ${said2}`, "word");
             i += m[0].length;
             continue;
           }
-          say(ctx.dictation && new RegExp("\\p{L}{2,}", "u").test(said) && said.includes(" ") ? `${said}, ${L.oneWord},` : said, "word");
+          say(ctx.dictation && new RegExp("\\p{L}{2,}", "u").test(said2) && said2.includes(" ") ? `${said2}, ${L3.oneWord},` : said2, "word");
           i += m[0].length;
           continue;
         }
         const asmSpell = ctx.asm && (REGISTER.test(m[0]) || ASM_SPELL.has(m[0].toLowerCase()));
         if (asmSpell) say(spell2(m[0]), "word");
         else if (ctx.prose && !isCodeLike(m[0])) {
-          if (ctx.dictation && new RegExp("^\\p{Lu}", "u").test(m[0])) say(L.capital);
-          const note = accentNote(m[0], L, ctx);
+          if (ctx.dictation && new RegExp("^\\p{Lu}", "u").test(m[0])) say(L3.capital);
+          const note = accentNote(m[0], L3, ctx);
           const low = m[0].toLowerCase();
           say(!VOWEL.test(m[0]) && m[0].length <= 5 || ctx.dictation && /^([a-z])\1{1,3}$/.test(low) ? spell2(m[0]) : ctx.dictation && has(TYPED_PRON, low) ? TYPED_PRON[low] : m[0], "word", ctx.prose);
           if (note) say(`, ${note},`, "word");
@@ -3207,18 +3665,18 @@
         i += m[0].length;
         continue;
       }
-      if ((c === "(" || c === "[" || c === "{") && L.pair[c + line[i + 1]]) {
-        say((ctx.dictation ? L.pairLit : L.pair)[c + line[i + 1]], "close");
+      if ((c === "(" || c === "[" || c === "{") && L3.pair[c + line[i + 1]]) {
+        say((ctx.dictation ? L3.pairLit : L3.pair)[c + line[i + 1]], "close");
         i += 2;
         continue;
       }
-      if (L.open[c]) {
-        say(L.open[c]);
+      if (L3.open[c]) {
+        say(L3.open[c]);
         i++;
         continue;
       }
-      if (L.close[c]) {
-        say(L.close[c], "close");
+      if (L3.close[c]) {
+        say(L3.close[c], "close");
         if ((ctx.regex || ctx.sheet) && !/[+*?{]/.test(line[i + 1] || "")) cut();
         i++;
         continue;
@@ -3227,70 +3685,70 @@
       const before = spaced;
       const operand = prev === "word" || prev === "num" || prev === "close";
       if (rest.startsWith("--")) {
-        say(ctx.program ? L.ops["--"] : `${L.dash} ${L.dash}`);
+        say(ctx.program ? L3.ops["--"] : `${L3.dash} ${L3.dash}`);
         i += 2;
         continue;
       }
       if (c === "-" && !rest.startsWith("->") && !rest.startsWith("-=")) {
         const hyphen = ctx.prose || ctx.regex || ctx.sheet && ctx.str && ctx.dictation || ctx.shell && !ctx.program || !before && operand && isWordChar(line[i + 1]) && !ctx.program && !ctx.sheet;
-        say(hyphen ? L.dash : operand ? L.minus : L.unaryMinus);
+        say(hyphen ? L3.dash : operand ? L3.minus : L3.unaryMinus);
         i++;
         continue;
       }
       if (c === "/" && !rest.startsWith("//") && !rest.startsWith("/=")) {
-        say(ctx.program && before && spaceAfter(i + 1) && operand ? L.div : L.sym["/"]);
+        say(ctx.program && before && spaceAfter(i + 1) && operand ? L3.div : L3.sym["/"]);
         i++;
         continue;
       }
       if (c === "*" && !rest.startsWith("**") && !rest.startsWith("*=")) {
-        say(ctx.program && !ctx.yacc && !ctx.lex && before && spaceAfter(i + 1) && operand ? L.times : ctx.letters && ctx.dictation && /\w/.test(line[i - 1] || "") && /[\w(]/.test(line[i + 1] || "") && line.length < 80 && REGULAR.test(line) ? `${L.star},` : L.star);
+        say(ctx.program && !ctx.yacc && !ctx.lex && before && spaceAfter(i + 1) && operand ? L3.times : ctx.letters && ctx.dictation && /\w/.test(line[i - 1] || "") && /[\w(]/.test(line[i + 1] || "") && line.length < 80 && REGULAR.test(line) ? `${L3.star},` : L3.star);
         i++;
         continue;
       }
       if (c === "%" && !rest.startsWith("%=")) {
-        say(ctx.program && before && spaceAfter(i + 1) && operand ? L.modulo : L.percent);
+        say(ctx.program && before && spaceAfter(i + 1) && operand ? L3.modulo : L3.percent);
         i++;
         continue;
       }
       if (rest.startsWith("//")) {
-        say(L.slash2);
+        say(L3.slash2);
         i += 2;
         continue;
       }
       const op = OP_LIST.find((o) => rest.startsWith(o));
       if (op) {
-        say(ctx.dictation && ((ctx.str || ctx.text || ctx.sheet) && /^[<>]=$/.test(op) ? `${L.sym[op[0]]} ${L.sym["="]}` : L.lit[op]) || L.ops[op]);
+        say(ctx.dictation && ((ctx.str || ctx.text || ctx.sheet) && /^[<>]=$/.test(op) ? `${L3.sym[op[0]]} ${L3.sym["="]}` : L3.lit[op]) || L3.ops[op]);
         i += op.length;
         continue;
       }
       if ((c === "<" || c === ">") && ctx.program && before && spaceAfter(i + 1) && operand) {
-        say(L.cmp[c]);
+        say(L3.cmp[c]);
         i++;
         continue;
       }
       if ((c === "<" || c === ">") && !ctx.shell && /(?:^|[^\w.$-])[A-Za-z]\s*$/.test(line.slice(0, i)) && /^\s*(?:-?\d+(?:[.,]\d+)?|[A-Za-z])(?![\w./])/.test(line.slice(i + 1))) {
-        say(L.cmp[c]);
+        say(L3.cmp[c]);
         i++;
         continue;
       }
       if (c === "|" && ctx.shell) {
-        say(L.shellPipe);
+        say(L3.shellPipe);
         i++;
         continue;
       }
       if (c === "=" && typed && ctx.shell && !ctx.ini && ctx.noted && !ctx.noted.has("=") && /^\s*(?:export\s+|local\s+)?[A-Za-z_]\w*$/.test(line.slice(0, i)) && !spaceAfter(i + 1)) {
         ctx.noted.add("=");
-        say(`${L.sym[c]}, ${L.noGap},`);
+        say(`${L3.sym[c]}, ${L3.noGap},`);
         i++;
         continue;
       }
-      if (ctx.dictation && L.typedSym[c]) {
-        say(L.typedSym[c]);
+      if (ctx.dictation && L3.typedSym[c]) {
+        say(L3.typedSym[c]);
         i++;
         continue;
       }
-      if (L.sym[c]) {
-        say(ctx.dictation && ctx.str && c === "→" ? L.arrowRight : L.sym[c]);
+      if (L3.sym[c]) {
+        say(ctx.dictation && ctx.str && c === "→" ? L3.arrowRight : L3.sym[c]);
         if (c === "," || c === ";" || c === "&" && ctx.sheet) cut();
         i++;
         continue;
@@ -3300,15 +3758,15 @@
     }
     for (const at of gaps.reverse()) {
       if (at >= out.length) continue;
-      const next = out[at].s === L.allCaps && at + 1 < out.length ? out[at + 1].s : out[at].s;
-      if (new RegExp("(?:^|\\s)(?:\\p{Lu}|\\d+)$", "u").test(out[at - 1].s) && new RegExp("^(?:\\p{Lu}|\\d+|(?:majuscule|capital|minuscule|lower-case) \\p{Lu})(?:\\s|$)", "u").test(next)) {
-        out.splice(at, 0, { s: L.gap, lang: null, cut: true });
+      const next2 = out[at].s === L3.allCaps && at + 1 < out.length ? out[at + 1].s : out[at].s;
+      if (new RegExp("(?:^|\\s)(?:\\p{Lu}|\\d+)$", "u").test(out[at - 1].s) && new RegExp("^(?:\\p{Lu}|\\d+|(?:majuscule|capital|minuscule|lower-case) \\p{Lu})(?:\\s|$)", "u").test(next2)) {
+        out.splice(at, 0, { s: L3.gap, lang: null, cut: true });
         out[at - 1].cut = false;
       }
     }
     return out;
   }
-  function stringLiteral(body, quote, L, ctx, out) {
+  function stringLiteral(body, quote, L3, ctx, out) {
     ctx = { ...ctx, str: true, page: false, escapes: ctx.program || ctx.shell || ctx.escapes || ctx.script };
     const inner = { ...ctx, css: false, script: false, program: false, hash: false, slash: false, dash: false, asm: null, markup: false, state: {} };
     const tail = ctx.dictation ? null : /(?:\\[ntr0])+$/.exec(body);
@@ -3316,28 +3774,28 @@
     const plain = /^[\p{L}\p{N}\s,.!?'’:;-]*$/u.test(core) && new RegExp("\\p{L}{2,}", "u").test(core) && /\s/.test(core.trim());
     const sentence = plain || new RegExp("\\p{L}{2,}\\S*\\s+\\S*\\p{L}{2,}", "u").test(core) && !/[=<>{}()[\];]/.test(core);
     const lang = proseLang(core, ctx.base);
-    const blank = /^ +$/.test(body) ? body.length === 1 ? L.blank1 || L.spaces1 : L.spaces.replace("{n}", String(body.length)) : "";
+    const blank = /^ +$/.test(body) ? body.length === 1 ? L3.blank1 || L3.spaces1 : L3.spaces.replace("{n}", String(body.length)) : "";
     if (ctx.dictation) {
-      out.push({ s: L.quoteOpen[quote], lang: null });
+      out.push({ s: L3.quoteOpen[quote], lang: null });
       if (blank) out.push({ s: blank, lang: null });
-      const note = accentsIn(body, L, ctx);
-      if (!blank && body) speakLine(body, L, { ...sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, told: !!note || ctx.told, loneString: new RegExp("^\\p{L}+$", "u").test(body) ? body : "" }, out);
-      out.push({ s: `${L.quoteClose[quote]},${note ? ` ${note},` : ""}`, lang: null });
+      const note = accentsIn(body, L3, ctx);
+      if (!blank && body) speakLine(body, L3, { ...sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, told: !!note || ctx.told, loneString: new RegExp("^\\p{L}+$", "u").test(body) ? body : "" }, out);
+      out.push({ s: `${L3.quoteClose[quote]},${note ? ` ${note},` : ""}`, lang: null });
       return;
     }
     if (!body) {
-      out.push({ s: L.empty, lang: null });
+      out.push({ s: L3.empty, lang: null });
       return;
     }
-    out.push({ s: quote === '"' ? L.quoted : quote === "'" ? L.single : L.backtick, lang: null });
+    out.push({ s: quote === '"' ? L3.quoted : quote === "'" ? L3.single : L3.backtick, lang: null });
     if (blank) out.push({ s: blank, lang: null });
     else if (core) {
-      if (/^\s/.test(core)) out.push({ s: L.gap, lang: null });
+      if (/^\s/.test(core)) out.push({ s: L3.gap, lang: null });
       if (plain) out.push({ s: core.trim(), lang });
-      else speakLine(core, L, sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, out);
-      if (/\s$/.test(core)) out.push({ s: L.gap, lang: null });
+      else speakLine(core, L3, sentence ? proseCtx(ctx, lang) : { ...inner, textLang: lang }, out);
+      if (/\s$/.test(core)) out.push({ s: L3.gap, lang: null });
     }
-    if (tail) out.push({ s: tail[0].match(/\\./g).map((e) => `${L.sym["\\"]} ${e[1].toUpperCase()}`).join(" "), lang: null });
+    if (tail) out.push({ s: tail[0].match(/\\./g).map((e) => `${L3.sym["\\"]} ${e[1].toUpperCase()}`).join(" "), lang: null });
     out.push({ s: ",", lang: null });
   }
   function render(tokens, ctx) {
@@ -3361,13 +3819,13 @@
     if (marking && cur !== v.base) out = out.replace(/([,.;:!?]*)$/, `${VOICE[v.base]}$1`);
     return out;
   }
-  function indentation(ws, L) {
+  function indentation(ws, L3) {
     const tabs = (ws.match(/\t/g) || []).length;
     const spaces = ws.length - tabs;
-    const count = (k, n) => n === 1 ? L[k + "1"] : L[k].replace("{n}", String(n));
-    const what = [tabs ? count("tabs", tabs) : "", spaces ? count("spaces", spaces) : ""].filter(Boolean).join(` ${L.and} `);
+    const count = (k, n) => n === 1 ? L3[k + "1"] : L3[k].replace("{n}", String(n));
+    const what = [tabs ? count("tabs", tabs) : "", spaces ? count("spaces", spaces) : ""].filter(Boolean).join(` ${L3.and} `);
     if (!what) return "";
-    return L.indentElided && /^une?\b/.test(what) ? `${L.indentElided}${what}` : `${L.indent} ${what}`;
+    return L3.indentElided && /^une?\b/.test(what) ? `${L3.indentElided}${what}` : `${L3.indent} ${what}`;
   }
   var KEY_MODS = {
     ctrl: "ctrl",
@@ -3402,56 +3860,56 @@
     suppr: "del"
   };
   var LONE_KEYS = /* @__PURE__ */ new Set(["esc", "escape", "échap", "echap", "entrée", "entree", "enter"]);
-  function keyName(code, L) {
+  function keyName(code, L3) {
     const s = String(code).trim();
     const caret = /^\^([A-Z])$/.exec(s);
-    if (caret) return `${L.keys.ctrl} ${caret[1]}`;
+    if (caret) return `${L3.keys.ctrl} ${caret[1]}`;
     const angle = /^<([^<>\s]+)>$/.exec(s);
-    const parts = (angle ? angle[1] : s).split(angle ? /-(?=.)/ : /\s*\+\s*|-(?=.)/);
-    const last = parts.pop();
+    const parts2 = (angle ? angle[1] : s).split(angle ? /-(?=.)/ : /\s*\+\s*|-(?=.)/);
+    const last = parts2.pop();
     const low = last.toLowerCase();
-    const mods = parts.map((p) => angle && VIM_MODS[p.toLowerCase()] || KEY_MODS[p.toLowerCase()]);
+    const mods = parts2.map((p) => angle && VIM_MODS[p.toLowerCase()] || KEY_MODS[p.toLowerCase()]);
     if (mods.some((x) => !x)) return null;
-    let key;
-    if (has(KEY_NAMES, low)) key = L.keys[KEY_NAMES[low]];
-    else if (mods.length && /^(?:[A-Za-z0-9]|F\d{1,2})$/.test(last)) key = last.toUpperCase();
+    let key2;
+    if (has(KEY_NAMES, low)) key2 = L3.keys[KEY_NAMES[low]];
+    else if (mods.length && /^(?:[A-Za-z0-9]|F\d{1,2})$/.test(last)) key2 = last.toUpperCase();
     else return null;
     if (!mods.length && (angle ? low === "del" : !LONE_KEYS.has(low))) return null;
-    return [...mods.map((k) => L.keys[k]), key].join(" ");
+    return [...mods.map((k) => L3.keys[k]), key2].join(" ");
   }
-  function capitalKey(code, L) {
+  function capitalKey(code, L3) {
     const m = /^(\d*)([A-Z])(\2?)$/.exec(String(code).trim());
     if (!m) return null;
-    const said = m[3] ? `${m[2]} ${m[2]} ${L.allCaps}` : `${L.capital} ${m[2]}`;
-    return m[1] ? `${m[1]} ${said}` : said;
+    const said2 = m[3] ? `${m[2]} ${m[2]} ${L3.allCaps}` : `${L3.capital} ${m[2]}`;
+    return m[1] ? `${m[1]} ${said2}` : said2;
   }
   var VI_OBJECT = /^[cdyv][ia][wpbts]$/;
   var MAX_LINES = 400;
-  function smallLetters(code, L) {
+  function smallLetters(code, L3) {
     let count = 0;
     for (const m of code.matchAll(/(^|[^\p{L}\p{N}_])([\p{L}\p{N}_]+)/gu)) {
       const w = m[2].replace(/^\d+(?=[a-z]$)/, "");
       if (!/^[a-z][a-z\d]*$/.test(w) || /[%\\]/.test(m[1]) || m[1] === "." && (w.length > 1 || /[\w)]/.test(code[m.index - 1] || ""))) continue;
       const letters = w.replace(/\d/g, "");
-      if (/^[rwxst]{2,}$/.test(w) || VI_OBJECT.test(w) || new RegExp("^(?:\\p{L}|\\d+)(?: (?:\\p{L}|\\d+))*$", "u").test(nameWords(w, L, true)) || m[1] === "-" && w.length < 4) count += letters.length;
+      if (/^[rwxst]{2,}$/.test(w) || VI_OBJECT.test(w) || new RegExp("^(?:\\p{L}|\\d+)(?: (?:\\p{L}|\\d+))*$", "u").test(nameWords(w, L3, true)) || m[1] === "-" && w.length < 4) count += letters.length;
     }
     return count;
   }
   function dictatedCode(code, lang, { after = "", noted = /* @__PURE__ */ new Set(), ...options } = {}) {
-    let said = codeToSpeech(code, lang, { ...options, inline: true, dictation: true, breaks: true, noted }).replace(new RegExp(` *${BREAK} *`, "g"), BREAK);
-    const L = WORDS2[String(lang).toLowerCase().startsWith("fr") ? "fr" : "en"], src = String(code).trim();
+    let said2 = codeToSpeech(code, lang, { ...options, inline: true, dictation: true, breaks: true, noted }).replace(new RegExp(` *${BREAK} *`, "g"), BREAK);
+    const L3 = WORDS2[String(lang).toLowerCase().startsWith("fr") ? "fr" : "en"], src = String(code).trim();
     const goesOn = /^\s*,?\s*[\p{L}\p{N}(]/u.test(after);
     const kind = context("", src);
-    const short = /^\S+$/.test(src) && src.length <= 12, key = short ? `*small ${src}` : "*small";
-    const small = options.letters || kind.sheet || noted.has("*small") || noted.has(key) || new RegExp(`(?:^|[\\s${BREAK}])(?:${L.small}|${L.allSmall})(?:[\\s${BREAK},]|$)`).test(said) ? 0 : smallLetters(src, L);
-    if (small && new RegExp(`(?:^|[\\s${BREAK}])\\p{Lu}(?=[\\s${BREAK},]|$)`, "u").test(said)) {
-      noted.add(key);
-      const word = small === 1 ? L.small : L.allSmall;
-      said = short ? `${said.replace(/,$/, "")} ${word}` : said.startsWith(L.allCaps) ? said : `${L.allSmall}, ${said}`;
+    const short = /^\S+$/.test(src) && src.length <= 12, key2 = short ? `*small ${src}` : "*small";
+    const small2 = options.letters || kind.sheet || noted.has("*small") || noted.has(key2) || new RegExp(`(?:^|[\\s${BREAK}])(?:${L3.small}|${L3.allSmall})(?:[\\s${BREAK},]|$)`).test(said2) ? 0 : smallLetters(src, L3);
+    if (small2 && new RegExp(`(?:^|[\\s${BREAK}])\\p{Lu}(?=[\\s${BREAK},]|$)`, "u").test(said2)) {
+      noted.add(key2);
+      const word = small2 === 1 ? L3.small : L3.allSmall;
+      said2 = short ? `${said2.replace(/,$/, "")} ${word}` : said2.startsWith(L3.allCaps) ? said2 : `${L3.allSmall}, ${said2}`;
     }
-    if (!goesOn) return said;
-    if (/\s/.test(src) && kind.shell && !/^\w+\s*\(/.test(src)) return `${said.replace(/,$/, "")}, ${L.endCommand}${/^\s*,/.test(after) ? "" : ","}`;
-    return new RegExp(`, (?:${L.noAccent}|${L.oneWord}|(?:avec|with) [^,]+(?:, [^,]+)*|[A-Z](?: [A-Z])+)$`).test(said) && !/^\s*,/.test(after) ? `${said},` : said;
+    if (!goesOn) return said2;
+    if (/\s/.test(src) && kind.shell && !/^\w+\s*\(/.test(src)) return `${said2.replace(/,$/, "")}, ${L3.endCommand}${/^\s*,/.test(after) ? "" : ","}`;
+    return new RegExp(`, (?:${L3.noAccent}|${L3.oneWord}|(?:avec|with) [^,]+(?:, [^,]+)*|[A-Z](?: [A-Z])+)$`).test(said2) && !/^\s*,/.test(after) ? `${said2},` : said2;
   }
   function withBreaks(toks) {
     const words = toks.map((t) => t.s.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x)).length);
@@ -3506,16 +3964,16 @@
     }
     return items;
   }
-  function sayTrees(text, L, ctx) {
+  function sayTrees(text, L3, ctx) {
     const items = readTrees(text);
     if (!items) return null;
-    const T = L.tree, total = items.filter((x) => x.root).length, said = [];
-    const code = (label) => label.length === 1 && has(L.sym, label) ? L.sym[label] : render(speakLine(label, L, { ...ctx, text: false, hash: true, state: { doc: null } }, []), ctx).replace(/[,.;]+$/, "");
+    const T = L3.tree, total = items.filter((x) => x.root).length, said2 = [];
+    const code = (label) => label.length === 1 && has(L3.sym, label) ? L3.sym[label] : render(speakLine(label, L3, { ...ctx, text: false, hash: true, state: { doc: null } }, []), ctx).replace(/[,.;]+$/, "");
     const fill = (s, v) => s.replace(/\{(\w)\}/g, (_, k) => v[k]);
     let count = 0;
     for (const it of items) {
       if (it.line) {
-        said.push(code(it.line));
+        said2.push(code(it.line));
         continue;
       }
       const all = [];
@@ -3533,21 +3991,21 @@
       };
       const called = (x, label) => x.number ? fill(T.number, { x: code(label), n: x.number }) : index(label);
       count++;
-      if (total > 1) said.push(fill(T.of, { i: count, n: total }));
-      if (Object.keys(numbers).length && !said.includes(T.note)) said.push(T.note);
-      if (it.root.name !== it.root.label && it.root.label) said.push(code(it.root.label));
+      if (total > 1) said2.push(fill(T.of, { i: count, n: total }));
+      if (Object.keys(numbers).length && !said2.includes(T.note)) said2.push(T.note);
+      if (it.root.name !== it.root.label && it.root.label) said2.push(code(it.root.label));
       for (const x of all) {
         if (!x.kids.length) continue;
         const y = x.kids.map((k) => called(k, k.label)).join("; "), n = x.kids.length;
-        said.push(fill(!x.name ? T.top : folder ? n === 1 ? T.folder1 : T.folder : n === 1 && T.node1 || T.node, { x: x.name && called(x, x.name), n, y }));
+        said2.push(fill(!x.name ? T.top : folder ? n === 1 ? T.folder1 : T.folder : n === 1 && T.node1 || T.node, { x: x.name && called(x, x.name), n, y }));
       }
     }
-    return `${said.join(". ")}.`;
+    return `${said2.join(". ")}.`;
   }
   function codeToSpeech(code, lang = "en", { language = "", inline = false, dictation = false, voices = "answer", onDrop = null, letters = false, noted = /* @__PURE__ */ new Set(), breaks = false } = {}) {
     const base = String(lang).toLowerCase().startsWith("fr") ? "fr" : "en";
     const mode = voices === "mixed" || voices === "english" ? voices : "answer";
-    const L = WORDS2[mode === "english" ? "en" : base];
+    const L3 = WORDS2[mode === "english" ? "en" : base];
     const ctx = {
       ...context(language, code),
       state: { doc: null },
@@ -3569,7 +4027,7 @@
       }
       ctx.names = { said: /* @__PURE__ */ new Set(), twins: twins2, plurals: new Set([...forms.keys()].filter((w) => w.endsWith("s") && forms.has(w.slice(0, -1)))) };
     }
-    const intro = ctx.accents ? L.textIntro : ACCENT.test(String(code)) ? L.codeAccents : L.codeIntro;
+    const intro = ctx.accents ? L3.textIntro : ACCENT.test(String(code)) ? L3.codeAccents : L3.codeIntro;
     ctx.sections = ctx.lex && /^%%\s*$/m.test(String(code));
     if (ctx.lex || ctx.yacc) ctx.program = ctx.slash = true;
     if (inline) {
@@ -3577,62 +4035,62 @@
       ctx.lone = !language;
       ctx.phrase = new RegExp("^\\p{L}+(?:[ ,]+\\p{L}+)+[.!?]?$", "u").test(String(code).trim());
       const only = String(code || "").trim();
-      if (!only && code) return render([{ s: code.length === 1 ? L.gap : L.spaces.replace("{n}", String(code.length)), lang: null }], ctx);
-      if (/^[^\p{L}\p{N}\s]$/u.test(only) && (has(L.sym, only) || L.open[only] || L.close[only])) return render([{ s: charName(only, L, false), lang: null }], ctx);
+      if (!only && code) return render([{ s: code.length === 1 ? L3.gap : L3.spaces.replace("{n}", String(code.length)), lang: null }], ctx);
+      if (/^[^\p{L}\p{N}\s]$/u.test(only) && (has(L3.sym, only) || L3.open[only] || L3.close[only])) return render([{ s: charName(only, L3, false), lang: null }], ctx);
       if (!language && /^[.#][A-Za-z][\w-]*[ .:>](?:[^=;(]|:[a-z-]+\()*$/.test(only)) ctx.css = ctx.selector = true;
-      if (dictation && !letters && !language && /^\d*([a-z])\1$/.test(only)) return render([{ s: `${/\d/.test(only) ? `${parseInt(only, 10)} ` : ""}${spell2(only.replace(/\d/g, ""))} ${L.allSmall}`, lang: null }], ctx);
+      if (dictation && !letters && !language && /^\d*([a-z])\1$/.test(only)) return render([{ s: `${/\d/.test(only) ? `${parseInt(only, 10)} ` : ""}${spell2(only.replace(/\d/g, ""))} ${L3.allSmall}`, lang: null }], ctx);
       if (dictation && !language && VI_OBJECT.test(only)) return render([{ s: spell2(only), lang: null }], ctx);
-      const key = keyName(code, L) || capitalKey(code, L);
-      if (key) return render([{ s: key, lang: null }], ctx);
+      const key2 = keyName(code, L3) || capitalKey(code, L3);
+      if (key2) return render([{ s: key2, lang: null }], ctx);
       if (/^--?[A-Za-z][\w-]*$/.test(String(code).trim())) ctx.shell = true;
     }
     if (!inline) {
-      const trees = sayTrees(String(code || "").replace(/\r\n?/g, "\n"), L, ctx);
+      const trees = sayTrees(String(code || "").replace(/\r\n?/g, "\n"), L3, ctx);
       if (trees) return `${dictation ? `${intro} ` : ""}${trees}`;
     }
     const lines = String(code || "").replace(/\r\n?/g, "\n").split("\n");
-    const said = [];
+    const said2 = [];
     let count = 0;
     let blank = false;
     for (const raw of lines) {
       let { text } = stripPrompt(raw);
       if (!text.trim()) {
-        blank = said.length > 0;
+        blank = said2.length > 0;
         continue;
       }
       count++;
       if (count > MAX_LINES) continue;
-      if (blank && dictation && !inline) said.push([{ s: L.blank, lang: null }]);
+      if (blank && dictation && !inline) said2.push([{ s: L3.blank, lang: null }]);
       blank = false;
       const toks = [];
-      const indent = dictation && !inline ? indentation(/^[ \t]*/.exec(text)[0], L) : "";
+      const indent = dictation && !inline ? indentation(/^[ \t]*/.exec(text)[0], L3) : "";
       if (indent) toks.push({ s: `${indent},`, lang: null });
       if (ctx.state.doc) {
         const end = text.indexOf(ctx.state.doc);
         const prefix = (end < 0 ? text : text.slice(0, end)).trim();
-        if (prefix) toks.push({ s: [prefix, accentsIn(prefix, L, ctx)].filter(Boolean).join(", "), lang: proseLang(prefix, base) });
+        if (prefix) toks.push({ s: [prefix, accentsIn(prefix, L3, ctx)].filter(Boolean).join(", "), lang: proseLang(prefix, base) });
         if (end < 0) {
-          if (prefix) said.push(toks);
+          if (prefix) said2.push(toks);
           continue;
         }
         ctx.state.doc = null;
         text = text.slice(end + 3);
-        if (dictation) toks.push({ s: `, ${L.triple}`, lang: null });
+        if (dictation) toks.push({ s: `, ${L3.triple}`, lang: null });
       }
-      speakLine(text, L, ctx, toks);
-      if (toks.some((t) => /[\p{L}\p{N}]/u.test(t.s))) said.push(toks);
+      speakLine(text, L3, ctx, toks);
+      if (toks.some((t) => /[\p{L}\p{N}]/u.test(t.s))) said2.push(toks);
     }
-    if (count > MAX_LINES) said.push([{ s: L.more.replace("{n}", String(count - MAX_LINES)), lang: null }]);
-    if (inline) return render(said.flatMap((toks, k) => {
+    if (count > MAX_LINES) said2.push([{ s: L3.more.replace("{n}", String(count - MAX_LINES)), lang: null }]);
+    if (inline) return render(said2.flatMap((toks, k) => {
       const line = breaks ? withBreaks(toks) : toks;
       return k ? [{ s: ",", lang: null }, ...line] : line;
     }), ctx).replace(/,$/, "");
-    const body = said.map((toks, k) => {
-      const isBlank = toks.length === 1 && toks[0].s === L.blank;
+    const body = said2.map((toks, k) => {
+      const isBlank = toks.length === 1 && toks[0].s === L3.blank;
       const last = [...toks].reverse().find((t) => /[\p{L}\p{N}]/u.test(t.s));
       toks = toks.slice(0, toks.lastIndexOf(last) + 1);
       if (last) toks[toks.length - 1] = { ...last, s: last.s.replace(/[\s,.;:!?]+$/, "") };
-      const end = k < said.length - 1 && !isBlank ? [{ s: ",", lang: null }, { s: `${L.newLine}.`, lang: null }] : [{ s: ".", lang: null }];
+      const end = k < said2.length - 1 && !isBlank ? [{ s: ",", lang: null }, { s: `${L3.newLine}.`, lang: null }] : [{ s: ".", lang: null }];
       return render([...breaks ? withBreaks(toks) : toks, ...end], ctx).replace(/[,;:]\s*\./g, ".").replace(/([.!?])\s*\./g, "$1");
     }).join(" ");
     return dictation && body ? `${render([{ s: intro, lang: null }], ctx)} ${body}` : body;
@@ -3690,12 +4148,12 @@
   var unquote = (s) => String(s || "").trim().replace(/^"([\s\S]*)"$/, "$1").trim();
   var clean = (s) => String(s || "").replace(/\\n/g, " ").replace(/<\/?[bui]>/gi, "").replace(/\s+/g, " ").trim();
   var same = (s) => clean(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  var NAME = String.raw`"[^"]+"|\([^()]+\)|:[^:]+:|\[\*\]|\[[^\]]+\]|[\p{L}\p{N}_.$@]+(?:['’-][\p{L}\p{N}_]+)*(?:<[^<>]*>)?`;
+  var NAME2 = String.raw`"[^"]+"|\([^()]+\)|:[^:]+:|\[\*\]|\[[^\]]+\]|[\p{L}\p{N}_.$@]+(?:['’-][\p{L}\p{N}_]+)*(?:<[^<>]*>)?`;
   var ARROW = String.raw`(?:<\||[<*o+#x^}])?[-.=]+(?:\[[^\]]*\])?(?:left|right|up|down|le|ri|do|[lrud])?[-.=]*(?:\|>|[>*o+#x^{])?`;
-  var LINK = new RegExp(`^(${NAME})\\s*("[^"]*")?\\s*(${ARROW})\\s*("[^"]*")?\\s*(${NAME})\\s*(<<[^>]+>>)?\\s*(?::\\s*(.*))?$`, "u");
-  var PAIR = String.raw`\(\s*([\p{L}\p{N}_."]+)\s*,\s*([\p{L}\p{N}_."]+)\s*\)`;
-  var ASSOC_CLASS = [new RegExp(`^${PAIR}\\s*[.-]+>?\\s*(${NAME})`, "u"), new RegExp(`^(${NAME})\\s*<?[.-]+\\s*${PAIR}`, "u")];
-  var QUALIFIED = [new RegExp(`^(${NAME})\\s*\\[([^\\][*]+)\\]\\s*(?=["\\-.<o*+#x^}=])`, "u"), new RegExp(`\\[([^\\][*]+)\\]\\s*(${NAME})(?=\\s*(?::|$))`, "u")];
+  var LINK = new RegExp(`^(${NAME2})\\s*("[^"]*")?\\s*(${ARROW})\\s*("[^"]*")?\\s*(${NAME2})\\s*(<<[^>]+>>)?\\s*(?::\\s*(.*))?$`, "u");
+  var PAIR2 = String.raw`\(\s*([\p{L}\p{N}_."]+)\s*,\s*([\p{L}\p{N}_."]+)\s*\)`;
+  var ASSOC_CLASS = [new RegExp(`^${PAIR2}\\s*[.-]+>?\\s*(${NAME2})`, "u"), new RegExp(`^(${NAME2})\\s*<?[.-]+\\s*${PAIR2}`, "u")];
+  var QUALIFIED = [new RegExp(`^(${NAME2})\\s*\\[([^\\][*]+)\\]\\s*(?=["\\-.<o*+#x^}=])`, "u"), new RegExp(`\\[([^\\][*]+)\\]\\s*(${NAME2})(?=\\s*(?::|$))`, "u")];
   function qualified(line) {
     if (!line.includes("[") || LINK.test(line)) return { line, from: "", to: "" };
     const a = QUALIFIED[0].exec(line);
@@ -3736,7 +4194,7 @@
     if (has2(/^usecase\s+\S/i) || has2(/^\(.+\)/) || has2(/(?:--|\.\.|->|\.>)\s*\(.+\)/)) return "usecase";
     if (has2(/^(?:participant|boundary|control|entity|collections|activate|alt|loop|opt)\b/i)) return "sequence";
     if (has2(/^(?:rectangle|node|component|database|package|cloud|storage|artifact)\b/i)) return "object";
-    if (has2(new RegExp(`^(?:${NAME})\\s*<?-{1,2}>{0,2}\\s*(?:${NAME})\\s*:`, "u"))) return "sequence";
+    if (has2(new RegExp(`^(?:${NAME2})\\s*<?-{1,2}>{0,2}\\s*(?:${NAME2})\\s*:`, "u"))) return "sequence";
     if (has2(LINK) || lines.some((l) => qualified(l).line !== l)) return "class";
     return "";
   }
@@ -3789,12 +4247,12 @@
       }
       if (from === void 0) continue;
       const known = links.find((x) => x.from === from && x.to === to);
-      const symbols = e.label.split(/\s*,\s*/).filter(Boolean);
-      if (!symbols.length && e.label.trim()) symbols.push(e.label.trim());
-      if (!known) links.push({ ...e, from, to, symbols });
-      else known.symbols.push(...symbols.filter((s) => !known.symbols.includes(s)));
+      const symbols2 = e.label.split(/\s*,\s*/).filter(Boolean);
+      if (!symbols2.length && e.label.trim()) symbols2.push(e.label.trim());
+      if (!known) links.push({ ...e, from, to, symbols: symbols2 });
+      else known.symbols.push(...symbols2.filter((s) => !known.symbols.includes(s)));
     }
-    return { automaton: true, nodes: out, edges: links.map(({ symbols, ...e }) => ({ ...e, label: symbols.join(", ") })), groups, notes: notes.map((n) => ({ ...n, on: ids.get(n.on) || "" })), skipped };
+    return { automaton: true, nodes: out, edges: links.map(({ symbols: symbols2, ...e }) => ({ ...e, label: symbols2.join(", ") })), groups, notes: notes.map((n) => ({ ...n, on: ids.get(n.on) || "" })), skipped };
   }
   function member(line) {
     let s = line.replace(/;$/, "").trim();
@@ -3836,11 +4294,11 @@
       const s = raw.trim();
       if (s === "[*]") {
         const g = group();
-        const key = `[*]${side}${g}`;
-        if (byKey.has(key)) return byKey.get(key);
+        const key2 = `[*]${side}${g}`;
+        if (byKey.has(key2)) return byKey.get(key2);
         const node = { id: `${nodes.length}`, label: "", kind: side === "from" ? "initial" : "final", stereo: "", group: g, fields: [], methods: [] };
         nodes.push(node);
-        byKey.set(key, node);
+        byKey.set(key2, node);
         return node;
       }
       if (/^\(.*\)$/.test(s)) return add(s.slice(1, -1), { kind: "usecase" });
@@ -3892,7 +4350,7 @@
           return "";
         }).trim();
         let extra = "";
-        rest = rest.replace(new RegExp(`^(${NAME}(?:\\s+as\\s+\\S+)?)\\s*:\\s*(.+)$`, "u"), (_, a, b) => {
+        rest = rest.replace(new RegExp(`^(${NAME2}(?:\\s+as\\s+\\S+)?)\\s*:\\s*(.+)$`, "u"), (_, a, b) => {
           extra = b;
           return a;
         });
@@ -3938,12 +4396,12 @@
         }
         continue;
       }
-      let pair = null;
+      let pair2 = null;
       m = ASSOC_CLASS[0].exec(line);
-      if (m) pair = [m[1], m[2], m[3]];
-      else if (m = ASSOC_CLASS[1].exec(line)) pair = [m[2], m[3], m[1]];
-      if (pair && (type === "class" || type === "object")) {
-        edges.push({ kind: "assocclass", pair: [end(pair[0]).id, end(pair[1]).id], from: "", to: end(pair[2]).id, label: "", multFrom: "", multTo: "", dashed: true });
+      if (m) pair2 = [m[1], m[2], m[3]];
+      else if (m = ASSOC_CLASS[1].exec(line)) pair2 = [m[2], m[3], m[1]];
+      if (pair2 && (type === "class" || type === "object")) {
+        edges.push({ kind: "assocclass", pair: [end(pair2[0]).id, end(pair2[1]).id], from: "", to: end(pair2[2]).id, label: "", multFrom: "", multTo: "", dashed: true });
         continue;
       }
       const q = type === "class" || type === "object" ? qualified(line) : { line, from: "", to: "" };
@@ -3968,7 +4426,7 @@
         add(m[1], { id: m[2] || "", kind: "actor" });
         continue;
       }
-      m = new RegExp(`^(${NAME})\\s*:\\s*(.+)$`, "u").exec(line);
+      m = new RegExp(`^(${NAME2})\\s*:\\s*(.+)$`, "u").exec(line);
       if (m && (type === "class" || type === "state" || type === "object")) {
         const node = end(m[1], "from");
         const one = member(m[2]);
@@ -4011,14 +4469,14 @@
   function messagesOf(label, [left, right], [from, to]) {
     const out = [];
     for (const line of label.split(/\\n/)) {
-      const mark = /^\s*([<>])\s|\s([<>])\s*$/.exec(line);
+      const mark2 = /^\s*([<>])\s|\s([<>])\s*$/.exec(line);
       const text = clean(line.replace(/^\s*[<>]\s+|\s+[<>]\s*$/g, ""));
       if (!NUMBERED.test(text)) {
         if (!out.length) return null;
         if (text) out[out.length - 1].text += ` ${text}`;
         continue;
       }
-      const way = mark && (mark[1] || mark[2]);
+      const way = mark2 && (mark2[1] || mark2[2]);
       out.push({ text, from: way === "<" ? right : way ? left : from, to: way === "<" ? left : way ? right : to });
     }
     return out.length ? out : null;
@@ -4103,11 +4561,11 @@
     const byKey = /* @__PURE__ */ new Map();
     const add = (name, id = "", kind = "object") => {
       const label = clean(unquote(name));
-      const key = same(unquote(id) || label);
-      if (byKey.has(key)) return byKey.get(key);
+      const key2 = same(unquote(id) || label);
+      if (byKey.has(key2)) return byKey.get(key2);
       const k = heads.length;
       heads.push({ label, kind, created: -1 });
-      byKey.set(key, k);
+      byKey.set(key2, k);
       if (!byKey.has(same(label))) byKey.set(same(label), k);
       return k;
     };
@@ -4384,8 +4842,8 @@
     const connect = (exits, to, extra = "") => {
       for (const x of exits) arrows.push({ from: x.from, to, label: x.label || extra || "", ...x.branch && { branch: x.branch }, ...x.out && { out: x.out } });
     };
-    const walk = (list2, exits) => {
-      for (const b of list2) {
+    const walk = (list3, exits) => {
+      for (const b of list3) {
         if (b.t === "start" || b.t === "action") {
           connect(exits, b.s.k, b.label);
           exits = [{ from: b.s.k }];
@@ -4543,15 +5001,15 @@
   var wordsOf2 = (lang) => lang === "fr" ? FR : EN;
   var from_ = (s) => s.startsWith("le ") ? `du ${s.slice(3)}` : `de ${s}`;
   var inWords = (items, w) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} ${w.and} ${items[items.length - 1]}`;
-  var chunks = (list2, n) => {
+  var chunks = (list3, n) => {
     const out = [];
-    for (let k = 0; k < list2.length; k += n) out.push(list2.slice(k, k + n));
+    for (let k = 0; k < list3.length; k += n) out.push(list3.slice(k, k + n));
     return out;
   };
   var JOINED = new RegExp("\\p{Ll}\\p{Lu}", "u");
   var piecesOf = (word) => word.split("_").flatMap((p) => p.replace(new RegExp("(\\p{Ll})(\\p{Lu})", "gu"), "$1 $2").replace(new RegExp("(\\p{Lu})(\\p{Lu}\\p{Ll})", "gu"), "$1 $2").replace(new RegExp("(\\p{L})(\\d)", "gu"), "$1 $2").replace(new RegExp("(\\d)(\\p{L})", "gu"), "$1 $2").split(" ")).filter(Boolean);
   var isCaps = (word) => new RegExp("\\p{Lu}[\\d_]*\\p{Lu}", "u").test(word) && word === word.toUpperCase();
-  var ACCENTED = new Set("abonne abonnes abonnee acces role activite adherent adherents adhesion aeroport agregation annee annulee arret arreter arrivee beneficiaire bibliotheque caracteristique categorie cle cles completer controle controler cout creation creee creer creneau credite crediter debiter debut declarer declencher decrementer delai demarrer departement depense deposer depot desactiver deselectionner detail details deverrouille deverrouiller duree echeance echec ecole ecran ecrire ecriture editer editeur edition electrique element elements eleve eleves employe employes energie entete entree envoyee epreuve equipage equipages equipe equipes etage etape etapes etat etats etudiant etudiants evaluation evaluer evenement evenements expediee expedier fermee generateur generer genere hopital identite incrementer intitule libelle liberer livree materiel medecin medecins memoire methode metier modele modifiee negocier numero numeros operateur operation operations payee periode prefere prenom prenoms preparation preparer preparee presence presenter prevenir probleme propriete quantite reception recuperer reduction reference referentiel pret prets prete pretes refusee region reglement regler remuneration reparation reparer repertoire reponse repondre reseau reservation reservations reserver resultat resultats reussi salarie salaries scenario seance seances securite siege sieges selection selectionner serie societe specialite supprimee systeme telecharger telephone temperature terminee tete theme unite universite validee vehicule vehicules velo velos verification verifier videotheque".split(" "));
+  var ACCENTED2 = new Set("abonne abonnes abonnee acces role activite adherent adherents adhesion aeroport agregation annee annulee arret arreter arrivee beneficiaire bibliotheque caracteristique categorie cle cles completer controle controler cout creation creee creer creneau credite crediter debiter debut declarer declencher decrementer delai demarrer departement depense deposer depot desactiver deselectionner detail details deverrouille deverrouiller duree echeance echec ecole ecran ecrire ecriture editer editeur edition electrique element elements eleve eleves employe employes energie entete entree envoyee epreuve equipage equipages equipe equipes etage etape etapes etat etats etudiant etudiants evaluation evaluer evenement evenements expediee expedier fermee generateur generer genere hopital identite incrementer intitule libelle liberer livree materiel medecin medecins memoire methode metier modele modifiee negocier numero numeros operateur operation operations payee periode prefere prenom prenoms preparation preparer preparee presence presenter prevenir probleme propriete quantite reception recuperer reduction reference referentiel pret prets prete pretes refusee region reglement regler remuneration reparation reparer repertoire reponse repondre reseau reservation reservations reserver resultat resultats reussi salarie salaries scenario seance seances securite siege sieges selection selectionner serie societe specialite supprimee systeme telecharger telephone temperature terminee tete theme unite universite validee vehicule vehicules velo velos verification verifier videotheque".split(" "));
   var LABEL = /«\s*[^«»]*»|\d+(?:[.,:]\d+)*|[\p{L}_$][\p{L}\p{N}_$]*|\(\)|\.\.(?!\.)|:=|[=!<>]=|&&|\|\||[()[\]{}<>=/:+*%,]|\s+|[\s\S]/gu;
   function wording(lang, { spoken = false, dictation = false, voices = "answer" } = {}) {
     const w = wordsOf2(lang);
@@ -4572,14 +5030,14 @@
       };
     }
     const known = /* @__PURE__ */ new Set(), here = /* @__PURE__ */ new Set();
-    const isSpecial = (word) => new RegExp("\\p{L}", "u").test(word) && (JOINED.test(word) || word.includes("_") || isCaps(word) || new RegExp("\\p{L}{2}\\d|\\d\\p{L}{2}", "u").test(word) || dictation && lang === "fr" && ACCENTED.has(word.toLowerCase()));
-    const isLetter2 = (word) => new RegExp("^\\p{L}\\d*$", "u").test(word);
-    const spelled2 = (piece2, name) => new RegExp("^\\p{Ll}{2,4}$", "u").test(piece2) && ` ${name} `.includes(` ${piece2.toUpperCase().split("").join(" ")} `);
-    const small = /* @__PURE__ */ new Map();
+    const isSpecial = (word) => new RegExp("\\p{L}", "u").test(word) && (JOINED.test(word) || word.includes("_") || isCaps(word) || new RegExp("\\p{L}{2}\\d|\\d\\p{L}{2}", "u").test(word) || dictation && lang === "fr" && ACCENTED2.has(word.toLowerCase()));
+    const isLetter3 = (word) => new RegExp("^\\p{L}\\d*$", "u").test(word);
+    const spelled2 = (piece3, name) => new RegExp("^\\p{Ll}{2,4}$", "u").test(piece3) && ` ${name} `.includes(` ${piece3.toUpperCase().split("").join(" ")} `);
+    const small2 = /* @__PURE__ */ new Map();
     const isSmall = (word) => {
       if (!dictation || !new RegExp("^\\p{Ll}{2,4}\\d*$", "u").test(word)) return false;
-      if (!small.has(word)) small.set(word, /\d/.test(word) || spelled2(word, codeToSpeech(word, lang, { inline: true, voices }).trim()));
-      return small.get(word);
+      if (!small2.has(word)) small2.set(word, /\d/.test(word) || spelled2(word, codeToSpeech(word, lang, { inline: true, voices }).trim()));
+      return small2.get(word);
     };
     const hint = (word, name, write, inCaps) => {
       if (!dictation || here.has(word)) return "";
@@ -4591,22 +5049,22 @@
       const joined = !word.includes("_") && pieces.length > 1 && (JOINED.test(word) || name.split(" ").some((p) => new RegExp("\\p{L}{2}", "u").test(p))) && !isSmall(word);
       if (again) return joined ? w.oneWord : "";
       const capitals = pieces.filter((p) => new RegExp("^\\p{Lu}", "u").test(p)).map((p) => p.length > 1 && isCaps(p) ? p.length <= 3 ? p.split("").join(" ") : p.toLowerCase() : p[0]);
-      const inside = capitals.length > (new RegExp("^\\p{Lu}", "u").test(word) ? 1 : 0);
-      const said = capitals.length && inWords(capitals, w), some = said && (said.length === 1 ? w.cap(said) : w.caps(said));
+      const inside2 = capitals.length > (new RegExp("^\\p{Lu}", "u").test(word) ? 1 : 0);
+      const said2 = capitals.length && inWords(capitals, w), some = said2 && (said2.length === 1 ? w.cap(said2) : w.caps(said2));
       return [
         joined && w.oneWord,
-        isSmall(word) ? w.allSmall : isCaps(word) ? !inCaps && w.allCaps : inside && (pieces.some((p) => spelled2(p, name)) ? w.only(some) : some),
-        lang === "fr" && pieces.some((p) => ACCENTED.has(p.toLowerCase())) && w.noAccent
+        isSmall(word) ? w.allSmall : isCaps(word) ? !inCaps && w.allCaps : inside2 && (pieces.some((p) => spelled2(p, name)) ? w.only(some) : some),
+        lang === "fr" && pieces.some((p) => ACCENTED2.has(p.toLowerCase())) && w.noAccent
       ].filter(Boolean).join(", ");
     };
     const nameOf = (word, write, inCaps) => {
-      if (isLetter2(word)) return `${write ? `${new RegExp("^\\p{Ll}", "u").test(word) ? w.small : w.big} ` : ""}${word[0].toUpperCase()}${word.length > 1 ? ` ${word.slice(1)}` : ""}`;
+      if (isLetter3(word)) return `${write ? `${new RegExp("^\\p{Ll}", "u").test(word) ? w.small : w.big} ` : ""}${word[0].toUpperCase()}${word.length > 1 ? ` ${word.slice(1)}` : ""}`;
       let name = codeToSpeech(word, lang, { inline: true, voices }).trim();
       if (JOINED.test(word) && !name.includes(" ")) name = piecesOf(word).join(" ");
       const how = hint(word, name.replace(/[^\p{L}\p{N}\s]/gu, ""), write, inCaps);
       return how ? `${name}, ${how},` : name;
     };
-    const tidy2 = (s) => s.replace(/\s+/g, " ").replace(/ ([,.])/g, "$1").replace(/,(?:\s*,)+/g, ",").trim();
+    const tidy3 = (s) => s.replace(/\s+/g, " ").replace(/ ([,.])/g, "$1").replace(/,(?:\s*,)+/g, ",").trim();
     const text = (s, write) => {
       const calls = [];
       let prev = "", open = false;
@@ -4632,7 +5090,7 @@
           return dictation && x ? ` ${x} ${w.guillemets} ` : t;
         }
         if (/^\d/.test(t)) return /^\d+(?:\.\d+)+$/.test(t) ? t.split(".").join(` ${w.dot} `) : t;
-        if (/^[\p{L}_$]/u.test(t)) return isSpecial(t) || dictation && write && isLetter2(t) && alone(all, k) ? nameOf(t, write) : t;
+        if (/^[\p{L}_$]/u.test(t)) return isSpecial(t) || dictation && write && isLetter3(t) && alone(all, k) ? nameOf(t, write) : t;
         if (t === "(") calls.push(/^[\p{L}_$]/u.test(before));
         const inCall = calls[calls.length - 1];
         if (t === ")") calls.pop();
@@ -4640,27 +5098,27 @@
         if (t === "-") return /^\s/.test(all[k + 1] || "") && /^\s/.test(before) ? w.signs[t] : t;
         return Object.prototype.hasOwnProperty.call(w.signs, t) ? ` ${w.signs[t]} ` : t;
       }).join("");
-      return tidy2(out);
+      return tidy3(out);
     };
     const code = (s, write = true, inCaps = false) => {
       const names = [];
       const src = String(s).replace(/[\p{L}_$][\p{L}\p{N}_$]*/gu, (word) => {
-        if (!isSpecial(word) && !(dictation && !isCaps(word) && (isLetter2(word) && !(word === s && new RegExp("^\\p{Lu}", "u").test(word)) || isSmall(word)))) return word;
+        if (!isSpecial(word) && !(dictation && !isCaps(word) && (isLetter3(word) && !(word === s && new RegExp("^\\p{Lu}", "u").test(word)) || isSmall(word)))) return word;
         names.push(word);
         const n = names.length - 1;
         return `zouav${String.fromCharCode(97 + Math.floor(n / 26) % 26, 97 + n % 26)}`;
       });
       if (names.length > 600) return codeToSpeech(s, lang, { inline: true, voices });
-      let said = codeToSpeech(src, lang, { inline: true, dictation, voices });
-      said = said.replace(lang === "fr" ? new RegExp("majuscule (?=[^\\p{L}\\s]?\\p{Lu})", "gu") : new RegExp("capital (?=[^\\p{L}\\s]?\\p{Lu})", "gu"), "");
-      said = lang === "fr" ? said.replace(/parenthèse ouvrante parenthèse fermante/g, w.signs["()"]) : said.replace(/open parenthesis close parenthesis/g, w.signs["()"]);
-      if (dictation) said = said.replace(lang === "fr" ? / espace (?=ouvrez les guillemets)/g : / space (?=open quote)/g, " ");
-      return tidy2(said.replace(/zouav([a-z])([a-z])/g, (_, a, b) => nameOf(names[(a.charCodeAt(0) - 97) * 26 + b.charCodeAt(0) - 97], write, inCaps)));
+      let said2 = codeToSpeech(src, lang, { inline: true, dictation, voices });
+      said2 = said2.replace(lang === "fr" ? new RegExp("majuscule (?=[^\\p{L}\\s]?\\p{Lu})", "gu") : new RegExp("capital (?=[^\\p{L}\\s]?\\p{Lu})", "gu"), "");
+      said2 = lang === "fr" ? said2.replace(/parenthèse ouvrante parenthèse fermante/g, w.signs["()"]) : said2.replace(/open parenthesis close parenthesis/g, w.signs["()"]);
+      if (dictation) said2 = said2.replace(lang === "fr" ? / espace (?=ouvrez les guillemets)/g : / space (?=open quote)/g, " ");
+      return tidy3(said2.replace(/zouav([a-z])([a-z])/g, (_, a, b) => nameOf(names[(a.charCodeAt(0) - 97) * 26 + b.charCodeAt(0) - 97], write, inCaps)));
     };
     const quoted = (s, write) => {
       const guard = /^\s*\[([^\][]*)\]\s*$/.exec(s);
-      const said = text(guard ? guard[1] : s, write).replace(/,$/, "");
-      return guard ? `${w.quote(said)} ${w.square}` : w.quote(said);
+      const said2 = text(guard ? guard[1] : s, write).replace(/,$/, "");
+      return guard ? `${w.quote(said2)} ${w.square}` : w.quote(said2);
     };
     return {
       ...w,
@@ -4718,7 +5176,7 @@
   }
   function automatonSteps({ nodes, edges, notes }, fr2, w, step) {
     const name = (id) => w.raw(nodes[Number(id)].label);
-    const all = (list2) => inWords(list2.map((n) => w.raw(n.label)), w);
+    const all = (list3) => inWords(list3.map((n) => w.raw(n.label)), w);
     for (const part of chunks(nodes, 6)) {
       step(part.length > 1 ? fr2 ? `${part.length} états, un cercle pour chacun, avec son nom dedans : ${all(part)}.` : `${part.length} states, a circle for each, with its name inside: ${all(part)}.` : fr2 ? `Un état : un cercle, avec son nom dedans : ${all(part)}.` : `One state: a circle, with its name inside: ${all(part)}.`, part.map((n) => `n:${n.id}`));
     }
@@ -4767,13 +5225,13 @@
       const actors = of("actor");
       const sides = actorSides(model);
       for (const side of ["left", "right"]) {
-        const list2 = actors.filter((a) => sides.get(a.id) === side);
-        if (!list2.length) continue;
-        const many = list2.length > 1;
+        const list3 = actors.filter((a) => sides.get(a.id) === side);
+        if (!list3.length) continue;
+        const many = list3.length > 1;
         const where = fr2 ? side === "left" ? "À gauche" : "À droite" : side === "left" ? "On the left" : "On the right";
         step(
-          fr2 ? `${where}, hors du rectangle, dessinez ${many ? `${list2.length} bonshommes, un sous l'autre, avec leur nom dessous` : "un bonhomme, avec son nom dessous"} : ${inWords(list2.map(labelOf), w)}.` : `${where}, outside the rectangle, draw ${many ? `${list2.length} stick figures, one below the other, each with its name underneath` : "a stick figure with its name underneath"}: ${inWords(list2.map(labelOf), w)}.`,
-          list2.map((a) => `n:${a.id}`)
+          fr2 ? `${where}, hors du rectangle, dessinez ${many ? `${list3.length} bonshommes, un sous l'autre, avec leur nom dessous` : "un bonhomme, avec son nom dessous"} : ${inWords(list3.map(labelOf), w)}.` : `${where}, outside the rectangle, draw ${many ? `${list3.length} stick figures, one below the other, each with its name underneath` : "a stick figure with its name underneath"}: ${inWords(list3.map(labelOf), w)}.`,
+          list3.map((a) => `n:${a.id}`)
         );
       }
       const cases = of("usecase");
@@ -4799,13 +5257,13 @@
       for (const n of of("class", "interface", "enum", "box")) {
         const what = n.kind === "interface" ? fr2 ? `, avec ${w.stereo("interface")} écrit au-dessus` : `, with ${w.stereo("interface")} written above it` : n.kind === "enum" ? fr2 ? `, avec ${w.stereo("enumeration")} écrit au-dessus` : `, with ${w.stereo("enumeration")} written above it` : n.isAbstract ? fr2 ? ", en italique car la classe est abstraite" : ", in italics because the class is abstract" : "";
         const also = n.stereo && !["interface", "enum"].includes(n.kind) ? `, ${over(n)}` : "";
-        const parts = n.fields.length && n.methods.length ? 3 : n.fields.length || n.methods.length ? 2 : 1;
-        const list2 = (ms) => ms.map((m) => (n.kind === "enum" && caps(ms) ? w.values : code)(`${m.visibility ? `${m.visibility} ` : ""}${m.text}`)).join(", ");
+        const parts2 = n.fields.length && n.methods.length ? 3 : n.fields.length || n.methods.length ? 2 : 1;
+        const list3 = (ms) => ms.map((m) => (n.kind === "enum" && caps(ms) ? w.values : code)(`${m.visibility ? `${m.visibility} ` : ""}${m.text}`)).join(", ");
         const caps = (ms) => ms.every((m) => m.text === m.text.toUpperCase());
         const under = [...n.fields, ...n.methods].filter((m) => m.isStatic);
-        step(fr2 ? `Classe ${code(n.label)} : un rectangle${parts > 1 ? ` coupé en ${parts} parties` : ""}. En haut, le nom ${code(n.label)}${what}${also}.` : `Class ${code(n.label)}: a rectangle${parts > 1 ? ` cut into ${parts} parts` : ""}. At the top, the name ${code(n.label)}${what}${also}.`, [`n:${n.id}`]);
-        chunks(n.fields, 4).forEach((ms, k) => step(n.kind === "enum" ? fr2 ? `Dans ${code(n.label)}, les valeurs${caps(ms) ? ", en majuscules" : ""} : ${list2(ms)}.` : `In ${code(n.label)}, the values${caps(ms) ? ", in capitals" : ""}: ${list2(ms)}.` : fr2 ? `Dans ${code(n.label)}, ${k ? "les attributs suivants" : n.methods.length ? "au milieu, les attributs" : "en bas, les attributs"} : ${list2(ms)}.` : `In ${code(n.label)}, ${k ? "the next attributes" : n.methods.length ? "in the middle, the attributes" : "at the bottom, the attributes"}: ${list2(ms)}.`, [`n:${n.id}`]));
-        chunks(n.methods, 4).forEach((ms, k) => step(fr2 ? `Dans ${code(n.label)}, ${k ? "les opérations suivantes" : "en bas, les opérations"} : ${list2(ms)}.` : `In ${code(n.label)}, ${k ? "the next operations" : "at the bottom, the operations"}: ${list2(ms)}.`, [`n:${n.id}`]));
+        step(fr2 ? `Classe ${code(n.label)} : un rectangle${parts2 > 1 ? ` coupé en ${parts2} parties` : ""}. En haut, le nom ${code(n.label)}${what}${also}.` : `Class ${code(n.label)}: a rectangle${parts2 > 1 ? ` cut into ${parts2} parts` : ""}. At the top, the name ${code(n.label)}${what}${also}.`, [`n:${n.id}`]);
+        chunks(n.fields, 4).forEach((ms, k) => step(n.kind === "enum" ? fr2 ? `Dans ${code(n.label)}, les valeurs${caps(ms) ? ", en majuscules" : ""} : ${list3(ms)}.` : `In ${code(n.label)}, the values${caps(ms) ? ", in capitals" : ""}: ${list3(ms)}.` : fr2 ? `Dans ${code(n.label)}, ${k ? "les attributs suivants" : n.methods.length ? "au milieu, les attributs" : "en bas, les attributs"} : ${list3(ms)}.` : `In ${code(n.label)}, ${k ? "the next attributes" : n.methods.length ? "in the middle, the attributes" : "at the bottom, the attributes"}: ${list3(ms)}.`, [`n:${n.id}`]));
+        chunks(n.methods, 4).forEach((ms, k) => step(fr2 ? `Dans ${code(n.label)}, ${k ? "les opérations suivantes" : "en bas, les opérations"} : ${list3(ms)}.` : `In ${code(n.label)}, ${k ? "the next operations" : "at the bottom, the operations"}: ${list3(ms)}.`, [`n:${n.id}`]));
         if (under.length) step(fr2 ? `Soulignez ${inWords(under.map((m) => w.ref(m.text, true)), w)} : c'est statique.` : `Underline ${inWords(under.map((m) => w.ref(m.text, true)), w)}: static.`, [`n:${n.id}`]);
       }
     } else if (type === "state") {
@@ -4833,9 +5291,9 @@
           ["choice", fr2 ? "un petit losange pour le choix" : "a small diamond for the choice", fr2 ? "petits losanges pour les choix" : "small diamonds for the choices"],
           ["bar", fr2 ? "une barre épaisse pour ce qui se passe en parallèle" : "a thick bar for what happens in parallel", fr2 ? "barres épaisses pour ce qui se passe en parallèle" : "thick bars for what happens in parallel"]
         ]) {
-          const list2 = mine(kind);
-          if (list2.length === 1) step(first(`${one}.`), [`n:${list2[0].id}`]);
-          else if (list2.length) step(first(fr2 ? `${list2.length} ${many} : ${inWords(list2.map((n) => name(n.id)), w)} (n'écrivez pas ces numéros).` : `${list2.length} ${many}: ${inWords(list2.map((n) => name(n.id)), w)} (do not write these numbers).`), list2.map((n) => `n:${n.id}`));
+          const list3 = mine(kind);
+          if (list3.length === 1) step(first(`${one}.`), [`n:${list3[0].id}`]);
+          else if (list3.length) step(first(fr2 ? `${list3.length} ${many} : ${inWords(list3.map((n) => name(n.id)), w)} (n'écrivez pas ces numéros).` : `${list3.length} ${many}: ${inWords(list3.map((n) => name(n.id)), w)} (do not write these numbers).`), list3.map((n) => `n:${n.id}`));
         }
         for (const n of mine("final")) step(k >= 0 ? first(fr2 ? "un rond noir entouré d'un cercle : sa fin." : "a black dot inside a circle: its end.") : first(fr2 ? "la fin : un rond noir entouré d'un cercle." : "the end: a black dot inside a circle."), [`n:${n.id}`]);
       };
@@ -4863,14 +5321,14 @@
         }
       }
     }
-    const hung = associationLinks(edges);
-    const inOrder = edges.map((e, k) => ({ e, k, at: hung.has(k) ? Math.max(k, hung.get(k).on) : k })).sort((x, y) => x.at - y.at || (hung.has(x.k) ? 1 : 0) - (hung.has(y.k) ? 1 : 0) || x.k - y.k);
+    const hung2 = associationLinks(edges);
+    const inOrder = edges.map((e, k) => ({ e, k, at: hung2.has(k) ? Math.max(k, hung2.get(k).on) : k })).sort((x, y) => x.at - y.at || (hung2.has(x.k) ? 1 : 0) - (hung2.has(y.k) ? 1 : 0) || x.k - y.k);
     inOrder.forEach(({ e, k }) => {
       if (done.has(k)) return;
       const show = [`e:${k}`];
       if (e.kind === "assocclass") {
         const [a, b] = e.pair;
-        const { on, links } = hung.get(k), its = on >= 0 && links.length > 1 ? edges[on].label : "";
+        const { on, links } = hung2.get(k), its = on >= 0 && links.length > 1 ? edges[on].label : "";
         const rank = on >= 0 && links.length > 1 && (!its || links.filter((n) => edges[n].label === its).length > 1) ? `${w.nth[links.indexOf(on)] || links.indexOf(on) + 1} ` : "";
         const which2 = its ? ` ${w.ref(its)}` : "";
         step(fr2 ? `Du milieu du ${rank}trait${which2} entre ${name(a)} et ${name(b)}, tracez un trait en pointillés jusqu'à ${name(e.to)} : c'est ${type === "object" ? "l'objet de ce lien" : "la classe d'association"}.` : `From the middle of the ${rank}line${which2} between ${name(a)} and ${name(b)}, draw a dashed line to ${name(e.to)}: it is the ${type === "object" ? "object of this link" : "association class"}.`, show);
@@ -4890,14 +5348,14 @@
       const label = e.label ? w.quote(e.label) : "";
       const above = label ? fr2 ? `, avec ${label} écrit dessus` : `, with ${label} written on it` : "";
       const itself = e.from === e.to, diamond = e.kind === "compose" || e.kind === "aggregate";
-      const near = [
+      const near2 = [
         [e.multFrom, e.roleFrom, A, itself && (diamond ? fr2 ? "du côté du losange" : "on the side of the diamond" : e.kind === "assoc" ? fr2 ? "à un bout" : "at one end" : fr2 ? "au départ de la flèche" : "where the arrow starts")],
         [e.multTo, e.roleTo, B, itself && (e.kind === "assoc" || diamond ? fr2 ? "à l'autre bout" : "at the other end" : fr2 ? "à la pointe" : "at its head")]
       ].filter(([m, r]) => m || r).map(([m, r, x, at]) => `${[m && w.mult(m), r && `${fr2 ? "le rôle" : "the role"} ${w.quote(r)}`].filter(Boolean).join(` ${w.and} `)} ${at || (fr2 ? `à côté de ${x}` : `next to ${x}`)}`);
-      const small = [[e.qualFrom, itself ? fr2 ? "À un bout" : "At one end" : fr2 ? `Du côté de ${A}` : `On the side of ${A}`], [e.qualTo, itself ? fr2 ? "À l'autre bout" : "At the other end" : fr2 ? `Du côté de ${B}` : `On the side of ${B}`]].filter(([q]) => q).map(([q, at]) => fr2 ? ` ${at}, le trait part d'un petit rectangle collé à la classe, avec ${w.quote(q)} écrit dedans : association qualifiée.` : ` ${at}, the line starts from a small rectangle against the class, with ${w.quote(q)} written in it: a qualified association.`).join("");
-      const mults = small + (near.length ? fr2 ? ` Écrivez ${near.join(e.roleFrom || e.roleTo || itself ? ", et " : " et ")}.` : ` Write ${near.join(e.roleFrom || e.roleTo || itself ? ", and " : " and ")}.` : "");
+      const small2 = [[e.qualFrom, itself ? fr2 ? "À un bout" : "At one end" : fr2 ? `Du côté de ${A}` : `On the side of ${A}`], [e.qualTo, itself ? fr2 ? "À l'autre bout" : "At the other end" : fr2 ? `Du côté de ${B}` : `On the side of ${B}`]].filter(([q]) => q).map(([q, at]) => fr2 ? ` ${at}, le trait part d'un petit rectangle collé à la classe, avec ${w.quote(q)} écrit dedans : association qualifiée.` : ` ${at}, the line starts from a small rectangle against the class, with ${w.quote(q)} written in it: a qualified association.`).join("");
+      const mults = small2 + (near2.length ? fr2 ? ` Écrivez ${near2.join(e.roleFrom || e.roleTo || itself ? ", et " : " et ")}.` : ` Write ${near2.join(e.roleFrom || e.roleTo || itself ? ", and " : " and ")}.` : "");
       const ab = howMany(e.multTo, fr2), ba = howMany(e.multFrom, fr2);
-      const read = ab && ba && type === "class" && !itself && !w.dictation && !small ? fr2 ? ` Cela veut dire : pour un ${A}, ${ab} ${B} ; pour un ${B}, ${ba} ${A}.` : ` It means: for one ${A}, ${ab} ${B}; for one ${B}, ${ba} ${A}.` : "";
+      const read = ab && ba && type === "class" && !itself && !w.dictation && !small2 ? fr2 ? ` Cela veut dire : pour un ${A}, ${ab} ${B} ; pour un ${B}, ${ba} ${A}.` : ` It means: for one ${A}, ${ab} ${B}; for one ${B}, ${ba} ${A}.` : "";
       if (e.kind === "inherit") {
         step(fr2 ? `Trait plein de ${A} vers ${B}, terminé par un triangle vide du côté de ${B} : ${A} hérite de ${B}.` : `Solid line from ${A} to ${B}, ending in an empty triangle on the side of ${B}: ${A} inherits from ${B}.`, show);
       } else if (e.kind === "realize") {
@@ -4960,8 +5418,8 @@
         const why = { alt: fr2 ? "un choix" : "a choice", opt: fr2 ? "facultatif" : "optional", loop: fr2 ? "une boucle" : "a loop", par: fr2 ? "en parallèle" : "in parallel", break: fr2 ? "une interruption" : "an interruption" }[e.op];
         step(fr2 ? `Commencez un cadre autour des messages qui suivent. Dans son coin en haut à gauche : ${code(e.op)}${why ? ` (${why})` : ""}${e.guard ? `, puis la condition ${w.quote(e.guard)}` : ""}.` : `Start a frame around the next messages. In its top left corner: ${code(e.op)}${why ? ` (${why})` : ""}${e.guard ? `, then the condition ${w.quote(e.guard)}` : ""}.`, show);
       } else if (e.t === "else") {
-        const next = (ops[ops.length - 1] || {}).op === "par" ? fr2 ? "ce qui se fait en même temps" : "what happens at the same time" : fr2 ? "l'autre cas" : "the other case";
-        step(fr2 ? `Dans le cadre, une ligne horizontale en pointillés, puis ${next}${e.guard ? ` : ${w.quote(e.guard)}` : ""}.` : `Inside the frame, a horizontal dashed line, then ${next}${e.guard ? `: ${w.quote(e.guard)}` : ""}.`, show);
+        const next2 = (ops[ops.length - 1] || {}).op === "par" ? fr2 ? "ce qui se fait en même temps" : "what happens at the same time" : fr2 ? "l'autre cas" : "the other case";
+        step(fr2 ? `Dans le cadre, une ligne horizontale en pointillés, puis ${next2}${e.guard ? ` : ${w.quote(e.guard)}` : ""}.` : `Inside the frame, a horizontal dashed line, then ${next2}${e.guard ? `: ${w.quote(e.guard)}` : ""}.`, show);
       } else if (e.t === "close") {
         const { op, k: opened } = ops.pop();
         step(fr2 ? `Fermez le cadre ${code(op)}.` : `Close the ${code(op)} frame.`, [`m:${opened}`]);
@@ -4992,11 +5450,11 @@
       if (s.kind === "action") return texted(s);
       if (s.kind === "decision" && s.text) return precise ? `${rank(s) || (fr2 ? "le " : "the ")}${fr2 ? "losange" : "diamond"} ${w.ref(s.text)}` : texted(s);
       const words = fr2 ? { start: "le départ", stop: "la fin", flowend: "la fin du flux", merge: "le losange de fusion", fork: "la barre", join: "la barre de fin", decision: "le losange" } : { start: "the start", stop: "the end", flowend: "the end of the flow", merge: "the merge diamond", fork: "the bar", join: "the closing bar", decision: "the diamond" };
-      const mark = (precise || alike(s) && s.k !== latest) && about.get(s.k);
-      if (!mark) return words[s.kind];
-      const x = texted(shapes[mark.k]);
-      const at = { above: fr2 ? "au-dessus de" : "above", under: fr2 ? "sous" : "under", of: fr2 ? "de la décision" : "of the decision" }[mark.where];
-      return `${words[s.kind]} ${fr2 && at.endsWith(" de") ? `${at.slice(0, -3)} ${from_(x)}` : at === "de la décision" ? x.startsWith("le ") ? `du ${x.slice(3).replace(/ /, " losange ")}` : `${at} ${x}` : `${at} ${x}`}${mark.where === "above" && lanes.length > 1 ? lane(s) : ""}`;
+      const mark2 = (precise || alike(s) && s.k !== latest) && about.get(s.k);
+      if (!mark2) return words[s.kind];
+      const x = texted(shapes[mark2.k]);
+      const at = { above: fr2 ? "au-dessus de" : "above", under: fr2 ? "sous" : "under", of: fr2 ? "de la décision" : "of the decision" }[mark2.where];
+      return `${words[s.kind]} ${fr2 && at.endsWith(" de") ? `${at.slice(0, -3)} ${from_(x)}` : at === "de la décision" ? x.startsWith("le ") ? `du ${x.slice(3).replace(/ /, " losange ")}` : `${at} ${x}` : `${at} ${x}`}${mark2.where === "above" && lanes.length > 1 ? lane(s) : ""}`;
     };
     const inTo = (k) => arrows.map((a, n) => ({ ...a, n })).filter((a) => a.to === k);
     const pending = [];
@@ -5043,8 +5501,8 @@
         if (shapes[k].kind !== "merge") return;
       }
     };
-    const walk = (list2) => {
-      for (const b of list2) {
+    const walk = (list3) => {
+      for (const b of list3) {
         if (b.t === "repeat") beside(b.first, "above");
         if (b.t === "if" && b.merge && b.s.text) marks.set(b.merge.k, { where: "of", k: b.s.k });
         if (b.t === "fork") {
@@ -5060,8 +5518,8 @@
   }
   function activityOrder(model) {
     const out = [];
-    const walk = (list2) => {
-      for (const b of list2) {
+    const walk = (list3) => {
+      for (const b of list3) {
         if (b.t === "repeat") {
           out.push(b.first.k);
           walk(b.list);
@@ -5084,8 +5542,1946 @@
     return orders.get(model).indexOf(k);
   }
 
+  // src/js/graph-maths.js
+  var tidy = (v) => Number.isFinite(v) ? Number(v.toPrecision(12)) + 0 : v;
+  var GREEK2 = { alpha: "α", beta: "β", gamma: "γ", delta: "δ", Delta: "Δ", epsilon: "ε", varepsilon: "ε", lambda: "λ", Lambda: "Λ", mu: "μ", nu: "ν", pi: "π", rho: "ρ", sigma: "σ", Sigma: "Σ", tau: "τ", theta: "θ", phi: "φ", varphi: "φ", Phi: "Φ", omega: "ω", Omega: "Ω" };
+  var UPPER = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+  var LOWER = "₀₁₂₃₄₅₆₇₈₉";
+  function plainMaths(source) {
+    let s = String(source ?? "").replace(/\$/g, "").replace(/\{\s*,\s*\}/g, ",").replace(/\\%/g, "%").replace(/\\[,;:! ]|~|\\q?quad(?![A-Za-z])|[\u00A0\u202F\u2009]/g, " ").replace(/\\(?:left|right|displaystyle|[bB]igg?[lr]?|limits)(?![A-Za-z])/g, "").replace(/[−–]/g, "-").replace(/\\(?:cdot|times|ast)(?![A-Za-z])|[×·∙]/g, "*").replace(/\\div(?![A-Za-z])|÷/g, "/").replace(/\\(?:leqslant|leq|le)(?![A-Za-z])|<=/g, "≤").replace(/\\(?:geqslant|geq|ge)(?![A-Za-z])|>=/g, "≥").replace(/\\lt(?![A-Za-z])/g, "<").replace(/\\gt(?![A-Za-z])/g, ">").replace(/\\infty(?![A-Za-z])/g, "∞").replace(/\\in(?![A-Za-z])/g, "∈").replace(/\\([{}])/g, "$1").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (d) => `^${[...d].map((c) => UPPER.indexOf(c)).join("")}`).replace(/[₀₁₂₃₄₅₆₇₈₉]+/g, (d) => `_${[...d].map((c) => LOWER.indexOf(c)).join("")}`).replace(/\\[dtc]?frac\s*(\d)\s*(\d)/g, "(($1)/($2))").replace(new RegExp("(^|[^\\\\\\p{L}])(alpha|beta|gamma|lambda|theta|sigma|mu)(?!\\p{L})", "gu"), (all, before, name) => before + GREEK2[name]).replace(/\\([A-Za-z]+)/g, (all, name) => GREEK2[name] ?? (/^(?:[dtc]?frac|sqrt|text|mathrm|mathbb|operatorname)$/.test(name) ? all : ` ${name}`));
+    for (let k = 0; k < 12 && s.includes("{"); k++) {
+      const before = s;
+      s = s.replace(/\\[dtc]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "(($1)/($2))").replace(/\\sqrt\s*\{([^{}]*)\}/g, " sqrt($1)").replace(/_\{\s*([\p{L}\p{N}]+)\s*\}/gu, "_$1").replace(/\\(?:text|mathrm|mathbb|operatorname)\s*\{([^{}]*)\}/g, " $1 ").replace(/\^\{([^{}]*)\}/g, "^($1)");
+      if (s === before) s = s.replace(/\{([^{}]*)\}/g, "($1)");
+    }
+    return s.replace(/\s+/g, " ").trim();
+  }
+  var FUNCTIONS = { exp: Math.exp, ln: Math.log, log: Math.log10, sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan, abs: Math.abs };
+  var CONSTANTS = { e: Math.E, "π": Math.PI, pi: Math.PI };
+  function formula(source, names = ["x"], given = {}) {
+    const words = [...Object.keys(FUNCTIONS), ...names, ...Object.keys(given), ...Object.keys(CONSTANTS)].sort((a, b) => b.length - a.length);
+    const tokens = [];
+    let s = plainMaths(source);
+    while (s = s.trimStart()) {
+      const number3 = /^(?:\d{1,3}(?: \d{3})+(?!\d)|\d+)(?:[.,]\d+)?/.exec(s);
+      const word = number3 ? null : words.find((w) => s.startsWith(w) && !/^_\w/.test(s.slice(w.length)));
+      if (number3) {
+        tokens.push({ v: Number(number3[0].replace(/ /g, "").replace(",", ".")) });
+        s = s.slice(number3[0].length);
+      } else if (word) {
+        tokens.push({ name: word });
+        s = s.slice(word.length);
+      } else if (/^[-+*/^()[\]|%]/.test(s)) {
+        tokens.push({ op: s[0] === "[" ? "(" : s[0] === "]" ? ")" : s[0] });
+        s = s.slice(1);
+      } else throw new Error(`not a formula: ${s}`);
+    }
+    let at = 0, open = 0;
+    const op = (c) => tokens[at] && tokens[at].op === c;
+    const starts = () => {
+      const t = tokens[at];
+      return !!t && ("v" in t || !!t.name || t.op === "(" || t.op === "|" && !open);
+    };
+    const need = (c) => {
+      if (!op(c)) throw new Error(`${c} missing`);
+      at++;
+    };
+    const sum = () => {
+      let a = product2();
+      while (op("+") || op("-")) {
+        const minus = op("-");
+        at++;
+        const l = a, r = product2();
+        a = minus ? (e) => l(e) - r(e) : (e) => l(e) + r(e);
+      }
+      return a;
+    };
+    const product2 = () => {
+      let a = signed();
+      for (; ; ) {
+        const l = a;
+        if (op("*")) {
+          at++;
+          const r = signed();
+          a = (e) => l(e) * r(e);
+        } else if (op("/")) {
+          at++;
+          const r = signed();
+          a = (e) => l(e) / r(e);
+        } else if (starts()) {
+          const r = power();
+          a = (e) => l(e) * r(e);
+        } else return a;
+      }
+    };
+    const signed = () => {
+      if (op("-")) {
+        at++;
+        const r = signed();
+        return (e) => -r(e);
+      }
+      if (op("+")) {
+        at++;
+        return signed();
+      }
+      return power();
+    };
+    const power = () => {
+      const base = tokens[at] && tokens[at].name === "e", a = atom2();
+      if (!op("^")) return a;
+      at++;
+      const bare3 = base && !op("(");
+      let b = signed();
+      while (bare3 && starts()) {
+        const l = b, r = power();
+        b = (e) => l(e) * r(e);
+      }
+      return (e) => a(e) ** b(e);
+    };
+    const atom2 = () => {
+      const t = tokens[at++];
+      if (!t) throw new Error("unfinished");
+      let a;
+      if ("v" in t) a = () => t.v;
+      else if (t.name && FUNCTIONS[t.name]) {
+        const f = FUNCTIONS[t.name];
+        let inside2;
+        if (op("(")) {
+          at++;
+          inside2 = sum();
+          need(")");
+        } else {
+          inside2 = power();
+          while (starts() && !FUNCTIONS[tokens[at].name]) {
+            const l = inside2, r = power();
+            inside2 = (e) => l(e) * r(e);
+          }
+        }
+        a = (e) => f(inside2(e));
+      } else if (t.name) a = names.includes(t.name) ? (e) => e[t.name] : () => given[t.name] ?? CONSTANTS[t.name];
+      else if (t.op === "(") {
+        const was = open;
+        open = 0;
+        const inside2 = sum();
+        open = was;
+        need(")");
+        a = inside2;
+      } else if (t.op === "|") {
+        open++;
+        const inside2 = sum();
+        open--;
+        need("|");
+        a = (e) => Math.abs(inside2(e));
+      } else throw new Error(`unexpected ${t.op}`);
+      if (op("%")) {
+        at++;
+        const l = a;
+        a = (e) => l(e) / 100;
+      }
+      return a;
+    };
+    const out = sum();
+    if (at < tokens.length) throw new Error("something left");
+    return out;
+  }
+  var gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+  function readNumber(raw, lang = "fr") {
+    const text = String(raw ?? "").trim();
+    if (!text) return null;
+    const s = plainMaths(text), fr2 = lang === "fr";
+    const f = /^([-+]?)\(*([-+]?)(\d+)\)*\s*\/\s*\(*(\d+)\)*$/.exec(s);
+    if (f && Number(f[4])) {
+      const n = Number(f[3]) * (f[1] === "-" !== (f[2] === "-") ? -1 : 1), d = Number(f[4]);
+      return { v: n / d, n, d, md: fraction2(n, d) };
+    }
+    const m = /^([-+]?)\s*(\d{1,3}(?:[ ']\d{3})+|\d*)(?:([.,])(\d+))?\s*(%?)$/.exec(!fr2 && /^[-+]?[1-9]\d{0,2}(?:,\d{3})+(?![\d,])/.test(s) ? s.replace(/,/g, "") : s);
+    if (m && (m[2] || m[4])) {
+      const whole2 = m[2].replace(/[ ']/g, "") || "0", v = Number(`${m[1] === "-" ? "-" : ""}${whole2}${m[4] ? `.${m[4]}` : ""}`);
+      const shown = `${whole2}${m[4] ? `${fr2 ? "," : "."}${m[4]}` : ""}`;
+      return { v: m[5] ? v / 100 : v, percent: !!m[5], md: `${m[1] === "-" ? `$-${shown.replace(",", "{,}")}$` : shown}${m[5] ? fr2 ? " %" : "%" : ""}` };
+    }
+    const e = /^([-+]?\d+(?:[.,]\d+)?)[eE]([-+]?\d+)$/.exec(s);
+    if (e) return { v: Number(`${e[1].replace(",", ".")}e${e[2]}`), md: `$${e[1].replace(/[.,]/, fr2 ? "{,}" : ".")} \\times 10^{${Number(e[2])}}$` };
+    if (/^[-+]?\s*(?:∞|inf(?:inity|ini)?|oo)$/i.test(s)) return { v: s[0] === "-" ? -Infinity : Infinity, md: s[0] === "-" ? "$-\\infty$" : "$+\\infty$" };
+    try {
+      const v = formula(text, [])({});
+      return Number.isFinite(v) ? { v, md: `$${text.replace(/\$/g, "")}$` } : null;
+    } catch {
+      return null;
+    }
+  }
+  var fraction2 = (n, d) => d === 1 ? number2(n) : `$${n < 0 ? "-" : ""}\\frac{${Math.abs(n)}}{${d}}$`;
+  function product(list3, lang) {
+    if (list3.some((x) => x.d) && list3.every((x) => x.d || Number.isInteger(x.v))) {
+      const n = list3.reduce((s, x) => s * (x.d ? x.n : x.v), 1), d = list3.reduce((s, x) => s * (x.d || 1), 1), g = gcd(n, d) || 1;
+      return { v: n / d, n: n / g, d: d / g, md: fraction2(n / g, d / g) };
+    }
+    const v = tidy(list3.reduce((s, x) => s * x.v, 1));
+    return { v, md: number2(v, lang) };
+  }
+  function number2(v, lang = "fr", digits = 4) {
+    let r = tidy(v);
+    if (!Number.isFinite(r)) return r > 0 ? "$+\\infty$" : "$-\\infty$";
+    r = Math.abs(r) >= 0.01 || r === 0 ? Number(r.toFixed(digits)) : Number(r.toPrecision(2));
+    let s = String(Math.abs(r));
+    if (s.includes("e")) s = Math.abs(r) < 1 ? Math.abs(r).toFixed(10).replace(/0+$/, "") : String(Math.round(Math.abs(r)));
+    if (lang === "fr") s = s.replace(".", ",");
+    return r < 0 ? `$-${s.replace(",", "{,}")}$` : s;
+  }
+  function exact(v, lang = "fr") {
+    const r = tidy(v), bare3 = (s) => s.replace(/^\$|\$$/g, "").replace(/^(\d+),(\d)/, "$1{,}$2");
+    const short = Math.abs(r - Number(r.toFixed(4))) < 1e-9 * Math.max(1, Math.abs(r));
+    if (!short) for (let d = 3; d <= 200; d++) {
+      const n = Math.round(r * d);
+      if (n && Math.abs(n) < 1e4 && Math.abs(r - n / d) < 1e-9 * Math.max(1, Math.abs(r))) {
+        const md2 = fraction2(n, d);
+        return { md: md2, tex: bare3(md2), sign: "=" };
+      }
+    }
+    const md = number2(r, lang);
+    return short ? { md, tex: bare3(md), sign: "=" } : { md: `$\\approx ${bare3(md)}$`, tex: bare3(md), sign: "\\approx" };
+  }
+  function graduate(low, high, { parts: parts2 = 6, zero = true, whole: whole2 = false } = {}) {
+    if (zero) {
+      low = Math.min(0, low);
+      high = Math.max(0, high);
+    }
+    if (!(high > low)) high = low + 1;
+    const raw = (high - low) / parts2, p = 10 ** Math.floor(Math.log10(raw));
+    let step = tidy([1, 2, 5, 10].find((k) => k * p >= raw * 0.999) * p);
+    if (whole2) step = Math.max(1, Math.round(step));
+    const first = Math.floor(tidy(low / step)), last = Math.ceil(tidy(high / step));
+    return { from: tidy(first * step), to: tidy(last * step), step, ticks: Array.from({ length: last - first + 1 }, (_, k) => tidy((first + k) * step)) };
+  }
+  function graduateFractions(values) {
+    const parts2 = values.filter((x) => x.d && x.d > 1);
+    if (!parts2.length || values.some((x) => !x.d && !Number.isInteger(x.v))) return null;
+    const den = parts2.reduce((s, x) => s * x.d / gcd(s, x.d), 1);
+    const top = Math.max(...values.map((x) => Math.round(x.v * den)));
+    if (den > 120 || top > 30 || values.some((x) => x.v < 0)) return null;
+    const by = [1, 2, 5, 10].find((k) => top / k <= 10), last = Math.ceil(top / by);
+    return { from: 0, to: last * by / den, step: by / den, den, by, ticks: Array.from({ length: last + 1 }, (_, k) => k * by / den) };
+  }
+
+  // src/js/graph.js
+  var GRAPH_NAMES = "graphs?|graphes?|graphiques?|charts?|plots?";
+  var DRAWN_NAMES = `plantuml|puml|uml|${GRAPH_NAMES}`;
+  var FENCE2 = new RegExp(`^\\s*\`\`\`[ \\t]*(?:${GRAPH_NAMES})(?![\\p{L}\\p{N}_-])[ \\t]*([^\\n]*)\\n([\\s\\S]*?)(?:\`\`\`\\s*)?$`, "iu");
+  function graphSource(md) {
+    const m = FENCE2.exec(String(md || ""));
+    return m ? `${m[1].trim() ? `type: ${m[1].trim()}
+` : ""}${m[2]}` : null;
+  }
+  function graphLines(source) {
+    return String(source || "").split("\n").map((l) => l.trim()).filter((l) => l && !/^type\s*[:=]/i.test(l)).map((l) => `- ${l}`).join("\n");
+  }
+  var bare = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/’/g, "'").replace(/[\s_]+/g, " ").trim();
+  var TYPES = [
+    ["automaton", /automat|^(?:n?afn|n?afd|afnd|nfa|dfa|ndfa|fsm|e nfa)\b|state (?:machine|diagram|graph)|transition (?:graph|diagram)|(?:graphe|diagramme) (?:de|des) (?:transitions?|etats)/],
+    ["cdf", /^(?:cdf|(?:fonction de )?repartition|(?:cumulative )?distribution(?: function)?|step ?(?:function|graph|chart|plot)?|escalier|staircase)$/],
+    ["tree", /tree|arbre|^ast$|branch/],
+    ["histogram", /^histo/],
+    ["cumulative", /cumul|ogive/],
+    ["bars", /^(?:bars?|batons?|barres?|bar ?(?:chart|graph|plot|diagram)|(?:diagramme|graphique) (?:en|a) (?:batons?|barres?)|columns?|column chart|tuyaux d'orgue|sticks?|stick ?(?:chart|diagram|plot))$/],
+    ["line", /^(?:lines?|line ?(?:chart|graph|plot)|polygone?(?: .*)?|evolution|serie chronologique|time series)$/],
+    ["curve", /^(?:curves?|courbes?|functions?|fonctions?|plot|densit[ey]s?(?: .*)?)$/],
+    ["scatter", /scatter|nuage|^points?$/],
+    ["pie", /^pie|camembert|circulaire|secteurs/],
+    ["box", /^box|moustache|^boite/],
+    ["venn", /venn|ensembles|^sets?$/],
+    ["lp", /^(?:lp|pl)$|linear prog|programmation lin|programme lin|methode graphique|graphical|^region/],
+    ["gantt", /gantt|planning|schedule|ordonnancement/],
+    ["network", /network|reseau|^graphe?s?$|pert|mpm|^flows?$|flot|digraph|^cpm$/],
+    ["timing", /timing|chronogramme|waveform/],
+    ["circuit", /circuit|logigramme|gates?$|portes/]
+  ];
+  var KEYS = {
+    title: /^(?:title|titre|nom|name)$/,
+    scale: /^(?:scale|echelle)$/,
+    x: /^(?:x|axe (?:des )?x|x[ -]axis|abscisses?|axe horizontal|horizontal(?: axis)?)$/,
+    y: /^(?:y|axe (?:des )?y|y[ -]axis|ordonnees?|axe vertical|vertical(?: axis)?)$/,
+    polygon: /^(?:frequency )?polygone?$/,
+    median: /^mediane?$/,
+    falling: /^(?:decreasing|falling|decroissante?s?)$/,
+    mean: /^(?:mean(?: point)?|moyenne|point moyen)$/,
+    regression: /^(?:regression|least squares|moindres carres)$/,
+    line: /^(?:line|droite|asymptote)s?$/,
+    point: /^points?$/,
+    shade: /^(?:shade|shaded|hachures?|hachurer?|zone|surface|area)$/,
+    letters: /^(?:letters?|lettres?)$/,
+    given: /^(?:given|params?|parameters?|parametres?|avec|with)$/,
+    products: /^(?:products?|produits?)$/,
+    sets: /^(?:sets?|ensembles?)$/,
+    path: /^(?:path|chemin|bold|gras|critical path|chemin critique)$/,
+    critical: /^(?:critical|critiques?|critical tasks|taches critiques)$/,
+    one: /^(?:(?:one|single)(?: (?:row|line|bar))?|une (?:seule )?ligne|rows?|lignes?)$/,
+    initial: /^(?:initial(?: states?)?|start(?: states?)?|etats? initia(?:l|ux)|initiale?|depart|debut)$/,
+    final: /^(?:finals?(?: states?)?|accept(?:ing|s)?(?: states?)?|etats? (?:final|finaux|finals|acceptants?|accepteurs?|terminal|terminaux)|finaux|finales?|acceptants?|terminaux)$/,
+    marks: /^(?:marks?|marques?)$/,
+    max: /^(?:max(?:imi[sz]er?)?|maximum)$/,
+    min: /^(?:min(?:imi[sz]er?)?|minimum)$/,
+    window: /^(?:window|fenetre|(?:x )?range|interval(?:le)?)$/,
+    bits: /^(?:bits?|message|(?:suite|sequence|bit sequence)(?: binaire)?)$/,
+    inputs: /^(?:inputs?|entrees?)$/,
+    outputs: /^(?:outputs?|sorties?)$/
+  };
+  var OPTIONS = {
+    bars: ["x", "y"],
+    line: ["x", "y"],
+    histogram: ["x", "y", "polygon"],
+    cumulative: ["x", "y", "median", "falling"],
+    cdf: ["x", "y"],
+    curve: ["x", "y", "shade", "point", "line", "given", "letters", "window"],
+    scatter: ["x", "y", "line", "regression", "mean"],
+    tree: ["products"],
+    pie: [],
+    box: ["x"],
+    venn: ["sets", "shade"],
+    lp: ["x", "y", "max", "min"],
+    network: ["path", "marks"],
+    automaton: ["initial", "final", "path"],
+    gantt: ["x", "critical", "one"],
+    timing: ["x", "bits"],
+    circuit: ["inputs", "outputs"]
+  };
+  var yes = (s) => /^(?:yes|oui|true|vrai|1|on|both|les deux)$/.test(bare(s));
+  var MATHS = new RegExp("\\\\[A-Za-z]|[_^=<>≤≥∩∪]|^\\p{L}['′’]*$|^\\p{Lu}['′’]*\\d*$|^\\p{L}\\([^()]*\\)$|^[-+*/(){}[\\].,;:|&!%]$|^\\p{Lu}{2}$", "u");
+  var OPERATOR = /^(?:max|min|exp|ln|log|sin|cos|tan|lim|sup|inf|[Cc]ard|det|dim|mod|pgcd|ppcm|gcd|lcm|Var|Cov|Bin|Poiss|Bern|frac|dfrac|overline|bar|text|mathcal|mathbb|mathrm)$/;
+  var SMALL_WORD = /^(?:en|de|du|la|le|les|un|une|of|in|to|by|per|par|et|ou|or|and|sur|on|si|if|au|aux|à|the|au[- ]moins)$/i;
+  var GREEK_NAME = /(^|[^\\\p{L}])(alpha|beta|gamma|lambda|theta|sigma|epsilon|mu|omega|delta)(?![\p{L}{])/gu;
+  var GREEK_ALONE = /^(?:alpha|beta|gamma|lambda|theta|sigma|epsilon|mu|omega|delta)$/;
+  var FUNCTION_NAME = /(^|[^\\\p{L}{])(max|min|exp|ln|log|sin|cos|tan)(?![\p{L}}])/gu;
+  var inText = (s) => s.replace(new RegExp("(\\\\[A-Za-z]+(?:\\s*\\{[^{}]*\\})?)|\\p{L}{2,}\\d*", "gu"), (w, command) => command || OPERATOR.test(w) || new RegExp("^(?:[a-c]+|\\p{Lu}+\\d*|.{2}\\d*)$", "u").test(w) && !/^(?:id|nb)\d*$/.test(w) || !new RegExp("^\\p{L}\\p{Ll}+\\d*$", "u").test(w) ? w : `\\text{${w}}`);
+  var tidyMaths = (s) => inText(s.trim().replace(GREEK_NAME, "$1\\$2").replace(FUNCTION_NAME, "$1\\$2")).replace(/_(\d{2,}|[i-n]{2}(?![A-Za-z]))/g, "_{$1}").replace(/(\d),(?=\d)/g, "$1{,}").replace(/<=|≤/g, "\\leq ").replace(/>=|≥/g, "\\geq ").replace(/!=|≠/g, "\\neq ").replace(/∩/g, "\\cap ").replace(/∪/g, "\\cup ").replace(/(\d) ?\* ?(?=[\p{L}\d\\(])/gu, "$1 \\times ").replace(/(^|[^\\])%/g, "$1\\%").replace(/(\\(?:leq|geq|neq|cap|cup) ) +/g, "$1");
+  function mixed(s) {
+    const tokens = [];
+    let depth = 0;
+    for (const c of s) {
+      if (/\s/.test(c) && !depth) {
+        tokens.push("");
+        continue;
+      }
+      if (!tokens.length) tokens.push("");
+      tokens[tokens.length - 1] += c;
+      if (/[([{]/.test(c)) depth++;
+      else if (/[)\]}]/.test(c) && depth) depth--;
+    }
+    const wordy = (t) => {
+      const w = t.replace(/[,.;:!?]+$/, "");
+      return !/\\/.test(w) && (SMALL_WORD.test(w) || /^[\p{L}'’-]{3,}$/u.test(w) && !OPERATOR.test(w) && !GREEK_ALONE.test(w) && !new RegExp("^\\p{Lu}+$", "u").test(w) && !/^[a-c]+$/.test(w));
+    };
+    const kinds = tokens.map((t) => !t ? "" : wordy(t) || new RegExp("^\\((?:[^()]*\\s)?(?:[^\\d\\s()=]{1,3}|[^()]*\\p{L}{3,}[^()]*)\\)$", "u").test(t) && !/[\\_^=]/.test(t) ? "w" : "m");
+    if (!kinds.includes("w") || !tokens.some((t, k) => kinds[k] === "m" && (/\\[A-Za-z]|[_^=<>≤≥∩∪]/.test(t) || /^[b-xz]$/.test(t) || t === "y" && (k === tokens.length - 1 || tokens[k + 1][0] === "(")))) return null;
+    const out = [];
+    tokens.forEach((t, k) => {
+      if (!t) return;
+      const last = out[out.length - 1];
+      if (last && kinds[k] === "m" && last.m) last.text += ` ${t}`;
+      else out.push({ m: kinds[k] === "m", text: t });
+    });
+    return out.map((o) => {
+      if (!o.m) return o.text;
+      const end = /\s*[,;:.]+$/.exec(o.text), body = end ? o.text.slice(0, -end[0].length) : o.text;
+      return /[\p{L}\d]/u.test(body) ? `$${tidyMaths(body)}$${end ? end[0] : ""}` : o.text;
+    }).join(" ");
+  }
+  function named(raw) {
+    const s = String(raw || "").trim().replace(/^"(.*)"$/, "$1").replace(/\\\((.*?)\\\)/g, "$$$1$$");
+    if (!s || s.includes("$")) return s;
+    const rule = new RegExp("^(\\p{Lu}\\d*['′’]?|<[^<>]+>)\\s*(?:->|→|::=)\\s*(\\S.*)$", "u").exec(s);
+    if (rule) return `$${inText(rule[1])} \\to ${inText(rule[2].replace(/ε/g, "\\varepsilon ")).replace(/\|/g, "\\mid ")}$`;
+    if (new RegExp("^(?:\\p{Lu}\\d*['′’]?|id\\d*|num\\d*)(?:_\\w+)?\\.\\p{Ll}+$", "u").test(s)) return `$${s.replace(/^(id|num)\d*/, "\\text{$&}").replace(new RegExp("\\.(\\p{Ll}{2,})$", "u"), ".\\text{$1}")}$`;
+    const unit = new RegExp("^(\\p{L}(?:_\\w+)?) (\\([^()]*\\))$", "u").exec(s);
+    if (unit) return `$${unit[1]}$ ${unit[2]}`;
+    if (GREEK_ALONE.test(s)) return `$\\${s}$`;
+    const both = mixed(s);
+    if (both) return both;
+    if (!MATHS.test(s) || new RegExp("\\p{L}{4,} \\p{L}{3,}", "u").test(s.replace(/\\\w+(?:\{[^{}]*\})?/g, ""))) return s;
+    return `$${/^[{}]$/.test(s) ? `\\${s}` : tidyMaths(s)}$`;
+  }
+  function pair(line) {
+    const m = /^(.*\S)\s*:\s*(\S.*)$/.exec(line.trim()) || /^(.*\S)\s*=\s*([-+]?[\d.,/ ]+%?)$/.exec(line.trim());
+    return m && { label: m[1].trim(), value: m[2].trim() };
+  }
+  function parts(text) {
+    const s = String(text).trim().replace(/^\((.*)\)$/, "$1");
+    return (s.includes(";") ? s.split(";") : /,\s/.test(s) ? s.split(/,\s+/) : /^[^,]+\.\d+,|,[^,]*\.\d/.test(s) ? s.split(",") : [s]).map((p) => p.trim()).filter(Boolean);
+  }
+  var numbersOf = (text, lang) => {
+    const list3 = parts(text).map((p) => readNumber(p, lang));
+    return list3.length && list3.every(Boolean) ? list3 : null;
+  };
+  function amount(raw, lang) {
+    const s = String(raw || "").replace(/≈|\\(?:approx|simeq)(?![A-Za-z])|~/g, " ").trim(), unit = new RegExp("^([-+]?[\\d\\s.,/]*\\d)\\s*(?:€|\\\\?\\$|°C?|\\p{L}{1,10}(?:\\/\\p{L}{1,4})?)$", "u").exec(s);
+    return readNumber(s, lang) || unit && readNumber(unit[1], lang);
+  }
+  function interval(raw, lang) {
+    const s = plainMaths(raw).replace(/^(?:classe|class)\s+/i, "");
+    const inside2 = /^[[\](]\s*(.+?)\s*[[\])]$/.exec(s);
+    let ends = null, m;
+    if (inside2) {
+      const t = inside2[1];
+      ends = t.includes(";") ? t.split(";") : /,\s/.test(t) ? t.split(/,\s+/) : t.split(",").length === 2 ? t.split(",") : null;
+    } else if (m = /^(?:de |from |entre |between )?(-?\d[\d.,]*)\s*(?:-|à|a|to|et|and)\s*(-?\d[\d.,]*)$/i.exec(s)) ends = [m[1], m[2]];
+    else if (m = /^(?:moins de|less than|under|<)\s*(-?\d[\d.,]*)$/i.exec(s)) ends = ["-∞", m[1]];
+    else if ((m = /^(?:plus de|more than|over|>)\s*(-?\d[\d.,]*)$/i.exec(s)) || (m = /^(-?\d[\d.,]*)\s*(?:et plus|and more|\+)$/i.exec(s))) ends = [m[1], "+∞"];
+    const n = ends && ends.length === 2 ? ends.map((e) => readNumber(e, lang)) : null;
+    return n && n.every(Boolean) && n[0].v < n[1].v ? n.map((e) => e.v) : null;
+  }
+  var STATES = /^\s*(?:(?:[ée]tats? )?(?:initia(?:l|ux)|fina(?:l|ux|ls))(?: states?)?\s*:|\[\*\]\s*-{1,2}>)/i;
+  var DELTA = /^\s*(?:δ|\\delta|delta)\s*\(\s*(.+)\s*,\s*([^,()]+?)\s*\)\s*=\s*(.+)$/;
+  function guessType(lines) {
+    const has2 = (re) => lines.some((l) => re.test(l));
+    if (has2(/^\s*(?:max|min)\w*\s*[:=]?\s.*[xy]/i) && has2(/<=|>=|≤|≥|\\leq?|\\geq?/)) return "lp";
+    if (has2(/^\s*\S+\s*(?:-{1,2}>|--)\s*\S+/) || has2(DELTA)) return has2(STATES) || has2(DELTA) ? "automaton" : "network";
+    if (has2(new RegExp("^\\s*\\p{L}\\w*\\s*\\(\\s*\\p{L}\\s*\\)\\s*=|^\\s*y\\s*=", "u"))) return "curve";
+    const data = lines.map(pair).filter(Boolean);
+    if (data.length && data.every((r) => /^[01](?:[ ,]*[01]){3,}$/.test(r.value))) return "timing";
+    if (data.length && data.filter((r) => interval(r.label, "fr")).length * 2 > data.length) return "histogram";
+    if (lines.some((l, k) => k && /^\s+\S/.test(l) && !/^\s/.test(lines[0]))) return "tree";
+    if (!data.length && lines.length > 2 && lines.every((l) => numbersOf(l, "fr")?.length === 2)) return "scatter";
+    return "bars";
+  }
+  function parseGraph2(source, lang = "fr") {
+    const lines = String(source || "").replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n").map((l) => l.trimEnd()).filter((l) => l.trim() && !/^\s*(?:#(?!\S)|\/\/|%%)/.test(l));
+    let kind = "";
+    const rest = lines.filter((l) => {
+      const m = /^\s*(?:type|kind|genre)\s*[:=]\s*(.+)$/i.exec(l);
+      if (!m) return true;
+      const said2 = bare(m[1].replace(/["'.]/g, " "));
+      kind = kind || (TYPES.find(([, re]) => re.test(said2)) || [""])[0];
+      return false;
+    });
+    if (!kind && rest.length > 1 && !/^\s/.test(rest[0]) && !/[:=;[\](){}$\\\d]|-[->]/.test(rest[0])) {
+      const said2 = bare(rest[0].replace(/["'.]/g, " "));
+      kind = (TYPES.find(([, re]) => re.test(said2)) || [""])[0];
+      if (kind) rest.shift();
+    }
+    if (!rest.length) return null;
+    if (!kind) kind = guessType(rest);
+    else if (kind === "network" && rest.some((l) => STATES.test(l))) kind = "automaton";
+    const model = { kind, title: "", scale: "", x: { label: "" }, y: { label: "" }, options: {}, skipped: [], warnings: [] };
+    const allowed = ["title", "scale", ...OPTIONS[kind]];
+    const data = [];
+    for (const l of rest) {
+      const m = /^\s*([\p{L}][\p{L} '’-]{0,24}?)\s*:\s*(.*)$/u.exec(l), key2 = m && allowed.find((k) => KEYS[k].test(bare(m[1])));
+      if (!key2) {
+        data.push(l);
+        continue;
+      }
+      const value = m[2].trim();
+      if (key2 === "title" || key2 === "scale") model[key2] = value.replace(/^"(.*)"$/, "$1").replace(/[.\s]+$/, "");
+      else if (key2 === "x" || key2 === "y") model[key2].label = named(value);
+      else (model.options[key2] = model.options[key2] || []).push(value);
+    }
+    model.has = (k) => !!model.options[k] && yes(model.options[k][0]);
+    try {
+      if (READ[kind](model, data, lang) === false) return null;
+    } catch {
+      return null;
+    }
+    return model;
+  }
+  function readBars(m, lines, lang) {
+    m.rows = [];
+    for (const l of lines) {
+      const r = pair(l), v = r && amount(r.value, lang);
+      if (!v || !Number.isFinite(v.v)) {
+        m.skipped.push(l.trim());
+        continue;
+      }
+      const at = readNumber(r.label, lang);
+      m.rows.push({ label: at && Number.isFinite(at.v) ? at.md : named(r.label), at: at && Number.isFinite(at.v) ? at.v : null, value: v });
+    }
+    if (!m.rows.length) return false;
+    m.numeric = m.rows.every((r) => r.at !== null) && new Set(m.rows.map((r) => r.at)).size === m.rows.length;
+    if (m.numeric) {
+      m.rows.sort((a, b) => a.at - b.at);
+      const low = m.rows[0].at, high = m.rows[m.rows.length - 1].at, whole2 = m.rows.every((r) => Number.isInteger(r.at)), zero = low >= 0 && low <= (high - low) * 0.6, range = high - (zero ? 0 : low);
+      Object.assign(m.x, graduate(low, high, { zero, whole: whole2, parts: whole2 && range <= 16 ? Math.max(range, 1) : 7 }));
+    }
+    Object.assign(m.y, heights(m.rows.map((r) => r.value)));
+    if (/P\s*\(|\bp_?i\b|probab/i.test(m.y.label)) addUp(m, m.rows.map((r) => r.value), lang);
+  }
+  var heights = (values) => graduateFractions(values) || { ...graduate(Math.min(...values.map((x) => x.v)), Math.max(...values.map((x) => x.v)), { parts: 6 }), percent: values.every((x) => x.percent) };
+  function mark(axis, t, lang) {
+    if (axis.names && axis.names.has(t)) return axis.names.get(t);
+    if (axis.den) {
+      const k = Math.round(t * axis.den);
+      return k === axis.den ? "1" : k ? fraction2(k, axis.den) : "0";
+    }
+    return axis.percent ? `${number2(t * 100, lang)}${lang === "fr" ? " %" : "%"}` : number2(t, lang);
+  }
+  var onAxis = (v, axis) => axis.den && v.d && v.d !== axis.den && v.v && v.v !== 1 ? `$${v.md.replace(/\$/g, "")} = \\frac{${Math.round(v.v * axis.den)}}{${axis.den}}$` : v.md;
+  function addUp(m, values, lang) {
+    const sum = values.reduce((s, x) => s + x.v, 0);
+    if (sum > 1.011) m.warnings.push(lang === "fr" ? `La somme des probabilités fait ${number2(sum, lang)}, et non 1.` : `The probabilities add up to ${number2(sum, lang)}, not 1.`);
+  }
+  function readClasses(m, lines, lang) {
+    m.rows = [];
+    for (const l of lines) {
+      const r = pair(l), at = r && interval(r.label, lang), v = r && amount(r.value, lang);
+      if (!at || !v || !(v.v >= 0)) {
+        m.skipped.push(l.trim());
+        continue;
+      }
+      m.rows.push({ a: at[0], b: at[1], value: v });
+    }
+    m.rows.sort((p, q) => p.a - q.a);
+    const { rows } = m, last = rows.length - 1;
+    if (last > 0) {
+      if (rows[0].a === -Infinity) {
+        rows[0].a = tidy(rows[0].b - (rows[1].b - rows[1].a));
+        rows[0].open = true;
+      }
+      if (rows[last].b === Infinity) {
+        rows[last].b = tidy(rows[last].a + (rows[last - 1].b - rows[last - 1].a));
+        rows[last].open = true;
+      }
+    }
+    if (!rows.length || rows.some((r) => !Number.isFinite(r.a) || !Number.isFinite(r.b)) || rows.some((r, k) => k && r.a < rows[k - 1].b - 1e-9)) return false;
+    m.bounds = [...new Set(rows.flatMap((r) => [r.a, r.b]))];
+    Object.assign(m.x, { from: m.bounds[0], to: m.bounds[m.bounds.length - 1], ticks: m.bounds, list: true });
+    m.total = tidy(rows.reduce((s, r) => s + r.value.v, 0));
+    m.shares = Math.abs(m.total - 1) < 0.02 || rows.every((r) => r.value.percent) || Math.abs(m.total - 100) < 0.5 && /%|fr[ée]q|f_i/i.test(m.y.label);
+    return true;
+  }
+  function readHistogram(m, lines, lang) {
+    if (!readClasses(m, lines, lang)) return false;
+    const widths = m.rows.map((r) => tidy(r.b - r.a)), told = /densit|d_?i\b|corrig/i.test(m.y.label);
+    m.unequal = widths.some((w) => Math.abs(w - widths[0]) > 1e-9);
+    m.divided = m.unequal && !(told && !m.shares && m.rows.some((r) => !Number.isInteger(r.value.v)));
+    m.rows.forEach((r, k) => {
+      r.width = widths[k];
+      r.height = m.divided ? tidy(r.value.v * (r.value.percent ? 100 : 1) / widths[k]) : r.value.v;
+    });
+    if (m.divided && !told) m.y.label = m.shares ? "$\\frac{f_i}{a_i}$" : "$d_i = \\frac{n_i}{a_i}$";
+    Object.assign(m.y, m.divided ? graduate(0, Math.max(...m.rows.map((r) => r.height))) : heights(m.rows.map((r) => r.value)));
+  }
+  function readCumulative(m, lines, lang) {
+    if (!readClasses(m, lines, lang)) return false;
+    const values = m.rows.map((r) => r.value.v), unit = m.rows.every((r) => r.value.percent) ? 1 : m.shares ? m.total : 0;
+    const rising = values.length > 2 && values.every((v, k) => !k || v >= values[k - 1]) && (Math.abs(values[values.length - 1] - 1) < 5e-3 || Math.abs(values[values.length - 1] - 100) < 0.05 && /%/.test(m.y.label));
+    let sum = 0;
+    const up = values.map((v) => rising ? v : sum = tidy(sum + v));
+    m.total = up[up.length - 1];
+    m.percent = !!unit && m.rows.every((r) => r.value.percent);
+    const points = (list3) => list3.map(([x, y]) => ({ x, y }));
+    m.curves = [];
+    const falling = m.options.falling ? bare(m.options.falling[0]) : "";
+    if (!yes(falling) || /both|les deux/.test(falling)) m.curves.push({ way: 1, points: points([[m.rows[0].a, 0], ...m.rows.map((r, k) => [r.b, up[k]])]) });
+    if (yes(falling)) m.curves.push({ way: -1, points: points([[m.rows[0].a, m.total], ...m.rows.map((r, k) => [r.b, tidy(m.total - up[k])])]) });
+    Object.assign(m.y, graduate(0, m.total), { percent: m.percent });
+    if (m.has("median")) {
+      const c = m.curves[0].points, half = m.total / 2, k = c.findIndex((p, i) => i && (c[i - 1].y - half) * (p.y - half) <= 0 && p.y !== c[i - 1].y);
+      if (k > 0) m.median = { x: tidy(c[k - 1].x + (half - c[k - 1].y) / (c[k].y - c[k - 1].y) * (c[k].x - c[k - 1].x)), y: half };
+    }
+  }
+  function readSteps(m, lines, lang) {
+    if (readBars(m, lines, lang) === false || !m.numeric) return false;
+    const values = m.rows.map((r) => r.value), sum = values.reduce((s, x) => s + x.v, 0), last = values[values.length - 1].v;
+    const isF = values.length > 1 && Math.abs(last - 1) < 5e-3 && sum > 1.02 && values.every((x, k) => !k || x.v >= values[k - 1].v);
+    m.warnings = [];
+    if (!isF && Math.abs(sum - 1) > 0.011) m.warnings.push(lang === "fr" ? `La somme des probabilités fait ${number2(sum, lang)}, et non 1.` : `The probabilities add up to ${number2(sum, lang)}, not 1.`);
+    let n = 0;
+    const all = values.every((x) => x.d || Number.isInteger(x.v)) && values.some((x) => x.d);
+    const den = all ? values.reduce((s, x) => s * (x.d || 1) / gcd2(s, x.d || 1), 1) : 0;
+    m.rows.forEach((r, k) => {
+      n = isF ? r.value.v : tidy(n + r.value.v);
+      const v = k === m.rows.length - 1 && Math.abs(n - 1) < 0.011 ? 1 : n;
+      r.level = isF ? r.value : all && v !== 1 ? shorter(Math.round(v * den), den) : { v, md: number2(v, lang) };
+    });
+    Object.assign(m.y, graduateFractions([...m.rows.map((r) => r.level), { v: 1 }]) || graduate(0, 1, { parts: 5 }));
+    const { from, to, step } = m.x;
+    Object.assign(m.x, { from: tidy(from - step), to: tidy(to + step), ticks: [tidy(from - step), ...m.x.ticks, tidy(to + step)] });
+  }
+  var gcd2 = (a, b) => b ? gcd2(b, a % b) : Math.abs(a);
+  var shorter = (n, d) => {
+    const g = gcd2(n, d) || 1;
+    return { v: n / d, n: n / g, d: d / g, md: fraction2(n / g, d / g) };
+  };
+  function piece(line) {
+    const l = line.replace(/^\s*[-•]\s+/, "").trim(), colon = /^(.*\S)\s*:\s*(\S.*)$/.exec(l);
+    const s = l.replace(/\\(?:text|mathrm|operatorname)\s*\{([^{}]*)\}/g, " $1 ").replace(/\\q?quad(?![A-Za-z])|\\[,;:! ]/g, " ");
+    const m = colon || /^(.*\S)\s+(?:on|sur|for|pour|si|if|when|quand|lorsque)\s+(\S.*)$/i.exec(s) || /^(.*\S)\s*[,;]\s*(\S.*(?:[<>≤≥∈]|\\(?:in|leq?|geq?)(?![A-Za-z])).*)$/.exec(s);
+    return m ? { label: m[1], value: m[2] } : { label: l, value: "" };
+  }
+  function readCurve(m, lines, lang) {
+    m.functions = [];
+    const given = {}, letters = /* @__PURE__ */ new Map();
+    const take = (text, shown) => parts(text).every((p) => {
+      const e = /^([^=]+?)\s*=\s*(.+)$/.exec(p.replace(/\$/g, "")), v = e && readNumber(e[2], lang), name = e && plainMaths(e[1]);
+      if (!v || !Number.isFinite(v.v) || !new RegExp("^\\p{L}(?:_\\w+)?$", "u").test(name) || name === "y") return false;
+      given[name] = v.v;
+      if (shown) letters.set(v.v, `$${e[1].trim()}$`);
+      return true;
+    });
+    (m.options.given || []).forEach((t) => take(t));
+    (m.options.letters || []).forEach((t) => take(t, true));
+    m.letters = letters.size > 0;
+    for (const l of lines) {
+      if (take(l)) continue;
+      let colon = piece(l), one, f;
+      const turned = colon.value && ORDER.test(colon.label) && !ORDER.test(colon.value);
+      if (turned) colon = { label: colon.value, value: colon.label };
+      const e = /^\s*([^=<>≤≥]+?)\s*=\s*(.+)$/.exec(colon.label.replace(/\$/g, "")), body = e ? e[2] : colon.label.replace(/\$/g, "");
+      const head = e ? e[1] : turned ? `f(${(plainMaths(colon.value).match(new RegExp("\\p{L}", "gu")) || []).find((c) => !(c in given)) || "x"})` : "f(x)";
+      const letter2 = (new RegExp("\\(\\s*(\\p{L})\\s*\\)", "u").exec(plainMaths(head)) || [, "x"])[1], ranges = domains(colon.value, letter2, given);
+      try {
+        f = formula(body, [letter2], given);
+      } catch {
+        m.skipped.push(l.trim());
+        continue;
+      }
+      const works = ([a, b]) => Number.isFinite(f({ [letter2]: Number.isFinite(a) ? a + 1e-9 : Number.isFinite(b) ? b - 1e-9 : 0.5 }));
+      if (!ranges || ranges !== "rest" && !ranges.every(works)) {
+        m.skipped.push(l.trim());
+        continue;
+      }
+      const name = head.trim();
+      one = m.functions.find((x) => x.name === name);
+      if (!one) m.functions.push(one = { name, letter: letter2, pieces: [] });
+      const add = ([a, b]) => one.pieces.push({ body: body.trim().replace(/[.;]$/, ""), a, b, f: (x) => f({ [letter2]: x }) });
+      if (ranges === "rest") one.rest = () => around(one.pieces).filter(works).forEach(add);
+      else ranges.forEach(add);
+    }
+    for (const fn of m.functions) if (fn.rest) fn.rest();
+    m.functions = m.functions.filter((fn) => fn.pieces.length);
+    if (!m.functions.length) return false;
+    const letter = m.functions[0].letter;
+    m.points = (m.options.point || []).map((t) => numbersOf(t, lang)).filter((p) => p && p.length === 2);
+    m.shades = (m.options.shade || []).map((t) => {
+      const p = parts(t), n = p.slice(0, 2).map((x) => readNumber(x, lang));
+      return n.length === 2 && n.every(Boolean) ? { a: n[0].v, b: n[1].v, label: named(p[2] || "") } : null;
+    }).filter(Boolean);
+    const straight = readLines(m, lang, letter);
+    const pieces = m.functions.flatMap((fn) => fn.pieces);
+    const ends = [...pieces.flatMap((p) => [p.a, p.b]), ...m.points.map((p) => p[0].v), ...m.shades.flatMap((s) => [s.a, s.b]), ...straight.filter((s) => s.at !== void 0).map((s) => s.at)].filter(Number.isFinite);
+    let low = ends.length ? Math.min(...ends) : -5, high = ends.length ? Math.max(...ends) : 5;
+    const size = high - low || Math.abs(high) || 1;
+    if (pieces.some((p) => p.b === Infinity)) high += Math.max(...pieces.filter((p) => p.b === Infinity).map((p) => reach(p, 1, low, high, size)));
+    if (pieces.some((p) => p.a === -Infinity)) low -= Math.max(...pieces.filter((p) => p.a === -Infinity).map((p) => reach(p, -1, low, high, size)));
+    const frame = (m.options.window || []).map((t) => numbersOf(t.replace(/^\s*[[\](]\s*|\s*[[\])]\s*$/g, ""), lang)).find((w) => w && w.length === 2 && w[0].v < w[1].v && w.every((v) => Number.isFinite(v.v)));
+    if (frame) {
+      low = Math.min(frame[0].v, ...m.points.map((p) => p[0].v));
+      high = Math.max(frame[1].v, ...m.points.map((p) => p[0].v));
+    }
+    Object.assign(m.x, graduate(low, high, { zero: low > 0 ? low < (high - low) * 0.4 : true, parts: 8 }));
+    for (const p of pieces) describe(p, m.x, lang);
+    for (const p of pieces) for (const v of p.levels) if (v && !m.lines.some((s) => s.y !== void 0 && Math.abs(s.y - v) < 1e-9)) m.lines.push({ md: `$y = ${tex(v, lang)}$`, y: v, slope: 0 });
+    const seen = [...pieces.flatMap((p) => p.line.map((q2) => q2.y)), ...m.points.map((p) => p[1].v), ...straight.filter((s) => s.y !== void 0).map((s) => s.y)].filter(Number.isFinite).sort((a, b) => a - b);
+    const q = (share) => seen[Math.floor((seen.length - 1) * share)], span = q(0.95) - q(0.05) || 1;
+    Object.assign(m.y, graduate(Math.max(seen[0], q(0.05) - 2 * span), Math.min(seen[seen.length - 1], q(0.95) + 2 * span), { parts: 6 }));
+    const flats = [...new Set(pieces.filter((p) => p.flat && !p.zero).map((p) => p.first.y))];
+    if (m.letters || pieces.every((p) => p.flat) && flats.length && flats.length < 4) {
+      const known = new Map([...letters].map(([v, md]) => [clear(v), md]));
+      for (const p of pieces) {
+        if (p.flat && !p.zero && !known.has(p.first.y)) known.set(p.first.y, p.md);
+        else if (m.letters && !p.flat) {
+          for (const e of [p.a > -Infinity && p.first, p.b < Infinity && p.last]) if (e && e.y && !known.has(e.y)) known.set(e.y, number2(e.y, lang));
+        }
+      }
+      const ys = [...new Set(pieces.flatMap((p) => p.flat ? [p.first.y] : [p.a > -Infinity ? p.first.y : 0, p.b < Infinity ? p.last.y : p.levels[0] || 0]))].filter(Boolean).sort((a, b) => a - b);
+      if (ys.length) Object.assign(m.y, { from: Math.min(0, ys[0] * 1.25), to: Math.max(0, ys[ys.length - 1] * 1.25), ticks: ys, list: true, names: known });
+      if (m.letters) {
+        const xs = [...new Set(pieces.flatMap((p) => [p.a, p.b]))].filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+        if (xs.length) Object.assign(m.x, { ticks: xs, list: true, names: known });
+      }
+    }
+    if (!m.x.label) m.x.label = `$${letter}$`;
+    if (!m.y.label && m.functions.length === 1) m.y.label = named(m.functions[0].name);
+    m.drops = [];
+    for (const fn of m.functions) {
+      fn.pieces.sort((a, b) => a.a - b.a);
+      const area = fn.pieces.reduce((s, p) => s + p.line.slice(1).reduce((t, q2, k) => t + (q2.x - p.line[k].x) * (q2.y + p.line[k].y) / 2, 0), 0);
+      const density = Math.abs(area - 1) < 0.05 && fn.pieces.every((p) => p.line.every((q2) => q2.y >= 0)), top = Math.max(...fn.pieces.flatMap((p) => p.line.map((q2) => Math.abs(q2.y))));
+      const jump = (x, y1, y2) => {
+        if (Math.abs(x) > 1e-9 && Math.abs(y1 - y2) > top * 0.1) m.drops.push({ x, y1: Math.min(y1, y2), y2: Math.max(y1, y2) });
+      };
+      fn.pieces.forEach((p, k) => {
+        const before = fn.pieces[k - 1], after = fn.pieces[k + 1];
+        if (before && Math.abs(before.b - p.a) < 1e-9) jump(p.a, before.last.y, p.first.y);
+        else if (density && Number.isFinite(p.a)) jump(p.a, 0, p.first.y);
+        if (density && Number.isFinite(p.b) && !(after && Math.abs(after.a - p.b) < 1e-9)) jump(p.b, p.last.y, 0);
+      });
+    }
+  }
+  var ORDER = /[<>≤≥]|\\(?:leq?|geq?|lt|gt)(?![A-Za-z])/;
+  var ELSEWHERE = /^(?:sinon|(?:partout )?ailleurs|otherwise|else(?:where)?|everywhere else)\.?$/i;
+  function around(pieces) {
+    const out = [];
+    let at = -Infinity;
+    for (const p of [...pieces].sort((x, y) => x.a - y.a)) {
+      if (p.a > at + 1e-9) out.push([at, p.a]);
+      at = Math.max(at, p.b);
+    }
+    return at < Infinity ? [...out, [at, Infinity]] : out;
+  }
+  function domains(text, letter, given) {
+    const s = plainMaths(text);
+    if (ELSEWHERE.test(s)) return "rest";
+    const out = new RegExp(`^(?:si|if|pour|for|sur|on)?\\s*${letter}\\s*(?:∉|notin)\\s*(.+)$`, "i").exec(s), inside2 = out && domain(out[1], letter, given);
+    if (out) return inside2 && around([{ a: inside2[0], b: inside2[1] }]);
+    const list3 = s.split(/\s+(?:ou|or|et|and|cup|lor|vee|land|wedge)\s+|\s*[∪∨∧]\s*/).map((p) => domain(p, letter, given));
+    if (list3.length > 1 && list3.every(Boolean)) {
+      const a = Math.max(...list3.map((d) => d[0])), b = Math.min(...list3.map((d) => d[1]));
+      return a < b && /\s(?:et|and|land|wedge)\s|∧/.test(s) ? [[a, b]] : list3;
+    }
+    const one = domain(text, letter, given);
+    return one && [one];
+  }
+  function domain(text, letter, given) {
+    let s = plainMaths(text).replace(/^(?:si|if|pour|for|sur|on|de|from)\s+/i, "");
+    if (!s || /^(?:ℝ|R)$/.test(s)) return [-Infinity, Infinity];
+    s = s.replace(new RegExp(`^${letter}\\s*∈\\s*`), "");
+    const value = (t) => {
+      const n = readNumber(t);
+      if (n) return n.v;
+      try {
+        return formula(t, [], given)({});
+      } catch {
+        return NaN;
+      }
+    };
+    let m = new RegExp(`^(.+?)\\s*[<≤]\\s*${letter}\\s*[<≤]\\s*(.+)$`).exec(s), out;
+    if (m) out = [value(m[1]), value(m[2])];
+    else if (m = new RegExp(`^${letter}\\s*([<≤>≥])\\s*(.+)$`).exec(s)) out = /[<≤]/.test(m[1]) ? [-Infinity, value(m[2])] : [value(m[2]), Infinity];
+    else {
+      const p = parts(s.replace(/^[[\](]\s*/, "").replace(/\s*[[\])]$/, ""));
+      out = p.length === 2 ? p.map(value) : null;
+    }
+    return out && out[0] < out[1] ? out : null;
+  }
+  function reach(p, way, low, high, size) {
+    const from = way > 0 ? high : low, seen = [...Array.from({ length: 21 }, (_, k) => low + (high - low) * k / 20), ...[1e-3, 0.01, 0.1, 0.3, 1].map((k) => from + way * size * k)].filter((x) => x >= p.a && x <= p.b).map(p.f).filter(Number.isFinite);
+    const end = limit(p, way), span = Math.max(...seen.map((y) => Math.abs(y - (end ?? 0))));
+    if (Math.max(...seen) - Math.min(...seen) < 1e-9) return size * 0.25;
+    if (end !== null) {
+      for (let d = size * 0.25; d < size * 1e6; d *= 1.2) if (Math.abs(p.f(from + way * d) - end) < span * 0.03) return d;
+    }
+    return size;
+  }
+  function limit(p, way) {
+    const a = p.f(way * 1e8), b = p.f(way * 1e9);
+    return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 1e-6 * (1 + Math.abs(b)) ? clear(b) : null;
+  }
+  function describe(p, axis, lang) {
+    const a = Math.max(p.a, axis.from), b = Math.min(p.b, axis.to), n = 160, eps = (b - a) * 1e-9;
+    const at = (x) => ({ x, y: p.f(Math.min(b - (Number.isFinite(p.b) ? eps : 0), Math.max(a + (Number.isFinite(p.a) ? eps : 0), x))) });
+    p.line = Array.from({ length: n + 1 }, (_, k) => at(a + (b - a) * k / n)).map((q) => ({ x: q.x, y: Math.abs(q.y) < 1e-6 ? 0 : q.y }));
+    const ys = p.line.map((q) => q.y), good = ys.filter(Number.isFinite), high = Math.max(...good), low = Math.min(...good), scale = Math.max(Math.abs(high), Math.abs(low)) || 1;
+    p.first = { x: a, y: clear(p.line[0].y) };
+    p.last = { x: b, y: clear(p.line[n].y) };
+    p.flat = high - low < 1e-7 * scale || high === low;
+    p.zero = p.flat && Math.abs(high) < 1e-9;
+    p.straight = !p.flat && ys.every((y, k) => Math.abs(y - (ys[0] + (ys[n] - ys[0]) * k / n)) < 1e-4 * scale);
+    const up = ys.every((y, k) => !k || !(y < ys[k - 1] - 1e-9 * scale)), down = ys.every((y, k) => !k || !(y > ys[k - 1] + 1e-9 * scale));
+    p.way = up ? "up" : down ? "down" : "";
+    const told = readNumber(p.body, lang);
+    p.md = told ? told.md : p.flat && new RegExp("\\p{L}", "u").test(plainMaths(p.body)) ? `$${p.body.replace(/\$/g, "")}$` : number2(p.first.y, lang);
+    p.near = p.flat || p.straight ? null : p.b === Infinity ? limit(p, 1) : p.way === "down" && low >= 0 && low < high * 0.04 ? 0 : null;
+    p.start = p.flat || p.straight || p.a !== -Infinity ? null : limit(p, -1);
+    p.levels = [p.near, p.start].filter((v) => v !== null);
+    if (p.flat || p.straight) return;
+    const inside2 = axis.ticks.filter((t) => t > a + eps * 10 && t < b - eps * 10), marks = [a, ...inside2, b];
+    const every = Math.max(1, Math.ceil(marks.length / 6));
+    p.marks = marks.filter((_, k) => k % every === 0 || k === marks.length - 1);
+    if (!p.way) {
+      const k = ys.indexOf(high), l = ys.indexOf(low), turn = k > 0 && k < n ? k : l > 0 && l < n ? l : -1;
+      if (turn > 0) {
+        let u = p.line[turn - 1].x, v = p.line[turn + 1].x;
+        const s = turn === k ? 1 : -1;
+        for (let i = 0; i < 60; i++) {
+          const c = u + (v - u) / 3, d = v - (v - u) / 3;
+          if (s * p.f(c) < s * p.f(d)) u = c;
+          else v = d;
+        }
+        const x = tidy(Number(((u + v) / 2).toFixed(4)));
+        p.turn = { x, y: p.f(x), top: s > 0 };
+        p.marks = [...p.marks.filter((t) => Math.abs(t - x) > axis.step * 0.3), x].sort((c, d) => c - d);
+      }
+    }
+    p.marks = p.marks.map((x) => ({ x: tidy(x), y: clear(at(x).y) })).filter((q) => Number.isFinite(q.y));
+  }
+  var clear = (y) => Math.abs(y) < 1e-6 ? 0 : tidy(Number(y.toPrecision(7)));
+  function readLines(m, lang, letter = "x") {
+    m.lines = [];
+    for (const text of m.options.line || []) {
+      const s = text.replace(/\$/g, "").trim(), e = /^\s*(.+?)\s*=\s*(.+)$/.exec(s);
+      const v = e && readNumber(e[2], lang), left = e && bare(plainMaths(e[1]));
+      if (v && left === letter.toLowerCase()) {
+        m.lines.push({ md: named(s), at: v.v });
+        continue;
+      }
+      if (v) {
+        m.lines.push({ md: named(s), y: v.v, slope: 0 });
+        continue;
+      }
+      try {
+        const f = formula(e ? e[2] : s, [letter]), c = f({ [letter]: 0 }), a = tidy(f({ [letter]: 1 }) - c);
+        if (Math.abs(f({ [letter]: 7 }) - (a * 7 + c)) > 1e-6 * (1 + Math.abs(c))) throw new Error("not straight");
+        m.lines.push({ md: named(e ? s : `y = ${s}`), slope: a, zero: tidy(c), f: (x) => a * x + c });
+      } catch {
+        m.skipped.push(`line: ${text}`);
+      }
+    }
+    return m.lines;
+  }
+  function readScatter(m, lines, lang) {
+    m.points = [];
+    for (const l of lines) {
+      const t = l.trim().replace(/^[-•]\s+/, ""), r = pair(t), p = numbersOf(r ? r.value : t, lang);
+      const one = !p && r ? [readNumber(r.label, lang), readNumber(r.value, lang)] : null;
+      if (p && p.length === 2) m.points.push({ x: p[0], y: p[1], label: r ? named(r.label) : "" });
+      else if (p && p.length === 1 && r && readNumber(r.label, lang)) m.points.push({ x: readNumber(r.label, lang), y: p[0], label: "" });
+      else if (one && one.every(Boolean)) m.points.push({ x: one[0], y: one[1], label: "" });
+      else m.skipped.push(t);
+    }
+    if (m.points.length < 2) return false;
+    const xs = m.points.map((p) => p.x.v), ys = m.points.map((p) => p.y.v), n = xs.length, mean = (list3) => list3.reduce((s, v) => s + v, 0) / n;
+    const gx = tidy(mean(xs)), gy = tidy(mean(ys));
+    if (m.has("mean") || m.options.mean && !/^(?:no|non)$/.test(bare(m.options.mean[0]))) m.mean = { x: gx, y: gy };
+    readLines(m, lang);
+    if (m.has("regression") && !m.lines.length) {
+      const a = xs.reduce((s, x, k) => s + (x - gx) * (ys[k] - gy), 0) / xs.reduce((s, x) => s + (x - gx) ** 2, 0), ra = Number(a.toFixed(4)), rb = Number((gy - a * gx).toFixed(4));
+      if (Number.isFinite(a)) m.lines.push({ md: `$y = ${tex(ra, lang)}x ${rb < 0 ? "-" : "+"} ${tex(Math.abs(rb), lang)}$`, slope: ra, zero: rb, f: (x) => ra * x + rb });
+    }
+    const span = (list3) => {
+      const lo = Math.min(...list3), hi = Math.max(...list3);
+      return [lo, hi, lo > 0 && lo < (hi - lo) * 1.5];
+    };
+    const [xl, xh, xz] = span(xs);
+    Object.assign(m.x, graduate(xl, xh, { zero: xz || xl <= 0 && xh >= 0, parts: 7 }));
+    const more = m.lines.filter((l) => l.f).flatMap((l) => [l.f(xl), l.f(xh)]), [yl, yh, yz] = span([...ys, ...more]);
+    Object.assign(m.y, graduate(yl, yh, { zero: yz || yl <= 0 && yh >= 0, parts: 6 }));
+  }
+  var tex = (v, lang) => number2(v, lang).replace(/^\$|\$$/g, "").replace(/^(\d+),(\d)/, "$1{,}$2");
+  function readTree(m, lines, lang) {
+    const bullets = lines.length > 1 && lines.slice(1).every((l) => /^\s*(?:[-*•]\s+\S|[│├└─┬|`+\\\s-]*(?:──|--)\s*\S)/.test(l));
+    const rows = lines.map((l) => {
+      let text = l.replace(/^[\s│├└─┬]*(?:(?:\|--|`--|\+--|\\--)\s*)?/, "").replace(/^(?:\|\s+)+(?:--\s*)?/, "");
+      if (bullets) text = text.replace(/^[-*•]\s+(?=\S)/, "");
+      return { column: l.length - text.length, text: text.trim() };
+    }).filter((r) => r.text);
+    const valued = rows.filter((r) => {
+      const p = pair(r.text);
+      return p && (readNumber(p.value, lang) || p.value === "?");
+    }).length;
+    m.odds = valued > 0 && valued * 2 >= rows.length - 1 && !rows.some((r) => new RegExp("^[\\p{L}\\d_'′]+\\.\\p{L}{2,}", "u").test(r.text) || /^(?:[-+*/=;]|[()]|:=)$/.test(r.text));
+    const root = { id: "r", depth: 0, children: [], label: "", lines: [] };
+    const stack = [{ column: -1, node: root }];
+    m.nodes = [];
+    for (const r of rows) {
+      while (stack[stack.length - 1].column >= r.column) stack.pop();
+      const parent = stack[stack.length - 1].node, p = m.odds ? pair(r.text) : null, value = p && (readNumber(p.value, lang) || (p.value === "?" ? { v: NaN, md: "?" } : null));
+      const on = m.odds ? null : /^\[([^\]]+)\]\s*(?:[-–—:]>?\s+|→\s*)?(\S.*)$/.exec(r.text) || /^([^<>≤≥=→]+(?:[<>]=?|[≤≥=])[^<>≤≥=→]+?)\s*(?:->|→)\s*(\S.*)$/.exec(r.text);
+      const said2 = value ? p.label : on ? on[2] : r.text;
+      const node = { id: `${m.nodes.length}`, depth: parent.depth + 1, parent, children: [], value: value || null, on: on ? named(on[1]) : "", lines: said2.split(/\s+\|\s+/).map(named) };
+      node.label = node.lines[0];
+      parent.children.push(node);
+      m.nodes.push(node);
+      stack.push({ column: r.column, node });
+    }
+    if (m.nodes.length < 2) return false;
+    const first = root.children[0];
+    m.root = root;
+    if (root.children.length === 1 && !first.value) {
+      if (m.odds && first.children.length && first.lines.length === 1 && /^(?:root|racine|start|debut|depart|origine?|arbre|tree)$/.test(bare(first.label))) {
+        root.children = first.children;
+        root.children.forEach((c) => {
+          c.parent = root;
+        });
+        m.nodes.shift();
+      } else {
+        m.root = first;
+        first.parent = null;
+      }
+    }
+    const shift = (n, d) => {
+      n.depth = d;
+      n.children.forEach((c) => shift(c, d + 1));
+    };
+    shift(m.root, 0);
+    if (m.root === root) m.nodes.unshift(root);
+    m.levels = Math.max(...m.nodes.map((n) => n.depth)) + 1;
+    if (!m.odds) return;
+    for (const n of m.nodes) {
+      const list3 = n.children.map((c) => c.value);
+      if (list3.length > 1 && list3.every((x) => x && Number.isFinite(x.v))) {
+        const sum = list3.reduce((s, x) => s + x.v, 0);
+        if (Math.abs(sum - 1) > 0.011) m.warnings.push(lang === "fr" ? `Les branches qui partent ${n === m.root ? "de la racine" : `de ${n.label}`} font ${number2(sum, lang)}, et non 1.` : `The branches that leave ${n === m.root ? "the root" : n.label} add up to ${number2(sum, lang)}, not 1.`);
+      }
+    }
+    if (m.has("products")) {
+      for (const n of m.nodes) {
+        if (n.children.length) continue;
+        const path = [];
+        for (let k = n; k && k !== m.root; k = k.parent) path.unshift(k);
+        if (!path.every((k) => k.value && Number.isFinite(k.value.v))) continue;
+        const value = product(path.map((k) => k.value), lang), events = path.every((k) => /^\$.*\$$/.test(k.label));
+        n.end = { path: path.map((k) => k.label), value, md: events ? `$P(${path.map((k) => k.label.replace(/\$/g, "")).join(" \\cap ")}) = ${value.md.replace(/\$/g, "").replace(/(\d),(\d)/, "$1{,}$2")}$` : value.md };
+      }
+    }
+  }
+  function readPie(m, lines, lang) {
+    if (readBars(m, lines, lang) === false || m.rows.some((r) => !(r.value.v > 0))) return false;
+    const total = m.rows.reduce((s, r) => s + r.value.v, 0);
+    let from = 0;
+    m.rows.forEach((r) => {
+      r.share = r.value.v / total;
+      r.from = from;
+      from += r.share;
+    });
+    if (m.rows.every((r) => r.value.percent) && Math.abs(total - 1) > 6e-3) m.warnings.push(lang === "fr" ? `Les pourcentages font ${number2(total * 100, lang)} %, et non 100 %.` : `The percentages add up to ${number2(total * 100, lang)}%, not 100%.`);
+  }
+  var FIVE = [/^(?:min(?:imum)?|x min)$/, /^(?:q ?1|premier quartile|first quartile)$/, /^(?:q ?2|me|med|mediane?)$/, /^(?:q ?3|troisieme quartile|third quartile)$/, /^(?:max(?:imum)?|x max)$/];
+  function readBox(m, lines, lang) {
+    m.boxes = [];
+    const one = [];
+    for (const l of lines) {
+      const r = pair(l), k = r ? FIVE.findIndex((re) => re.test(bare(r.label.replace(/[$_{}]/g, " ")))) : -1;
+      const list3 = numbersOf(r ? r.value : l, lang);
+      if (k >= 0 && list3 && list3.length === 1) one[k] = list3[0];
+      else if (list3 && list3.length === 5) m.boxes.push({ label: r ? named(r.label) : "", five: list3 });
+      else m.skipped.push(l.trim());
+    }
+    if (one.filter(Boolean).length === 5) m.boxes.unshift({ label: "", five: one });
+    if (!m.boxes.length || m.boxes.some((b) => b.five.some((v, k) => k && v.v < b.five[k - 1].v))) return false;
+    const all = m.boxes.flatMap((b) => b.five.map((v) => v.v)), lo = Math.min(...all), hi = Math.max(...all);
+    Object.assign(m.x, graduate(lo, hi, { zero: lo >= 0 && lo < (hi - lo) * 0.5, parts: 8 }));
+  }
+  function readVenn(m, lines, lang) {
+    m.sets = m.options.sets ? parts(m.options.sets[0].replace(/,/g, ";")).map(named) : [];
+    const names = m.sets.map((s) => key(s)), told = names.length > 0;
+    const find = (s) => {
+      const k = key(s), at = names.indexOf(k), like = names.flatMap((n, i) => n.startsWith(k) ? [i] : []);
+      return at < 0 && told && k && like.length === 1 ? like[0] : at;
+    };
+    const add = (s) => {
+      if (find(s) < 0) {
+        names.push(key(s));
+        m.sets.push(named(s));
+      }
+      return find(s);
+    };
+    m.regions = [];
+    const said2 = [];
+    for (const l of lines) {
+      const r = pair(l), v = r && (readNumber(r.value, lang) || { v: NaN, md: named(r.value) });
+      if (!v) {
+        m.skipped.push(l.trim());
+        continue;
+      }
+      const written = r.label.replace(/\$/g, "").trim().replace(/^(?:[PnN]|card|\\(?:operatorname|mathrm|text)\{[Cc]ard\})\s*(?:\\left)?\((.*?)(?:\\right)?\)$/, "$1").replace(/^\|(.*)\|$/, "$1");
+      const label = written.replace(/\s+(?:only|alone|seul(?:e|ement)?)\b/gi, "").replace(/\s+(?:ou|or)\s+/gi, " ∪ ").replace(/\\cup(?![A-Za-z])/g, "∪").replace(/\s+(?:et|and)\s+/gi, " ∩ ");
+      if (/^(?:none|outside|neither|dehors|aucun|hors|ailleurs|ni .*|exterieur|rest|reste)$/.test(bare(label))) {
+        m.regions.push({ mask: 0, value: v });
+        said2.push(0);
+        continue;
+      }
+      if (/^(?:all (?:three|3|sets)|(?:tou(?:te)?s )?les (?:trois|3|deux|2)|the (?:three|two)|both)$/.test(bare(label))) {
+        said2.push("every");
+        m.regions.push({ mask: -1, value: v });
+        continue;
+      }
+      if (/^(?:\\Omega|Ω|total|en tout|all|tou(?:te)?s|univers|universe)$/i.test(label.trim())) {
+        said2.push(/^(?:all|tou)/i.test(label.trim()) ? "all?" : "all");
+        m.regions.push({ mask: -1, value: v });
+        continue;
+      }
+      let mask = 0;
+      const outside = [...label.matchAll(/\\(?:overline|bar)\s*(?:\{([^{}]*)\}|(\w))/g)].map((x) => x[1] ?? x[2]);
+      for (const s of label.replace(/\\(?:overline|bar)\s*(?:\{[^{}]*\}|\w)/g, " ").split(new RegExp("\\\\cap(?![A-Za-z])|[∩∪(),;&+]|\\s+(?=\\p{Lu}(?:\\s|$))", "u")).map((x) => x.trim()).filter(Boolean)) mask |= 1 << add(s);
+      outside.forEach(add);
+      m.regions.push({ mask: /[∪()]/.test(label) ? -1 : mask, value: v });
+      said2.push(/\s(?:only|alone|seul(?:e|ement)?)\b/i.test(written) ? "only" : label);
+    }
+    const shade = (m.options.shade || [""])[0].replace(/\$/g, "").trim();
+    if (shade) for (const s of shade.replace(/\\(?:overline|bar|cap|cup|setminus|left|right)(?![A-Za-z])/g, " ").match(new RegExp("\\p{Lu}[\\p{L}\\p{N}_]*", "gu")) || []) add(s);
+    if (m.sets.length < 1 || m.sets.length > 3) return false;
+    const most = Math.max(...m.regions.filter((_, k) => said2[k] !== "all?").map((r) => r.value.v).filter(Number.isFinite));
+    said2.forEach((t, k) => {
+      if (t === "every" || t === "all?") {
+        const inner = t === "every" || m.regions[k].value.v < most;
+        said2[k] = inner ? "only" : "all";
+        if (inner) m.regions[k].mask = (1 << m.sets.length) - 1;
+      }
+    });
+    const total = m.regions[said2.indexOf("all")];
+    m.regions = eachRegion(m, said2, find, lang);
+    const sum = m.regions.reduce((s, r) => s + r.value.v, 0);
+    if (total && Number.isFinite(sum) && (m.regions.length === 1 << m.sets.length ? Math.abs(sum - total.value.v) > 1e-6 * Math.max(1, sum) : sum > total.value.v + 1e-6)) m.warnings.push(lang === "fr" ? `Les régions font ${number2(sum, lang)}, et non ${number2(total.value.v, lang)}.` : `The regions add up to ${number2(sum, lang)}, not ${number2(total.value.v, lang)}.`);
+    if (shade) {
+      const inside2 = setTest(shade, find);
+      if (inside2) m.shade = { md: named(shade), masks: Array.from({ length: 1 << m.sets.length }, (_, k) => k).filter(inside2) };
+      else m.skipped.push(`shade: ${shade}`);
+    }
+  }
+  function eachRegion(m, said2, find, lang) {
+    const size = 1 << m.sets.length, every = Array.from({ length: size }, (_, k) => k), shown = m.regions.filter((r) => r.mask >= 0);
+    const rows = m.regions.map((r, k) => {
+      const test = said2[k] === "all" ? () => true : said2[k] === 0 || said2[k] === "only" ? (x) => x === r.mask : setTest(said2[k], find);
+      return test && Number.isFinite(r.value.v) ? { on: every.map((x) => test(x) ? 1 : 0), v: r.value.v } : null;
+    });
+    if (rows.every((r) => r && r.on.reduce((s, x) => s + x, 0) === 1)) return shown;
+    if (rows.some((r) => !r)) return shown;
+    const a = rows.map((r) => [...r.on, r.v]), lead = [];
+    let top = 0;
+    for (let c = 0; c < size && top < a.length; c++) {
+      const p = a.findIndex((r, k) => k >= top && Math.abs(r[c]) > 1e-9);
+      if (p < 0) continue;
+      [a[top], a[p]] = [a[p], a[top]];
+      a[top] = a[top].map((x) => x / a[top][c]);
+      a.forEach((r, k) => {
+        if (k !== top && Math.abs(r[c]) > 1e-9) {
+          const f = r[c];
+          a[k] = r.map((x, i) => x - f * a[top][i]);
+        }
+      });
+      lead[top++] = c;
+    }
+    if (a.slice(top).some((r) => Math.abs(r[size]) > 1e-6)) return shown;
+    const found = [];
+    lead.forEach((c, k) => {
+      if (a[k].slice(0, size).every((x, i) => i === c || Math.abs(x) < 1e-9)) found.push({ mask: c, v: tidy(Number(a[k][size].toFixed(9))) });
+    });
+    if (!found.length || found.some((r) => r.v < 0)) return shown;
+    const count = (x) => [0, 1, 1, 2, 1, 2, 2, 3][x], given = new Map(m.regions.map((r) => [tidy(r.value.v), r.value.md]));
+    return found.sort((p, q) => count(q.mask) - count(p.mask) || p.mask - q.mask).map((r) => ({ mask: r.mask, value: { v: r.v, md: given.get(r.v) || exact(r.v, lang).md } }));
+  }
+  var key = (s) => plainMaths(s).replace(/\s+/g, "").toLowerCase();
+  function setTest(source, find) {
+    let s = source.replace(/\\(?:left|right)(?![A-Za-z])/g, "").replace(/\\(?:cap|wedge|land)(?![A-Za-z])/g, "∩").replace(/\\(?:cup|vee|lor)(?![A-Za-z])/g, "∪").replace(/\\setminus(?![A-Za-z])|\\backslash(?![A-Za-z])/g, "-").replace(/[−]/g, "-");
+    for (let k = 0; k < 8 && /\\(?:overline|bar)/.test(s); k++) s = s.replace(/\\(?:overline|bar)\s*\{([^{}]*)\}/g, "¬($1)").replace(/\\(?:overline|bar)\s*(\w)/g, "¬$1");
+    const tokens = s.match(/[∩∪()¬-]|[\p{L}\p{N}_]+|\S/gu) || [];
+    let at = 0;
+    const any = () => {
+      let a = all();
+      while (tokens[at] === "∪") {
+        at++;
+        const l = a, r = all();
+        a = (m) => l(m) || r(m);
+      }
+      return a;
+    };
+    const all = () => {
+      let a = one();
+      while (tokens[at] === "∩" || tokens[at] === "-") {
+        const minus = tokens[at++] === "-", l = a, r = one();
+        a = minus ? (m) => l(m) && !r(m) : (m) => l(m) && r(m);
+      }
+      return a;
+    };
+    const one = () => {
+      const t = tokens[at++];
+      if (t === "¬") {
+        const r = one();
+        return (m) => !r(m);
+      }
+      if (t === "(") {
+        const r = any();
+        if (tokens[at++] !== ")") throw new Error(") missing");
+        return r;
+      }
+      const k = /^[\p{L}\p{N}_]+$/u.test(t || "") ? find(t) : -1;
+      if (k < 0) throw new Error("unknown set");
+      return (m) => !!(m & 1 << k);
+    };
+    try {
+      const r = any();
+      return at === tokens.length ? r : null;
+    } catch {
+      return null;
+    }
+  }
+  function readProgram(m, lines, lang) {
+    const all = [...(m.options.max || []).map((t) => ["max", t]), ...(m.options.min || []).map((t) => ["min", t])], constraints = [];
+    for (const l of lines) {
+      const goal = /^\s*(?:(max|min)[\p{L}]*\.?)\s*[:=]?\s*(.+)$/iu.exec(l.replace(/\$/g, ""));
+      if (goal && !/[<>≤≥]|\\[lg]eq?/.test(l)) all.push([goal[1].toLowerCase(), goal[2]]);
+      else constraints.push(l.trim());
+    }
+    const underscored = (t) => plainMaths(t.replace(/\$/g, "")).replace(new RegExp("(\\p{L})(\\d+)(?!\\w)", "gu"), "$1_$2");
+    const texts = [...all.map((a) => a[1].replace(/^\s*\w+\s*(?:\([^()]*\))?\s*=\s*/, "")), ...constraints.map((c) => c.replace(/^\s*\(?[A-Z]\w*\)?\s*[:)]\s*/, ""))].map(underscored);
+    const names = [...new Set(texts.flatMap((t) => t.match(new RegExp("\\p{L}(?:_\\w+)?", "gu")) || []))].sort();
+    if (names.length < 1 || names.length > 2) return false;
+    if (names.length === 1) names.push(names[0] === "x" ? "y" : names[0] === "y" ? "x" : names[0].replace(/1$/, "2"));
+    names.sort();
+    m.names = names.map((n) => n.replace(/_(\w{2,})$/, "_{$1}"));
+    const [p, q] = names;
+    const linear = (t) => {
+      const f = formula(t, names), at = (x, y) => f({ [p]: x, [q]: y }), c = at(0, 0), a = tidy(at(1, 0) - c), b = tidy(at(0, 1) - c);
+      if (Math.abs(at(3, 5) - (3 * a + 5 * b + c)) > 1e-6 * (1 + Math.abs(c))) throw new Error("not linear");
+      return { a, b, c: tidy(c) };
+    };
+    m.limits = [];
+    texts.slice(all.length).forEach((t, k) => {
+      if (/^[\p{L}_\d\s,;]+≥\s*0$/u.test(t) && /[,;]/.test(t)) return;
+      const s = /^(.+?)\s*(≤|≥|=|<|>)\s*(.+)$/.exec(t);
+      if (!s || /[≤≥=<>]/.test(s[3])) {
+        m.skipped.push(constraints[k]);
+        return;
+      }
+      try {
+        const l = linear(s[1]), r = linear(s[3]), sign = s[2] === "<" ? "≤" : s[2] === ">" ? "≥" : s[2];
+        let a = tidy(l.a - r.a), b = tidy(l.b - r.b), c = tidy(r.c - l.c), way = sign === "≤" ? 1 : sign === "≥" ? -1 : 0;
+        if (!a && !b) return;
+        if (c === 0 && way && (a && !b && a * way < 0 || b && !a && b * way < 0)) return;
+        m.limits.push({ md: `$${constraints[k].replace(/^\s*\(?[A-Z]\w*\)?\s*[:)]\s*/, "").replace(/\$/g, "").replace(/(\d),(?=\d)/g, "$1{,}").replace(/<=|≤/g, "\\leq ").replace(/>=|≥/g, "\\geq ").replace(/([a-z])(\d+)(?!\w)/g, "$1_$2").replace(/\s*\*\s*/g, "")}$`, a, b, c, way });
+      } catch {
+        m.skipped.push(constraints[k]);
+      }
+    });
+    if (!m.limits.length) return false;
+    if (all.length) {
+      try {
+        const text = texts[0];
+        m.goal = { ...linear(text), way: all[0][0] === "max" ? 1 : -1, md: all[0][1].replace(/\$/g, "").replace(/^\s*(\w+)\s*(?:\([^()]*\))?\s*=\s*/, "").replace(/([a-z])(\d+)(?!\w)/g, "$1_$2").replace(/\s*\*\s*/g, ""), name: (/^\s*\$?\s*(\w+)\s*(?:\([^()]*\))?\s*=/.exec(all[0][1]) || [, "Z"])[1] };
+      } catch {
+        m.skipped.push(all[0].join(": "));
+      }
+    }
+    solve(m);
+    if (!m.x.label) m.x.label = `$${m.names[0]}$`;
+    if (!m.y.label) m.y.label = `$${m.names[1]}$`;
+  }
+  function solve(m) {
+    const lines = [...m.limits, { a: 1, b: 0, c: 0, way: -1, axis: true }, { a: 0, b: 1, c: 0, way: -1, axis: true }];
+    const ok = (x, y) => lines.every((l) => {
+      const d = l.a * x + l.b * y - l.c, e = 1e-7 * (1 + Math.abs(l.c));
+      return l.way ? d * l.way <= e : Math.abs(d) <= e;
+    });
+    const found = [];
+    lines.forEach((l, i) => lines.slice(i + 1).forEach((k) => {
+      const det = l.a * k.b - k.a * l.b;
+      if (Math.abs(det) < 1e-12) return;
+      const x = tidy((l.c * k.b - k.c * l.b) / det), y = tidy((l.a * k.c - k.a * l.c) / det);
+      if (ok(x, y) && !found.some((v) => Math.abs(v.x - x) < 1e-7 && Math.abs(v.y - y) < 1e-7)) found.push({ x: x + 0, y: y + 0 });
+    }));
+    const cx = found.reduce((s, v) => s + v.x, 0) / (found.length || 1), cy = found.reduce((s, v) => s + v.y, 0) / (found.length || 1);
+    found.sort((u, v) => Math.atan2(u.y - cy, u.x - cx) - Math.atan2(v.y - cy, v.x - cx));
+    const first = found.reduce((best2, v, k) => v.x + v.y < found[best2].x + found[best2].y - 1e-9 ? k : best2, 0);
+    m.vertices = [...found.slice(first), ...found.slice(0, first)];
+    let letter = 0;
+    for (const v of m.vertices) v.name = !v.x && !v.y ? "O" : "ABCDEFGHIJKLMN"[letter++];
+    m.empty = !m.vertices.length;
+    const cut = (side) => m.limits.map((l) => l[side] ? l.c / l[side] : NaN).filter((v) => v > 1e-9 && Number.isFinite(v));
+    const size = (side, axis) => {
+      const far2 = Math.max(0, ...m.vertices.map((v) => v[axis])), cuts = cut(side), near2 = cuts.filter((v) => !far2 || v <= far2 * 2.6);
+      return Math.max(far2 * 1.12, ...near2, near2.length ? 0 : Math.min(...cuts.length ? cuts : [1]), far2 ? 0 : 1);
+    };
+    const w = size("a", "x"), h = size("b", "y");
+    const far = 1e4 * Math.max(w, h);
+    m.endless = !m.empty && Array.from({ length: 91 }, (_, k) => k * Math.PI / 180).some((t) => m.vertices.some((v) => ok(v.x + far * Math.cos(t), v.y + far * Math.sin(t))));
+    Object.assign(m.x, graduate(0, w * (m.endless ? 1.25 : 1), { parts: 8 }));
+    Object.assign(m.y, graduate(0, h * (m.endless ? 1.25 : 1), { parts: 8 }));
+    for (const l of m.limits) {
+      l.points = twoPoints(l, m);
+    }
+    if (!m.goal || m.empty) return;
+    const z = (v) => tidy(m.goal.a * v.x + m.goal.b * v.y + m.goal.c), values = m.vertices.map(z), best = m.goal.way > 0 ? Math.max(...values) : Math.min(...values);
+    const runs = m.endless && Array.from({ length: 91 }, (_, k) => k * Math.PI / 180).some((t) => m.vertices.some((v) => ok(v.x + far * Math.cos(t), v.y + far * Math.sin(t)) && (z({ x: v.x + far * Math.cos(t), y: v.y + far * Math.sin(t) }) - best) * m.goal.way > 1e-6 * far));
+    if (runs) {
+      m.runs = true;
+      return;
+    }
+    m.best = { z: best, at: m.vertices.filter((v, k) => Math.abs(values[k] - best) < 1e-7 * (1 + Math.abs(best))) };
+    m.best.points = twoPoints({ a: m.goal.a, b: m.goal.b, c: tidy(best - m.goal.c) }, m);
+  }
+  function twoPoints({ a, b, c }, m) {
+    const X = m.x.to, Y = m.y.to, y = (x2) => tidy((c - a * x2) / b), x = (v) => tidy((c - b * v) / a);
+    if (!b) return [{ x: tidy(c / a), y: 0 }, { x: tidy(c / a), y: Y }];
+    if (!a) return [{ x: 0, y: tidy(c / b) }, { x: X, y: tidy(c / b) }];
+    const inside2 = (p) => p.x >= -1e-9 && p.x <= X * (1 + 1e-9) && p.y >= -1e-9 && p.y <= Y * (1 + 1e-9);
+    const list3 = [{ x: 0, y: y(0) }, { x: x(0), y: 0 }, { x: X, y: y(X) }, { x: x(Y), y: Y }].filter(inside2);
+    const apart = list3.filter((p, k) => list3.findIndex((o) => Math.hypot((o.x - p.x) / X, (o.y - p.y) / Y) < 1e-6) === k);
+    if (apart.length < 2) return apart.length ? [apart[0], apart[0]] : [];
+    const simple = (v) => Math.abs(v - Number(v.toFixed(1))) < 1e-9;
+    if (!simple(apart[1].x) || !simple(apart[1].y)) {
+      const t = [...m.x.ticks].reverse().map((v) => ({ x: v, y: y(v) })).find((p) => inside2(p) && simple(p.y) && Math.abs(p.x - apart[0].x) > X * 0.25);
+      if (t && !(apart[1].x === 0 || apart[1].y === 0)) return [apart[0], t];
+    }
+    return apart.slice(0, 2);
+  }
+  function cutNames(text) {
+    const out = [""];
+    let depth = 0;
+    for (const c of String(text)) {
+      if (/[{([]/.test(c)) depth++;
+      else if (/[})\]]/.test(c)) depth--;
+      if (!depth && /[,;]/.test(c)) out.push("");
+      else out[out.length - 1] += c;
+    }
+    return out.map((p) => p.trim()).filter(Boolean);
+  }
+  function arrowLine(t) {
+    let m = DELTA.exec(t);
+    if (m) return `${m[1]} -> ${/^\\?\{/.test(m[1]) ? m[3] : m[3].replace(/^\\?\{(.*?)\\?\}$/, "$1")} : ${m[2]}`;
+    if ((m = /^(.+?)\s*(-{1,2}>|--)\s*\|(.+?)\|\s*(.+)$/.exec(t)) || (m = /^(\S+)\s*--?\s*([^\s>-](?:[^>-]*[^\s>-])?)\s*-{1,2}>\s*([^:]+)$/.exec(t))) return m.length > 4 ? `${m[1]} ${m[2]} ${m[4]} : ${m[3]}` : `${m[1]} -> ${m[3]} : ${m[2]}`;
+    if (m = /^(.+?)\s*\[\s*label\s*=\s*"?(.*?)"?\s*\]$/i.exec(t)) return `${m[1]} : ${m[2]}`;
+    return t;
+  }
+  function symbols(text) {
+    const list3 = /^[,;]$/.test(text.trim()) ? [text.trim()] : text.split(/\s*[,;]\s*(?=\S)/).map((p) => p.trim()).filter(Boolean);
+    return list3.map((p) => /[$`]/.test(p) ? p : /^(?:\\(?:var)?epsilon|epsilon|eps|ε|ϵ)$/i.test(p) ? "$\\varepsilon$" : new RegExp("^(?:\\\\[A-Za-z]|\\p{L}['′]?$|\\d+$|\\p{L}_\\w$)", "u").test(p) || /^[\p{L} ]{4,}$/u.test(p) || new RegExp("^\\p{Lu}\\p{L}*$", "u").test(p) ? named(p) : `\`${p.replace(/^"(.*)"$/, "$1")}\``);
+  }
+  function readNetwork(m, lines, lang) {
+    const auto = m.kind === "automaton";
+    m.nodes = [];
+    m.edges = [];
+    if (auto) {
+      m.initial = [];
+      m.finals = [];
+    }
+    const ids = /* @__PURE__ */ new Map(), names = (m.options.marks || []).map((t) => parts(t).map(named))[0] || null;
+    const marks = (text) => {
+      const list3 = text.split(/\s*[|;]\s*/), more = text.split(names && names.length > 1 ? /\s*[,/]\s*/ : /,\s+/);
+      return (list3.length < 2 && more.length > 1 && more.length <= Math.max(2, names ? names.length : 2) ? more : list3).map(named);
+    };
+    const id = (raw) => plainMaths(raw).replace(/\s+/g, ""), known = (raw) => {
+      const k = id(raw);
+      if (ids.has(k)) return ids.get(k);
+      const near2 = [...ids].filter(([o]) => o.toLowerCase() === k.toLowerCase());
+      return near2.length === 1 ? near2[0][1] : void 0;
+    };
+    const add = (list3, k) => {
+      if (list3 && !list3.includes(k)) list3.push(k);
+    };
+    const node = (raw) => {
+      let s = raw.trim().replace(/^"(.*)"$/, "$1"), last = false;
+      if (auto && /^\(\(.*\)\)$|^\*\S+$|^\S+\*$/.test(s)) {
+        last = true;
+        s = s.replace(/^\(\((.*)\)\)$/, "$1").replace(/^\*|\*$/g, "");
+      }
+      s = s.replace(/^\((.*)\)$/, "$1");
+      const k = id(s);
+      if (!ids.has(k)) {
+        const set = auto && /^\\?\{(.*?)\\?\}$/.exec(s);
+        ids.set(k, m.nodes.length);
+        m.nodes.push({ label: set ? `$\\{${cutNames(set[1]).join(", ")}\\}$` : named(s), marks: [] });
+      }
+      if (last) add(m.finals, ids.get(k));
+      return ids.get(k);
+    };
+    const ARROW3 = /^(.+?)\s*(<-{1,2}>|-{1,2}>|→|\\to(?![A-Za-z])|\\rightarrow|<-{1,2}|←|--|—|–|\s-\s)\s*([^:]+?)\s*(?::\s*(.*))?$/;
+    const join = (one, two, sign, text) => {
+      const back = /^(?:<-{1,2}|←)$/.test(sign), from = back ? two : one, to = back ? one : two, twin = auto && m.edges.find((e) => e.from === from && e.to === to);
+      const list3 = auto ? symbols(text) : [named(text)].filter(Boolean);
+      if (twin) {
+        for (const s of list3) if (!twin.list.includes(s)) twin.list.push(s);
+        twin.label = twin.list.join(", ");
+        return;
+      }
+      m.edges.push({ from, to, list: list3, label: list3.join(", "), dummy: !auto && /^(?:(?:tache|arc|fleche) )?(?:fictive?|dummy)\b/.test(bare(text)), arrow: auto || /[<>→←]|to|arrow/.test(sign), both: !auto && /^<-+>$/.test(sign) });
+    };
+    for (const l of lines) {
+      const t = arrowLine(l.trim().replace(/;$/, "")), start = auto && /^(?:\[\*\]|(?:start|d[ée]but|d[ée]part|init)(?!\w))?\s*(?:-{1,2}>|→|\\to(?![A-Za-z]))\s*([^:]+)$/i.exec(t), stop = auto && /^(.+?)\s*(?:-{1,2}>|→)\s*\[\*\]/.exec(t);
+      if (start) {
+        for (const s of cutNames(start[1])) add(m.initial, node(s));
+        continue;
+      }
+      if (stop) {
+        add(m.finals, node(stop[1]));
+        continue;
+      }
+      const e = ARROW3.exec(t);
+      if (e) {
+        const text = (e[4] || "").trim(), next2 = ARROW3.exec(e[3]);
+        if (next2 && text) {
+          m.skipped.push(t);
+          continue;
+        }
+        if (next2) {
+          const stops = t.split(/\s*(?:<?-{1,2}>|→|--)\s*/).map(node);
+          stops.slice(1).forEach((k, i) => join(stops[i], k, e[2], ""));
+          continue;
+        }
+        const one = node(e[1]);
+        for (const to of cutNames(e[3])) join(one, node(to), e[2], text);
+        continue;
+      }
+      const r = pair(t), word = auto && r && cutNames(r.value).map((v) => ["initial", "final"].find((k) => KEYS[k].test(bare(v))));
+      if (word && word.length && word.every(Boolean)) {
+        const k = node(r.label);
+        word.forEach((w) => add(w === "initial" ? m.initial : m.finals, k));
+      } else if (r) m.nodes[node(r.label)].marks = marks(r.value);
+      else if (/^\S+$/.test(t)) node(t);
+      else m.skipped.push(t);
+    }
+    if (!m.edges.length) return false;
+    if (auto) {
+      const none = /^(?:none|aucune?|no|non|-|∅|\\varnothing|\\emptyset)$/i;
+      for (const [option, out] of [["initial", m.initial], ["final", m.finals]]) for (const text of m.options[option] || []) {
+        const s = text.replace(/\$/g, "").replace(/[.\s]+$/, "").trim(), whole2 = known(s), inside2 = /^\\?\{(.*?)\\?\}$/.exec(s);
+        if (none.test(s)) continue;
+        const list3 = whole2 !== void 0 ? [s] : cutNames(inside2 && cutNames(s).length === 1 ? inside2[1] : s).flatMap((p) => known(p) !== void 0 ? [p] : p.split(/\s+(?:et|and)\s+|\s+/));
+        for (const p of list3) if (known(p) === void 0) m.skipped.push(`${option}: ${p}`);
+        else add(out, known(p));
+      }
+      if (!m.initial.length) m.warnings.push(lang === "fr" ? "L'état initial n'est pas indiqué." : "The initial state is not given.");
+      if (!m.finals.length && !m.options.final && !m.nodes.every((n) => /^\$?I_?\{?\d/.test(n.label))) m.warnings.push(lang === "fr" ? "Aucun état final n'est indiqué." : "No final state is given.");
+    }
+    const link2 = (a, b) => m.edges.find((e) => e.from === a && e.to === b || (!e.arrow || e.both) && e.from === b && e.to === a);
+    m.paths = [];
+    for (const text of m.options.path || []) {
+      const s = text.replace(/\$/g, "").replace(/\\(?:to|rightarrow)(?![A-Za-z])|→/g, "->");
+      const several = /;/.test(s) || /,/.test(s) && /-/.test(s), groups = several ? s.split(/[;,]/) : [s];
+      for (const g of groups) {
+        const stops = g.trim().split(/\s*(?:-{1,2}>|--|-|,|\s)\s*/).filter(Boolean).map(known);
+        const used = stops.slice(1).map((b, k) => link2(stops[k], b));
+        if (stops.length < 2 || stops.includes(void 0) || used.some((e) => !e)) {
+          m.skipped.push(`path: ${g.trim()}`);
+          continue;
+        }
+        used.forEach((e) => {
+          e.bold = true;
+        });
+        m.paths.push({ stops, used, several });
+      }
+    }
+    m.markNames = names;
+  }
+  function readGantt(m, lines, lang) {
+    m.bars = [];
+    m.rows = [];
+    for (const l of lines) {
+      const r = pair(l.replace(new RegExp("(\\d)\\s*(?:->|→|[-–—]|jusqu['’]à|à|to|until)\\s*(?=\\d[\\d.,]*\\s*\\p{L}*\\s*$)", "u"), "$1 ; ")), n = r && parts(r.value.replace(/^[[\](]|[[\])]$/g, "")).map((p) => amount(p, lang));
+      if (!n || n.length !== 2 || !n[0] || !n[1] || !(n[1].v > n[0].v)) {
+        m.skipped.push(l.trim());
+        continue;
+      }
+      const label = named(r.label);
+      let row = m.rows.findIndex((x) => x.label === label);
+      if (row < 0) row = m.rows.push({ label }) - 1;
+      m.bars.push({ row, label, a: n[0], b: n[1] });
+    }
+    if (!m.bars.length) return false;
+    m.one = (m.options.one || []).some((v) => !/^(?:no|non|false|faux|0)$/.test(bare(v)));
+    const critical = (m.options.critical || []).flatMap((t) => t.replace(/\$/g, "").split(/\s*(?:->|→|-|,|;|\s)\s*/)).filter(Boolean).map(key);
+    m.bars.forEach((b) => {
+      b.critical = critical.includes(key(b.label));
+    });
+    const end = Math.max(...m.bars.map((b) => b.b.v)), whole2 = m.bars.every((b) => Number.isInteger(b.a.v) && Number.isInteger(b.b.v));
+    Object.assign(m.x, graduate(0, end, { whole: whole2, parts: whole2 && end <= 20 ? end : 10 }));
+  }
+  function readTiming(m, lines, lang) {
+    m.signals = [];
+    m.message = ((m.options.bits || [])[0] || "").replace(/[^01]/g, "");
+    const LEVEL = /[-+−–]?\s*V(?![A-Za-z])|[-+−–]1|0\s*V?(?![A-Za-z])|[1xX?+−–-]/g;
+    for (const l of lines) {
+      const r = pair(l), said2 = r && r.value.replace(/\$/g, ""), list3 = said2 && said2.match(LEVEL);
+      if (!list3 || said2.replace(LEVEL, "").replace(/[\s,;|]+/g, "")) {
+        m.skipped.push(l.trim());
+        continue;
+      }
+      const volts = /\+|V|[-−–]1/.test(said2) || !!m.message && /[-−–]/.test(said2);
+      m.signals.push({ label: volts ? r.label : named(r.label), volts, bits: list3.map((b) => /^[xX?]$/.test(b) || !volts && /^[-−–]$/.test(b) ? null : /^0/.test(b) ? 0 : /^[-−–]/.test(b) ? -1 : 1) });
+    }
+    if (!m.signals.length) return false;
+    const sizes = m.signals.map((s) => s.bits.length), least = Math.min(...sizes), most = Math.max(...sizes);
+    m.length = m.message.length || (most === 2 * least && sizes.every((k) => k === least || k === most) ? least : most);
+    for (const s of m.signals) {
+      s.half = s.bits.length === 2 * m.length;
+      if (!s.half && s.bits.length !== m.length) m.warnings.push(lang === "fr" ? `Le signal ${s.label} a ${s.bits.length} niveaux pour ${m.length} ${m.message ? "bits" : "périodes"}.` : `The signal ${s.label} has ${s.bits.length} levels for ${m.length} ${m.message ? "bits" : "periods"}.`);
+    }
+  }
+  function readCircuit(m, lines) {
+    m.gates = [];
+    m.outputs = [];
+    m.inputs = [];
+    const plain = (name) => name.replace(/\\(?:text|mathrm|operatorname)(?![A-Za-z])|[\s_{}$\\]/g, ""), listed = (k) => (m.options[k] || []).flatMap((t) => t.split(/\s*[,;]\s*/)).map((t) => t.replace(/\$/g, "").trim()).filter(Boolean);
+    const rows = lines.map((l) => {
+      const e = /^\s*([^=]+?)\s*=\s*(.+)$/.exec(l.replace(/\$/g, "").trim());
+      return { l: l.trim(), name: e && e[1], id: e && plain(e[1]), body: e && e[2] };
+    });
+    const known = [...listed("inputs"), ...rows.filter((r) => r.name).map((r) => r.name)];
+    const seen = /* @__PURE__ */ new Map(), defined = /* @__PURE__ */ new Map(), used = /* @__PURE__ */ new Set(), all = [];
+    const input = (name) => {
+      const k = `i${plain(name)}`;
+      if (!seen.has(k)) {
+        seen.set(k, { input: m.inputs.length });
+        m.inputs.push({ label: named(name) });
+      }
+      return seen.get(k);
+    };
+    const gate = (type, from) => {
+      const k = `${type}(${from.map((f) => f.input !== void 0 ? `i${f.input}` : `g${f.gate}`).join()})`;
+      if (!seen.has(k)) {
+        seen.set(k, { gate: m.gates.length });
+        m.gates.push({ type, from });
+      }
+      return seen.get(k);
+    };
+    const build = (t) => {
+      if (!t.name) return gate(t.type, t.from.map(build));
+      const id = plain(t.name);
+      if (!defined.has(id)) return input(t.name);
+      used.add(id);
+      return defined.get(id);
+    };
+    listed("inputs").forEach(input);
+    for (const r of rows) {
+      const tree = r.name && logic(r.body, known);
+      if (!tree) {
+        m.skipped.push(r.l);
+        continue;
+      }
+      const from = build(tree);
+      defined.set(r.id, from);
+      all.push({ label: named(r.name), from, id: r.id });
+    }
+    const asked = listed("outputs").map(plain);
+    m.outputs = all.filter((o) => asked.length ? asked.includes(o.id) : !used.has(o.id));
+    if (!m.outputs.length) m.outputs = all;
+    const live = new Set([...m.gates.flatMap((g) => g.from), ...m.outputs.map((o) => o.from)].map((f) => f.input)), left = m.inputs.map((_, k) => k).filter((k) => live.has(k));
+    m.inputs = left.map((k) => m.inputs[k]);
+    for (const f of seen.values()) if (f.input !== void 0) f.input = left.indexOf(f.input);
+    return m.outputs.length > 0 && m.gates.length > 0;
+  }
+  var OPERATORS = { and: ".", et: ".", or: "+", ou: "+", xor: "⊕", "ou exclusif": "⊕", xnor: "⊙", nxor: "⊙", nand: "⊼", nor: "⊽", not: "¬", non: "¬" };
+  var GATE_OF = { ".": "and", "+": "or", "⊕": "xor", "⊙": "xnor", "⊼": "nand", "⊽": "nor" };
+  function logic(source, known = []) {
+    const flat = (t) => t.replace(/\\(?:text|mathrm|operatorname|mathbin)\s*\{([^{}]*)\}/g, " $1 ").replace(/_\{\s*(\w+)\s*\}/g, "_$1");
+    let s = flat(source.replace(/\\(?:left|right)(?![A-Za-z])/g, "")).replace(/\\(?:cdot|land|wedge|times)(?![A-Za-z])|[·∧*]|&&?/g, ".").replace(/\\(?:lor|vee)(?![A-Za-z])|∨|\|\|?/g, "+").replace(/\\oplus(?![A-Za-z])/g, "⊕").replace(/\\odot(?![A-Za-z])/g, "⊙").replace(/\\uparrow(?![A-Za-z])/g, "⊼").replace(/\\downarrow(?![A-Za-z])/g, "⊽").replace(/\\(?:lnot|neg)(?![A-Za-z])|[!~/]/g, "¬").replace(/\\[,; ]/g, " ").replace(/(^|[^\p{L}\\_])(ou exclusif|xnor|nxor|xor|nand|nor|and|et|or|ou|not|non)(?![\p{L}\d_])/giu, (x, before, w) => `${before}${OPERATORS[w.toLowerCase()]}`);
+    for (let k = 0; k < 12 && /\\(?:overline|bar)/.test(s); k++) s = s.replace(/\\(?:overline|bar)\s*\{([^{}\\]*)\}/g, "¬($1)").replace(/\\(?:overline|bar)\s*(\w)/g, "¬$1");
+    const long = known.map((n) => flat(n).trim()).filter((n) => n.length > 1 && new RegExp("^\\p{L}[\\w']*$", "u").test(n)).sort((a, b) => b.length - a.length);
+    const tokens = s.match(new RegExp(`${long.map((n) => `${n}(?![\\p{L}\\d_])|`).join("")}[.+⊕⊙⊼⊽()¬'′,]|\\p{Lu}\\p{Ll}+\\d*(?![\\p{L}_])|\\p{L}(?:_\\w+|\\d+)?|[01](?!\\d)|\\S`, "gu")) || [];
+    let at = 0;
+    const chain = (next2, sign, type) => () => {
+      const list3 = [next2()];
+      while (tokens[at] === sign || type === "and" && tokens[at] && /^[\p{L}(¬]/u.test(tokens[at])) {
+        if (tokens[at] === sign) at++;
+        list3.push(next2());
+      }
+      return list3.length > 1 ? { type, from: list3 } : list3[0];
+    };
+    const not = (t) => t.type === "and" ? { ...t, type: "nand" } : t.type === "or" ? { ...t, type: "nor" } : t.type === "xor" ? { ...t, type: "xnor" } : { type: "not", from: [t] };
+    const one = () => {
+      const t = tokens[at++];
+      let a;
+      if (t === "¬") return not(one());
+      if (t === "(") {
+        a = or();
+        if (tokens[at++] !== ")") throw new Error(") missing");
+      } else if (GATE_OF[t] && tokens[at] === "(") {
+        const list3 = [];
+        do {
+          at++;
+          list3.push(or());
+        } while (tokens[at] === ",");
+        if (tokens[at++] !== ")") throw new Error(") missing");
+        a = { type: GATE_OF[t], from: list3 };
+      } else if (t && /^[\p{L}01]/u.test(t)) a = { name: t.replace(/_(\w{2,})$/, "_{$1}") };
+      else throw new Error("unexpected");
+      while (tokens[at] === "'" || tokens[at] === "′") {
+        at++;
+        a = not(a);
+      }
+      return a;
+    };
+    const and = chain(chain(one, "⊼", "nand"), ".", "and"), same2 = chain(and, "⊙", "xnor"), xor = chain(same2, "⊕", "xor"), or = chain(chain(xor, "⊽", "nor"), "+", "or");
+    try {
+      const r = or();
+      return at === tokens.length ? r : null;
+    } catch {
+      return null;
+    }
+  }
+  var READ = {
+    bars: readBars,
+    line: readBars,
+    histogram: readHistogram,
+    cumulative: readCumulative,
+    cdf: readSteps,
+    curve: readCurve,
+    scatter: readScatter,
+    tree: readTree,
+    pie: readPie,
+    box: readBox,
+    venn: readVenn,
+    lp: readProgram,
+    network: readNetwork,
+    automaton: readNetwork,
+    gantt: readGantt,
+    timing: readTiming,
+    circuit: readCircuit
+  };
+  var NAMES = {
+    fr: { bars: "Diagramme en barres", line: "Courbe", histogram: "Histogramme", cumulative: "Courbe cumulative", cdf: "Fonction de répartition", curve: "Courbe", scatter: "Nuage de points", tree: "Arbre", pie: "Diagramme circulaire", box: "Boîte à moustaches", venn: "Diagramme de Venn", lp: "Méthode graphique", network: "Graphe", automaton: "Automate", gantt: "Diagramme de Gantt", timing: "Chronogramme", circuit: "Logigramme" },
+    en: { bars: "Bar chart", line: "Line graph", histogram: "Histogram", cumulative: "Cumulative curve", cdf: "Distribution function", curve: "Curve", scatter: "Scatter plot", tree: "Tree", pie: "Pie chart", box: "Box plot", venn: "Venn diagram", lp: "Graphical method", network: "Graph", automaton: "Automaton", gantt: "Gantt chart", timing: "Timing diagram", circuit: "Logic circuit" }
+  };
+  function graphKind(m, lang) {
+    if (m.kind === "bars" && m.numeric && lang === "fr") return "Diagramme en bâtons";
+    if (m.kind === "timing" && m.signals.some((s) => s.volts)) return lang === "fr" ? "Codage en ligne" : "Line code";
+    if (m.kind === "tree" && m.odds) return lang === "fr" ? "Arbre de probabilités" : "Probability tree";
+    return NAMES[lang === "fr" ? "fr" : "en"][m.kind];
+  }
+  function graphTrouble(m, lang) {
+    const n = m.skipped.length, fr2 = lang === "fr";
+    return [
+      n ? fr2 ? `Attention, il manque quelque chose à ce dessin : ${n} ${n > 1 ? "lignes n'ont pas pu être lues" : "ligne n'a pas pu être lue"}.` : `Careful, something is missing from this drawing: ${n} ${n > 1 ? "lines" : "line"} could not be read.` : "",
+      ...m.warnings.map((w) => `${fr2 ? "Attention" : "Careful"} : ${w[0].toLowerCase()}${w.slice(1)}`.replace(fr2 ? "" : " :", fr2 ? "" : ":"))
+    ].filter(Boolean).join(" ");
+  }
+  function graphTitle(m, lang, between = lang === "fr" ? " : " : ": ") {
+    const kind = graphKind(m, lang), title = m.title ? named(m.title) : "";
+    return !title ? kind : bare(title).startsWith(bare(kind)) ? title : `${kind}${between}${title}`;
+  }
+  function graphIntro(m, lang) {
+    const n = graphSteps2(m, lang).length, trouble = graphTrouble(m, lang);
+    return `${graphTitle(m, lang, ". ")}. ${n} ${lang === "fr" ? n > 1 ? "étapes" : "étape" : n > 1 ? "steps" : "step"}.${trouble ? ` ${trouble}` : ""}`;
+  }
+  function graphSteps2(m, lang = "fr") {
+    const fr2 = lang === "fr", steps = [], n = (v, d) => number2(v, lang, d);
+    const close = (s) => s.split("$").map((p, k) => k % 2 ? p : p.replace(/ +([;:])(?= |$)/g, "$1")).join("$");
+    const step = (show, french, english) => steps.push({ text: (fr2 ? french : close(english)).replace(/\s+/g, " ").trim(), show: [].concat(show) });
+    const list3 = (items) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(fr2 && items.some((i) => /\d,\d/.test(i)) ? " ; " : ", ")} ${fr2 ? "et" : "and"} ${items[items.length - 1]}`;
+    const label = (a) => a.label ? `, ${a.label}` : "";
+    const range = (a) => {
+      const at = (t) => mark(a, t, lang);
+      if (a.list) return `${fr2 ? "marquez" : "mark"} ${list3(a.ticks.map(at))}`;
+      if (a.den) return fr2 ? `de 0 à ${at(a.to)}, une graduation tous les ${at(a.step)}` : `from 0 to ${at(a.to)}, a mark every ${at(a.step)}`;
+      return fr2 ? `de ${at(a.from)} à ${at(a.to)}, gradué de ${at(a.step)} en ${at(a.step)}` : `from ${at(a.from)} to ${at(a.to)}, a mark every ${at(a.step)}`;
+    };
+    const across = (a = m.x) => step("ax", `L'axe horizontal${label(a)} : ${range(a)}.`, `The horizontal axis${label(a)}: ${range(a)}.`);
+    const upwards = (a = m.y) => step("ay", `L'axe vertical${label(a)} : ${range(a)}.`, `The vertical axis${label(a)}: ${range(a)}.`);
+    const joined = (key2) => step(key2, "Reliez les points par des segments.", "Join the points with straight lines.");
+    const dot = (key2, x, y) => step(key2, `En ${n(x)}, un point à la hauteur ${y}.`, `At ${n(x)}, a point at height ${y}.`);
+    if (m.scale) step([], `L'échelle : ${m.scale}.`, `The scale: ${m.scale}.`);
+    const SAY = {
+      bars() {
+        if (m.numeric) across();
+        else step("ax", `L'axe horizontal${label(m.x)} : marquez ${list3(m.rows.map((r) => r.label))}.`, `The horizontal axis${label(m.x)}: mark ${list3(m.rows.map((r) => r.label))}.`);
+        upwards();
+        m.rows.forEach((r, k) => m.numeric ? step(`b:${k}`, `En ${r.label}, un bâton de hauteur ${onAxis(r.value, m.y)}.`, `At ${r.label}, a line of height ${onAxis(r.value, m.y)}.`) : step(`b:${k}`, `${r.label} : une barre de hauteur ${onAxis(r.value, m.y)}.`, `${r.label}: a bar of height ${onAxis(r.value, m.y)}.`));
+      },
+      line() {
+        if (m.numeric) across();
+        else step("ax", `L'axe horizontal${label(m.x)} : marquez ${list3(m.rows.map((r) => r.label))}.`, `The horizontal axis${label(m.x)}: mark ${list3(m.rows.map((r) => r.label))}.`);
+        upwards();
+        m.rows.forEach((r, k) => step(`b:${k}`, `En ${r.label}, un point à la hauteur ${onAxis(r.value, m.y)}.`, `At ${r.label}, a point at height ${onAxis(r.value, m.y)}.`));
+        joined("join");
+      },
+      histogram() {
+        across();
+        upwards();
+        m.rows.forEach((r, k) => {
+          const h = m.divided ? `$\\frac{${plainTex(r.value, lang)}}{${tex(r.width, lang)}} ${near(r.height) ? "=" : "\\approx"} ${tex(r.height, lang)}$` : r.value.md;
+          const open = !r.open ? "" : fr2 ? " (classe ouverte : même largeur que sa voisine)" : " (open class: as wide as the one next to it)";
+          step(`b:${k}`, `De ${n(r.a)} à ${n(r.b)}${open}, un rectangle de hauteur ${h}.`, `From ${n(r.a)} to ${n(r.b)}${open}, a rectangle of height ${h}.`);
+        });
+        if (m.has("polygon")) step("poly", `Le polygone : un point au milieu du haut de chaque rectangle, en ${list3(m.rows.map((r) => n((r.a + r.b) / 2)))}, reliés par des segments.`, `The polygon: a point in the middle of the top of each rectangle, at ${list3(m.rows.map((r) => n((r.a + r.b) / 2)))}, joined with straight lines.`);
+      },
+      cumulative() {
+        across();
+        upwards();
+        m.curves.forEach((c, i) => {
+          if (m.curves.length > 1) step([], c.way > 0 ? "La courbe croissante." : "La courbe décroissante, en pointillés.", c.way > 0 ? "The rising curve." : "The falling curve, dashed.");
+          c.points.forEach((p, k) => dot(`p:${i}:${k}`, p.x, level(p.y)));
+          joined(`j:${i}`);
+        });
+        if (m.median) step("med", `La médiane : à la hauteur ${level(m.median.y)}, un trait pointillé jusqu'à la courbe, puis un autre vers le bas jusqu'à l'axe : $Me = ${tex(m.median.x, lang)}$.`, `The median: at height ${level(m.median.y)}, a dashed line to the curve, then another one down to the axis: $Me = ${tex(m.median.x, lang)}$.`);
+      },
+      cdf() {
+        across();
+        upwards();
+        const { rows } = m, last = rows.length - 1;
+        step("s:-1", `Avant ${rows[0].label}, un trait sur l'axe, à la hauteur 0 ; rond vide en ${rows[0].label}.`, `Before ${rows[0].label}, a line on the axis, at height 0; an open circle at ${rows[0].label}.`);
+        rows.forEach((r, k) => k < last ? step(`s:${k}`, `De ${r.label} à ${rows[k + 1].label}, un trait horizontal à la hauteur ${onAxis(r.level, m.y)} ; rond plein en ${r.label}, rond vide en ${rows[k + 1].label}.`, `From ${r.label} to ${rows[k + 1].label}, a horizontal line at height ${onAxis(r.level, m.y)}; a filled circle at ${r.label}, an open circle at ${rows[k + 1].label}.`) : step(`s:${k}`, `À partir de ${r.label}, un trait horizontal à la hauteur ${r.level.md} ; rond plein en ${r.label}.`, `From ${r.label} on, a horizontal line at height ${r.level.md}; a filled circle at ${r.label}.`));
+      },
+      curve() {
+        across();
+        upwards();
+        m.functions.forEach((fn, i) => {
+          const many = m.functions.length > 1, dashed = i % 2 === 1;
+          if (many) step([], `La courbe de ${named(fn.name)}${dashed ? ", en pointillés" : ""}.`, `The curve of ${named(fn.name)}${dashed ? ", dashed" : ""}.`);
+          fn.pieces.forEach((p, k) => {
+            const id = `c:${i}:${k}`, a = p.first.x, b = p.last.x;
+            const X2 = (v) => m.letters ? mark(m.x, v, lang) : n(v), Y = (v) => m.letters ? mark(m.y, v, lang) : n(v);
+            const from = p.a === -Infinity && p.b === Infinity ? fr2 ? "Partout" : "Everywhere" : p.a === -Infinity ? fr2 ? `Avant ${X2(b)}` : `Before ${X2(b)}` : p.b === Infinity ? fr2 ? `À partir de ${X2(a)}` : `From ${X2(a)} on` : fr2 ? `De ${X2(a)} à ${X2(b)}` : `From ${X2(a)} to ${X2(b)}`;
+            if (p.zero) return step(id, `${from}, la courbe suit l'axe horizontal, à la hauteur 0.`, `${from}, the curve follows the horizontal axis, at height 0.`);
+            if (p.flat) return step(id, `${from}, un trait horizontal à la hauteur ${p.md}.`, `${from}, a horizontal line at height ${p.md}.`);
+            if (p.straight) return step(id, `De ${X2(a)} à ${X2(b)}, un segment : il part de la hauteur ${Y(p.first.y)} et arrive à la hauteur ${Y(p.last.y)}.`, `From ${X2(a)} to ${X2(b)}, a straight line: it starts at height ${Y(p.first.y)} and ends at height ${Y(p.last.y)}.`);
+            const way = p.way === "up" ? fr2 ? "qui monte" : "that rises" : p.way === "down" ? fr2 ? "qui descend" : "that falls" : p.turn ? p.turn.top ? fr2 ? "qui monte puis descend" : "that rises, then falls" : fr2 ? "qui descend puis remonte" : "that falls, then rises" : "";
+            const close2 = p.near === null ? "" : p.near === 0 ? fr2 ? " et se rapproche de l'axe sans le toucher" : " and gets closer to the axis without touching it" : fr2 ? ` et se rapproche de la hauteur ${Y(p.near)} sans l'atteindre` : ` and gets closer to height ${Y(p.near)} without reaching it`;
+            if (m.letters) return step(id, `${from}, une courbe ${way} : elle part de la hauteur ${Y(p.first.y)}${close2 || ` et arrive à la hauteur ${Y(p.last.y)}`}.`, `${from}, a curve ${way}: it starts at height ${Y(p.first.y)}${close2 || ` and ends at height ${Y(p.last.y)}`}.`);
+            p.marks.forEach((q, j) => {
+              const top = p.turn && Math.abs(q.x - p.turn.x) < 1e-9;
+              step(`q:${i}:${k}:${j}`, `En ${n(q.x)}, un point à la hauteur ${n(q.y)}${top ? p.turn.top ? " : c'est le sommet" : " : c'est le point le plus bas" : ""}.`, `At ${n(q.x)}, a point at height ${n(q.y)}${top ? p.turn.top ? ": it is the top" : ": it is the lowest point" : ""}.`);
+            });
+            return step(id, `Reliez ces points par une courbe ${way}${close2}.`, `Join these points with a curve ${way}${close2}.`);
+          });
+        });
+        const X = (v) => m.letters ? mark(m.x, v, lang) : n(v), floor = m.drops.filter((d) => !d.y1 || !d.y2);
+        if (floor.length) step("drop", `En ${list3(floor.map((d) => X(d.x)))}, un trait vertical pointillé jusqu'à l'axe.`, `At ${list3(floor.map((d) => X(d.x)))}, a dashed vertical line down to the axis.`);
+        m.drops.filter((d) => d.y1 && d.y2).forEach((d) => step("drop", `En ${X(d.x)}, un trait vertical pointillé de la hauteur ${n(d.y1)} à la hauteur ${n(d.y2)}.`, `At ${X(d.x)}, a dashed vertical line from height ${n(d.y1)} to height ${n(d.y2)}.`));
+        m.points.forEach((p, k) => step(`o:${k}`, `Marquez le point : en ${p[0].md}, à la hauteur ${p[1].md}.`, `Mark the point: at ${p[0].md}, height ${p[1].md}.`));
+        straightLines();
+        m.shades.forEach((s, k) => {
+          const where = s.a === -Infinity ? fr2 ? `jusqu'à ${n(s.b)}` : `up to ${n(s.b)}` : s.b === Infinity ? fr2 ? `à partir de ${n(s.a)}` : `from ${n(s.a)} on` : fr2 ? `de ${n(s.a)} à ${n(s.b)}` : `from ${n(s.a)} to ${n(s.b)}`;
+          step(`h:${k}`, `Hachurez la surface sous la courbe, ${where}${s.label ? ` : c'est ${s.label}` : ""}.`, `Shade the area under the curve, ${where}${s.label ? `: it is ${s.label}` : ""}.`);
+        });
+      },
+      scatter() {
+        across();
+        upwards();
+        m.points.forEach((p, k) => step(`p:${k}`, `${p.label ? `${p.label} : en` : "En"} ${p.x.md}, un point à la hauteur ${p.y.md}.`, `${p.label ? `${p.label}: at` : "At"} ${p.x.md}, a point at height ${p.y.md}.`));
+        if (m.mean) step("mean", `Le point moyen $G$ : en ${n(m.mean.x)}, à la hauteur ${n(m.mean.y)}.`, `The mean point $G$: at ${n(m.mean.x)}, height ${n(m.mean.y)}.`);
+        straightLines();
+      },
+      tree() {
+        const from = (node) => node === m.root ? fr2 ? "De la racine" : "From the root" : fr2 ? `De ${node.label}` : `From ${node.label}`;
+        if (m.odds) {
+          if (m.root.label) step(`n:${m.root.id}`, `À gauche, la racine : ${m.root.label}.`, `On the left, the root: ${m.root.label}.`);
+          for (const node of byLevel(m)) {
+            if (!node.children.length) continue;
+            const twin = node !== m.root && m.nodes.some((x) => x !== node && x.children.length && x.label === node.label);
+            const after = twin && node.parent && node.parent !== m.root ? fr2 ? ` (après ${node.parent.label})` : ` (after ${node.parent.label})` : "";
+            const c = node.children, said2 = c.map((x) => x.value ? `${x.label}, ${fr2 ? "avec" : "with"} ${x.value.md}` : x.label).join(" ; ");
+            step(c.map((x) => `n:${x.id}`), `${from(node)}${after}, ${c.length} ${c.length > 1 ? "branches, de haut en bas" : "branche"} : ${said2}.`, `${from(node)}${after}, ${c.length} ${c.length > 1 ? "branches, from top to bottom" : "branch"}: ${said2}.`);
+          }
+          m.nodes.filter((x) => x.end).forEach((x) => step(`z:${x.id}`, `Au bout de la branche ${x.end.path.join(", puis ")} : ${x.end.md}.`, `At the end of the branch ${x.end.path.join(", then ")}: ${x.end.md}.`));
+          return;
+        }
+        const inside2 = (x) => x.lines.join(" ; ");
+        const row = (depth) => fr2 ? `Ligne ${depth}` : `Row ${depth}`, shift = m.root.label ? 1 : 0;
+        step(m.root.children.length && !m.root.label ? m.root.children.map((x) => `n:${x.id}`) : `n:${m.root.id}`, `${row(1)}, ${m.root.label ? "la racine" : "de gauche à droite"} : ${m.root.label ? inside2(m.root) : m.root.children.map(inside2).join(", ")}.`, `${row(1)}, ${m.root.label ? "the root" : "from left to right"}: ${m.root.label ? inside2(m.root) : m.root.children.map(inside2).join(", ")}.`);
+        for (const node of byLevel(m)) {
+          if (!node.children.length || node === m.root && !m.root.label) continue;
+          const twins2 = byLevel(m).filter((x) => x.depth === node.depth && x.label === node.label), which = twins2.length > 1 ? twins2.indexOf(node) + 1 : 0;
+          const under = `${row(node.depth + 1 + shift)}, ${which ? fr2 ? `sous le ${which === 1 ? "1er" : `${which}e`} ${node.label}` : `under the ${which}${["th", "st", "nd", "rd"][which % 10] && Math.floor(which / 10) !== 1 ? ["th", "st", "nd", "rd"][which % 10] : "th"} ${node.label}` : fr2 ? `sous ${node.label}` : `under ${node.label}`}`;
+          const c = node.children, said2 = c.map((x) => `${x.on ? fr2 ? `branche ${x.on}, vers ` : `branch ${x.on}, to ` : ""}${inside2(x)}`), long = said2.some((s) => s.includes(" ; ") || s.includes(", "));
+          step(c.map((x) => `n:${x.id}`), `${under}${c.length > 1 ? ", de gauche à droite" : ""} : ${said2.join(long ? " ; puis " : ", ")}.`, `${under}${c.length > 1 ? ", from left to right" : ""}: ${said2.join(long ? " ; then " : ", ")}.`);
+        }
+      },
+      pie() {
+        step("round", "Un cercle, avec un premier trait du centre vers le haut.", "A circle, with a first line from the centre to the top.");
+        m.rows.forEach((r, k) => {
+          const angle = n(r.share * 360, 1), share = n(r.share * 100, 1);
+          step(`s:${k}`, `${k ? "Ensuite" : "Dans le sens des aiguilles d'une montre"}, ${r.label} : un angle de ${angle} degrés, soit ${share} %.`, `${k ? "Then" : "Clockwise"}, ${r.label}: an angle of ${angle} degrees, which is ${share}%.`);
+        });
+      },
+      box() {
+        across();
+        m.boxes.forEach((b, k) => {
+          const [lo, q1, me, q3, hi] = b.five.map((v) => v.md), head = b.label ? `${b.label} : ` : "", on = (s) => head ? `${head.replace(" :", fr2 ? " :" : ":")}${s[0].toLowerCase()}${s.slice(1)}` : s;
+          step(`b:${k}`, on(`Un rectangle de $Q_1$, ${q1}, à $Q_3$, ${q3}.`), on(`A rectangle from $Q_1$, ${q1}, to $Q_3$, ${q3}.`));
+          step(`m:${k}`, `Dans le rectangle, un trait vertical à la médiane, ${me}.`, `In the rectangle, a vertical line at the median, ${me}.`);
+          step(`w:${k}`, `À gauche, un trait de ${q1} jusqu'au minimum, ${lo} ; à droite, un trait de ${q3} jusqu'au maximum, ${hi}.`, `On the left, a line from ${q1} to the minimum, ${lo}; on the right, a line from ${q3} to the maximum, ${hi}.`);
+        });
+      },
+      venn() {
+        const { sets } = m, k = sets.length;
+        step("omega", "Un grand rectangle : $\\Omega$.", "A large rectangle: $\\Omega$.");
+        step(
+          sets.map((_, i) => `c:${i}`),
+          k === 1 ? `Dedans, un cercle : ${sets[0]}.` : k === 2 ? `Dedans, deux cercles qui se coupent : ${sets[0]} à gauche, ${sets[1]} à droite.` : `Dedans, trois cercles qui se coupent : ${sets[0]} en haut à gauche, ${sets[1]} en haut à droite, ${sets[2]} en bas.`,
+          k === 1 ? `Inside, a circle: ${sets[0]}.` : k === 2 ? `Inside, two circles that overlap: ${sets[0]} on the left, ${sets[1]} on the right.` : `Inside, three circles that overlap: ${sets[0]} at the top left, ${sets[1]} at the top right, ${sets[2]} at the bottom.`
+        );
+        m.regions.forEach((r, i) => {
+          const inside2 = sets.filter((_, j) => r.mask & 1 << j);
+          const where = !inside2.length ? fr2 ? k > 1 ? "Hors des cercles" : "Hors du cercle" : k > 1 ? "Outside the circles" : "Outside the circle" : inside2.length === k && k > 1 ? fr2 ? `Au milieu, dans ${k === 2 ? "les deux cercles" : "les trois cercles"}` : `In the middle, in ${k === 2 ? "both circles" : "all three circles"}` : fr2 ? `Dans ${list3(inside2)} seulement` : `In ${list3(inside2)} only`;
+          step(`r:${i}`, `${where} : ${r.value.md}.`, `${where}: ${r.value.md}.`);
+        });
+        if (m.shade) step("shade", `Hachurez ${m.shade.md}.`, `Shade ${m.shade.md}.`);
+      },
+      lp() {
+        across();
+        upwards();
+        const e = (v) => exact(v, lang), is = (name, v) => {
+          const w = e(v);
+          return `$${name} ${w.sign} ${w.tex}$`;
+        };
+        const [x, y] = m.names, at = (p) => `${is(x, p.x)}, ${is(y, p.y)}`;
+        m.limits.forEach((l, k) => {
+          const [p, q] = l.points, zero = Math.abs(l.c) < 1e-9;
+          const line = !l.b ? fr2 ? `une droite verticale en ${e(l.c / l.a).md}` : `a vertical line at ${e(l.c / l.a).md}` : !l.a ? fr2 ? `une droite horizontale à la hauteur ${e(l.c / l.b).md}` : `a horizontal line at height ${e(l.c / l.b).md}` : fr2 ? `la droite par le point ${at(p)} et le point ${at(q)}` : `the line through the point ${at(p)} and the point ${at(q)}`;
+          const under = l.b ? l.b * l.way > 0 : l.a * l.way > 0;
+          const side = !l.way ? fr2 ? "gardez la droite elle-même" : "keep the line itself" : !l.b ? fr2 ? `gardez la ${under ? "gauche" : "droite"}` : `keep the ${under ? "left" : "right"}` : !l.a || zero ? fr2 ? `gardez le ${under ? "dessous" : "dessus"}` : `keep the side ${under ? "below" : "above"}` : l.c * l.way > 0 ? fr2 ? "gardez le côté de l'origine" : "keep the side of the origin" : fr2 ? "gardez l'autre côté que l'origine" : "keep the side away from the origin";
+          step(`l:${k}`, `${l.md} : ${line} ; ${side}.`, `${l.md}: ${line}; ${side}.`);
+        });
+        if (m.empty) {
+          step([], "Aucun point ne vérifie toutes les contraintes : il n'y a pas de région réalisable.", "No point meets all the constraints: there is no feasible region.");
+          return;
+        }
+        step(
+          ["zone", ...m.vertices.map((_, k) => `v:${k}`)],
+          `Hachurez la région réalisable${m.endless ? " (elle n'est pas bornée)" : ""}. ${m.vertices.length > 1 ? "Ses sommets" : "Son sommet"} : ${m.vertices.map((v, k) => `$${v.name}$${k ? "" : ", de coordonnées"}${k ? "," : ""} ${e(v.x).md} et ${e(v.y).md}`).join(" ; ")}.`,
+          `Shade the feasible region${m.endless ? " (it has no end)" : ""}. Its ${m.vertices.length > 1 ? "vertices" : "vertex"}: ${m.vertices.map((v, k) => `$${v.name}$${k ? "," : ", with coordinates"} ${e(v.x).md} and ${e(v.y).md}`).join("; ")}.`
+        );
+        if (m.runs) step([], `$${m.goal.name}$ peut ${m.goal.way > 0 ? "augmenter" : "diminuer"} sans fin : il n'y a pas d'optimum.`, `$${m.goal.name}$ can ${m.goal.way > 0 ? "grow" : "fall"} without end: there is no optimum.`);
+        if (m.best) {
+          const { at: tops, z, points } = m.best, best = is(m.goal.name, z), value = `$${m.goal.name} = ${m.goal.md} ${e(z).sign} ${e(z).tex}$`;
+          if (points.length === 2 && Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) > 1e-9) step("goal", `En pointillés, la droite ${value}, par le point ${at(points[0])} et le point ${at(points[1])}.`, `Dashed, the line ${value}, through the point ${at(points[0])} and the point ${at(points[1])}.`);
+          const v = tops[0];
+          step(
+            "best",
+            tops.length > 1 ? `Elle touche la région sur tout le segment $${tops.map((t) => t.name).join("")}$ : tous ses points sont optimaux, ${best}.` : `L'optimum est le sommet $${v.name}$ : ${at(v)}, ${best}.`,
+            tops.length > 1 ? `It touches the region along the whole segment $${tops.map((t) => t.name).join("")}$: all its points are optimal, ${best}.` : `The optimum is the vertex $${v.name}$: ${at(v)}, ${best}.`
+          );
+        }
+      },
+      automaton() {
+        const col = columns(m), name = (k) => m.nodes[k].label, one = m.nodes.length === 1, down = m.down;
+        const line = (c, last2) => c.length > 1 ? `${list3(c.map(name))}, ${last2}` : name(c[0]);
+        if (one) step("n:0", `1 rond, l'état ${name(0)}.`, `1 circle, the state ${name(0)}.`);
+        else step(
+          m.nodes.map((_, k) => `n:${k}`),
+          `${m.nodes.length} ronds, un par état, ${down ? "de haut en bas" : "de gauche à droite"} : ${col.map((c) => line(c, down ? "côte à côte" : "l'un sous l'autre")).join(" ; puis ")}.`,
+          `${m.nodes.length} circles, one for each state, from ${down ? "top to bottom" : "left to right"}: ${col.map((c) => line(c, down ? "side by side" : "one below the other")).join(" ; then ")}.`
+        );
+        const first = m.initial, last = m.finals;
+        if (first.length) step(first.map((k) => `i:${k}`), `Une petite flèche qui ne part d'aucun rond entre dans ${list3(first.map(name))} : ${first.length > 1 ? "les états initiaux" : "l'état initial"}.`, `A short arrow that comes from no circle goes into ${list3(first.map(name))}: the initial state${first.length > 1 ? "s" : ""}.`);
+        if (last.length) step(last.map((k) => `z:${k}`), `Un deuxième cercle à l'intérieur de ${list3(last.map(name))} : ${last.length > 1 ? "les états finaux" : "l'état final"}.`, `A second circle inside ${list3(last.map(name))}: the final state${last.length > 1 ? "s" : ""}.`);
+        SAY.network(true);
+      },
+      network(arrows = false) {
+        const col = columns(m), name = (k) => m.nodes[k].label;
+        const line = (c, last) => c.length > 1 ? `${list3(c.map(name))}, ${last}` : name(c[0]), { down } = m;
+        if (!arrows) step(
+          m.nodes.map((_, k) => `n:${k}`),
+          `${m.nodes.length} ronds, ${down ? "de haut en bas" : "de gauche à droite"} : ${col.map((c) => line(c, down ? "côte à côte" : "l'un sous l'autre")).join(" ; puis ")}.`,
+          `${m.nodes.length} circles, from ${down ? "top to bottom" : "left to right"}: ${col.map((c) => line(c, down ? "side by side" : "one below the other")).join(" ; then ")}.`
+        );
+        const two = m.markNames || (fr2 ? ["au plus tôt", "au plus tard"] : ["earliest", "latest"]);
+        col.flat().forEach((k) => {
+          const { marks } = m.nodes[k];
+          if (!marks.length) return;
+          const said2 = marks.length > 1 ? marks.map((t, i) => two[i] ? `${two[i]} ${t}` : t).join(", ") : `${m.markNames ? `${m.markNames[0]} ` : ""}${marks[0]}`;
+          step(`k:${k}`, `Dans le rond ${name(k)} : ${said2}.`, `In circle ${name(k)}: ${said2}.`);
+        });
+        m.edges.forEach((e, k) => {
+          const task = /^\$?([^$()]+?)\s*\((-?[\d.,{}/]+)\)\$?$/.exec(e.label), value = task && (fr2 ? task[2] : task[2]).replace(/[{}]/g, ""), word = task && named(task[1]);
+          const above = task ? fr2 ? ` : ${word}, et ${value} entre parenthèses` : `: ${word}, and ${value} in brackets` : e.label ? fr2 ? ` : ${e.label}` : `: ${e.label}` : "";
+          if (e.from === e.to) step(`e:${k}`, `Une boucle sur ${name(e.from)}${above}.`, `A loop on ${name(e.from)}${above}.`);
+          else if (e.arrow && !e.both) step(`e:${k}`, `Flèche ${e.dummy ? "en pointillés, " : ""}de ${name(e.from)} vers ${name(e.to)}${above}.`, `${e.dummy ? "Dashed arrow" : "Arrow"} from ${name(e.from)} to ${name(e.to)}${above}.`);
+          else step(`e:${k}`, `Un trait${e.both ? " à deux flèches" : ""} entre ${name(e.from)} et ${name(e.to)}${above}.`, `A line${e.both ? " with two arrows" : ""} between ${name(e.from)} and ${name(e.to)}${above}.`);
+        });
+        const edges = m.paths.filter((p) => p.several), whole2 = m.paths.filter((p) => !p.several), key2 = (p) => p.used.map((e) => `f:${m.edges.indexOf(e)}`);
+        whole2.forEach((p) => step(key2(p), `En gras, le chemin ${p.stops.map(name).join(", ")}.`, `In bold, the path ${p.stops.map(name).join(", ")}.`));
+        const way = (p) => p.stops.length > 2 ? p.stops.map(name).join(", ") : fr2 ? `de ${name(p.stops[0])} à ${name(p.stops[1])}` : `from ${name(p.stops[0])} to ${name(p.stops[1])}`;
+        if (edges.length) step(edges.flatMap(key2), `En gras : ${edges.map(way).join(" ; ")}.`, `In bold: ${edges.map(way).join("; ")}.`);
+      },
+      gantt() {
+        const a = { ...m.x, label: "" };
+        step("ax", `L'axe du temps${label(m.x)} : ${range(a)}.`, `The time axis${label(m.x)}: ${range(a)}.`);
+        if (m.one) {
+          [...m.bars].sort((p, q) => p.a.v - q.a.v).forEach((b) => step(`b:${m.bars.indexOf(b)}`, `De ${b.a.md} à ${b.b.md} : ${b.label}.`, `From ${b.a.md} to ${b.b.md}: ${b.label}.`));
+        } else {
+          m.rows.forEach((r, k) => {
+            const mine = m.bars.filter((b) => b.row === k);
+            step(mine.map((b) => `b:${m.bars.indexOf(b)}`), `Ligne ${r.label} : une barre ${mine.map((b) => `de ${b.a.md} à ${b.b.md}`).join(", puis ")}.`, `Row ${r.label}: a bar ${mine.map((b) => `from ${b.a.md} to ${b.b.md}`).join(", then ")}.`);
+          });
+        }
+        const hot = m.bars.filter((b) => b.critical);
+        if (hot.length) step(hot.map((b) => `x:${m.bars.indexOf(b)}`), `Hachurez les tâches critiques : ${list3(hot.map((b) => b.label))}.`, `Shade the critical tasks: ${list3(hot.map((b) => b.label))}.`);
+      },
+      timing() {
+        const { message } = m, bits = [...message].join(", ");
+        if (message) step("ax", `Le temps, de gauche à droite : ${m.length} bits de même largeur, séparés par des traits verticaux pointillés. Au-dessus, les bits : ${bits}.`, `Time, from left to right: ${m.length} bits of the same width, separated by dashed vertical lines. Above, the bits: ${bits}.`);
+        else step("ax", `Le temps, de gauche à droite : ${m.length} périodes de même largeur, séparées par des traits verticaux pointillés.`, `Time, from left to right: ${m.length} periods of the same width, separated by dashed vertical lines.`);
+        m.signals.forEach((s, k) => {
+          const level2 = (b) => b === null ? fr2 ? "indéterminé" : "unknown" : !s.volts || !b ? `${b}` : b > 0 ? "$+V$" : "$-V$";
+          const runs = [], two = s.half && s.volts;
+          s.bits.forEach((b) => {
+            const l = runs[runs.length - 1];
+            if (l && l.b === b) l.n++;
+            else runs.push({ b, n: 1 });
+          });
+          const unit = message ? fr2 ? ["bit", "bits"] : ["bit", "bits"] : fr2 ? ["période", "périodes"] : ["period", "periods"], half = message ? fr2 ? ["demi-bit", "demi-bits"] : ["half bit", "half bits"] : fr2 ? ["demi-période", "demi-périodes"] : ["half period", "half periods"], of = s.half ? half : unit;
+          if (two) {
+            const pairs = Array.from({ length: m.length }, (_, i) => [s.bits[2 * i], s.bits[2 * i + 1]]), shape = (p) => p.join(), swing = pairs.every((p) => p[0] && p[1] === -p[0]);
+            const by = (b) => pairs.filter((_, i) => message[i] === b), one = (b) => new Set(by(b).map(shape)).size === 1, rule = message && one("0") && one("1");
+            const way = (p) => p[1] > p[0] ? fr2 ? "monte" : "rises" : fr2 ? "descend" : "falls";
+            const words = (p) => p[0] === p[1] ? `${level2(p[0])} ${fr2 ? "pendant tout le bit" : "for the whole bit"}` : fr2 ? `${level2(p[0])} puis, au milieu du bit, ${level2(p[1])}` : `${level2(p[0])} then, in the middle of the bit, ${level2(p[1])}`;
+            if (swing) {
+              const again = pairs.some((p, i) => i && shape(p) === shape(pairs[i - 1])), order = pairs.map(way).join(", ");
+              step(
+                `s:${k}`,
+                `${s.label}, entre $+V$ et $-V$ : le trait change de niveau au milieu de chaque bit${rule ? ` ; il ${way(by("1")[0])} pour un 1, il ${way(by("0")[0])} pour un 0` : ""}. Bit par bit : ${order}.${again ? " Entre deux bits qui vont dans le même sens, un trait vertical ramène au niveau de départ." : ""}`,
+                `${s.label}, between $+V$ and $-V$: the line changes level in the middle of each bit${rule ? ` ; it ${way(by("1")[0])} for a 1, it ${way(by("0")[0])} for a 0` : ""}. Bit by bit: ${order}.${again ? " Between two bits that go the same way, a vertical line comes back to the starting level." : ""}`
+              );
+            } else if (rule) step(`s:${k}`, `${s.label} : pour chaque 1, ${words(by("1")[0])} ; pour chaque 0, ${words(by("0")[0])}.`, `${s.label}: for each 1, ${words(by("1")[0])} ; for each 0, ${words(by("0")[0])}.`);
+            else step(`s:${k}`, `${s.label}, bit par bit : ${pairs.map(words).join(" ; ")}.`, `${s.label}, bit by bit: ${pairs.map(words).join(" ; ")}.`);
+            return;
+          }
+          const said2 = runs.map((r, i) => `${level2(r.b)} ${fr2 ? "pendant" : "for"} ${r.n}${i ? "" : ` ${of[r.n > 1 ? 1 : 0]}`}`).join(fr2 ? ", puis " : ", then ");
+          const regular = !s.volts && runs.length > 3 && runs.every((r) => r.n === runs[0].n && r.b !== null), every = fr2 ? runs[0].n > 1 ? `tous les ${runs[0].n} ${of[1]}`.replace(/^tous (?=.*période)/, "toutes ") : `à chaque ${of[0]}` : runs[0].n > 1 ? `every ${runs[0].n} ${of[1]}` : `at each ${of[0]}`;
+          step(`s:${k}`, `${s.label} : ${regular ? `il part de ${runs[0].b} et change ${every}` : said2}.`, `${s.label}: ${regular ? `it starts at ${runs[0].b} and changes ${every}` : said2}.`);
+        });
+      },
+      circuit() {
+        step(m.inputs.map((_, k) => `i:${k}`), `À gauche, ${m.inputs.length > 1 ? `${m.inputs.length} entrées, l'une sous l'autre` : "une entrée"} : ${list3(m.inputs.map((i) => i.label))}.`, `On the left, ${m.inputs.length > 1 ? `${m.inputs.length} inputs, one below the other` : "one input"}: ${list3(m.inputs.map((i) => i.label))}.`);
+        const G = fr2 ? { and: "ET", or: "OU", not: "NON", nand: "NON-ET", nor: "NON-OU", xor: "OU exclusif", xnor: "NON-OU exclusif" } : { and: "AND", or: "OR", not: "NOT", nand: "NAND", nor: "NOR", xor: "XOR", xnor: "XNOR" };
+        const of = (f) => f.input !== void 0 ? m.inputs[f.input].label : fr2 ? `la sortie de la porte ${f.gate + 1}` : `the output of gate ${f.gate + 1}`;
+        m.gates.forEach((g, k) => step(`g:${k}`, `Porte ${k + 1}, une porte ${G[g.type]} : ${g.from.length > 1 ? "ses entrées sont" : "son entrée est"} ${list3(g.from.map(of))}.`, `Gate ${k + 1}, ${/^[AOX]/.test(G[g.type]) ? "an" : "a"} ${G[g.type]} gate: its ${g.from.length > 1 ? "inputs are" : "input is"} ${list3(g.from.map(of))}.`));
+        m.outputs.forEach((o, k) => step(`o:${k}`, `La sortie ${o.label} : ${of(o.from)}.`, `The output ${o.label}: ${of(o.from)}.`));
+      }
+    };
+    function straightLines() {
+      m.lines.forEach((l, k) => {
+        if (l.at !== void 0) step(`d:${k}`, `En pointillés, la droite verticale ${l.md}.`, `Dashed, the vertical line ${l.md}.`);
+        else if (!l.slope) step(`d:${k}`, `En pointillés, la droite horizontale ${l.md}.`, `Dashed, the horizontal line ${l.md}.`);
+        else {
+          const [a, b] = lineEnds(l, m);
+          step(`d:${k}`, `La droite ${l.md} : en ${n(a.x)}, elle est à la hauteur ${n(a.y)} ; en ${n(b.x)}, à la hauteur ${n(b.y)}.`, `The line ${l.md}: at ${n(a.x)} it is at height ${n(a.y)}; at ${n(b.x)}, at height ${n(b.y)}.`);
+        }
+      });
+    }
+    function level(v) {
+      return m.percent ? `${n(v * 100)}${fr2 ? " %" : "%"}` : n(v);
+    }
+    SAY[m.kind]();
+    return steps;
+  }
+  var near = (v) => Math.abs(v - Number(v.toFixed(4))) < 1e-9;
+  var plainTex = (x, lang) => x.percent ? tex(tidy(x.v * 100), lang) : x.d ? `${x.n}/${x.d}` : tex(x.v, lang);
+  function byLevel(m) {
+    const out = [m.root];
+    for (let k = 0; k < out.length; k++) out.push(...out[k].children);
+    return out;
+  }
+  function lineEnds(l, m) {
+    const inside2 = m.x.ticks.filter((t) => {
+      const y = l.f(t);
+      return y >= m.y.from - 1e-9 && y <= m.y.to + 1e-9;
+    });
+    const ends = inside2.length > 1 ? [inside2[0], inside2[inside2.length - 1]] : [m.x.from, m.x.to];
+    return ends.map((x) => ({ x, y: tidy(l.f(x)) }));
+  }
+  function columns(m) {
+    if (m.columns) return m.columns;
+    const n = m.nodes.length, out = Array.from({ length: n }, () => []), arrows = m.edges.every((e) => e.arrow && !e.both), into = new Array(n).fill(0);
+    for (const e of m.edges) {
+      if (e.from === e.to) continue;
+      out[e.from].push(e.to);
+      into[e.to]++;
+      if (!e.arrow || e.both) {
+        out[e.to].push(e.from);
+      }
+    }
+    let depth = new Array(n).fill(0);
+    const left = [...into], order = [];
+    if (arrows) {
+      const ready = left.map((c, k) => c ? -1 : k).filter((k) => k >= 0);
+      while (ready.length) {
+        const k = ready.shift();
+        order.push(k);
+        for (const t of out[k]) {
+          depth[t] = Math.max(depth[t], depth[k] + 1);
+          if (!--left[t]) ready.push(t);
+        }
+      }
+    }
+    if (order.length === n && Math.max(...depth) > 3 && !m.nodes.some((k) => k.marks.length)) {
+      const close = into.map((c) => c ? -1 : 0), queue = close.flatMap((d, k) => d ? [] : [k]);
+      while (queue.length) {
+        const k = queue.shift();
+        for (const t of out[k]) if (close[t] < 0) {
+          close[t] = close[k] + 1;
+          queue.push(t);
+        }
+      }
+      if (m.edges.every((e) => close[e.to] >= close[e.from])) depth = close;
+    }
+    if (order.length < n || m.initial) {
+      depth = new Array(n).fill(-1);
+      const start = m.initial && m.initial.length ? m.initial : [arrows ? Math.max(0, into.indexOf(0)) : 0];
+      for (let s = start, first = true; s[0] >= 0; s = [depth.indexOf(-1)], first = false) {
+        const at = first ? 0 : Math.max(0, ...depth);
+        for (const k of s) depth[k] = at;
+        const queue = [...s];
+        while (queue.length) {
+          const k = queue.shift();
+          for (const t of out[k]) if (depth[t] < 0) {
+            depth[t] = depth[k] + 1;
+            queue.push(t);
+          }
+        }
+      }
+    }
+    const col = Array.from({ length: Math.max(...depth) + 1 }, () => []);
+    depth.forEach((d, k) => col[d].push(k));
+    const place = /* @__PURE__ */ new Map();
+    const settle = () => col.forEach((c) => c.forEach((k, i) => place.set(k, (i + 0.5) / c.length)));
+    settle();
+    const near_ = (k, side) => {
+      const list3 = m.edges.flatMap((e) => e.from === k ? [e.to] : e.to === k ? [e.from] : []).filter((t) => t !== k && (side ? depth[t] < depth[k] : depth[t] > depth[k]));
+      return list3.length ? list3.reduce((s, t) => s + place.get(t), 0) / list3.length : place.get(k);
+    };
+    for (let round = 0; round < 6; round++) {
+      for (const c of round % 2 ? [...col].reverse() : col) {
+        const goal = new Map(c.map((k) => [k, near_(k, round % 2 === 0)]));
+        c.sort((a, b) => goal.get(a) - goal.get(b) || a - b);
+        settle();
+      }
+    }
+    const long = (s) => s.replace(/\\[A-Za-z]+|[${}]/g, "").length * 6.3, gap = (i) => Math.max(38, ...m.edges.filter((e) => Math.min(depth[e.from], depth[e.to]) === i && Math.abs(depth[e.from] - depth[e.to]) === 1).map((e) => long(e.label) + 26));
+    m.down = m.kind === "automaton" ? col.length > 6 : col.reduce((sum, _, i) => sum + 38 + (i ? gap(i - 1) : 0), 0) > 450;
+    return m.columns = col.filter((c) => c.length);
+  }
+
+  // src/js/numbers.js
+  var WORDS3 = {
+    fr: { scale: [null, ["mille", "mille"], ["million", "millions"], ["milliard", "milliards"]], one: "mille", ",": "virgule", ".": "point", zeros: "zéros", then: "puis", followed: "suivi de" },
+    en: { scale: [null, ["thousand", "thousand"], ["million", "million"], ["billion", "billion"]], ",": "comma", ".": "point", zeros: "zeros", then: "then", followed: "followed by" }
+  };
+  var MANY_ZEROS = 7;
+  var END = "";
+  function quantity(digits, w) {
+    const groups = [];
+    for (let end = digits.length; end > 0; end -= 3) groups.unshift(digits.slice(Math.max(0, end - 3), end));
+    const said2 = groups.map((g, i) => {
+      const n = Number(g), k = groups.length - 1 - i;
+      if (!n) return "";
+      if (!k) return String(n);
+      return k === 1 && n === 1 && w.one ? w.one : `${n} ${w.scale[k][n > 1 ? 1 : 0]}`;
+    }).filter(Boolean);
+    return said2.join(groups.length > 2 ? ", " : " ");
+  }
+  function oneByOne(digits, first = 3) {
+    const groups = [digits.slice(0, first), ...digits.slice(first).match(/\d{1,3}/g) || []].filter(Boolean);
+    if (groups.length > 1 && groups[groups.length - 1].length === 1) {
+      const last = groups.pop();
+      groups[groups.length - 1] += last;
+    }
+    return groups.map((g) => g.split("").join(" ")).join(", ");
+  }
+  function digitsOf(digits, w, first) {
+    const runs = digits.match(new RegExp(`0{${MANY_ZEROS},}|(?:(?!0{${MANY_ZEROS}})\\d)+`, "g")) || [];
+    if (runs.length < 2 && !/^0+$/.test(digits)) return oneByOne(digits, first);
+    return runs.map((r, i) => {
+      const zeros = r.length >= MANY_ZEROS && /^0+$/.test(r);
+      const said2 = zeros ? `${r.length} ${w.zeros}` : oneByOne(r, i ? 3 : first);
+      return i ? `${w.then} ${said2}` : zeros ? `${w.followed} ${said2}` : said2;
+    }).join(", ");
+  }
+  function whole(digits, w) {
+    if (SURE_BITS.test(digits) && (digits[0] === "0" || digits.length > 7 || !digits.endsWith("00"))) return sayBits(digits);
+    if (digits[0] === "0") return digitsOf(digits, w);
+    if (digits.length > 12) return digitsOf(digits, w, digits.length % 3 || 3);
+    return quantity(digits, w);
+  }
+  function sayLongNumbers(text, lang, glue = " ") {
+    let w = WORDS3[lang === "fr" ? "fr" : "en"];
+    const join = (said2) => (glue === " " ? said2 : (said2.match(/(?:^| )\d(?=[ ,]|$)/g) || []).length > 7 ? said2.replace(/([^,]) /g, `$1${glue}`) : said2.replace(/ /g, glue)) + END;
+    return String(text || "").split(new RegExp(`([${VOICE.en}${VOICE.fr}])`)).map((part) => {
+      if (part === VOICE.en || part === VOICE.fr) {
+        w = WORDS3[part === VOICE.fr ? "fr" : "en"];
+        return part;
+      }
+      if (!/\d{4}|\d[,\s\u00a0\u202f]\d{3}/.test(part)) return part;
+      const commas = new RegExp(`(^|[^\\p{L}\\p{N}.,])([1-9]\\d{0,2}(?:,\\d{3}){${w === WORDS3.fr ? 2 : 1},})(?![\\p{L}\\p{N}]|,\\d)`, "gu");
+      return part.replace(commas, (_, pre, n) => pre + n.replace(/,/g, "")).replace(/(^|[^\p{L}\p{N}.,])([1-9]\d{0,2}(?:[ \u00a0\u202f]\d{3})+)(?![\p{L}\p{N}]|[ \u00a0\u202f]\d)/gu, (_, pre, n) => pre + n.replace(/\D/g, "")).replace(/(^|[^\p{L}\p{N}.,])(\d+)(?:([.,])(\d+))?(?![\p{L}\p{N}]|[.,]\d)/gu, (all, pre, int, sep, frac = "") => {
+        if (int.length < 5 && frac.length < 4) return all;
+        const n = int.length < 5 ? int : whole(int, w);
+        return pre + join(sep ? `${n} ${w[sep]} ${frac.length < 4 ? frac : digitsOf(frac, w)}` : n);
+      });
+    }).join("").replace(new RegExp(`(,[^,;:.!?]*${END}),(?=[ ${glue}]?-?\\d)`, "g"), "$1;").split(END).join("");
+  }
+
   // src/js/speechmath.js
-  var GREEK2 = /* @__PURE__ */ new Set([
+  var GREEK3 = /* @__PURE__ */ new Set([
     "alpha",
     "beta",
     "gamma",
@@ -5580,6 +7976,13 @@
   var CH_DELIMS = { "⟨": ["⟩", "⟨", "⟩"], "⌊": ["⌋", "⌊", "⌋"], "⌈": ["⌉", "⌈", "⌉"], "⟦": ["⟧", "⟦", "⟧"] };
   var NUMBER_SETS = { "ℝ": "R", "ℕ": "N", "ℤ": "Z", "ℚ": "Q", "ℂ": "C" };
   var SUP_DIGITS = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-", "ⁿ": "n" };
+  var small = (signs, letters) => Object.fromEntries([...signs].map((c, i) => [c, letters[i]]));
+  var SMALL_DOWN = small("₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ", "0123456789+-=()aehijklmnoprstuvx");
+  var SMALL_UP = small("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱᵃᵇᶜᵈᵉᶠᵍʰʲᵏˡᵐᵒᵖʳˢᵗᵘᵛʷˣʸᶻ", "0123456789+-=()niabcdefghjklmoprstuvwxyz");
+  var DOWN2 = Object.keys(SMALL_DOWN).join("");
+  var UP2 = Object.keys(SMALL_UP).join("");
+  var smallScripts = (tex2) => tex2.split(/(\\(?:text[a-z]*|mbox)\s*\{[^{}]*\})/).map((part, k) => k % 2 ? part : part.replace(new RegExp(`[${DOWN2}]+`, "g"), (run) => `_{${[...run].map((c) => SMALL_DOWN[c]).join("")}}`).replace(new RegExp(`[${UP2}]+`, "g"), (run) => `^{${[...run].map((c) => SMALL_UP[c]).join("")}}`)).join("");
+  var SMALL_AFTER_NAME = new RegExp(`(^|[^\\p{L}\\p{N}\\\\])([A-Za-z])([${DOWN2}${UP2}]+)(?![\\p{L}\\p{N}])`, "gu");
   var VULGAR = { "½": "1/2", "⅓": "1/3", "⅔": "2/3", "¼": "1/4", "¾": "3/4" };
   var NEGATED = { equals: "ne", in: "notin", exists: "nexists", mid: "ndivides", divides: "ndivides" };
   for (const k of [
@@ -5655,18 +8058,21 @@
   var FUNC_LETTERS = /* @__PURE__ */ new Set(["f", "g", "h", "F", "G", "H", "P", "E", "\\phi", "\\psi"]);
   var INDEX_WORDS = /* @__PURE__ */ new Set(["max", "min", "tot", "moy", "obs", "sup", "inf", "ref", "init", "abs", "rel"]);
   var ADJ_RELATIONS = /* @__PURE__ */ new Set(["lt", "gt", "le", "ge", "ne"]);
+  var STATED = /* @__PURE__ */ new Set([...ADJ_RELATIONS, "approx"]);
+  var ELIDED = new RegExp("^(?!(?:onze|oui|ouvrez|entre|et|ou|en|à)(?!\\p{L}))[aeiouàâéèêëîïôùûœ]\\p{Ll}", "u");
+  var LENGTH_UNIT = /^(?:da|[khdcmµn])?m$/;
   var DERIVED_LETTERS = /* @__PURE__ */ new Set([...FUNC_LETTERS, "u", "v", "w", "y", "z"]);
   var SAID = {
-    fr: { cutOut: "points de suspension entre crochets", paragraph: "Nouveau paragraphe.", newLine: "À la ligne.", allCapsNote: "Lettres en majuscules.", row: "ligne {x}", none: "vide", restNone: "le reste vide", endMin: "fin du {f}", leftArrow: "flèche vers la gauche", sameCell: "et aussi", logical: "{x} logique", runOf: "{n} fois le chiffre {x}", barTwice: "double barre sur {x}, fin de la barre,", squareOf: "le carré de {x}", cubeOf: "le cube de {x}", inParens: "{x} entre parenthèses", overUnder: "la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,", endSum: "fin de la somme", endProd: "fin du produit", allCaps: "en majuscules", small: "petit", comma2: "virgule", dash: "tiret", bar: "barre sur {x}, fin de la barre,", barAll: "{x}, le tout barre,", rowsCols: "lignes {a}, colonnes {b}", perSecond: "par seconde", fill: "à compléter", openQuote: "ouvrez les guillemets", closeQuote: "fermez les guillemets", supPlus: "exposant plus", supMinus: "exposant moins", zeros: "{n} zéros", ones: "{n} fois 1", then: "puis", comma: "virgule", assign: "deux-points égal", approxFollows: "suit à peu près", approxIs: "est à peu près", tendsTo: "tend vers" },
-    en: { cutOut: "an ellipsis in square brackets", paragraph: "New paragraph.", newLine: "New line.", allCapsNote: "Letters in capitals.", row: "row {x}", none: "empty", restNone: "the rest empty", endMin: "end of the {f}", leftArrow: "an arrow to the left", sameCell: "and also", logical: "logical {x}", runOf: "{n} times the digit {x}", barTwice: "double bar over {x}, end of bar,", squareOf: "the square of {x}", cubeOf: "the cube of {x}", inParens: "{x} in parentheses", overUnder: "the fraction, numerator {n}, denominator {d}, end of fraction,", endSum: "end of the sum", endProd: "end of the product", allCaps: "in capitals", small: "small", comma2: "comma", dash: "dash", bar: "bar over {x}, end of bar,", barAll: "{x}, all under a bar,", rowsCols: "rows {a}, columns {b}", perSecond: "per second", fill: "to fill in", openQuote: "open quote", closeQuote: "close quote", supPlus: "superscript plus", supMinus: "superscript minus", zeros: "{n} zeros", ones: "{n} ones", then: "then", comma: "point", assign: "colon equals", approxFollows: "approximately follows", approxIs: "is approximately", tendsTo: "tends to" }
+    fr: { cardinal: "le cardinal", topBottom: "la fraction, en haut {n}, en bas {d}", upTo: "jusqu'à", sequence: "la suite", setOf: "l'ensemble", arrow: "flèche", arrowTo: "flèche vers", arrowTyped: "tiret supérieur", rangeTo: "à", cutOut: "points de suspension entre crochets", paragraph: "Nouveau paragraphe.", newLine: "À la ligne.", allCapsNote: "Lettres en majuscules.", row: "ligne {x}", none: "vide", restNone: "le reste vide", endMin: "fin du {f}", inBrackets: "entre parenthèses", leftArrow: "flèche vers la gauche", sameCell: "et aussi", logical: "{x} logique", runOf: "{n} fois le chiffre {x}", barTwice: "double barre sur {x}, fin de la barre,", squareOf: "le carré de {x}", cubeOf: "le cube de {x}", inParens: "{x} entre parenthèses", overUnder: "la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,", endSum: "fin de la somme", endProd: "fin du produit", allCaps: "en majuscules", small: "petit", comma2: "virgule", dash: "tiret", bar: "barre sur {x}, fin de la barre,", barAll: "{x}, le tout barre,", rowsCols: "lignes {a}, colonnes {b}", perSecond: "par seconde", fill: "à compléter", openQuote: "ouvrez les guillemets", closeQuote: "fermez les guillemets", supPlus: "exposant plus", supMinus: "exposant moins", zeros: "{n} zéros", ones: "{n} fois 1", then: "puis", comma: "virgule", assign: "deux-points égal", approxFollows: "suit à peu près", approxIs: "est à peu près", tendsTo: "tend vers" },
+    en: { cardinal: "the number of elements", topBottom: "the fraction, on top {n}, below {d}", upTo: "up to", sequence: "the sequence", setOf: "the set", arrow: "arrow", arrowTo: "arrow to", arrowTyped: "dash greater than", rangeTo: "to", cutOut: "an ellipsis in square brackets", paragraph: "New paragraph.", newLine: "New line.", allCapsNote: "Letters in capitals.", row: "row {x}", none: "empty", restNone: "the rest empty", endMin: "end of the {f}", inBrackets: "in parentheses", leftArrow: "an arrow to the left", sameCell: "and also", logical: "logical {x}", runOf: "{n} times the digit {x}", barTwice: "double bar over {x}, end of bar,", squareOf: "the square of {x}", cubeOf: "the cube of {x}", inParens: "{x} in parentheses", overUnder: "the fraction, numerator {n}, denominator {d}, end of fraction,", endSum: "end of the sum", endProd: "end of the product", allCaps: "in capitals", small: "small", comma2: "comma", dash: "dash", bar: "bar over {x}, end of bar,", barAll: "{x}, all under a bar,", rowsCols: "rows {a}, columns {b}", perSecond: "per second", fill: "to fill in", openQuote: "open quote", closeQuote: "close quote", supPlus: "superscript plus", supMinus: "superscript minus", zeros: "{n} zeros", ones: "{n} ones", then: "then", comma: "point", assign: "colon equals", approxFollows: "approximately follows", approxIs: "is approximately", tendsTo: "tends to" }
   };
   function endsNumber(x) {
     return !!x && (x.t === "num" || x.t === "script" && !!x.base && x.base.t === "num" && !(x.sub && x.sub.length));
   }
-  var isLetter = (c) => c >= "a" && c <= "z" || c >= "A" && c <= "Z";
+  var isLetter2 = (c) => c >= "a" && c <= "z" || c >= "A" && c <= "Z";
   var isDigit = (c) => c >= "0" && c <= "9";
   var commaDecimals = (text) => /(?:^|[^\d,}])0\{,\}\d/.test(text) || /\d\{,\}(?:\d{1,2}|\d{4,})(?!\d)/.test(text);
-  function readNumber(rest, decimalComma) {
+  function readNumber2(rest, decimalComma) {
     let m;
     if (decimalComma !== true) {
       m = decimalComma === "braces" ? /^\d+\{,\}\d+(?!\d|\{,\}\d|\.\d)/.exec(rest) : /^0,0\d+(?![\d,])/.exec(rest);
@@ -5694,9 +8100,9 @@
           i++;
           continue;
         }
-        if (isLetter(d)) {
+        if (isLetter2(d)) {
           let j = i + 1;
-          while (j < n && isLetter(src[j])) j++;
+          while (j < n && isLetter2(src[j])) j++;
           const name = src.slice(i + 1, j);
           if (src[j] === "*" && (name === "operatorname" || name === "tag")) j++;
           toks.push({ t: "cs", v: name, s: i, e: j });
@@ -5715,9 +8121,9 @@
         continue;
       }
       const last = toks[toks.length - 1];
-      const dotStartsNumber = c === "." && isDigit(src[i + 1] || "") && !(last && (last.t === "num" || last.t === "ch" && (isLetter(last.v) || last.v === ")" || last.v === "}")));
+      const dotStartsNumber = c === "." && isDigit(src[i + 1] || "") && !(last && (last.t === "num" || last.t === "ch" && (isLetter2(last.v) || last.v === ")" || last.v === "}")));
       if (isDigit(c) || dotStartsNumber) {
-        const [len, value] = readNumber(src.slice(i), decimalComma);
+        const [len, value] = readNumber2(src.slice(i), decimalComma);
         toks.push({ t: "num", v: value, s: i, e: i + len });
         i += len;
         continue;
@@ -6051,7 +8457,7 @@
     }
     parseChar(tok, o) {
       const c = tok.v;
-      if (isLetter(c)) {
+      if (isLetter2(c)) {
         this.i++;
         return { t: "id", v: c };
       }
@@ -6149,11 +8555,17 @@
       if (TEXT_CS.has(name)) return { t: "text", v: cleanTextArg(this.readRawGroup(), this.lang) };
       if (name === "operatorname") {
         const word = this.readRawGroup().replace(/\\[,;:! ]/g, " ").replace(/[\\{}]/g, "").trim();
-        const key = FN_ALIASES[word] || word;
-        return FN_CS.has(key) ? { t: "fn", k: key } : { t: "fn", k: null, word };
+        const key2 = FN_ALIASES[word] || word;
+        return FN_CS.has(key2) ? { t: "fn", k: key2 } : { t: "fn", k: null, word };
       }
       if (FONT_CS.has(name)) return { t: "font", k: name, body: this.parseArg() };
       if (ACCENT_CS[name]) return { t: "accent", k: ACCENT_CS[name], body: this.parseArg() };
+      if (name === "underbrace" || name === "overbrace") {
+        const body = this.parseArg();
+        if (!isCh(this.peek(), name === "underbrace" ? "_" : "^")) return { t: "brace", body };
+        this.i++;
+        return [{ t: "brace", body }, { t: "punct", v: "," }, { t: "brace", body: this.parseArg() }, { t: "punct", v: "," }];
+      }
       if (TRANSPARENT_CS.has(name)) return { t: "brace", body: this.parseArg() };
       if (DROP_ARG_CS.has(name)) {
         this.readRawGroup();
@@ -6181,10 +8593,10 @@
         const start = this.i;
         const tokNext = this.peek();
         if (!tokNext || this.isStop(tokNext, o)) return sym("not");
-        const next = this.parseAtom(o);
+        const next2 = this.parseAtom(o);
         if (this.i === start) this.i++;
-        if (next && !Array.isArray(next) && next.t === "sym" && NEGATED[next.k]) return sym(NEGATED[next.k]);
-        return [sym("not"), ...Array.isArray(next) ? next : next ? [next] : []];
+        if (next2 && !Array.isArray(next2) && next2.t === "sym" && NEGATED[next2.k]) return sym(NEGATED[next2.k]);
+        return [sym("not"), ...Array.isArray(next2) ? next2 : next2 ? [next2] : []];
       }
       if (name === "|" || name === "Vert") return { t: "dbar" };
       if (name === "vert") return { t: "bar" };
@@ -6203,7 +8615,7 @@
       const fnKey = FN_ALIASES[name] || name;
       if (FN_CS.has(fnKey)) return { t: "fn", k: fnKey };
       const lower = name[0].toLowerCase() + name.slice(1);
-      if (GREEK2.has(lower)) return { t: "greek", k: lower, up: lower !== name };
+      if (GREEK3.has(lower)) return { t: "greek", k: lower, up: lower !== name };
       if (GREEK_VARIANTS[name]) return { t: "greek", k: GREEK_VARIANTS[name] };
       if (/^[RNZQC]$/.test(name)) return { t: "id", v: name };
       if (name.length === 1) return null;
@@ -6211,18 +8623,26 @@
     }
   };
   function cleanTextArg(raw, lang) {
-    let s = raw.replace(/\$([^$]*)\$/g, (_, m) => " " + latexToSpeech(m, lang) + " ");
+    let s = raw.replace(/\$([^$]*)\$/g, (_, m) => " " + latexToSpeech(m, lang) + " ").replace(/\\(?:overline|bar)\s*(?:\{\s*([A-Za-z])\s*\}|([A-Za-z])(?![A-Za-z]))/g, (_, a, b) => `${a || b}̅`);
     for (let k = 0; k < 4; k++) s = s.replace(/\\[a-zA-Z]+\s*\{([^{}]*)\}/g, "$1");
-    return s.replace(/\\([%&#_$ {}])/g, "$1").replace(/~/g, " ").replace(/\\[a-zA-Z]+/g, " ").replace(/[{}]/g, "");
+    return sayMarks(s.replace(/\\([%&#_$ {}])/g, "$1").replace(/~/g, " ").replace(/\\[a-zA-Z]+/g, " ").replace(/[{}]/g, ""), lang);
+  }
+  function sayMarks(s, lang) {
+    if (!/[\u0100-\u024f\u0300-\u036f\u1e00-\u1eff`´¯‾]/.test(s)) return s;
+    const bar = getLocale(lang).t.bar;
+    return s.replace(new RegExp("(^|[^\\p{L}\\p{M}])(\\p{L}\\p{M}*)(?![\\p{L}\\p{M}])", "gu"), (all, pre, one) => {
+      const parts2 = one.normalize("NFD");
+      return /[\u0304\u0305]/.test(parts2) ? `${pre}${bar.replace("{x}", () => parts2[0].toUpperCase())}` : all;
+    }).normalize("NFC").replace(new RegExp("\\p{M}+", "gu"), "").replace(new RegExp("(\\p{L})´(?=\\p{L})", "gu"), "$1'").replace(/[`´¯‾]/g, " ");
   }
   var isNumOnly = (nodes) => nodes.length === 1 && nodes[0].t === "num" && /^\d+$/.test(nodes[0].v);
   var LOGIC_SYMS = { plus: "or", cdot: "and", oplus: "xor", times: "and" };
   function digitsFitBase(digits, radix) {
     const r = Number(radix);
     if (!Number.isInteger(r) || r < 2 || r > 16) return false;
-    const parts = String(digits).split(/[.,]/);
-    if (parts.length > 2 || parts.some((p) => !p)) return false;
-    return parts.every((p) => [...p.toUpperCase()].every((ch) => {
+    const parts2 = String(digits).split(/[.,]/);
+    if (parts2.length > 2 || parts2.some((p) => !p)) return false;
+    return parts2.every((p) => [...p.toUpperCase()].every((ch) => {
       const v = "0123456789ABCDEF".indexOf(ch);
       return v >= 0 && v < r;
     }));
@@ -6234,56 +8654,76 @@
   }
   function isGrammarTopic(text) {
     const s = String(text || "");
-    return GRAMMAR_WORDS.test(s) || GRAMMAR_NAMES.test(s);
+    return GRAMMAR_WORDS.test(s) || GRAMMAR_NAMES.test(s) || TRANSITIONS.test(s);
   }
+  var TRANSITIONS = /^\s*\|\s*\**(?:[ÉEée]tats?|states?)\**\s*\|.*(?:\n\s*\|.*)*?\n\s*\|\s*\$?(?:→|->|\\to(?![A-Za-z])|\*)/im;
   function twins(text) {
     const seen = /* @__PURE__ */ new Set();
     const marked = outsideCode(text.replace(/```[\s\S]*?(?:```|$)/g, " "), (part, line) => markRules(part, /^\s*\|/.test(line)));
     for (const [part] of marked.matchAll(/\$[^$\n]+\$|`[^`\n]+`|^\s*\|.*$/gm)) {
-      const bare2 = part.replace(/\\(?:text[a-z]*|mathrm|operatorname)\s*\{[^{}]*\}|\\[A-Za-z]+/g, " ");
-      for (const [w] of bare2.matchAll(/[A-Za-zÀ-ÿ]+(?![A-Za-zÀ-ÿ0-9.])/g)) {
+      const bare3 = part.replace(/\\(?:text[a-z]*|mathrm|operatorname)\s*\{[^{}]*\}|\\[A-Za-z]+/g, " ");
+      for (const [w] of bare3.matchAll(/[A-Za-zÀ-ÿ]+(?![A-Za-zÀ-ÿ0-9.])/g)) {
         if (w.length === 1 || w.length < 5 && /^[A-Za-z]+$/.test(w) && /[a-z]/.test(w) && /[A-Z]/.test(w.slice(1))) for (const c of w) seen.add(c);
       }
     }
     const capitals = [...seen].filter((c) => c >= "A" && c <= "Z"), both = capitals.filter((c) => seen.has(c.toLowerCase()));
     return new Set(both.length > 2 ? capitals : both);
   }
-  function mathsOf(text) {
+  function mathsOf(text, proba = false) {
     const all = [];
-    replaceMath(fixMath(String(text || "")).replace(/```[\s\S]*?(?:```|$)|`[^`\n]+`/g, " "), (tex) => {
-      all.push(tex);
+    replaceMath((proba ? probaMaths : fixMath)(String(text || "")).replace(/```[\s\S]*?(?:```|$)|`[^`\n]+`/g, (m) => {
+      const data = m.endsWith("```") ? graphSource(m) : null, model = data != null && parseGraph2(data, "en");
+      return model ? graphSteps2(model, "en").map((s) => s.text).join(" ") : " ";
+    }), (tex2) => {
+      all.push(tex2);
       return "";
     });
     return all;
   }
-  function answerCaps(formulas, pairs, logic) {
+  function answerCaps(formulas, pairs, logic2) {
     const caps = caseLetters(formulas.map((t) => t.replace(/(^|[^A-Za-z\\])e\s*\^/g, "$1 ^").replace(/(\\[,;:! ]|\\frac\s*\{|[\s{})])d(?=\s*[a-z](?![a-z]))/g, "$1 ")));
     if (pairs) for (const c of pairs) caps.add(c);
-    for (const t of logic ? [] : formulas) {
+    for (const t of logic2 ? [] : formulas) {
       for (const m of t.matchAll(/\\(?:overline|bar)\s*\{?\s*([X-Z])\s*\}?(?![\w']*\s*[A-Z])|\\(?:max|min)\s*(?:\{\s*\})?\s*(Z)(?![A-Za-z])/g)) caps.add(m[1] || m[2]);
     }
     return caps;
   }
-  function allCapitals(text, formulas, grammar, logic) {
-    const small = /* @__PURE__ */ new Set(), big = /* @__PURE__ */ new Set();
+  function probaCaps(formulas) {
+    const caps = /* @__PURE__ */ new Set(), named2 = /* @__PURE__ */ new Set(), seen = /* @__PURE__ */ new Set();
+    for (const tex2 of formulas) {
+      const calls = tex2.replace(/\\(?:math[a-z]+|text[a-z]*|operatorname)\s*\{\s*(P|E|V|Var|Cov)\s*\}/g, " $1 ");
+      for (const m of calls.matchAll(/(?:^|[^A-Za-z\\])(?:P|E|V|Var|Cov)\s*(?:_\s*([A-Za-z0-9]|\{(?:[^{}]|\{[^{}]*\})*\})\s*)?(?:\\left\s*)?[([]((?:[^()[\]]|\((?:[^()]|\([^()]*\))*\))*)/g)) {
+        for (const [c] of `${m[1] || ""} ${m[2]}`.replace(/\\(?:text[a-z]*|mbox)\s*\{[^{}]*\}|\\[A-Za-z]+/g, " ").matchAll(/[A-Z]/g)) named2.add(c);
+      }
+      const t = tex2.replace(/\\(?:text[a-z]*|math[a-z]+|operatorname|mbox|begin|end)\s*\{(?:[^{}]|\{[^{}]*\})*\}/g, " ");
+      for (const m of t.matchAll(/(?:^|[^A-Za-z\\])(?:([NFK])(?![A-Za-z])|(X)\s*_|(P)\s*_(?:[A-Za-z0-9]|\{[^{}]*\})(?!\s*(?:\\left\s*)?[(\[]))/g)) caps.add(m[1] || m[2] || m[3]);
+      for (const m of t.matchAll(/(?:^|[^A-Za-z\\])([A-Z])(?![A-Za-z])/g)) seen.add(m[1]);
+    }
+    for (const c of seen) if (!/[A-EPVX-Z]/.test(c) && !named2.has(c)) caps.add(c);
+    return caps;
+  }
+  function allCapitals(text, formulas, grammar, logic2) {
+    const small2 = /* @__PURE__ */ new Set(), big = /* @__PURE__ */ new Set();
     let capitals = 0;
     const cells = [...text.replace(/```[\s\S]*?(?:```|$)/g, " ").matchAll(/\|\s*([A-Za-z])\s*(?=\|)/g)].map((m) => m[1]);
     const rules = grammar ? [...text.matchAll(/`([^`\n]+)`|^.*(?:→|->).*$/gm)].map((m) => m[1] || m[0].replace(/\$[^$]*\$/g, " ")) : [];
-    for (const tex of [...formulas, ...cells, ...rules]) {
-      const bare2 = tex.replace(/\\begin\{(?:array|tabular)\}\s*\{[^{}]*\}/g, " ").replace(/\\(?:text[a-z]*|mathrm|operatorname|mbox|mathbb|begin|end)\s*\{[^{}]*\}|\\[A-Za-z]+/g, " ");
-      for (const [w] of bare2.matchAll(/[A-Za-zÀ-ÿ]+/g)) {
+    for (const tex2 of [...formulas, ...cells, ...rules]) {
+      const bare3 = tex2.replace(/\\begin\{(?:array|tabular)\}\s*\{[^{}]*\}/g, " ").replace(/\\(?:text[a-z]*|mathrm|operatorname|mbox|mathbb|begin|end)\s*\{[^{}]*\}|\\[A-Za-z]+/g, " ");
+      for (const [w] of bare3.matchAll(/[A-Za-zÀ-ÿ]+/g)) {
         if (/^[A-Z]+$/.test(w) && w.length < 5) {
           capitals += w.length;
           for (const c of w) big.add(c);
         } else if (w.length === 1 || !(grammar || /^[a-z]{3,}$/.test(w))) {
-          for (const c of w) if (c >= "a" && c <= "z") small.add(c);
+          for (const c of w) if (c >= "a" && c <= "z") small2.add(c);
         }
       }
     }
-    return capitals > 3 && small.size <= (logic ? Math.floor(big.size / 2) : 0);
+    return capitals > 3 && small2.size <= (logic2 ? Math.floor(big.size / 2) : 0);
   }
   function topicsOf(text, course = "") {
-    let grammar = isGrammarTopic(text), network = isNetworkTopic(text);
+    const formulas = mathsOf(text, course === "proba");
+    const chances = course === "proba" || !course && formulas.some((tex2) => PROBA_SIGNS.test(tex2));
+    let grammar = !chances && isGrammarTopic(text), network = course !== "proba" && isNetworkTopic(text);
     if (course === "compilation") {
       grammar = grammar || !network || (String(text).match(new RegExp(NETWORK_WORDS.source, `${NETWORK_WORDS.flags}g`)) || []).length < 3;
       network = false;
@@ -6295,18 +8735,30 @@
       network = many(NETWORK_WORDS) + many(NETWORK_NAMES) > many(GRAMMAR_WORDS) + many(GRAMMAR_NAMES);
       grammar = !network;
     }
-    const formulas = mathsOf(text), logic = course === "architecture" ? true : network || course === "reseau" ? STRONG_LOGIC.test(String(text || "")) : isLogicTopic(text);
+    const proba = chances || !course && PROBA_WORDS.test(String(text || ""));
+    const vertices = course === "ro" || !course && !proba && !grammar && !network && VERTEX_WORDS.test(String(text || ""));
+    const logic2 = course === "architecture" ? true : chances ? false : network || course === "reseau" ? STRONG_LOGIC.test(String(text || "")) : isLogicTopic(proba ? String(text).replace(/de morgan/gi, " ") : text);
     return {
       grammar,
       network,
-      caps: answerCaps(formulas, grammar ? twins(String(text)) : null, course === "architecture"),
-      plain: allCapitals(String(text || ""), formulas, grammar, logic),
+      caps: /* @__PURE__ */ new Set([
+        ...answerCaps(formulas, grammar ? twins(String(text)) : null, course === "architecture"),
+        ...proba ? probaCaps(formulas) : [],
+        // (the Δ of a simplex tableau and the δ of a transport table: which one it is, always said)
+        ...vertices ? ["\\delta"] : []
+      ]),
+      plain: allCapitals(String(text || ""), formulas, grammar, logic2),
       decimals: formulas.some(commaDecimals),
-      bits: !network && !grammar && (course === "architecture" || BINARY_WORDS.test(String(text || ""))),
-      logic,
-      prose: course === "langue" || course === "anglais"
+      bits: !network && !grammar && !chances && (course === "architecture" || BINARY_WORDS.test(String(text || ""))),
+      logic: logic2,
+      prose: course === "langue" || course === "anglais",
+      proba,
+      vertices
     };
   }
+  var VERTEX_WORDS = new RegExp("(?:^|[^\\p{L}])(?:plus (?:courts?|longs?) chemins?|(?:shortest|longest) paths?|dijkstra|bellman|ford[- ]fulkerson|kruskal|arbres? couvrants?|spanning trees?|flots? max(?:imum|imal|imaux)?|max(?:imum|imal)? flow|simplexe|simplex (?:method|algorithm|tableaux?)|(?:m[ée]thode|algorithme|tableaux?) (?:du )?simplex|chemins? critiques?|critical path)(?!\\p{L})", "iu");
+  var PROBA_SIGNS = /(?:^|[^A-Za-z\\])P\s*(?:\\left\s*)?\(\s*(?:\\(?:overline|bar)\s*(?:\{[^{}]*\}|[A-Z])|[A-Z](?:_(?:\{[^{}]*\}|\w))?)\s*(?:\\right\s*)?(?:\)|\\(?:cap|cup|mid|leq?|geq?)(?![A-Za-z])|[|=<>∩∪≤≥])/;
+  var PROBA_WORDS = new RegExp("(?:^|[^\\p{L}])(?:probabilit[ée]s?|probability|variables? al[ée]atoires?|random variables?|lois? (?:binomiale|de poisson|g[ée]om[ée]trique|exponentielle|uniforme|de bernoulli)|(?:binomial|poisson|geometric|exponential) distribution|tirages? (?:avec|sans) remise)(?!\\p{L})", "iu");
   var GRAMMAR_WORDS = new RegExp("(?:^|[^\\p{L}\\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:es?|on|a)|analyses? (?:lexicales?|syntaxiques?|descendantes?|ascendantes?)|analyseurs? (?:lexica(?:l|ux)|syntaxiques?)|(?:lexical|syntax) analy[sz](?:is|ers?)|pars(?:e|ing) (?:tables?|trees?)|langages? (?:réguliers?|rationnels?|reconnus?|engendrés?)|regular languages?|détermini[sz](?:ation|er)|determini[sz]ation)(?![\\p{L}\\p{N}])", "iu");
   var GRAMMAR_NAMES = /(?:^|[^\p{L}\p{N}])(?:(?:AFDC?|AFN|DFA|NFA|LALR|SLR)(?![\p{L}\p{N}])|LL\(\d\)|S?LR\(\d\)|(?:Premier|Suivant|First|Follow|FIRST|FOLLOW|PREMIER|SUIVANT)\()/u;
   var PLAIN_RULE = /(^\s*(?:[-*+]\s+|\d+[.)]\s+)?|[|:;,(]\s*|\s)([A-Z]'*\s*(?:→|->)\s*)([^;\n`$]{1,120})/;
@@ -6320,20 +8772,20 @@
     const from = m.index + m[1].length;
     let end = from + m[2].length, tail = "";
     for (const [all, word, space] of m[3].matchAll(/(\S+)(\s*)/g)) {
-      const bare2 = word.length > 1 ? word.replace(/[.,:]$/, "") : word;
-      if (inTable && bare2.includes("|") || !isRuleWord(bare2)) break;
-      tail += bare2 === word ? all : bare2;
-      if (bare2 !== word) break;
+      const bare3 = word.length > 1 ? word.replace(/[.,:]$/, "") : word;
+      if (inTable && bare3.includes("|") || !isRuleWord(bare3)) break;
+      tail += bare3 === word ? all : bare3;
+      if (bare3 !== word) break;
     }
     tail = tail.trimEnd();
     end += tail.length;
     const rule = tail ? `\`${m[2]}${tail}\`` : text.slice(from, end);
     return text.slice(0, from) + rule + markRules(text.slice(end), inTable);
   }
-  function grammarProse(text, L) {
-    const g = L.grammar, signs = { "(": g.open, ")": g.close, "[": g.openSquare, "]": g.closeSquare, ...TERMINAL[L.code === "fr" ? "fr" : "en"] };
-    const cells = text.replace(/(^|[^\w`$\\])(M\[[A-Z]\w?'*,\s*(?:[^\]\n`]{1,8}|\])\])/gm, (all, pre, cell, at, whole) => {
-      const before = whole.slice(whole.lastIndexOf("\n", at) + 1, at).replace(/\\\$|M\[[^\]]*\]/g, "");
+  function grammarProse(text, L3) {
+    const g = L3.grammar, signs = { "(": g.open, ")": g.close, "[": g.openSquare, "]": g.closeSquare, ...TERMINAL[L3.code === "fr" ? "fr" : "en"] };
+    const cells = text.replace(/(^|[^\w`$\\])(M\[[A-Z]\w?'*,\s*(?:[^\]\n`]{1,8}|\])\])/gm, (all, pre, cell, at, whole2) => {
+      const before = whole2.slice(whole2.lastIndexOf("\n", at) + 1, at).replace(/\\\$|M\[[^\]]*\]/g, "");
       return (before.match(/\$/g) || []).length % 2 || (before.match(/`/g) || []).length % 2 ? all : `${pre}\`${cell}\``;
     });
     return cells.split("\n").map((line) => /^\s*\|?[\s|:-]*$/.test(line) ? line : line.split(/(\$[^$]*\$|`[^`]*`)/).map((part, k, all) => {
@@ -6384,25 +8836,25 @@
   var STACK = /^(?=.*[$']|\d+ .*[A-Za-z])(?:\$|[A-Z]\w*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2})(?:\s+(?:\$|[A-Z]\w*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2}))*$/;
   var RULE_CODE = /^(?:\(?\d+[).:]?\s+)?[A-Z]\w*'*\s*(?:→|->)/;
   function grammarCode(code, lang, { dictation, shapes, caps }) {
-    const L = getLocale(lang), g = L.grammar, s = code.trim();
+    const L3 = getLocale(lang), g = L3.grammar, s = code.trim();
     if (s === "acc" && !dictation) return g.accept;
     if (RULE_CODE.test(s)) {
       const at = s.search(/→|->/);
       const items = s.slice(0, at) + s.slice(at).replace(/\{[^{}]*\}|\.{2,}|\d\.\d|[.·]/g, (m) => /^[.·]$/.test(m) ? " • " : m);
-      const tex = items.replace(/[{}$%&#_]/g, "\\$&").replace(/→|->/g, " \\to ").replace(/[ελ]/g, (c) => c === "λ" ? " \\lambda " : " \\varepsilon ").replace(/(^|[^\\A-Za-z])((?!to(?![a-z])|[abc]{2,}(?![a-z]))[a-z]{2,})(?![A-Za-z])/g, (_, pre, w) => `${pre}\\text{ ${w} }`);
-      return latexToSpeech(tex, lang, { grammar: true, literal: dictation, shapes, caps });
+      const tex2 = items.replace(/[{}$%&#_]/g, "\\$&").replace(/→|->/g, " \\to ").replace(/[ελ]/g, (c) => c === "λ" ? " \\lambda " : " \\varepsilon ").replace(/(^|[^\\A-Za-z])((?!to(?![a-z])|[abc]{2,}(?![a-z]))[a-z]{2,})(?![A-Za-z])/g, (_, pre, w) => `${pre}\\text{ ${w} }`);
+      return latexToSpeech(tex2, lang, { grammar: true, literal: dictation, shapes, caps });
     }
     if (/^M\[[A-Z]\w?'*,\s*(?:[^\]]{1,8}|\])\]$/.test(s)) return latexToSpeech(s.replace(/[$%&#_]/g, "\\$&"), lang, { grammar: true, literal: dictation, shapes, caps });
     if (dictation && /^[a-z]{5,}$/.test(s) && new Set(s).size <= s.length * 0.6) return `${s.toUpperCase().split("").join(" ")},`;
     if (!STACK.test(s)) return null;
-    return s.split(/\s+/).map((t) => t === "$" ? g.dollar : /^[A-Za-z]$/.test(t) ? `${caps && caps.has(t) ? `${L.w.capital} ` : ""}${t.toUpperCase()}` : /^[A-Z]\w*'+$/.test(t) ? latexToSpeech(t, lang, { grammar: true, literal: dictation, shapes, caps }) : codeToSpeech(t, lang, { inline: true, dictation, letters: true })).join(" ");
+    return s.split(/\s+/).map((t) => t === "$" ? g.dollar : /^[A-Za-z]$/.test(t) ? `${caps && caps.has(t) ? `${L3.w.capital} ` : ""}${t.toUpperCase()}` : /^[A-Z]\w*'+$/.test(t) ? latexToSpeech(t, lang, { grammar: true, literal: dictation, shapes, caps }) : codeToSpeech(t, lang, { inline: true, dictation, letters: true })).join(" ");
   }
-  function writesWords(tex) {
-    return GRAMMAR_RULE.test(tex) || KLEENE.test(tex) || POWER_WORDS.test(tex);
+  function writesWords(tex2) {
+    return GRAMMAR_RULE.test(tex2) || KLEENE.test(tex2) || POWER_WORDS.test(tex2);
   }
-  function readChoices(tex, or) {
+  function readChoices(tex2, or) {
     let depth = 0;
-    return tex.replace(/\\\{|\\\}|\|\s*[uvw]\s*\||\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, (m) => {
+    return tex2.replace(/\\\{|\\\}|\|\s*[uvw]\s*\||\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, (m) => {
       if (m === "\\{") depth++;
       else if (m === "\\}") depth = Math.max(0, depth - 1);
       else if (!depth && !/[uvw]\s*\|$/.test(m)) return or();
@@ -6411,46 +8863,46 @@
   }
   var ATTRIBUTE = /(^|[^A-Za-z\\])([A-Z](?:'|_\{?\w+\}?)*|\\(?:text|mathrm)\s*\{\w+\})\s*\.\s*(?:\\(?:text|mathrm|mathit|textit|texttt|operatorname)\s*\{\s*([A-Za-z_]+)\s*\}|([a-z]{2,}))/g;
   var CLOSURE = /(?:\\(?:var)?epsilon(?![A-Za-z])\s*(?:-\s*f|(?:-\s*)?\\(?:text|mathrm|operatorname)\s*\{\s*-?\s*(?:f|fermeture|closure)\s*\})|\\(?:text|mathrm|operatorname)\s*\{\s*ε-(?:f|fermeture|closure)\s*\})\s*\(/;
-  function readClosures(tex, name) {
-    for (let m; m = CLOSURE.exec(tex); ) {
+  function readClosures(tex2, name) {
+    for (let m; m = CLOSURE.exec(tex2); ) {
       let end = m.index + m[0].length, depth = 1;
-      for (; end < tex.length && depth; end++) depth += tex[end] === "(" ? 1 : tex[end] === ")" ? -1 : 0;
-      if (depth) return tex;
-      tex = `${tex.slice(0, m.index)}${name}${tex.slice(m.index + m[0].length, end - 1)}${tex.slice(end)}`;
+      for (; end < tex2.length && depth; end++) depth += tex2[end] === "(" ? 1 : tex2[end] === ")" ? -1 : 0;
+      if (depth) return tex2;
+      tex2 = `${tex2.slice(0, m.index)}${name}${tex2.slice(m.index + m[0].length, end - 1)}${tex2.slice(end)}`;
     }
-    return tex;
+    return tex2;
   }
   var SIGNS_OF_RULE = /(\\text\{[^{}]*\}|\[[^\][]*[A-Za-z0-9]\s*-\s*[A-Za-z0-9][^\][]*\])|[()[\]]/g;
   var ITEMS = /(\\(?:to|(?:long)?rightarrow)(?![A-Za-z]))((?:(?!\\\}|,(?:\s|\\[ ,;:!]|\\q?quad(?![A-Za-z]))*[A-Z](?:'|_\{?\w+\}?)*\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])).)*)/g;
   var LONE_SIGN = /\\(?:text|mathrm|texttt|mathtt|mathbf|textbf)\s*\{\s*([()[\]!;:?,*+=/<>]|\\[&{}$])\s*\}/g;
   var PARSER_NAME = /(\\[A-Za-z]+\s*\{[^{}]*\})|(^|[^\\A-Za-z])((?:[Tt]ransition|[Gg]oto|GOTO|[Aa]ction|ACTION|[Ff]ermeture|[Cc]losure|CLOSURE|[Pp]remier|[Ss]uivant|[Ff]irst|[Ff]ollow|FIRST|FOLLOW))(?=\s*(?:\\left\s*)?[([])/g;
-  function readGrammar(tex, L, shapes, writing) {
-    const g = L.grammar;
+  function readGrammar(tex2, L3, shapes, writing) {
+    const g = L3.grammar;
     const word = (w, shape) => ` \\text{ ${shapes && shape ? `${w} (${shape})` : w} } `;
     const sign = (c) => word({ "(": g.open, ")": g.close, "[": g.openSquare, "]": g.closeSquare }[c]);
-    const signs = TERMINAL[L.code === "fr" ? "fr" : "en"];
-    tex = tex.replace(LONE_SIGN, (_, c) => /^[()[\]]$/.test(c) ? sign(c) : c === "\\$" ? word(g.dollar, g.dollarShape) : word(signs[c.slice(-1)])).replace(/(\\text\s*\{[^{}]*\})|\\&/g, (_, text) => text || word(signs["&"])).replace(PARSER_NAME, (all, text, pre, name) => text ? all : `${pre}\\text{${name}}`);
-    const comma = (before) => before.trimEnd().endsWith(word(g.dot, g.dotShape).trim()) ? ` \\text{ ${L.code === "fr" ? ", puis virgule" : ", then comma"} } ` : word(signs[","]);
-    const commas = (right, dot = right.indexOf(word(g.dot, g.dotShape))) => right.replace(/,(?=(?:\s|\\[ ,;:!])*[^\s,\\]|\s*\\text)(?![^,]*\\(?:to|(?:long)?rightarrow|l?dots|cdots)(?![A-Za-z]))/g, (all, at, whole) => (
+    const signs = TERMINAL[L3.code === "fr" ? "fr" : "en"];
+    tex2 = tex2.replace(LONE_SIGN, (_, c) => /^[()[\]]$/.test(c) ? sign(c) : c === "\\$" ? word(g.dollar, g.dollarShape) : word(signs[c.slice(-1)])).replace(/(\\text\s*\{[^{}]*\})|\\&/g, (_, text) => text || word(signs["&"])).replace(PARSER_NAME, (all, text, pre, name) => text ? all : `${pre}\\text{${name}}`);
+    const comma = (before) => before.trimEnd().endsWith(word(g.dot, g.dotShape).trim()) ? ` \\text{ ${L3.code === "fr" ? ", puis virgule" : ", then comma"} } ` : word(signs[","]);
+    const commas = (right, dot = right.indexOf(word(g.dot, g.dotShape))) => right.replace(/,(?=(?:\s|\\[ ,;:!])*[^\s,\\]|\s*\\text)(?![^,]*\\(?:to|(?:long)?rightarrow|l?dots|cdots)(?![A-Za-z]))/g, (all, at, whole2) => (
       // (what may follow an item, after its point: only a pause for someone who listens)
-      !writing && dot >= 0 && dot < at && !/^,[^,]*[A-Z]/.test(whole.slice(at, at + 80).replace(/\\text\s*\{[^{}]*\}/g, "")) ? all : comma(whole.slice(Math.max(0, at - 80), at))
+      !writing && dot >= 0 && dot < at && !/^,[^,]*[A-Z]/.test(whole2.slice(at, at + 80).replace(/\\text\s*\{[^{}]*\}/g, "")) ? all : comma(whole2.slice(Math.max(0, at - 80), at))
     ));
     const terminal = (y) => {
       const t = y.trim();
       return /^[()[\]]$/.test(t) ? sign(t) : signs[t] ? word(signs[t]) : /^(?:\\ast|\\times)$/.test(t) ? word(signs["*"]) : writing ? y.replace(/\//g, () => word(signs["/"])) : y.replace(/\//g, () => word(g.or));
     };
-    const calculates = /[A-Za-z0-9'}]\s*\.\s*(?:\\(?:text|math\w+|operatorname)|[a-z]{2,})/.test(tex);
-    const symbols = (right) => right.replace(/\\text\s*\{[^{}]*\}|\\\{(?:(?!\\\}).)*\\\}|(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))|[:<>!]\s*=|\\[,;:!]|[=/<>!?:;]/g, (all, up) => /^(?:\\|[:<>!]\s*=)/.test(all) && !/^\\ast/.test(all) || up ? all : /^[!?:;]$/.test(all) ? word(signs[all]) : /^[=/<>]$/.test(all) ? calculates ? all : word(signs[all]) : word(g.star));
+    const calculates = /[A-Za-z0-9'}]\s*\.\s*(?:\\(?:text|math\w+|operatorname)|[a-z]{2,})/.test(tex2);
+    const symbols2 = (right) => right.replace(/\\text\s*\{[^{}]*\}|\\\{(?:(?!\\\}).)*\\\}|(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))|[:<>!]\s*=|\\[,;:!]|[=/<>!?:;]/g, (all, up) => /^(?:\\|[:<>!]\s*=)/.test(all) && !/^\\ast/.test(all) || up ? all : /^[!?:;]$/.test(all) ? word(signs[all]) : /^[=/<>]$/.test(all) ? calculates ? all : word(signs[all]) : word(g.star));
     const point = (right) => right.replace(/\\text\s*\{[^{}]*\}|\.{2,}|\d\.\d|\\cdot(?![A-Za-z])|·|\S\.\s*$|\./g, (m) => /^(?:\\cdot|[.·])$/.test(m) ? word(g.dot, g.dotShape) : m);
-    const ruleSigns = (right) => symbols(commas(point(right))).replace(SIGNS_OF_RULE, (c, text) => text || sign(c));
-    let s = tex.replace(/\\\$/g, () => word(g.dollar, g.dollarShape)).replace(/\\(?:text|mathrm|texttt|mathtt|textit|mathit)\s*\{([abc]{2,})\}/g, (_, w) => ` ${w.split("").join(" ")} `).replace(/(^|[^\w.,{}\\])(0[01]{2,})(?![\w.,{])/g, (_, pre, w) => `${pre} ${w.split("").join(" ")} `).replace(/\\bullet(?![A-Za-z])|•/g, () => word(g.dot, g.dotShape)).replace(ATTRIBUTE, (_, pre, of, a, b) => `${pre}${of} \\text{ ${g.dot} ${a || b} } `).replace(/(^|[^A-Za-z\\])M\s*\[([^\][,]+),((?:[^\][]|[\][](?=\s*\]))+)\]/g, (_, pre, x, y) => writing ? `${pre}M ${word(g.openSquare)} ${x}, ${terminal(y)} ${word(g.closeSquare)}` : `${pre}M ${word(g.of)} ${x} ${word(g.and)} ${terminal(y)}`).replace(/(?:\\left\s*)?\[([^\][]*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])[^\][]*),([^\][,]+?)(?:\\right\s*)?\]/g, (_, rule, next) => {
-      const inside = rule.replace(ITEMS, (__, to, right) => to + ruleSigns(right));
-      return writing ? `${word(g.openSquare)} ${inside}, ${terminal(next)} ${word(g.closeSquare)}` : `${word(g.item)} ${inside} \\text{, ${g.itemWith} } ${terminal(next)}`;
+    const ruleSigns = (right) => symbols2(commas(point(right))).replace(SIGNS_OF_RULE, (c, text) => text || sign(c));
+    let s = tex2.replace(/\\\$/g, () => word(g.dollar, g.dollarShape)).replace(/\\(?:text|mathrm|texttt|mathtt|textit|mathit)\s*\{([abc]{2,})\}/g, (_, w) => ` ${w.split("").join(" ")} `).replace(/(^|[^\w.,{}\\])(0[01]{2,})(?![\w.,{])/g, (_, pre, w) => `${pre} ${w.split("").join(" ")} `).replace(/\\bullet(?![A-Za-z])|•/g, () => word(g.dot, g.dotShape)).replace(ATTRIBUTE, (_, pre, of, a, b) => `${pre}${of} \\text{ ${g.dot} ${a || b} } `).replace(/(^|[^A-Za-z\\])M\s*\[([^\][,]+),((?:[^\][]|[\][](?=\s*\]))+)\]/g, (_, pre, x, y) => writing ? `${pre}M ${word(g.openSquare)} ${x}, ${terminal(y)} ${word(g.closeSquare)}` : `${pre}M ${word(g.of)} ${x} ${word(g.and)} ${terminal(y)}`).replace(/(?:\\left\s*)?\[([^\][]*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])[^\][]*),([^\][,]+?)(?:\\right\s*)?\]/g, (_, rule, next2) => {
+      const inside2 = rule.replace(ITEMS, (__, to, right) => to + ruleSigns(right));
+      return writing ? `${word(g.openSquare)} ${inside2}, ${terminal(next2)} ${word(g.closeSquare)}` : `${word(g.item)} ${inside2} \\text{, ${g.itemWith} } ${terminal(next2)}`;
     });
     s = writing ? s.replace(/\\(?:text|mathrm)\s*\{\s*-\s*f\s*\}/g, () => word(g.dashF)) : readClosures(s, word(g.closure));
     if (GRAMMAR_RULE.test(s)) {
-      const dotted = /\\bullet|•|\\cdot|\./.test(tex);
-      s = s.replace(/(=\s*\\\{(?:(?!\\\}).)*\\\})|\\([{}])/g, (_, set, c) => set || word(signs[c])).replace(/(\\(?:to|(?:long)?rightarrow)(?![A-Za-z]))([\s\S]*)$/, (_, to, right) => to + symbols(point(right))).replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `).replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => up ? all : word(g.star)).replace(/\\(?:left|right)(?![A-Za-z])/g, "").replace(SIGNS_OF_RULE, (c, text) => text || sign(c)).replace(/,(?=\s*[^\s,])([^,]*)/g, (all, after, at, whole) => /\\(?:to|(?:long)?rightarrow|l?dots|cdots)(?![A-Za-z])/.test(after) || !writing && dotted ? all : comma(whole.slice(Math.max(0, at - 80), at)) + after).replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow)).replace(/\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, () => word(g.or, g.bar));
+      const dotted = /\\bullet|•|\\cdot|\./.test(tex2);
+      s = s.replace(/(=\s*\\\{(?:(?!\\\}).)*\\\})|\\([{}])/g, (_, set, c) => set || word(signs[c])).replace(/(\\(?:to|(?:long)?rightarrow)(?![A-Za-z]))([\s\S]*)$/, (_, to, right) => to + symbols2(point(right))).replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `).replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => up ? all : word(g.star)).replace(/\\(?:left|right)(?![A-Za-z])/g, "").replace(SIGNS_OF_RULE, (c, text) => text || sign(c)).replace(/,(?=\s*[^\s,])([^,]*)/g, (all, after, at, whole2) => /\\(?:to|(?:long)?rightarrow|l?dots|cdots)(?![A-Za-z])/.test(after) || !writing && dotted ? all : comma(whole2.slice(Math.max(0, at - 80), at)) + after).replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, () => word(g.to, g.arrow)).replace(/\\(?:mid|vert)(?![A-Za-z])|\\?\|/g, () => word(g.or, g.bar));
     } else {
       if (writesWords(s)) {
         s = readChoices(s, () => word(g.or, g.bar)).replace(/\[([^\][]*)\]/g, (_, set) => `[${set.replace(/([A-Za-z0-9])\s*-\s*([A-Za-z0-9])/g, `$1 \\text{ ${g.range} } $2`)}]`);
@@ -6466,13 +8918,13 @@
     }
     s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])\s*\^\s*\{?\s*(\*|\\ast|\+)\s*\}?/g, (_, m) => word(m === "+" ? g.derivesPlus : g.derivesStar, g.doubleArrow));
     if (!/=|\\(?:forall|exists|in|neq?|leq?|geq?|land|lor|wedge|vee)(?![A-Za-z])/.test(s)) {
-      if (/\\(?:Right|Longright)arrow(?![A-Za-z])/.test(s) && !new RegExp("\\\\(?:text|mathrm)\\s*\\{[^{}]*\\p{L}{4}[^{}]*\\}", "u").test(tex)) {
-        s = s.replace(/[A-Z]{2,}\([^()]\)|(\\text\{[^{}]*\})|[()[\]]/g, (c, text) => text || c.length > 1 ? c : sign(c)).replace(/,(?=\s*[^\s,])([^,]*)/g, (all, after) => /\\(?:Right|Longright)arrow|dots/.test(after) ? all : word(SAID[L.code === "fr" ? "fr" : "en"].comma2) + after);
+      if (/\\(?:Right|Longright)arrow(?![A-Za-z])/.test(s) && !new RegExp("\\\\(?:text|mathrm)\\s*\\{[^{}]*\\p{L}{4}[^{}]*\\}", "u").test(tex2)) {
+        s = s.replace(/[A-Z]{2,}\([^()]\)|(\\text\{[^{}]*\})|[()[\]]/g, (c, text) => text || c.length > 1 ? c : sign(c)).replace(/,(?=\s*[^\s,])([^,]*)/g, (all, after) => /\\(?:Right|Longright)arrow|dots/.test(after) ? all : word(SAID[L3.code === "fr" ? "fr" : "en"].comma2) + after);
       }
       if (/\\(?:Right|Longright)arrow(?![A-Za-z])/.test(s)) s = s.replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => up ? all : word(g.star));
       s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])/g, () => word(g.derives, g.doubleArrow));
     }
-    return s.replace(/\\xrightarrow\s*\{([^{}]*)\}/g, (_, by) => writing ? ` \\text{ ${g.by} } ${by.replace(/,/g, () => word(SAID[L.code === "fr" ? "fr" : "en"].comma2))} \\text{ ${g.towards} } ` : ` \\text{, ${g.by} } ${by} \\text{, ${g.towards} } `);
+    return s.replace(/\\xrightarrow\s*\{([^{}]*)\}/g, (_, by) => writing ? ` \\text{ ${g.by} } ${by.replace(/,/g, () => word(SAID[L3.code === "fr" ? "fr" : "en"].comma2))} \\text{ ${g.towards} } ` : ` \\text{, ${g.by} } ${by} \\text{, ${g.towards} } `);
   }
   var isNum = (nodes, v) => !!nodes && nodes.length === 1 && nodes[0].t === "num" && nodes[0].v === v;
   var isNegOne = (nodes) => !!nodes && nodes.length === 2 && nodes[0].t === "sym" && (nodes[0].k === "minus" || nodes[0].k === "neg") && nodes[1].t === "num" && nodes[1].v === "1";
@@ -6480,19 +8932,19 @@
   var isBraceComma = (x) => !!x && x.t === "brace" && x.body.length === 1 && x.body[0].t === "punct" && x.body[0].v === ",";
   var isSign = (x) => x.t === "sym" && (x.k === "minus" || x.k === "neg" || x.k === "pm" || x.k === "plus");
   function splitTop(nodes, chars) {
-    const parts = [[]];
+    const parts2 = [[]];
     for (const x of nodes) {
-      if (x.t === "punct" && chars.includes(x.v)) parts.push([]);
-      else parts[parts.length - 1].push(x);
+      if (x.t === "punct" && chars.includes(x.v)) parts2.push([]);
+      else parts2[parts2.length - 1].push(x);
     }
-    return parts;
+    return parts2;
   }
   var GLUE = "";
   var ALL_CAPS = "";
   var ALL_CAPS_FIRST = "";
   var CASE_WORD = /^(?:grand|petit|capital|small)$/i;
   var wordsIn = (s) => String(s).split(/[\s\uE0D0]+/).filter((w) => w && !CASE_WORD.test(w)).length;
-  function tidy(s) {
+  function tidy2(s) {
     return s.replace(/\s+/g, " ").replace(/\s+([,;.:!?،؛)])/g, "$1").replace(/\(\s+/g, "(").replace(/([,;،؛])(?:\s*[,;،؛])+/g, "$1").replace(/[,;،؛]\s*([.:!?])/g, "$1").replace(/([.:])\s*[,;،؛]/g, "$1").replace(/\.(?:\s*\.)+/g, ".").replace(/^[\s,;،؛]+/, "").replace(/[\s,;،؛]+$/, "").trim();
   }
   var Speaker = class {
@@ -6501,19 +8953,21 @@
      * quantified: the formula follows "pour tout" / "for all" in the prose, so its first "∈"
      * reads "appartenant à" / "in" rather than a full clause.
      */
-    constructor(L, { caseSet = /* @__PURE__ */ new Set(), quantified = false, logic = false, literal = false, shapes = false, words = false, network = false, bits = false, plain = false, glue = false, memory = false } = {}) {
+    constructor(L3, { caseSet = /* @__PURE__ */ new Set(), quantified = false, logic: logic2 = false, literal = false, shapes = false, words = false, network = false, bits = false, plain = false, glue = false, memory = false, proba = false, law = "" } = {}) {
+      this.proba = proba;
+      this.law = law;
       this.memory = memory;
       this.plain = plain;
       this.glue = glue;
       this.bits = bits;
       this.network = network;
-      this.L = L;
+      this.L = L3;
       this.caseSet = caseSet;
       this.pendingQuant = quantified;
-      this.logic = logic;
+      this.logic = logic2;
       this.words = words;
       this.literal = literal;
-      this.shapes = !!shapes && !!L.shapes;
+      this.shapes = !!shapes && !!L3.shapes;
       this.writing = this.literal || this.shapes;
       this.inside = 0;
     }
@@ -6530,7 +8984,8 @@
     closing(nodes, word) {
       const raised = nodes.some((x) => x.t === "script" && x.sup && x.sup.length);
       if (this.isSimple(nodes) && !(this.writing && raised)) return "";
-      return this.writing ? `, ${this.w(word)},` : ",";
+      const loose = this.proba && nodes.some((x, i) => i > 0 && x.t === "sym" && (ADDITIVE.has(x.k) || x.k === "times" || x.k === "cdot"));
+      return this.writing || loose ? `, ${this.w(word)},` : ",";
     }
     /** Said with its last term open: "X puissance N", "la racine carrée de X", "F de X". A "plus"
      *  right after would sound like part of it. */
@@ -6543,7 +8998,8 @@
       if (n.base.t === "font" && n.base.k === "mathrm") return false;
       if (n.sup && n.sup.length) {
         const one = n.sup.length === 1 ? n.sup[0] : null;
-        const closed = isNum(n.sup, "2") || isNum(n.sup, "3") || isNegOne(n.sup) || one && (one.t === "sym" || one.t === "group" || this.bareLetter(one) === "T" || one.t === "id" && one.v === "c");
+        const letter = this.funcBase(n.base);
+        const closed = isNum(n.sup, "2") || isNum(n.sup, "3") || isNegOne(n.sup) && !!letter && (/^[A-Z]$/.test(letter.letter) || FUNC_LETTERS.has(letter.letter)) || one && (one.t === "sym" || one.t === "group" || this.bareLetter(one) === "T" || one.t === "id" && one.v === "c");
         return !closed;
       }
       return !!n.sub && n.sub.length > 0 && !isNumOnly(n.sub) && n.base.t !== "group";
@@ -6564,8 +9020,11 @@
     }
     /** Brackets around a sub-expression: "the quantity x + 1," — or, in dictation, both ends said. */
     wrapGroup(open, x, tplKey = "paren") {
-      if (!this.writing) return this.tpl(tplKey, { x });
-      const [o, c] = open === "[" ? ["openBracket", "closeBracket"] : ["openParen", "closeParen"];
+      if (!this.writing) {
+        if (!this.proba || open !== "[" || tplKey !== "paren") return this.tpl(tplKey, { x });
+        return /entre (?:parenthèses|crochets|accolades)|the quantity|in (?:square brackets|braces)/.test(x) ? `${this.w("openBracket")} ${x} ${this.w("closeBracket")},` : `${this.tpl("inBrackets", { x })},`;
+      }
+      const [o, c] = open === "[" ? ["openBracket", "closeBracket"] : open === "{" ? ["openBrace", "closeBrace"] : ["openParen", "closeParen"];
       return this.unit(`${this.w(o)} ${x} ${this.w(c)},`);
     }
     /** \mathcal{C}, \mathscr{C}: a script capital. */
@@ -6590,15 +9049,18 @@
     /** The word for a symbol: with "Symboles simples", also what it looks like ("appartient à (signe E arrondi)"). */
     sw(k) {
       if (k.startsWith("n.")) return this.L.negate(this.sw(k.slice(2)));
+      if (k === "gets" && this.literal && !this.shapes) return this.say("leftArrow");
       return this.shapes && this.L.shapes.w[k] || this.w(k);
     }
     tpl(k, vars = {}) {
-      const s = this.L.t[k] ?? ENGLISH.t[k] ?? "";
+      let s = this.L.t[k] ?? ENGLISH.t[k] ?? "";
+      if (this.proba && this.L.code === "fr") s = s.replace(/(^|[^\p{L}])de \{(\w+)\}/gu, (all, pre, name) => ELIDED.test(vars[name] ?? "") ? `${pre}d'{${name}}` : all);
       return s.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? "");
     }
     // Δ and δ: the capital is said ("delta majuscule") to someone who writes, or when both appear
     greek(k, up = false) {
       const name = this.L.greek[k] ?? k;
+      if (up && this.proba && k === "omega" && !this.writing && !this.shapes) return `${this.w("capital")} ${name}`;
       const g = up && (this.writing || this.caseSet.has("\\" + k)) ? this.tpl("greekCapital", { g: name }) : name;
       return this.shapes ? this.L.shapes.greek.replace("{g}", g) : g;
     }
@@ -6611,7 +9073,7 @@
     // A lone lower-case "a" or "y" is read as a word by most voices; the capital is read as the letter.
     // When both F and f appear, the capital is said "grand F" / "capital F" so F' = f stays clear.
     letter(v) {
-      if (v.length !== 1 || !isLetter(v)) return v;
+      if (v.length !== 1 || !isLetter2(v)) return v;
       const up = v.toUpperCase();
       if (v === up && this.caseSet.has(v)) return `${this.w("capital")} ${up}`;
       return this.plain && v !== up ? `${this.say("small")} ${up}` : up;
@@ -6619,8 +9081,8 @@
     /** What is written in one go (a pair, the arguments of a call, a short fraction): no pause to write inside it. */
     unit(s) {
       if (!this.glue || !s) return s;
-      const said = tidy(s), end = /[,;]\s*$/.test(s) ? "," : "";
-      return wordsIn(said) <= 12 ? said.replace(/ /g, GLUE) + end : s;
+      const said2 = tidy2(s), end = /[,;]\s*$/.test(s) ? "," : "";
+      return wordsIn(said2) <= 12 ? said2.replace(/ /g, GLUE) + end : s;
     }
     isAtom(x) {
       if (!x) return false;
@@ -6641,8 +9103,8 @@
     // "x", "x, y", "-1, 2": needs no spoken parentheses
     isSimpleContent(body) {
       if (!body.length) return true;
-      const parts = splitTop(body, ",;");
-      return parts.every((p) => p.length && this.isSimple(p));
+      const parts2 = splitTop(body, ",;");
+      return parts2.every((p) => p.length && this.isSimple(p));
     }
     hasLooseOperator(body) {
       return body.some((x, i) => x.t === "sym" && (ADDITIVE.has(x.k) && i > 0 || RELATIONS.has(x.k)));
@@ -6664,12 +9126,14 @@
     }
     /** V(2X + 1), σ(X + Y): the variance or the deviation of a random variable (V(1 + r) stays a product). */
     isMoment(n, group) {
-      if (!(n.t === "id" && n.v === "V") && !(n.t === "greek" && n.k === "sigma" && !n.up)) return false;
+      if (this.bareLetter(n) !== "V" && !(n.t === "greek" && n.k === "sigma" && !n.up)) return false;
       const random = (x) => !!x && (x.t === "id" && /^[A-Z]$/.test(x.v) || x.t === "script" && random(x.base) || x.t === "accent" && x.body.some(random));
       return group.body.some(random);
     }
     isCall(n, group) {
       if (this.isGrowth(n, group) || this.isMoment(n, group)) return true;
+      if (this.proba && n.t === "script" && !(n.sub && n.sub.length) && isNum(n.sup || [], "2") && (/^[EV]$/.test(this.bareLetter(n.base) || "") || n.base && n.base.t === "greek" && n.base.k === "sigma")) return true;
+      if (this.proba && n.t === "id" && /^[a-z]$/.test(n.v) && group.body.length === 3 && isNum([group.body[0]], "1") && group.body[1].t === "sym" && group.body[1].k === "minus" && group.body[2].t === "id" && group.body[2].v === n.v) return false;
       const info = this.funcBase(n);
       if (!info) return false;
       if (info.primes || info.inverse || info.marked || FUNC_LETTERS.has(info.letter)) return true;
@@ -6699,6 +9163,80 @@
     /** 1, 4, 5: only whole numbers (the minterms of a Boolean function). */
     isNumberList(g) {
       return !!g && g.t === "group" && g.open === "(" && g.close === ")" && g.body.length > 0 && splitTop(g.body, ",;").every((p) => p.length === 1 && p[0].t === "num" && /^\d+$/.test(p[0].v));
+    }
+    /** An event or a random variable: A, A_1, \overline{A}, \text{pile}. */
+    isEvent(x) {
+      return !!x && (x.t === "text" || x.t === "id" && /^[A-Z]$/.test(x.v) || x.t === "script" && this.isEvent(x.base) || ["accent", "group", "brace"].includes(x.t) && x.body.some((y) => this.isEvent(y)));
+    }
+    /** 𝔼[X], V[X], P[X = 1]: the square brackets of a call. */
+    callBrackets(f, nx) {
+      const box = nx && nx.t === "script" ? nx.base : nx;
+      if (!box || box.t !== "group" || box.open !== "[" || box.close !== "]") return nx;
+      if (!/^[EVP]$/.test(this.bareLetter(f) || "") && !this.isNamedFunction(f)) return nx;
+      if (splitTop(box.body, ",;").length > 1 || !box.body.some((x) => this.isEvent(x))) return nx;
+      const round = { ...box, open: "(", close: ")" };
+      return nx === box ? round : { ...nx, base: round };
+    }
+    /** P(A/B): "A sachant B"; P(X = 1/2) stays a number. */
+    slashGiven(g) {
+      const over = g.t === "group" ? g.body.map((x, i) => x.t === "sym" && x.k === "over" ? i : -1).filter((i) => i >= 0) : [];
+      if (over.length !== 1 || !this.isEvent(g.body[0]) || !this.isEvent(g.body[over[0] + 1])) return g;
+      return { ...g, body: g.body.map((x, i) => i === over[0] ? { t: "bar" } : x) };
+    }
+    /** |Ω|, and in probability |A|, |A ∩ B|: how many elements. */
+    isCardinal(body) {
+      const set = (x) => !!x && (x.t === "greek" && x.k === "omega" && !!x.up || this.proba && (x.t === "id" && /^[A-K]$/.test(x.v) || x.t === "script" && !(x.sup && x.sup.length) && set(x.base) || x.t === "accent" && x.k === "bar" && x.body.length === 1 && set(x.body[0])));
+      return body.length % 2 === 1 && body.every((x, i) => i % 2 ? x.t === "sym" && (x.k === "cap" || x.k === "cup") : set(x));
+    }
+    /** a ≤ X ≤ b, 0 < p < 1: the signs of a chain, said without "est". */
+    chains(list3) {
+      const chain = /* @__PURE__ */ new Set();
+      let last = -1;
+      list3.forEach((x, i) => {
+        if (x.t === "sym" && /^(?:lt|gt|le|ge)$/.test(x.k)) {
+          if (last >= 0) chain.add(last).add(i);
+          last = i;
+        } else if (x.t === "punct" || x.t === "text" || x.t === "bar" || x.t === "sym" && (RELATIONS.has(x.k) || /^(?:and|or|land|lor|cap|cup|mid)$/.test(x.k))) last = -1;
+      });
+      return chain;
+    }
+    /** = 7/9 ≈ 0,78 ≠ 1: only the first sign of a row is a verb — "égale 7 sur 9, environ égal à 0,78, différent de 1". */
+    laterSigns(list3, chained) {
+      const later = /* @__PURE__ */ new Set();
+      let first = false;
+      list3.forEach((x, i) => {
+        const stated = x.t === "sym" && STATED.has(x.k);
+        if (stated && first && !chained.has(i)) later.add(i);
+        if (stated || x.t === "sym" && x.k === "equals") first = true;
+        else if (x.t === "punct" || x.t === "bar" || x.t === "text" && !(endsNumber(list3[i - 1]) && this.unitWords(x.v)) || x.t === "sym" && (RELATIONS.has(x.k) || /^(?:and|or|land|lor|mid)$/.test(x.k))) first = false;
+      });
+      return later;
+    }
+    /** The term before list[i] is a product (0,5 × 0,02 + …); before a sign, the end of a sum of products. */
+    endsProduct(list3, i) {
+      const sign = ADDITIVE.has(list3[i].k);
+      let times = false, sum = false;
+      for (let j = i - 1; j >= 0; j--) {
+        const x = list3[j];
+        if (x.t === "punct") break;
+        if (x.t !== "sym") continue;
+        if (RELATIONS.has(x.k)) break;
+        if (ADDITIVE.has(x.k)) {
+          if (sign) break;
+          sum = true;
+        } else if (x.k === "times" || x.k === "cdot") times = true;
+      }
+      return times && (sign || sum);
+    }
+    /** C_n^k, A_5^2, C_{n-1}^{k-1}: combinations or arrangements — not A_1^2, nor the complement A_1^c. */
+    isCombination(n) {
+      const base = n && n.t === "script" ? n.base : null, below = n && n.sub, above = n && n.sup;
+      if (!base || base.t !== "id" || !/^[AC]$/.test(base.v) || n.primes || !below || !below.length || !above || !above.length) return false;
+      if (isNumOnly(below) && isNumOnly(above)) return Number(above[0].v) <= Number(below[0].v);
+      if (below.length === 1 && above.length === 1) {
+        return (below[0].t === "id" || below[0].t === "num") && (above[0].t === "id" && !/^[cT]$/.test(above[0].v) || this.proba && below[0].t === "id" && above[0].t === "num");
+      }
+      return this.isCount(below) && this.isCount(above) && !(isNumOnly(below) && Number(below[0].v) < 2);
     }
     restructure(nodes) {
       const merged = [];
@@ -6756,9 +9294,9 @@
           }
         }
         if (n.t === "sym" && (n.k === "sim" || n.k === "hook" || n.k === "leadsto")) {
-          const next = nodes[i + 1];
-          const under = next && next.t === "script" && next.sub && next.sub.length === 1 && !next.sup && this.lawName(next.base) === "U" ? next.sub[0] : null;
-          const law = under ? "U" : this.lawName(next);
+          const next2 = nodes[i + 1];
+          const under = next2 && next2.t === "script" && next2.sub && next2.sub.length === 1 && !next2.sup && this.lawName(next2.base) === "U" ? next2.sub[0] : null;
+          const law = under ? "U" : this.lawName(next2);
           const g = under || nodes[i + 2];
           if (law && g && g.t === "group" && (g.open === "(" || g.open === "[" || law === "U" && (g.open === "{" || g.open === "⟦" || g.open === "]"))) {
             out.push({ t: "law", letter: law, args: g });
@@ -6767,8 +9305,8 @@
           }
         }
         if (n.t === "sym" && (n.k === "approx" || n.k === "to")) {
-          const next = nodes[i + 1], g = nodes[i + 2];
-          const law = next && next.t !== "id" && !(next.t === "font" && !this.isScriptLetter(next) && next.body.length < 2) ? this.lawName(next) : null;
+          const next2 = nodes[i + 1], g = nodes[i + 2];
+          const law = next2 && next2.t !== "id" && !(next2.t === "font" && !this.isScriptLetter(next2) && next2.body.length < 2) ? this.lawName(next2) : null;
           if (law && g && g.t === "group" && g.open === "(" && this.isLawArgs(g.body, law === "H" ? 3 : 2)) {
             out.push({ t: "law", letter: law, args: g, by: n.k === "to" ? "tendsTo" : prev && prev.t === "law" ? "approxIs" : "approxFollows" });
             i += 2;
@@ -6829,7 +9367,7 @@
           i = j - 1;
           continue;
         }
-        const nx = nodes[i + 1];
+        const nx = this.callBrackets(n, nodes[i + 1]);
         if (nx && nx.t === "group" && nx.open === "(" && nx.close === ")" && (this.isCall(n, nx) || this.isNamedFunction(n))) {
           out.push({ t: "apply", f: n, arg: nx });
           i++;
@@ -6859,10 +9397,10 @@
     }
     /** (n ; p), (μ ; σ²), (λ): parameters of a distribution — not a set like 𝒫(E), the parts of E. */
     isLawArgs(body, most = 2) {
-      const parts = splitTop(body, ",;");
-      if (!parts.length || parts.length > most || parts.some((p) => !p.length)) return false;
+      const parts2 = splitTop(body, ",;");
+      if (!parts2.length || parts2.length > most || parts2.some((p) => !p.length)) return false;
       const setLike = (x) => !!x && (x.t === "id" && /^[A-Z]$/.test(x.v) || x.t === "accent" || x.t === "font" && ["mathbb", "Bbb", "mathds", "mathcal", "mathscr"].includes(x.k) || x.t === "script" && setLike(x.base));
-      return !parts.some((p) => p.some(setLike));
+      return !parts2.some((p) => p.some(setLike));
     }
     /** 20 °C: a degree sign (alone or as an exponent) right before the C. */
     isDegreeMark(x) {
@@ -6923,25 +9461,31 @@
     }
     /** Where a power or a root ends, before "fois": said to someone who writes, else a pause. */
     endOf(x) {
-      if (!this.writing) return ",";
+      if (!this.writing || this.isCombination(x)) return ",";
       if (x.t === "sqrt") return this.isSimple(x.body) ? `, ${this.w("endRoot")},` : ",";
       return x.sup && x.sup.length && this.isSimple(x.sup) ? `, ${this.w("endExponent")},` : ",";
     }
+    /** In probability, 2/5 × 3 and 1/λ + 3: a pause says where the fraction ends ("un demi" ends by itself). */
+    endsFraction(x) {
+      return !!this.proba && (x.t === "frac" && !this.namedFraction(x) || x.t === "script" && this.isCombination(x));
+    }
     /** (5/3)M: a fraction followed by its factor. */
-    fractionTimes(list2, i) {
-      const f = list2[i], n = list2[i + 1];
+    fractionTimes(list3, i) {
+      const f = list3[i], n = list3[i + 1];
       return !!f && f.t === "frac" && !!n && n.t !== "sym" && this.product(f, n) === `, ${this.w("times")}`;
     }
     // the word (if any) to say between two adjacent factors
-    joiner(prev, n) {
-      const said = this.product(prev, n);
-      if (!this.words) return said;
-      return said || prev.t === "script" && prev.sup && prev.sup.length && this.isOperand(n) ? "," : "";
+    joiner(prev, n, integral = false) {
+      const said2 = this.product(prev, n, integral);
+      if (!this.words) return said2;
+      return said2 || prev.t === "script" && prev.sup && prev.sup.length && this.isOperand(n) ? "," : "";
     }
-    product(prev, n) {
+    product(prev, n, integral = false) {
       const endsWithCall = prev.t === "apply" || prev.t === "fnapply" && !!prev.arg;
       const differential = n.t === "id" && n.v === "d" || n.t === "font" && n.body.length === 1 && n.body[0].t === "id" && n.body[0].v === "d";
-      if (differential && prev.t === "frac" && this.writing) return ",";
+      if (differential && prev.t === "frac" && (this.writing || this.proba)) return ",";
+      if (differential && integral && (this.writing || this.proba)) return this.writing && this.opensRight(prev) ? this.endOf(prev) : ",";
+      if (differential && integral && this.spokenParens(prev)) return ",";
       const bracketed = (x) => x.t === "group" && x.open === "(" && x.body.length === 1 && x.body[0].t === "num";
       if (bracketed(n) && (bracketed(prev) || prev.t === "num") || bracketed(prev) && n.t === "num") return this.w("times");
       if (endsWithCall && !differential && (this.isOperand(n) || n.t === "fnapply")) return this.w("times");
@@ -6951,7 +9495,14 @@
         return (this.inside && !this.writing ? "" : this.writing && prev.sup && prev.sup.length ? `${this.endOf(prev)} ` : ", ") + this.w("times");
       }
       if (prev.t === "sym" && prev.k === "factorial" && this.isOperand(n)) return this.w("times");
+      const factor = (x) => x.t === "id" ? x.v !== "d" : x.t === "script" && !!x.base && ["id", "greek", "num", "group", "font"].includes(x.base.t);
+      if (this.proba && factor(prev) && (n.t === "apply" || n.t === "script" && prev.t === "script" && n.sub && n.sub.length && factor(n))) return this.w("times");
+      const plainFraction = prev.t === "frac" && !this.derivative(prev) && !this.namedFraction(prev);
+      if (plainFraction && n.t === "fnapply") return ", " + this.w("times");
       if (!this.isOperand(prev) || !this.isOperand(n)) return "";
+      if (this.isCombination(prev)) return ", " + this.w("times");
+      if (plainFraction && this.spokenParens(n)) return ", " + this.w("times");
+      if (prev.t === "sqrt" && this.spokenParens(n)) return `, ${this.proba && !this.writing ? `${this.w("endRoot")}, ` : ""}${this.w("times")}`;
       if (this.spokenParens(n) || this.spokenParens(prev)) return this.w("times");
       const numeric = (x) => x.t === "num" || x.t === "group" && x.body.length === 1 && x.body[0].t === "num";
       if (n.t === "script" && n.base && numeric(n.base) && n.sup && n.sup.length && !(n.sub && n.sub.length)) return this.w("times");
@@ -6964,78 +9515,105 @@
       return "";
     }
     /** The [5] of M[2][5] or, for someone who writes, of T[i]; not [H₃O⁺] nor an interval. */
-    isIndexed(list2, i) {
-      const n = list2[i];
+    isIndexed(list3, i) {
+      const n = list3[i];
       if (!isBracket(n) || !this.isSimpleContent(n.body) || this.isSpecies(n.body[0])) return false;
       let at = i - 1;
-      while (at >= 0 && isBracket(list2[at])) at--;
-      const name = list2[at];
+      while (at >= 0 && isBracket(list3[at])) at--;
+      const name = list3[at];
       if (!name || !(name.t === "id" || name.t === "word" || name.t === "text" && /[A-Za-z]$/.test(name.v) || name.t === "font" && !this.isSpecies(name) || name.t === "script" && name.base && name.base.t === "id")) return false;
-      return this.writing || at < i - 1 || isBracket(list2[i + 1]) || name.t === "id" && !/[UCL]/.test(name.v) && splitTop(n.body, ",").length > 1;
+      return this.writing || at < i - 1 || isBracket(list3[i + 1]) || name.t === "id" && !/[UCL]/.test(name.v) && splitTop(n.body, ",").length > 1;
     }
     seq(nodes, ctx = {}) {
-      const list2 = this.restructure(nodes || []);
-      const parts = [];
+      const list3 = this.restructure(nodes || []);
+      const parts2 = [];
       let run = 0;
       const capital = (x) => {
         const y = x && x.t === "script" ? x.base : x;
         return y && y.t === "id" && /^[A-Z]$/.test(y.v) ? y.v : "";
       };
       let sum = null;
+      let integral = false;
       let quant = false;
       const isQuant = (x) => !!x && x.t === "sym" && QUANTIFIERS.has(x.k);
-      for (let i = 0; i < list2.length; i++) {
-        const n = list2[i], prev = list2[i - 1];
-        if (n.t === "group" && (n.open === "[" || n.open === "(") && prev && isQuant(list2[i - 2]) && (prev.t === "id" || prev.t === "greek" || prev.t === "script")) {
+      const chained = this.chains(list3), later = this.laterSigns(list3, chained);
+      for (let i = 0; i < list3.length; i++) {
+        const n = list3[i], prev = list3[i - 1];
+        if (n.t === "group" && (n.open === "[" || n.open === "(") && prev && isQuant(list3[i - 2]) && (prev.t === "id" || prev.t === "greek" || prev.t === "script")) {
           const body = this.seq(n.body);
-          parts.push(",", this.writing ? this.wrapGroup(n.open, body) : body);
+          parts2.push(",", this.writing ? this.wrapGroup(n.open, body) : body);
           quant = false;
           continue;
         }
-        if (isBraceComma(n) && prev && list2[i + 1] && [prev, list2[i + 1]].every((x) => x.t === "num" || x.t === "id")) {
-          parts.push(this.say("comma"));
+        if (isBraceComma(n) && prev && list3[i + 1] && [prev, list3[i + 1]].every((x) => x.t === "num" || x.t === "id")) {
+          parts2.push(this.say("comma"));
           continue;
         }
-        if (this.isIndexed(list2, i)) {
-          parts.push(`${this.w("openBracket")} ${this.arg(n.body)} ${this.w("closeBracket")}${isBracket(list2[i + 1]) ? "" : ","}`);
+        if (this.isIndexed(list3, i)) {
+          parts2.push(`${this.w("openBracket")} ${this.arg(n.body)} ${this.w("closeBracket")}${isBracket(list3[i + 1]) ? "" : ","}`);
           continue;
         }
+        if (prev && ["int", "iint", "iiint"].includes((prev.t === "script" && prev.base ? prev.base : prev).k)) integral = true;
         if (prev) {
-          const j = this.joiner(prev, n);
-          if (j) parts.push(i > 2 && list2[i - 2].t === "sym" && ADDITIVE.has(list2[i - 2].k) && this.fractionTimes(list2, i - 1) ? j.replace(/^, /, "") : j);
+          const j = this.joiner(prev, n, integral);
+          if (j) parts2.push(i > 2 && list3[i - 2].t === "sym" && ADDITIVE.has(list3[i - 2].k) && this.fractionTimes(list3, i - 1) ? j.replace(/^, /, "") : j);
         }
+        if (this.proba && prev) {
+          const after = list3[i + 1];
+          if (n.t === "sym" && n.k === "dots" && after) {
+            if (prev.t === "punct" && after.t === "punct" && i + 2 < list3.length && !list3.slice(i + 2).some((x) => x.t === "punct")) {
+              parts2.push(`${this.sw("dots")} ${this.say("upTo")}`);
+              i++;
+              continue;
+            }
+            if (prev.t === "sym" && after.t === "sym") {
+              parts2.push(",", this.sw("dots"), ",");
+              continue;
+            }
+          }
+          if (this.L.code === "fr" && this.spokenParens(n) && parts2.length && (prev.t === "bigop" || prev.t === "script" && prev.base && prev.base.t === "bigop")) {
+            parts2.push(parts2.pop().replace(/ de$/, ","));
+          }
+          const set = n.t === "script" ? n.base : n;
+          if (prev.t === "sym" && prev.k === "equals" && set && set.t === "font" && /^(?:mathbb|Bbb|mathds)$/.test(set.k) && !this.shapes) parts2.push(this.say("setOf"));
+        }
+        if (later.has(i)) parts2.push(",");
         if (isQuant(n)) quant = true;
         else if (n.t === "punct") quant = false;
-        let local = { ...ctx, prev, next: list2[i + 1] };
+        let local = { ...ctx, prev, next: list3[i + 1], chained: chained.has(i), later: later.has(i) };
         const qualifies = n.t === "sym" && (n.k === "in" || n.k === "notin" || ADJ_RELATIONS.has(n.k)) || n.t === "law" && !n.bare;
         if (qualifies && (quant || this.pendingQuant)) {
           local = { ...local, inSetHead: !quant && this.pendingQuant === "let" ? "let" : true };
           quant = false;
           this.pendingQuant = false;
         }
-        if (prev && n.t === "sym" && this.endsWithCharge(prev)) parts.push(",");
-        if (prev && n.t === "sym" && ADDITIVE.has(n.k) && this.opensRight(prev) && (!this.inside || this.writing)) parts.push(",");
-        if (prev && n.t === "sym" && (n.k === "times" || n.k === "cdot" || n.k === "div" || n.k === "over" && this.literal && prev.t === "sqrt") && (prev.t === "sqrt" || prev.t === "script") && this.opensRight(prev) && (!this.inside || this.writing)) parts.push(this.endOf(prev));
-        if (this.literal && !this.logic) {
+        if (prev && n.t === "sym" && this.endsWithCharge(prev)) parts2.push(",");
+        if (prev && this.proba && n.t === "sym" && (!this.inside || this.writing)) {
+          const slashed = i > 2 && list3[i - 2].t === "sym" && list3[i - 2].k === "over" && (ADDITIVE.has(n.k) || n.k === "times" || n.k === "cdot");
+          if (slashed || (ADDITIVE.has(n.k) || n.k === "equals" || STATED.has(n.k)) && this.endsProduct(list3, i)) parts2.push(",");
+        }
+        if (prev && n.t === "sym" && ADDITIVE.has(n.k) && (this.opensRight(prev) || this.endsFraction(prev)) && (!this.inside || this.writing)) parts2.push(",");
+        if (prev && n.t === "sym" && (n.k === "times" || n.k === "cdot" || n.k === "div" || n.k === "over" && this.literal && prev.t === "sqrt") && ((prev.t === "sqrt" || prev.t === "script") && this.opensRight(prev) || this.endsFraction(prev)) && (!this.inside || this.writing)) parts2.push(this.endOf(prev));
+        if (!this.logic) {
           const big = n.t === "script" && n.base && n.base.t === "bigop" ? n.base.k : n.t === "bigop" ? n.k : "";
           if (big) sum = big === "sum" || big === "prod" ? { at: i, k: big } : null;
           else if (n.t === "sym" && RELATIONS.has(n.k)) sum = null;
           else if (sum && n.t === "sym" && ADDITIVE.has(n.k) && i > sum.at + 1) {
-            parts.push(`, ${this.say(sum.k === "sum" ? "endSum" : "endProd")},`);
+            parts2.push(this.literal || this.proba ? `, ${this.say(sum.k === "sum" ? "endSum" : "endProd")},` : ",");
             sum = null;
           }
         }
-        if (i > 0 && n.t === "sym" && ADDITIVE.has(n.k) && this.fractionTimes(list2, i + 1)) parts.push(",");
+        if (i > 0 && n.t === "sym" && ADDITIVE.has(n.k) && this.fractionTimes(list3, i + 1)) parts2.push(",");
         const scale = this.isDegreeMark(prev) ? this.bareLetter(n) : null;
         if (scale === "C" || scale === "F") {
-          parts.push(scale === "C" ? "Celsius" : "Fahrenheit");
+          parts2.push(scale === "C" ? "Celsius" : "Fahrenheit");
           continue;
         }
         if (n.t === "greek" && n.k === "mu" && !n.up && endsNumber(prev)) {
-          const unit = this.bareLetter(list2[i + 1]);
-          const said = unit && this.unitWords("µ" + unit, { count: prev.t === "num" ? prev.v : null });
-          if (said) {
-            parts.push(said);
+          const unit = this.bareLetter(list3[i + 1]);
+          const said2 = unit && this.unitWords("µ" + unit, { count: prev.t === "num" ? prev.v : null });
+          if (said2) {
+            parts2.push(said2);
             i++;
             continue;
           }
@@ -7044,11 +9622,12 @@
         if (this.logic && this.writing && !this.plain && !this.shapes && n.t === "apply" && n.f.t === "id" && /^[a-z]$/.test(n.f.v)) s = `${this.say("small")} ${s}`;
         if (capital(n)) {
           let to = i + 1;
-          while (list2[to - 1].t === "id" && capital(list2[to])) to++;
-          const letters = list2.slice(i, to).map(capital);
-          if (to - i > 1 && letters.some((c) => this.caseSet.has(c))) {
-            if (letters.length > 2 && list2[to - 1].t === "id") {
-              parts.push(`${this.say("allCaps")} ${letters.join(" ")}${list2[to] && ["id", "script", "apply"].includes(list2[to].t) ? "," : ""}`);
+          while (list3[to - 1].t === "id" && capital(list3[to])) to++;
+          const letters = list3.slice(i, to).map(capital);
+          const short = this.proba && !this.inside && i === 0 && list3[to] && list3[to].t === "sym" && RELATIONS.has(list3[to].k);
+          if (to - i > 1 && (short || letters.some((c) => this.caseSet.has(c)))) {
+            if (letters.length > 2 && list3[to - 1].t === "id") {
+              parts2.push(`${this.say("allCaps")} ${letters.join(" ")}${list3[to] && ["id", "script", "apply"].includes(list3[to].t) ? "," : ""}`);
               i = to - 1;
               continue;
             }
@@ -7056,9 +9635,9 @@
           }
         }
         if (i < run && capital(n) && !this.caseSet.has(capital(n))) s = `${this.w("capital")} ${s}`;
-        if (s) parts.push(s);
+        if (s) parts2.push(s);
       }
-      return tidy(parts.join(" "));
+      return tidy2(parts2.join(" "));
     }
     node(n, ctx = {}) {
       switch (n.t) {
@@ -7076,15 +9655,22 @@
           return unit || n.v.trim();
         }
         case "law": {
-          const parts = splitTop(n.args.body, ",;").map((p) => this.seq(p)).filter(Boolean);
-          let args = parts.length > 2 ? `${parts.slice(0, -1).join(", ")} ${this.w("and")} ${parts[parts.length - 1]}` : parts.join(` ${this.w("and")} `);
-          let law = n.letter === "B" && parts.length === 1 ? "Bern" : n.letter;
+          const parts2 = splitTop(n.args.body, ",;").map((p) => this.seq(p)).filter(Boolean);
+          let args = parts2.length > 2 ? `${parts2.slice(0, -1).join(", ")} ${this.w("and")} ${parts2[parts2.length - 1]}` : parts2.join(` ${this.w("and")} `);
+          let law = n.letter === "B" && parts2.length === 1 ? "Bern" : n.letter;
           const inner = n.args.body.length === 1 && n.args.body[0].t === "group" ? n.args.body[0] : n.args;
           if (law === "U" && inner.open !== "(") {
             law = "Uon";
             args = this.group(inner).replace(/,\s*$/, "");
           }
-          if (n.bare) return `${n.letter} ${this.tpl(parts.length > 1 ? "lawParams" : "lawParam", { args })},`;
+          if (n.bare) {
+            const lead = !ctx.prev ? this.law : ctx.prev.t === "text" ? lawLead(ctx.prev.v) : "", named2 = this.tpl("law" + law, { args });
+            const params = this.tpl(parts2.length > 1 ? "lawParams" : "lawParam", { args });
+            if (lead === "verb" || lead === "is") return `${named2},`;
+            if (lead === "loi" && /^la loi /.test(named2)) return `${named2.slice(7)},`;
+            if (lead === "name" && !this.writing) return `${law === "Uon" ? named2.replace(/^.*?(?= (?:sur|on|over) )/, "").trim() : params},`;
+            return `${n.letter} ${params},`;
+          }
           if (n.by) return `${this.say(n.by)} ${this.tpl("law" + law, { args })},`;
           const verb = !ctx.inSetHead ? "follows" : ctx.inSetHead === "let" && this.L.code === "en" ? "letFollow" : "following";
           return `${this.w(verb)} ${this.tpl("law" + law, { args })},`;
@@ -7102,7 +9688,7 @@
         case "sym":
           return this.sym(n, ctx);
         case "bar":
-          return this.w(ctx.inSet ? "mid" : ctx.inProb ? "given" : "divides");
+          return this.w(ctx.inSet ? "mid" : ctx.inProb || this.proba ? "given" : "divides");
         case "dbar":
           return this.w("parallel");
         case "brace":
@@ -7141,8 +9727,8 @@
         case "env":
           return this.env(n);
         case "interval": {
-          const key = { OO: "intervalOpen", OC: "intervalLeftOpen", CO: "intervalRightOpen" }[n.kind];
-          return this.tpl(key, { a: this.seq(n.a), b: this.seq(n.b) }) + ",";
+          const key2 = { OO: "intervalOpen", OC: "intervalLeftOpen", CO: "intervalRightOpen" }[n.kind];
+          return this.tpl(key2, { a: this.seq(n.a), b: this.seq(n.b) }) + ",";
         }
         case "apply":
           return this.apply(n);
@@ -7164,11 +9750,11 @@
       if (this.logic && LOGIC_SYMS[k] && !this.below) return this.shapes && this.L.shapes.w[`logic_${k}`] || this.sw(LOGIC_SYMS[k]);
       if (k === "in" && ctx.inSetHead) return this.sw(ctx.inSetHead === "let" ? "letIn" : "inSetHead");
       if (k === "notin" && ctx.inSetHead) return this.sw("notInSetHead");
-      if (ADJ_RELATIONS.has(k) && (ctx.inSetHead || ctx.inProb)) {
+      if (ctx.later || ADJ_RELATIONS.has(k) && (ctx.inSetHead || ctx.inProb || ctx.chained)) {
         const adj = this.sw(k).replace(/^(?:est|is) /, "");
         return ctx.inSetHead === "let" && this.L.code === "en" ? `be ${adj}` : adj;
       }
-      if (k === "mid") return this.sw(ctx.inSet ? "mid" : ctx.inProb ? "given" : "divides");
+      if (k === "mid") return this.sw(ctx.inSet ? "mid" : ctx.inProb || this.proba ? "given" : "divides");
       if (k === "colon") return ctx.inSet ? this.sw("mid") : ",";
       if (k === "transposeMark") return this.sw("transpose");
       if (k === "times" && (this.isSetLike(ctx.prev) || this.isSetLike(ctx.next))) return this.sw("cartesian");
@@ -7226,19 +9812,19 @@
       const singular = fr2 ? value < 2 : value === 1;
       const squared = (word, plural, fem, inverse) => fr2 ? `${word} ${plural ? fem ? "carrées" : "carrés" : fem ? "carrée" : "carré"}` : inverse ? `${word} squared` : `square ${word}`;
       const cubed = (word, plural, inverse) => fr2 ? `${word} ${plural ? "cubes" : "cube"}` : inverse ? `${word} cubed` : `cubic ${word}`;
-      const s = String(text).trim();
+      const s = String(text).trim().replace(/²/g, "^2").replace(/³/g, "^3");
       if (!s || !/^[A-Za-zµ°Ω]+(?:\^-?\d+)?(?:[./][A-Za-zµ°Ω]+(?:\^-?\d+)?)*$/.test(s)) return null;
       const compound = /[./^]/.test(s);
       if (!compound && !force) return null;
-      const parts = [];
+      const parts2 = [];
       let per = false;
       for (const raw of s.split(/(?=[./])/)) {
-        let piece2 = raw;
-        if (piece2[0] === "/") {
+        let piece3 = raw;
+        if (piece3[0] === "/") {
           per = true;
-          piece2 = piece2.slice(1);
-        } else if (piece2[0] === ".") piece2 = piece2.slice(1);
-        const m = /^([A-Za-zµ°Ω]+)(?:\^(-?\d+))?$/.exec(piece2);
+          piece3 = piece3.slice(1);
+        } else if (piece3[0] === ".") piece3 = piece3.slice(1);
+        const m = /^([A-Za-zµ°Ω]+)(?:\^(-?\d+))?$/.exec(piece3);
         if (!m) return null;
         const name = units[m[1]];
         if (!name) return null;
@@ -7247,11 +9833,11 @@
         const one = inverse || singular;
         let word = one ? name[1] : name[0];
         const p = Math.abs(power);
-        if (p === 2) word = squared(word, !one, !!name[2], inverse);
+        if (p === 2) word = fr2 && !inverse && !LENGTH_UNIT.test(m[1]) ? `${word} au carré` : squared(word, !one, !!name[2], inverse);
         else if (p === 3) word = cubed(word, !one, inverse);
-        parts.push(inverse ? `${this.w("per")} ${word}` : word);
+        parts2.push(inverse ? `${this.w("per")} ${word}` : word);
       }
-      return parts.join(" ");
+      return parts2.join(" ");
     }
     /** "un demi", "trois quarts", or undefined. */
     namedFraction(n) {
@@ -7260,27 +9846,37 @@
     frac(n, ctx = {}) {
       const sides = (nodes) => nodes.some((x) => x.t === "sym" && x.k === "over");
       if (this.literal && (sides(n.n) || sides(n.d))) return this.say("overUnder").replace("{n}", () => this.seq(n.n)).replace("{d}", () => this.seq(n.d));
+      const tall = (nodes) => sides(nodes) || nodes.some((x) => x.t === "frac" && (nodes.length > 1 || !this.namedFraction(x)));
+      if (this.proba && (tall(n.n) || tall(n.d))) {
+        const said2 = this.say(this.literal ? "overUnder" : "topBottom").replace("{n}", () => this.seq(n.n)).replace("{d}", () => this.seq(n.d));
+        const next2 = ctx.next, goesOn = !!next2 && !(next2.t === "punct" || next2.t === "text" || next2.t === "bar" || next2.t === "sym" && RELATIONS.has(next2.k));
+        return this.literal ? said2 : goesOn ? `${said2}, ${this.w("endFraction")},` : `${said2},`;
+      }
       return this.unit(this.fraction(n, ctx));
     }
     fraction(n, ctx) {
       const d = this.derivative(n);
       if (d) return d;
-      const named = this.namedFraction(n);
-      if (named) return named;
+      const named2 = this.namedFraction(n);
+      if (named2) return named2;
       const ns = this.seq(n.n, n.n.length === 1 ? { nested: true } : {}), ds = this.seq(n.d, n.d.length === 1 ? { nested: true } : {});
       const nSimple = this.isFracSimple(n.n) && !this.opensToTheRight(n.n), dSimple = this.isFracSimple(n.d);
       const last = n.n[n.n.length - 1];
-      const long = ctx.nested || this.writing && n.d.filter((x) => !isSign(x) && x.t !== "text" && !(x.t === "font" && x.k === "mathrm")).length > 1;
+      const parts2 = (nodes) => nodes.filter((x) => !isSign(x) && x.t !== "text" && !(x.t === "font" && x.k === "mathrm") && !(this.proba && x.t === "sym" && x.k === "factorial"));
+      const several = parts2(this.proba ? this.restructure(n.d) : n.d).length > 1;
+      const long = ctx.nested || (this.writing || this.proba) && several;
       if (nSimple && dSimple && !long) {
-        return this.tpl("frac", { n: this.writing && last.t === "sqrt" && this.isSimple(last.body) ? `${ns}, ${this.w("endRoot")},` : this.opensRight(last) ? ns + "," : ns, d: ds });
+        return this.tpl("frac", { n: this.writing && last.t === "sqrt" && this.isSimple(last.body) ? `${ns}, ${this.w("endRoot")},` : this.opensRight(last) || this.proba && this.isCombination(last) ? ns + "," : ns, d: ds });
       }
       if (ctx.nested && nSimple && dSimple) {
-        const said = this.tpl("fracLong", { n: ns, d: ds }).replace(`${ns}, `, () => `${ns} `);
-        return this.writing ? `${said} ${this.w("endFraction")},` : said;
+        const said2 = this.tpl("fracLong", { n: ns, d: ds }).replace(`${ns}, `, () => `${ns} `);
+        return this.writing ? `${said2} ${this.w("endFraction")},` : said2;
       }
       if (this.writing) return `${this.tpl("fracLong", { n: ns, d: ds })} ${this.w("endFraction")},`;
       const alone = !ctx.prev || ctx.prev.t === "punct" || ctx.prev.t === "text" || ctx.prev.t === "sym" && RELATIONS.has(ctx.prev.k);
-      if (dSimple && alone && !ctx.nested) return this.tpl("fracAllOver", { n: ns, d: ds });
+      if (dSimple && alone && !ctx.nested && !ctx.underRoot && !(this.proba && several)) return this.tpl("fracAllOver", { n: ns, d: ds });
+      const next2 = ctx.next, goesOn = !!next2 && !(next2.t === "punct" || next2.t === "text" || next2.t === "bar" || next2.t === "sym" && RELATIONS.has(next2.k));
+      if (this.proba && several && goesOn && !ctx.nested) return `${this.tpl("fracLong", { n: ns, d: ds })}, ${this.w("endFraction")},`;
       return this.tpl("fracLong", { n: ns, d: ds });
     }
     isFracSimple(nodes) {
@@ -7339,7 +9935,7 @@
       return f ? this.tpl(p + "N", { ord, f, x }) : this.tpl(p + "OpN", { ord, x });
     }
     sqrt(n) {
-      const x = this.arg(n.body);
+      const x = this.arg(n.body, { underRoot: this.proba && n.body.length === 1 });
       const pause = this.closing(n.body, "endRoot");
       if (!n.idx || !n.idx.length || isNum(n.idx, "2")) return this.tpl("sqrt", { x }) + pause;
       if (isNum(n.idx, "3")) return this.tpl("cbrt", { x }) + pause;
@@ -7349,6 +9945,11 @@
       const base = n.base;
       if (base && base.t === "bigop") return this.bigop(base.k, n.sub, n.sup);
       if (base && base.t === "fn") return this.fnapply({ fn: n, arg: null });
+      if (base && (base.t === "text" || base.t === "font" && base.k === "mathrm") && !(n.sub && n.sub.length) && !n.primes && endsNumber(ctx.prev) && (isNum(n.sup || [], "2") || isNum(n.sup || [], "3"))) {
+        const name = base.t === "text" ? base.v.trim() : this.uprightText(base.body);
+        const unit = name === "€" ? this.tpl(isNum(n.sup, "2") ? "squared" : "cubed", { b: "euros" }) : name && !/\^/.test(name) && this.unitWords(`${name}^${n.sup[0].v}`, { count: ctx.prev.t === "num" ? ctx.prev.v : null });
+        if (unit) return unit;
+      }
       if (base && (base.t === "bar" || base.t === "group" && base.close === "|" && base.open !== "|")) {
         const x = base.t === "group" ? this.seq(base.body) : "";
         if (n.sub && n.sup) return this.tpl("evalFromTo", { x, a: this.seq(n.sub), b: this.seq(n.sup) });
@@ -7364,19 +9965,11 @@
           if (digits && digitsFitBase(digits, radix)) {
             const sep = this.L.code === "fr" ? "virgule" : "point";
             const hexa = (c) => /[A-F]/.test(c) && !this.plain ? `${this.w("capital")} ${c}` : c;
-            const said = radix === "10" ? this.L.decimalComma ? digits.replace(".", ",") : digits.replace(",", ".") : digits.toUpperCase().split(/[.,]/).map((p) => this.literal && radix !== "2" ? (p.match(/(.)\1{3,}|./g) || []).map((c, k) => c.length === 1 ? hexa(c) : `, ${c[0] === "0" ? `${k ? `${this.say("then")} ` : ""}${this.say("zeros").replace("{n}", c.length)}` : this.say("runOf").replace("{n}", c.length).replace("{x}", hexa(c[0]))},`).join(" ").replace(/ ,/g, ",").replace(/^, |,$/g, "") : p.split("").join(" ")).join(` ${sep} `);
-            return `${said} ${this.tpl("inBase", { b: radix })}`;
+            const said2 = radix === "10" ? this.L.decimalComma ? digits.replace(".", ",") : digits.replace(",", ".") : digits.toUpperCase().split(/[.,]/).map((p) => this.literal && radix !== "2" ? (p.match(/(.)\1{3,}|./g) || []).map((c, k) => c.length === 1 ? hexa(c) : `, ${c[0] === "0" ? `${k ? `${this.say("then")} ` : ""}${this.say("zeros").replace("{n}", c.length)}` : this.say("runOf").replace("{n}", c.length).replace("{x}", hexa(c[0]))},`).join(" ").replace(/ ,/g, ",").replace(/^, |,$/g, "") : p.split("").join(" ")).join(` ${sep} `);
+            return `${said2} ${this.tpl("inBase", { b: radix })}`;
           }
         }
-        if (base.t === "id" && /^[AC]$/.test(base.v) && n.sub && n.sub.length === 1 && n.sup && n.sup.length === 1 && n.sup[0].t === "id" && (n.sub[0].t === "id" || n.sub[0].t === "num") && !n.primes) {
-          return this.combination(n);
-        }
-        if (base.t === "id" && /^[AC]$/.test(base.v) && n.sub && n.sup && isNumOnly(n.sub) && isNumOnly(n.sup) && !n.primes && Number(n.sup[0].v) <= Number(n.sub[0].v)) {
-          return this.combination(n);
-        }
-        if (base.t === "id" && /^[AC]$/.test(base.v) && n.sub && n.sup && !n.primes && this.isCount(n.sub) && this.isCount(n.sup) && (n.sub.length > 1 || n.sup.length > 1) && !(isNumOnly(n.sub) && Number(n.sub[0].v) < 2)) {
-          return this.tpl("belowAbove", { b: this.node(base), s: this.seq(n.sub), e: this.seq(n.sup) });
-        }
+        if (this.isCombination(n)) return this.combination(n);
         if (base.t === "group" && base.open === "(" && n.sub && n.sub.some((x) => x.t === "sym" && x.k === "in") && !(n.sup && n.sup.length)) {
           return `${this.seq(base.body)}, ${this.seq(n.sub, { inSetHead: true })}`;
         }
@@ -7388,7 +9981,7 @@
         }
         if (base.t === "group" && base.open === "[" && base.close === "]" && n.sub && n.sub.length && n.sup && n.sup.length) {
           const x = this.seq(base.body);
-          return this.tpl("evalFromTo", { x: this.writing ? this.wrapGroup("[", x).replace(/,$/, "") : x, a: this.seq(n.sub), b: this.seq(n.sup) });
+          return this.tpl("evalFromTo", { x: this.writing ? this.wrapGroup("[", x).replace(/,$/, "") : base.body.length > 1 ? this.tpl("inBrackets", { x }) : x, a: this.seq(n.sub), b: this.seq(n.sup) });
         }
         const spread = (x) => !!x && (x.t === "frac" && (this.writing || !this.namedFraction(x)) || x.t === "script" && !!x.sup && x.sup.length > 0 || x.t === "sqrt" || x.t === "apply" || x.t === "fnapply");
         const mustBracket = base.t === "group" && (base.open === "(" || base.open === "[") && (base.body.length > 1 || spread(base.body[0])) && (n.sup || n.primes);
@@ -7424,18 +10017,17 @@
       const run = sub.length > 1 && sub.every((x) => x.t === "id") ? sub.map((x) => x.v).join("") : "";
       return INDEX_WORDS.has(run) || this.plain && /^[a-z]{2,}$/.test(run) ? run : "";
     }
-    /** A_n^p, C_n^p: "C N P" — or, to write it, what is below and what is above. */
+    /** A_n^p, C_n^p: what is below and what is above ("C 8 3" says neither). */
     combination(n) {
-      const b = this.seq([n.base]), s = this.seq(n.sub), e = this.seq(n.sup);
-      return this.writing ? this.tpl("belowAbove", { b, s, e }) : `${b} ${s} ${e}`;
+      return this.tpl("belowAbove", { b: this.node(n.base), s: this.seq(n.sub), e: this.seq(n.sup) });
     }
     sup(b, sup, base, ctx = {}) {
       const one = sup.length === 1 ? sup[0] : null;
       const order = this.orderInBrackets(sup);
-      const named = order && base ? this.funcBase(base) : null;
-      if (named) {
+      const named2 = order && base ? this.funcBase(base) : null;
+      if (named2) {
         const k = this.arg(order);
-        if (!DERIVED_LETTERS.has(named.letter)) return this.tpl("supInBrackets", { b, k });
+        if (!DERIVED_LETTERS.has(named2.letter)) return this.tpl("supInBrackets", { b, k });
         return this.tpl(this.writing ? "nthDerivWritten" : "nthDeriv", { f: b, k });
       }
       const setBase = !!base && (base.t === "id" && /^[A-Z]$/.test(base.v) || this.isScriptLetter(base) || base.t === "group");
@@ -7464,7 +10056,8 @@
         return /^[a-z]$/.test(letter.letter) ? this.tpl("letterInverse", { f: b }) : `${b} ${this.w("inverse")}`;
       }
       const e = this.arg(sup, { inExp: true });
-      return this.tpl("power", { b, e }) + this.closing(sup, "endExponent");
+      const divided = !this.writing && sup.some((x) => x.t === "frac" && !this.namedFraction(x) || x.t === "sym" && x.k === "over");
+      return this.tpl("power", { b, e }) + (divided ? `, ${this.w("endExponent")},` : this.closing(sup, "endExponent"));
     }
     group(n, ctx = {}) {
       const { open, close, body } = n;
@@ -7474,6 +10067,7 @@
         if (body.length === 1 && body[0].t === "env") return this.tpl("det", { x: this.env(body[0]) });
         const core = body.length === 1 ? body[0].t === "script" || body[0].t === "accent" ? body[0].base || body[0].body[0] : body[0] : null;
         if (core && core.t === "id" && (core.v === "z" || core.v === "w")) return this.tpl("modulus", { x: inner() });
+        if (this.isCardinal(body)) return this.tpl("of", { f: this.say("cardinal"), x: inner() }) + (body.length > 1 ? "," : "");
         return this.tpl("abs", { x: inner() }) + this.closing(body, "endAbs");
       }
       if (open === "⟦") {
@@ -7502,6 +10096,7 @@
             cond: this.seq(body.slice(sep + 1), { inSet: true })
           });
         }
+        if (this.proba && body.some((x) => x.t === "sym" && RELATIONS.has(x.k)) && !body.some((x) => x.t === "punct")) return this.wrapGroup("{", inner({ inProb: true }), "inBraces") + ",";
         return this.tpl("set", { x: inner({ inSet: true }) }) + ",";
       }
       if (open === "⌊") return this.tpl("floor", { x: inner() }) + (this.closing(body, "endFloor") || ",");
@@ -7517,21 +10112,25 @@
         if (this.writing && (line || segment || !ctx.prev && !ctx.next)) return this.wrapGroup(open, inner());
         if (line || segment) return this.tpl(line ? "line" : "segment", { x: inner() });
       }
+      const only = this.proba && open === "(" && close === ")" && !ctx.prev && !ctx.next && body.length === 1 && body[0].t === "script" ? body[0] : null;
+      if (only && only.base && only.base.t === "id" && /^[a-z]$/.test(only.base.v) && only.sub && only.sub.length === 1 && /^[nk]$/.test(this.bareLetter(only.sub[0]) || "") && !(only.sup && only.sup.length)) {
+        return this.writing ? this.wrapGroup(open, inner()) : `${this.say("sequence")} ${inner()}`;
+      }
       if (open === "[" && close === "]" && body.length === 1 && this.isSpecies(body[0])) return this.tpl("concentration", { x: inner() });
       if (!(ctx.force && this.writing) && body.length === 1 && body[0].t === "frac" && isNumOnly(body[0].n) && isNumOnly(body[0].d) && this.L.fractions[body[0].n[0].v + "/" + body[0].d[0].v]) return inner();
-      const parts = splitTop(body, ",;");
-      const mixed = open === "[" !== (close === "]");
-      const near = (x) => !!x && x.t === "sym" && (INTERVAL_NEIGHBOURS.has(x.k) || x.k === "times");
+      const parts2 = splitTop(body, ",;");
+      const mixed2 = open === "[" !== (close === "]");
+      const near2 = (x) => !!x && x.t === "sym" && (INTERVAL_NEIGHBOURS.has(x.k) || x.k === "times");
       const closedPair = open === "[" && close === "]";
-      if (!ctx.force && parts.length === 2 && parts[0].length && parts[1].length && (mixed || closedPair || near(ctx.prev) || near(ctx.next))) {
-        const key = open === "[" ? close === "]" ? "intervalClosed" : "intervalRightOpen" : close === "]" ? "intervalLeftOpen" : "intervalOpen";
-        return this.unit(this.tpl(key, { a: this.seq(parts[0]), b: this.seq(parts[1]) }) + ",");
+      if (!ctx.force && parts2.length === 2 && parts2[0].length && parts2[1].length && (mixed2 || closedPair || near2(ctx.prev) || near2(ctx.next))) {
+        const key2 = open === "[" ? close === "]" ? "intervalClosed" : "intervalRightOpen" : close === "]" ? "intervalLeftOpen" : "intervalOpen";
+        return this.unit(this.tpl(key2, { a: this.seq(parts2[0]), b: this.seq(parts2[1]) }) + ",");
       }
       if (body.length === 1 && body[0].t === "env") return inner();
       if (!ctx.force && this.isSimpleContent(body)) {
-        if (parts.length >= 2 && parts.some((p) => p.length === 1 && this.isVector(p[0]))) return inner();
-        if (parts.length >= 2) {
-          return this.unit(this.tpl(parts.length === 2 ? "pair" : parts.length === 3 ? "triple" : "tuple", { x: inner() }));
+        if (parts2.length >= 2 && parts2.some((p) => p.length === 1 && this.isVector(p[0]))) return inner();
+        if (parts2.length >= 2) {
+          return this.unit(this.tpl(parts2.length === 2 ? "pair" : parts2.length === 3 ? "triple" : "tuple", { x: inner() }));
         }
         return this.writing && isSign(body[0]) ? this.wrapGroup(open, inner()) : inner();
       }
@@ -7554,29 +10153,32 @@
       if (n.sup) {
         const x2 = this.apply({ ...n, sup: null }).replace(/[,\s]+$/, "");
         if (this.literal && (isNum(n.sup, "2") || isNum(n.sup, "3"))) return this.unit(this.say(isNum(n.sup, "2") ? "squareOf" : "cubeOf").replace("{x}", () => x2));
-        return this.sup(this.tpl("wholeCall", { x: x2 }), n.sup, null);
+        return this.sup(this.proba ? this.wrapGroup("(", x2) : this.tpl("wholeCall", { x: x2 }), n.sup, null);
       }
       const info = this.funcBase(n.f);
       const f = n.f;
       if (this.words && f.t === "script" && f.sup && f.sup.length === 1 && f.sup[0].t === "sym" && /^(?:ast|star|times|plus)$/.test(f.sup[0].k)) return `${this.node(f)}, ${this.node(n.arg)}`;
-      if (!this.network && info && !info.primes && !info.inverse && !info.marked && !this.isScriptLetter(f) && /^[A-Z]$/.test(info.letter) && !FUNC_LETTERS.has(info.letter) && splitTop(n.arg.body, ",;").length >= 2 && // (to write it, only numbers are coordinates: C(X, \overline{X}) is a call)
-      !(this.literal && splitTop(n.arg.body, ",;").some((p) => p.some((x2) => x2.t === "accent" || x2.t === "id" && /[A-Z]/.test(x2.v))))) {
+      if (!this.network && info && !info.primes && !info.inverse && !info.marked && !this.isScriptLetter(f) && /^[A-Z]$/.test(info.letter) && !FUNC_LETTERS.has(info.letter) && splitTop(n.arg.body, ",;").length >= 2 && // (only numbers and small letters are coordinates: the cut C(S, \overline{S}) is a call)
+      !splitTop(n.arg.body, ",;").some((p) => p.some((x2) => x2.t === "accent" || x2.t === "id" && /[A-Z]/.test(x2.v)))) {
         return this.unit(this.tpl("point", { p: this.node(n.f), x: this.seq(n.arg.body) }));
       }
       if (f.t === "font" && this.isScriptLetter(f) && f.body.length === 1 && f.body[0].v === "P") {
         return this.tpl("powerSet", { x: this.groupArg(n.arg) });
       }
-      if (f.t === "script" && f.sub && f.sub.length && !(f.sup && f.sup.length) && !f.primes && this.bareLetter(f.base) === "P") {
-        return `${this.tpl("of", { f: this.node(f.base), x: this.groupArg(n.arg, true) })} ${this.w("given")} ${this.seq(f.sub)},`;
+      const small2 = (x2) => x2.t === "num" || x2.t === "punct" || x2.t === "id" && /[a-z]/.test(x2.v) || x2.t === "script" && !!x2.base && small2(x2.base);
+      if (f.t === "script" && f.sub && f.sub.length && !(f.sup && f.sup.length) && !f.primes && this.bareLetter(f.base) === "P" && !(f.sub.length === 1 && /^[XYZ]$/.test(this.bareLetter(f.sub[0]) || "")) && !n.arg.body.every(small2)) {
+        return `${this.tpl("of", { f: this.node(f.base), x: this.groupArg(n.arg, true) })} ${this.w("given")} ${this.seq(f.sub, { inProb: true })},`;
       }
       const fname = f.t === "font" && f.body.every((x2) => x2.t === "id") ? f.body.map((x2) => x2.v).join("") : f.t === "text" ? f.v.trim() : "";
       if (fname === "Re" || fname === "Im") return `${this.w(fname === "Re" ? "re" : "im")} ${this.groupArg(n.arg)}`;
       const prob = !!info && (info.letter === "P" || info.letter === "E");
-      const parts = splitTop(n.arg.body, ",;");
-      if (this.isNamedFunction(f) && parts.length === 2 && parts.every((p) => p.length && this.isSimple(p))) {
-        return this.tpl("of", { f: this.node(f), x: parts.map((p) => this.seq(p)).join(` ${this.w("and")} `) });
+      const parts2 = splitTop(n.arg.body, ",;");
+      if (this.isNamedFunction(f) && parts2.length === 2 && parts2.every((p) => p.length && this.isSimple(p))) {
+        return this.tpl("of", { f: this.node(f), x: parts2.map((p) => this.seq(p)).join(` ${this.w("and")} `) });
       }
-      const x = this.groupArg(n.arg, prob);
+      const lone = this.proba && !this.writing && info && /^[EV]$/.test(info.letter) && n.arg.t === "group" && n.arg.body.length === 1 && n.arg.body[0];
+      const summed = this.proba && (info && /^[EV]$/.test(info.letter) || this.isNamedFunction(f)) && n.arg.t === "group" && n.arg.body.some((x2, i) => i > 0 && x2.t === "sym" && ADDITIVE.has(x2.k));
+      const x = summed ? this.wrapGroup("(", this.arg(n.arg.body)) : lone && lone.t === "script" && isNum(lone.sup || [], "2") && !this.spokenParens(lone) ? this.script(lone, { inExp: true }) : this.groupArg(prob && info.letter === "P" ? this.slashGiven(n.arg) : n.arg, prob);
       const name = f.t === "id" && this.isGrowth(f, n.arg) ? this.w(f.v === "O" ? "bigO" : "littleO") : this.node(f);
       return this.unit(this.tpl("of", { f: name, x }) + (this.isSimpleContent(n.arg.body) ? "" : ","));
     }
@@ -7595,7 +10197,7 @@
         phrase = this.tpl("lim", { v: this.seq(sub.slice(0, at)), a: this.seq(sub.slice(at + 1)) });
         endsWithOf = true;
       } else if (LIMOPS.has(k) && sub && sub.length) {
-        phrase = this.tpl("opOver", { op: name, a: this.seq(sub, this.literal ? { inSetHead: true } : {}) });
+        phrase = this.tpl("opOver", { op: name, a: this.seq(sub, { inSetHead: true }) });
         endsWithOf = true;
       } else {
         phrase = name;
@@ -7609,22 +10211,22 @@
       if (!n.arg) return phrase;
       const single = n.arg.length === 1 ? n.arg[0] : null;
       if ((k === "gcd" || k === "lcm") && single && single.t === "group") {
-        const parts = splitTop(single.body, ",;");
-        if (parts.length === 2 && parts.every((p) => p.length && this.isSimple(p))) {
-          return this.tpl("of", { f: phrase, x: parts.map((p) => this.seq(p)).join(` ${this.w("and")} `) });
+        const parts2 = splitTop(single.body, ",;");
+        if (parts2.length === 2 && parts2.every((p) => p.length && this.isSimple(p))) {
+          return this.tpl("of", { f: phrase, x: parts2.map((p) => this.seq(p)).join(` ${this.w("and")} `) });
         }
       }
       const operated = !!ctx.next && ctx.next.t === "sym" && (ADDITIVE.has(ctx.next.k) || ctx.next.k === "times" || ctx.next.k === "cdot");
       if ((k === "min" || k === "max" || k === "inf" || k === "sup") && !endsWithOf && single && single.t === "group" && single.open !== "[") {
-        const parts = splitTop(single.body, ",;");
-        if (this.literal && !sub && parts.length > 1 && parts.every((p) => p.length) && !parts.every((p) => this.isSimple(p))) {
-          const said = parts.map((p) => this.arg(p).replace(/,$/, ""));
-          const x2 = `${said.slice(0, -1).join(", ")}, ${this.w("and")} ${said[said.length - 1]}, ${this.say("endMin").replace("{f}", name.replace(/^(?:le |la |the )/, ""))},`;
+        const parts2 = splitTop(single.body, ",;");
+        if (this.literal && !sub && parts2.length > 1 && parts2.every((p) => p.length) && !parts2.every((p) => this.isSimple(p))) {
+          const said2 = parts2.map((p) => this.arg(p).replace(/,$/, ""));
+          const x2 = `${said2.slice(0, -1).join(", ")}, ${this.w("and")} ${said2[said2.length - 1]}, ${this.say("endMin").replace("{f}", name.replace(/^(?:le |la |the )/, ""))},`;
           return this.L.code === "fr" ? `${phrase} entre ${x2}` : this.tpl("of", { f: phrase, x: x2 });
         }
-        if (parts.length > 1 && parts.every((p) => p.length) && !(this.writing && (operated || !parts.every((p) => this.isSimple(p))))) {
-          const said = parts.map((p) => this.arg(p));
-          const x2 = `${said.slice(0, -1).join(", ")} ${this.w("and")} ${said[said.length - 1]},`;
+        if (parts2.length > 1 && parts2.every((p) => p.length) && !(this.writing && (operated || !parts2.every((p) => this.isSimple(p))))) {
+          const said2 = parts2.map((p) => this.arg(p));
+          const x2 = `${said2.slice(0, -1).join(", ")} ${this.w("and")} ${said2[said2.length - 1]},`;
           return this.L.code === "fr" ? `${phrase} entre ${x2}` : this.tpl("of", { f: phrase, x: x2 });
         }
       }
@@ -7678,8 +10280,8 @@
   var INTERVAL_MAX = 120;
   function matchInterval(src, from, open) {
     let depth = 0, paren = 0, semi = -1, lastComma = -1;
-    const limit = Math.min(src.length, from + INTERVAL_MAX);
-    for (let j = from; j < limit; j++) {
+    const limit2 = Math.min(src.length, from + INTERVAL_MAX);
+    for (let j = from; j < limit2; j++) {
       const c = src[j];
       if (c === "{") {
         depth++;
@@ -7756,109 +10358,134 @@
     return out;
   }
   var NAMED_BEFORE = /(?:^|[^\p{L}])(?:langages?|languages?|en|in|codes?|programmes?|programs?|exercices?|exercises?|questions?|parties?|parts?|annexes?|sections?|colonnes?|columns?|classes?|class|types?|enregistrements?|records?|plans?|groupes?|groups?)\s*$/iu;
-  function loneNames(line, L, caps, grammar) {
-    return line.replace(new RegExp("([A-Z])→(?=[A-Z](?!\\p{L}))", "gu"), "$1 → ").replace(/(^|[\s({’'])(\*{0,2})([A-Z])(\d{0,2})(?=\*{0,2}(?:[\s:;,)}]|\.?$|\.\s))/g, (all, pre, mark, c, n, at) => {
+  function loneNames(line, L3, caps, grammar) {
+    return line.replace(new RegExp("([A-Z])→(?=[A-Z](?!\\p{L}))", "gu"), "$1 → ").replace(/(^|[\s({’'])(\*{0,2})([A-Z])(\d{0,2})(?=\*{0,2}(?:[\s:;,)}]|\.?$|\.\s))/g, (all, pre, mark2, c, n, at) => {
       const before = line.slice(0, at + pre.length), after = line.slice(at + all.length).replace(/^\*+/, "");
-      if (!caps.has(c) || n && !grammar || NAMED_BEFORE.test(before) || before.trimEnd().endsWith(PH_CLOSE) || /\d\s*$/.test(before) || /^\)/.test(after) && !before.includes("(") || /^\.\s/.test(after) && isInitial(line, line.length - after.length, true) || c === "I" && L.code !== "fr" || c === "Y" && /^\s+a\b/.test(after) || c === "A" && (L.code === "fr" ? new RegExp("^\\s+(?:partir|cause|travers|la|les?|l['’]|une?|chaque|noter|savoir|retenir|moins|gauche|droite|faire|rendre|priori|posteriori)(?!\\p{L})", "u").test(after) : new RegExp("^\\s+\\p{L}{2,}", "u").test(after) && !new RegExp("^\\s+(?:is|and|or|gives|to|has|does|sends?|must|can|wins?|beats?)(?!\\p{L})", "u").test(after))) return all;
-      return `${pre}${mark}${L.w.capital} ${c}${n ? ` ${n}` : ""}`;
+      if (!caps.has(c) || n && !grammar || NAMED_BEFORE.test(before) || before.trimEnd().endsWith(PH_CLOSE) || /\d\s*$/.test(before) || /^\)/.test(after) && !before.includes("(") || /^\.\s/.test(after) && isInitial(line, line.length - after.length, true) || c === "I" && L3.code !== "fr" || c === "Y" && /^\s+a\b/.test(after) || c === "A" && (L3.code === "fr" ? new RegExp("^\\s+(?:partir|cause|travers|la|les?|l['’]|une?|chaque|noter|savoir|retenir|moins|gauche|droite|faire|rendre|priori|posteriori)(?!\\p{L})", "u").test(after) : new RegExp("^\\s+\\p{L}{2,}", "u").test(after) && !new RegExp("^\\s+(?:is|and|or|gives|to|has|does|sends?|must|can|wins?|beats?)(?!\\p{L})", "u").test(after))) return all;
+      return `${pre}${mark2}${L3.w.capital} ${c}${n ? ` ${n}` : ""}`;
     });
   }
   function caseLetters(texs) {
     const seen = /* @__PURE__ */ new Set();
-    for (const tex of texs) {
-      const s = String(tex || "").replace(/\\(?:vec|overrightarrow)\s*(?:\{[^{}]*\}|[A-Za-z])/g, " ").replace(/\\begin\{(?:array|tabular)\}\s*\{[^{}]*\}/g, " ").replace(/\\(?:text[a-z]*|mathrm|operatorname|mbox|mathbb|Bbb|mathds|begin|end)\s*\{(?:[^{}]|\{[^{}]*\})*\}/g, " ").replace(/\\[a-zA-Z]+/g, " ");
+    for (const tex2 of texs) {
+      const s = String(tex2 || "").replace(/\\(?:vec|overrightarrow)\s*(?:\{[^{}]*\}|[A-Za-z])/g, " ").replace(/\\begin\{(?:array|tabular)\}\s*\{[^{}]*\}/g, " ").replace(/\\(?:text[a-z]*|mathrm|operatorname|mbox|mathbb|Bbb|mathds|begin|end)\s*\{(?:[^{}]|\{[^{}]*\})*\}/g, " ").replace(/\\[a-zA-Z]+/g, " ");
       for (const m of s.matchAll(/[A-Za-z]/g)) seen.add(m[0]);
     }
     const both = /* @__PURE__ */ new Set();
     for (const c of seen) if (c >= "A" && c <= "Z" && seen.has(c.toLowerCase())) both.add(c);
     const greek = /* @__PURE__ */ new Set();
-    for (const tex of texs) {
-      for (const m of String(tex || "").matchAll(/\\([A-Za-z]+)/g)) greek.add(GREEK_VARIANTS[m[1]] || m[1]);
-      for (const c of String(tex || "")) if (UNICODE_GREEK[c]) greek.add(c === c.toLowerCase() ? UNICODE_GREEK[c] : UNICODE_GREEK[c][0].toUpperCase() + UNICODE_GREEK[c].slice(1));
+    for (const tex2 of texs) {
+      for (const m of String(tex2 || "").matchAll(/\\([A-Za-z]+)/g)) greek.add(GREEK_VARIANTS[m[1]] || m[1]);
+      for (const c of String(tex2 || "")) if (UNICODE_GREEK[c]) greek.add(c === c.toLowerCase() ? UNICODE_GREEK[c] : UNICODE_GREEK[c][0].toUpperCase() + UNICODE_GREEK[c].slice(1));
     }
-    for (const k of GREEK2) if (greek.has(k) && greek.has(k[0].toUpperCase() + k.slice(1))) both.add("\\" + k);
+    for (const k of GREEK3) if (greek.has(k) && greek.has(k[0].toUpperCase() + k.slice(1))) both.add("\\" + k);
     return both;
   }
   var BIT_GROUPS = String.raw`[01]+(?:(?:\\[ ,;:]|~)\s*[01]+)*`;
   var BITS_IN_TEX = new RegExp(String.raw`(^|[^\w.,\\])(\(\s*)?(${BIT_GROUPS})(?:(\{,\}|[.,])(${BIT_GROUPS}))?(?![\d.]|\{,\}|,\d)(\s*\))?(?:\s*_\s*(?:\{\s*\(?(\d+)\)?\s*\}|(\d)))?`, "g");
-  function looksBinary(groups, fraction2) {
-    const all = groups.join("") + (fraction2 ? fraction2.join("") : ""), ones = all.split("1").length - 1;
-    if (fraction2) return ones > 1 && all.length > 5;
+  function looksBinary(groups, fraction3) {
+    const all = groups.join("") + (fraction3 ? fraction3.join("") : ""), ones = all.split("1").length - 1;
+    if (fraction3) return ones > 1 && all.length > 5;
     if (/^0/.test(all)) return all.length > 2;
     return ones > 1 && (all.length > 7 && !(groups.length > 1 && /^0+$/.test(groups[groups.length - 1]) && groups.slice(1).every((g) => g.length === 3)) || groups.length > 1 && !/^0+$/.test(groups[groups.length - 1]));
   }
   function sayBinary(groups, lang) {
     const say = SAID[lang];
     const field = (chunks2) => {
-      const said = [];
+      const said2 = [];
       let run = 0;
       const digit = chunks2[chunks2.length - 1].slice(-1);
       if (chunks2.length > 1) while (chunks2.length && [...chunks2[chunks2.length - 1]].every((c) => c === digit)) run += chunks2.pop().length;
       else {
-        const whole = chunks2.pop(), same2 = whole.length - whole.split("").reverse().findIndex((c) => c !== digit);
-        run = same2 > whole.length ? whole.length : whole.length - same2;
+        const whole2 = chunks2.pop(), same2 = whole2.length - whole2.split("").reverse().findIndex((c) => c !== digit);
+        run = same2 > whole2.length ? whole2.length : whole2.length - same2;
         if (run < 5) run = 0;
-        chunks2 = whole.length < 7 && !run ? [whole] : whole.slice(0, whole.length - run).match(/[01]{1,4}/g) || [];
+        chunks2 = whole2.length < 7 && !run ? [whole2] : whole2.slice(0, whole2.length - run).match(/[01]{1,4}/g) || [];
       }
       if (run && run < 5) {
         for (; run > 0; run -= 4) chunks2.push(digit.repeat(Math.min(4, run)));
         run = 0;
       }
-      said.push(...chunks2.map((c) => c.split("").join(" ")));
-      if (run) said.push(`${said.length ? `${say.then} ` : ""}${say[digit === "0" ? "zeros" : "ones"].replace("{n}", run)}`);
-      return said.join(", ");
+      said2.push(...chunks2.map((c) => c.split("").join(" ")));
+      if (run) said2.push(`${said2.length ? `${say.then} ` : ""}${say[digit === "0" ? "zeros" : "ones"].replace("{n}", run)}`);
+      return said2.join(", ");
     };
     return groups.every((g) => g.length < 5) || groups.length === 1 ? field([...groups]) : groups.map((g) => field([g])).join(" ; ");
   }
-  function readBits(tex, L, writing) {
-    const lang = L.code === "fr" ? "fr" : "en";
+  function readBits(tex2, L3, writing) {
+    const lang = L3.code === "fr" ? "fr" : "en";
     const cut = (s) => s.split(/[^01]+/).filter(Boolean);
     const one = (s) => looksBinary(cut(s)) ? `\\text{ ${sayBinary(cut(s), lang)} }` : s;
-    if (writing) tex = tex.replace(/\(\s*([01])\s*\)(?=(?:\s|\\[ ,;:]|~)*[01])/g, (_, b) => `\\text{ ${SAID[lang].inParens.replace("{x}", b)}, }`);
-    if (/gray/i.test(tex)) tex = tex.replace(/\(?((?:[01]|\\[ ,;:]|\s)+)\)?\s*_\s*\{?\s*(?:\\(?:text|mathrm)\s*\{\s*)?(?:code\s+)?(Gray|GRAY)\s*\}?\s*\}?/g, (_, b) => `\\text{ ${sayBinary(cut(b), lang)} ${lang === "fr" ? "en code Gray" : "in Gray code"} }`);
-    if (/dots/.test(tex)) tex = tex.replace(/(^|[^\w.,}])([01]{4}(?:(?:\\[ ,;:]|\s)*[01]{4})*)(?:\\[ ,;:]|\s)*\\(?:l?dots|cdots)(?![A-Za-z])\s*([01])(?![\d.,])/g, (_, pre, b, end) => `${pre}\\text{ ${cut(b).map((x) => x.split("").join(" ")).join(", ")}, ${lang === "fr" ? `et ainsi de suite jusqu'au dernier ${end}` : `and so on up to the last ${end}`} }`);
-    const out = tex.replace(BITS_IN_TEX, (all, pre, open = "", a, comma, b, close = "", base1, base2) => {
+    if (writing) tex2 = tex2.replace(/\(\s*([01])\s*\)(?=(?:\s|\\[ ,;:]|~)*[01])/g, (_, b) => `\\text{ ${SAID[lang].inParens.replace("{x}", b)}, }`);
+    if (/gray/i.test(tex2)) tex2 = tex2.replace(/\(?((?:[01]|\\[ ,;:]|\s)+)\)?\s*_\s*\{?\s*(?:\\(?:text|mathrm)\s*\{\s*)?(?:code\s+)?(Gray|GRAY)\s*\}?\s*\}?/g, (_, b) => `\\text{ ${sayBinary(cut(b), lang)} ${lang === "fr" ? "en code Gray" : "in Gray code"} }`);
+    if (/dots/.test(tex2)) tex2 = tex2.replace(/(^|[^\w.,}])([01]{4}(?:(?:\\[ ,;:]|\s)*[01]{4})*)(?:\\[ ,;:]|\s)*\\(?:l?dots|cdots)(?![A-Za-z])\s*([01])(?![\d.,])/g, (_, pre, b, end) => `${pre}\\text{ ${cut(b).map((x) => x.split("").join(" ")).join(", ")}, ${lang === "fr" ? `et ainsi de suite jusqu'au dernier ${end}` : `and so on up to the last ${end}`} }`);
+    const out = tex2.replace(BITS_IN_TEX, (all, pre, open = "", a, comma, b, close = "", base1, base2) => {
       const base = base1 || base2, two = base === "2";
       if (base && !two) return all;
-      const whole = !!open === !!close;
-      if (two ? !whole : comma && !(comma !== "," && looksBinary(cut(a), cut(b)))) return comma && comma !== "{,}" ? `${pre}${open}${one(a)}${comma}${one(b)}${close}` : all;
+      const whole2 = !!open === !!close;
+      if (two ? !whole2 : comma && !(comma !== "," && looksBinary(cut(a), cut(b)))) return comma && comma !== "{,}" ? `${pre}${open}${one(a)}${comma}${one(b)}${close}` : all;
       if (!two && !comma) {
-        const said2 = one(a);
-        return said2 === a ? all : `${pre}${open}${said2}${close}`;
+        const said3 = one(a);
+        return said3 === a ? all : `${pre}${open}${said3}${close}`;
       }
-      const said = [sayBinary(cut(a), lang), ...comma ? [SAID[lang].comma, sayBinary(cut(b), lang)] : []].join(comma && /[^01{},.]/.test(a + b) ? ", " : " ");
-      return `${pre}${two ? "" : open}\\text{ ${said}${two ? ` ${L.t.inBase.replace("{b}", "2")}` : ""} }${two ? "" : close}`;
+      const said2 = [sayBinary(cut(a), lang), ...comma ? [SAID[lang].comma, sayBinary(cut(b), lang)] : []].join(comma && /[^01{},.]/.test(a + b) ? ", " : " ");
+      return `${pre}${two ? "" : open}\\text{ ${said2}${two ? ` ${L3.t.inBase.replace("{b}", "2")}` : ""} }${two ? "" : close}`;
     }).replace(/(^|[^\w([{,.])([01]),M(?![A-Za-z])/g, "$1$2{,}M");
-    const wide = /(?:^|[^\w.,}])(0[01]{1,7})(?![\w.,{]|\s*\)?\s*_)/.exec(tex.replace(/\\[,;: ]/g, ""));
-    return !wide || /[2-9]/.test(tex.replace(/_\s*(?:\{[^{}]*\}|\d)/g, "")) ? out : out.replace(new RegExp(String.raw`(^|[^\w.,}])([01]{${wide[1].length}})(?![\w.,{]|\s*\)?\s*_)`, "g"), (_, pre, b) => `${pre}\\text{ ${b.split("").join(" ")} }`);
+    const wide = /(?:^|[^\w.,}])(0[01]{1,7})(?![\w.,{]|\s*\)?\s*_)/.exec(tex2.replace(/\\[,;: ]/g, ""));
+    return !wide || /[2-9]/.test(tex2.replace(/_\s*(?:\{[^{}]*\}|\d)/g, "")) ? out : out.replace(new RegExp(String.raw`(^|[^\w.,}])([01]{${wide[1].length}})(?![\w.,{]|\s*\)?\s*_)`, "g"), (_, pre, b) => `${pre}\\text{ ${b.split("").join(" ")} }`);
   }
   var BINARY_WORDS = /binaire|mantisse|IEEE ?-?754|virgule flottante|base (?:2|deux|two)\b|compl[ée]ment à (?:1|2|un|deux)|\bbinary\b|mantissa|floating[- ]point|(?:one|two)['’]s complement/i;
-  function separateItems(tex, L, words) {
-    let s = tex.replace(/(\^\s*(?:\{(?!\s*(?:[23*+]|-\s*1|\\\w+)\s*\})[^{}]*\}|[a-zA-Z14-9]))\s*\/(?!\/)/g, (_, up) => `${up} \\text{, ${L.code === "fr" ? "divisé par" : "divided by"} } `);
-    if (!L.decimalComma) return s;
+  function separateItems(tex2, L3, words) {
+    let s = tex2.replace(/(\^\s*(?:\{(?!\s*(?:[23*+]|-\s*1|\\\w+)\s*\})[^{}]*\}|[a-zA-Z14-9]))\s*\/(?!\/)/g, (_, up) => `${up} \\text{, ${L3.code === "fr" ? "divisé par" : "divided by"} } `);
+    if (!L3.decimalComma) return s;
     s = s.replace(/((?:\\mathcal\s*(?:\{\s*N\s*\}|N)|\\sim\s*N)\s*(?:\\left\s*)?\(\s*0)\s*,\s*(?=1\s*(?:\\right\s*)?\))/g, "$1 ; ");
     const oneNumber = (set, before) => {
       const m = /^\s*(-?)\s*(\d+),(\d+)\s*$/.exec(set);
       if (!m || words || !m[1] && m[2] === "0" && m[3] === "1") return false;
       return !!m[1] || /S(?:_\w)?\s*=\s*$/.test(before) || m[2].length !== m[3].length || m[2] === "0" || Number(m[2]) >= Number(m[3]);
     };
-    return s.replace(/\\\{((?:(?!\\\}).)*)\\\}/g, (all, set, at, whole) => !/\d,\d/.test(set) || oneNumber(set, whole.slice(0, at)) || /;/.test(set) || /\d,\d+\s*,\s/.test(set) || /,\s+\d+,\d/.test(set) ? all.replace(/(\d),(?=\d)/g, "$1{,}") : `\\{${set.replace(/(\d),(?=\d)/g, "$1, ")}\\}`).replace(/(\\(?:min|max|gcd|lcm)\s*\(\s*\d+),(?=\d+\s*\))/g, "$1, ").replace(/(\\[A-Za-z]+\s*|[A-Za-z\d})])?\[(\d+),(\d+)\]/g, (all, pre = "", a, b) => pre && pre[0] !== "\\" && !/[A-Z}]/.test(pre) ? all : `${pre}[${a}, ${b}]`);
+    return s.replace(/\\\{((?:(?!\\\}).)*)\\\}/g, (all, set, at, whole2) => !/\d,\d/.test(set) || oneNumber(set, whole2.slice(0, at)) || /;/.test(set) || /\d,\d+\s*,\s/.test(set) || /,\s+\d+,\d/.test(set) ? all.replace(/(\d),(?=\d)/g, "$1{,}") : `\\{${set.replace(/(\d),(?=\d)/g, "$1, ")}\\}`).replace(/(\\(?:min|max|gcd|lcm)\s*\(\s*\d+),(?=\d+\s*\))/g, "$1, ").replace(/(\\[A-Za-z]+\s*|[A-Za-z\d})])?\[(\d+),(\d+)\]/g, (all, pre = "", a, b) => pre && pre[0] !== "\\" && !/[A-Z}]/.test(pre) ? all : `${pre}[${a}, ${b}]`);
   }
-  function latexToSpeech(tex, lang = "en", opts = {}) {
-    const L = getLocale(lang);
-    const grouped = separateItems(opts.bits ? readBits(String(tex ?? ""), L, !!opts.literal) : String(tex ?? ""), L, !!(opts.grammar || opts.network)).replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, "$1").replace(/([A-Za-z)}\]])\s*\\(?:triangle|bigtriangleup|vartriangle)(?![a-zA-Z])\s*/g, "$1 \\symdiff ");
+  var LAW_SAID = /(?:^|[^\p{L}])(?:lois?\s+(?:de\s+|d['’])?(?:binomiales?|bernoulli|poisson|g[ée]om[ée]triques?|exponentielles?|uniformes?(?:\s+(?:continues?|discr[èe]tes?))?|hyperg[ée]om[ée]triques?|normales?|pascal)|(?:binomial|bernoulli|poisson|geometric|exponential|uniform|hypergeometric|normal)(?:\s+(?:distribution|law))?)$/iu;
+  function lawLead(before) {
+    const s = String(before || "").slice(-80).replace(/[\s\u00a0*_"«»“”:(]+$/, "");
+    if (LAW_SAID.test(s)) return "name";
+    if (/(?:^|[^\p{L}])lois?$/iu.test(s)) return "loi";
+    if (/(?:^|[^\p{L}])(?:suit|suivent|suive|suivant|suivre|follows?|following)$/iu.test(s)) return "verb";
+    return /(?:^|[^\p{L}])(?:est|is)$/iu.test(s) ? "is" : "";
+  }
+  function setSigns(tex2, L3, { proba = false, law = "" } = {}) {
+    let s = tex2.replace(/(?:\\left\s*)?\[\s*(?:\\!\s*)+(?:\\left\s*)?\[/g, "⟦").replace(/(?:\\right\s*)?\]\s*(?:\\!\s*)+(?:\\right\s*)?\]/g, "⟧").replace(
+      /(\^\s*\{?\s*)?\\complement(?![A-Za-z])\s*(?:_\s*(?:\{[^{}]*\}|\\[A-Za-z]+|\w))?\s*(?:\^\s*)?(\{[^{}]*\}|\([^()]*\)|\\(?:overline|bar)\s*\{[^{}]*\}|[A-Z](?![A-Za-z])(?:_\s*(?:\{[^{}]*\}|\w))?)/g,
+      (all, above, set) => above ? all : `${set[0] !== "{" ? set : /^\{\s*[A-Z]\s*\}$/.test(set) ? set.slice(1, -1).trim() : `(${set.slice(1, -1)})`}^{c}`
+    );
+    if (proba) {
+      s = s.replace(/\[\s*\[([^[\]]*[;,][^[\]]*)\]\s*\]/g, "⟦$1⟧").replace(/\\(?:mathbb|mathbf|mathrm|mathsf|mathit|Bbb|bm|boldsymbol|operatorname)\s*\{\s*([PEV])\s*\}/g, "$1").replace(/(^|[^A-Za-z\\])P\s*\^\s*(\{\s*(?:[A-W]|\\(?:overline|bar)\s*\{?[A-W]\}?)\s*\}|[A-W])(?=\s*(?:\\left\s*)?\()/g, "$1P_$2").replace(
+        /(?:\\(?:mathbb|mathbf|mathds|mathbbm|Bbb|bm|boldsymbol)\s*(?:\{\s*1\s*\}|1)|𝟙)\s*_\s*(\{(?:[^{}]|\{[^{}]*\})*\}|\w)(?:\s*(?:\\left\s*)?\(([^()]*?)(?:\\right\s*)?\))?/g,
+        (_, set, x, at, whole2) => `${/[\w)}\]]\s*(?:\\[,;: ]\s*)*$/.test(whole2.slice(0, at)) && !/\\(?:times|cdot)\s*$/.test(whole2.slice(0, at)) ? "\\times " : ""}\\text{${L3.t.indicator} }${set.replace(/^\{|\}$/g, "")}${x ? `\\text{ ${L3.t.indicatorAt} }${x}` : ""}`
+      ).replace(/\\#\s*(?=\\Omega|[A-Z(]|\\\{)/g, () => `\\operatorname{${SAID[L3.code === "fr" ? "fr" : "en"].cardinal}}`);
+    }
+    if (law && law !== "is") s = s.replace(/^\s*(?:\\mathrm\s*\{\s*([BPGEUHN])\s*\}|([BPGEUHN]))(?=\s*(?:\\left\s*)?\((?![^()]*[A-Z=])[^()]*\))/, (_, a, b) => `\\mathcal{${a || b}}`);
+    return s;
+  }
+  function latexToSpeech(tex2, lang = "en", opts = {}) {
+    const L3 = getLocale(lang);
+    tex2 = setSigns(fixTex(String(tex2 ?? "")), L3, opts);
+    const grouped = separateItems(opts.bits ? readBits(String(tex2 ?? ""), L3, !!opts.literal) : String(tex2 ?? ""), L3, !!(opts.grammar || opts.network)).replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, "$1").replace(/([A-Za-z)}\]])\s*\\(?:triangle|bigtriangleup|vartriangle)(?![a-zA-Z])\s*/g, "$1 \\symdiff ");
     const words = !!opts.grammar && writesWords(grouped);
-    const commas = L.decimalComma || (opts.decimals ?? commaDecimals(grouped) ? "braces" : false);
-    const src = frenchIntervals(opts.network ? networkTex(grouped, lang, { xor: new Speaker(L, { shapes: !!opts.shapes }).sw("xor"), dictation: !!opts.literal, say: (code) => codeToSpeech(code, lang, { inline: true, dictation: !!opts.literal }) }) : opts.grammar ? readGrammar(grouped, L, !!opts.shapes, !!opts.literal || !!opts.shapes) : grouped);
+    const commas = L3.decimalComma || (opts.decimals ?? commaDecimals(grouped) ? "braces" : false);
+    const src = frenchIntervals(opts.network ? networkTex(grouped, lang, { xor: new Speaker(L3, { shapes: !!opts.shapes }).sw("xor"), dictation: !!opts.literal, say: (code) => codeToSpeech(code, lang, { inline: true, dictation: !!opts.literal }) }) : opts.grammar ? readGrammar(grouped, L3, !!opts.shapes, !!opts.literal || !!opts.shapes) : grouped);
     try {
-      const nodes = new Parser(src, commas, lang).parseAll();
+      const nodes = new Parser(smallScripts(src), commas, lang).parseAll();
       const caseSet = /* @__PURE__ */ new Set([...opts.caseSet || caseLetters([src]), ...opts.caps || []]);
-      const logic = !!opts.logic && (/\\(?:overline|bar|oplus|land|lor|neg|lnot)\b/.test(src) || /\\cdot\b/.test(src) && !/\d/.test(src.replace(/_\s*(?:\{[^{}]*\}|\d)/g, " ").replace(/(^|[^\d.,])[01](?![\d.,])/g, "$1")) || !!opts.plain && /\+/.test(src) && /[A-Z]/.test(src) && /^(?:[A-Z\s+=()]|(?:^|[^\d.,])[01](?![\d.,])|_\s*(?:\w|\{\s*(?:\w+|\\text\s*\{\w+\})\s*\})|\\[,;: ])+$/.test(src));
-      const said = tidy(new Speaker(L, {
+      const logic2 = !!opts.logic && (/\\(?:overline|bar|oplus|land|lor|neg|lnot)\b/.test(src) || /\\cdot\b/.test(src) && !/\d/.test(src.replace(/_\s*(?:\{[^{}]*\}|\d)/g, " ").replace(/(^|[^\d.,])[01](?![\d.,])/g, "$1")) || !!opts.plain && /\+/.test(src) && /[A-Z]/.test(src) && /^(?:[A-Z\s+=()]|(?:^|[^\d.,])[01](?![\d.,])|_\s*(?:\w|\{\s*(?:\w+|\\text\s*\{\w+\})\s*\})|\\[,;: ])+$/.test(src));
+      const said2 = tidy2(new Speaker(L3, {
         caseSet,
         quantified: opts.quantified || false,
-        logic,
+        logic: logic2,
         literal: !!opts.literal,
+        proba: !!opts.proba,
+        law: opts.law || "",
         shapes: !!opts.shapes,
         words,
         plain: !!opts.plain,
@@ -7867,29 +10494,69 @@
         network: !!opts.network,
         bits: !!opts.network && hasBits(grouped) && (/\\oplus|⊕/.test(grouped) ? "all" : true)
       }).seq(nodes));
-      return L.code === "fr" ? contractFrench(said) : said;
+      return L3.code === "fr" ? contractFrench(said2) : said2;
     } catch {
-      return tidy(src.replace(/\\[a-zA-Z]+/g, " ").replace(/[\\{}^_$&~]/g, " "));
+      return tidy2(src.replace(/\\[a-zA-Z]+/g, " ").replace(/[\\{}^_$&~]/g, " "));
     }
   }
   var NODE = String.raw`(?:[A-Z](?:'|_\s*(?:\{\s*\d+\s*\}|\d+))?|\\(?:overline|bar)\s*(?:\{\s*[A-Z](?:_\d)?\s*\}|[A-Z])|\([^()]{1,40}\)(?:\s*\^\s*\{?[+-]\}?)?)`;
   var ARROW_NEXT = new RegExp(String.raw`(^|[^\w\\{}_^])(${NODE})(\s*)\\(?:to|(?:long)?rightarrow)(?![A-Za-z])(?=\s*${NODE}(?![\w({]))`, "g");
   var NODE_PATH = new RegExp(String.raw`^\s*(${NODE})(?:\s*(?:-|–)\s*${NODE})*\s*(?:-|–)\s*(${NODE})\s*$`);
   var PATH_WORD = new RegExp("(?:^|[^\\p{L}])(?:cycle|cha[iî]ne|chemin|circuit|parcours|trajet|tourn[ée]e|path|chain|route|walk|tour)[^\\p{L}]*(?:\\p{L}+[^\\p{L}]*)?$", "iu");
-  function readArrows(tex, L, { writing, before = "", bits }) {
-    const say = SAID[L.code === "fr" ? "fr" : "en"], out = tex.trim();
-    const path = NODE_PATH.exec(tex);
+  function readArrows(tex2, L3, { writing, before = "", bits, vertices }) {
+    const say = SAID[L3.code === "fr" ? "fr" : "en"], out = tex2.trim();
+    if (vertices && !/\\lim(?![A-Za-z])|\\mathbb|[ℝℕℤ]/.test(tex2)) tex2 = tex2.replace(/\\(?:to|(?:long)?rightarrow)(?![A-Za-z])(?!\s*[+-]?\s*\\infty)/g, () => "\\nodeTo ");
+    const path = NODE_PATH.exec(tex2);
     if (path && (path[1] === path[2] && out.split(/-|–/).length > 3 || PATH_WORD.test(before))) {
-      return tex.replace(/\s*(?:-|–)\s*(?![^(]*\))/g, () => writing ? ` \\text{ ${say.dash} } ` : ", ");
+      return tex2.replace(/\s*(?:-|–)\s*(?![^(]*\))/g, () => writing ? ` \\text{ ${say.dash} } ` : ", ");
     }
     if (bits) {
       const digits = (b) => `\\text{ ${b.split("").join(" ")} }`;
-      if (/(?:\d\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])\s*\d+\s*){2}/.test(tex)) return tex.replace(/(\d\s*)\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, "$1\\nodeTo ");
-      tex = tex.replace(/((?:^|[^\w}.,])[\dA-F]\s*\\(?:to|(?:long)?rightarrow)\s*)([01]{3,4})(?![\d.,{])/g, (_, pre, b) => pre + digits(b)).replace(/(^|[^\w}.,])([01]{3,4})(?=\s*\\(?:to|(?:long)?rightarrow)\s*[\dA-F](?![\w.,{]))/g, (_, pre, b) => pre + digits(b));
+      if (/(?:\d\s*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])\s*\d+\s*){2}/.test(tex2)) return tex2.replace(/(\d\s*)\\(?:to|(?:long)?rightarrow)(?![A-Za-z])/g, "$1\\nodeTo ");
+      tex2 = tex2.replace(/((?:^|[^\w}.,])[\dA-F]\s*\\(?:to|(?:long)?rightarrow)\s*)([01]{3,4})(?![\d.,{])/g, (_, pre, b) => pre + digits(b)).replace(/(^|[^\w}.,])([01]{3,4})(?=\s*\\(?:to|(?:long)?rightarrow)\s*[\dA-F](?![\w.,{]))/g, (_, pre, b) => pre + digits(b));
     }
-    if (bits) tex = tex.replace(/(\d\s*\}?\s*|(?:^|[^A-Za-z\\])[A-F]\s*)\\(?:to|(?:long)?rightarrow)(?![A-Za-z])(?=\s*(?:\d|\([\dA-F]+(?:(?:\{,\}|[.,])[\dA-F]+)?\)\s*_|\\text\{ [01] ))/g, (_, pre) => `${pre}\\givesBit `);
-    const read = tex.replace(ARROW_NEXT, (_, pre, node, gap) => `${pre}${node}${gap}\\nodeTo `);
-    return writing && read !== tex ? read.replace(/\\(?:left|longleft)arrow(?![A-Za-z])/g, () => `\\text{ ${say.leftArrow} }`) : read;
+    if (bits) tex2 = tex2.replace(/(\d\s*\}?\s*|(?:^|[^A-Za-z\\])[A-F]\s*)\\(?:to|(?:long)?rightarrow)(?![A-Za-z])(?=\s*(?:\d|\([\dA-F]+(?:(?:\{,\}|[.,])[\dA-F]+)?\)\s*_|\\text\{ [01] ))/g, (_, pre) => `${pre}\\givesBit `);
+    const read = tex2.replace(ARROW_NEXT, (_, pre, node, gap) => `${pre}${node}${gap}\\nodeTo `);
+    return writing && read !== tex2 ? read.replace(/\\(?:left|longleft)arrow(?![A-Za-z])/g, () => `\\text{ ${say.leftArrow} }`) : read;
+  }
+  var PLAIN_ARROW = /[ \t]*[→⟶➜➔][ \t]*|[ \t]+->[ \t]+/g;
+  function plainArrows(text, L3, { vertices, dictation }) {
+    const say = SAID[L3.code === "fr" ? "fr" : "en"], towards = dictation ? say.arrowTo : L3.grammar.towards;
+    const words = (s) => s.trim().split(/\s+/).filter(Boolean).length;
+    return gluedArrows(text, L3, dictation).split("\n").map((line) => /[→⟶➜➔]| -> /.test(line) ? line.replace(PLAIN_ARROW, (all, at) => {
+      const before = line.slice(0, at), after = line.slice(at + all.length);
+      if (/^[ \t>*•|-]*$/.test(before)) return `${/^[ \t]*$/.test(all) ? "" : all.match(/^[ \t]*/)[0]}${say.arrow}, `;
+      const from = before.split(/[,;:.!?()|…]\s|\s[–—-]\s|\||[→⟶➜➔]| -> /).pop(), to = after.split(/[,;:.!?()|…](?:\s|$)|\s[–—-]\s|\||[→⟶➜➔]| -> /)[0];
+      if (/^[+−-]?\s*∞/.test(to) || !vertices && /(?:^|[^\p{L}\p{N}_)])[a-z](?:\([a-z]\))?$/u.test(from) && (/^[+−-]?\d+(?:[.,]\d+)?[+−-]?\s*$/.test(to) || /^[a-z]\s*$/.test(to) && /(?:quand|lorsque|si|when|as) \S+$/iu.test(from))) return all;
+      return words(from) <= 3 && words(to) <= 3 && !/[=<>≤≥]/.test(from + to) ? ` ${towards} ` : `, ${say.arrow}, `;
+    }) : line).join("\n");
+  }
+  var EDGE_WORDS = new RegExp("(?:^|[^\\p{L}])(?:arêtes?|arcs?|edges?|kruskal|prim|arbre couvrant|spanning tree)(?!\\p{L})", "iu");
+  function edgeNames(text) {
+    const outside = (line, fn) => line.split(/(\$[^$]*\$)/).map((part, k) => k % 2 ? part : fn(part)).join("");
+    return text.split("\n").map((line) => outside(line, (part) => {
+      let s = part.replace(/((?:^|[^\p{L}])(?:chemins?|cycles?|circuits?|cha[iî]nes?|paths?)\s+(?::\s*)?\*{0,2})([A-Z]{2,6})(?![\p{L}\p{N}])/giu, (all, pre, names) => /^[A-Z]+$/.test(names) ? `${pre}$${names}$` : all);
+      if (EDGE_WORDS.test(line)) s = outside(s, (p) => p.replace(/(^|[^\p{L}\p{N}$-])([A-Z]{2})(?![\p{L}\p{N}$-])/gu, (all, pre, names) => /^(?:PL|LP|RO|OR|MT|ML|OK|TD|TP|ET|OU|IF)$/.test(names) ? all : `${pre}$${names}$`));
+      return s;
+    })).join("\n");
+  }
+  var gluedArrows = (text, L3, dictation) => text.replace(/([\p{Lu}\d]['’′]?)->(?=[\p{Lu}\d])/gu, "$1 → ").replace(/(^|[^\p{L}\p{N}_])([a-z_]\w*(?:\[\w+\])?)->(?=[a-z_]\w)(?!inf)/gu, (_, pre, name) => `${pre}${name} ${SAID[L3.code === "fr" ? "fr" : "en"][dictation ? "arrowTyped" : "arrow"]} `);
+  var RANGE = /(^|[\s(«"“:;,])(\d{1,4}(?:[.,]\d{1,2})?)[ \u00a0]?(–|-)[ \u00a0]?(\d{1,4}(?:[.,]\d{1,2})?)(?=$|[\s)»"”:;,.!?%])(?![.,]\d)/gm;
+  var RANGE_WORD = /(?:pages?|pp?\.|lignes?|lines?|questions?|exercices?|exercises?|chapitres?|chapters?|articles?|vers|verses|de|entre|from|between|années?|years?|minutes?|semaines?|weeks?)\s*$/iu;
+  function saidDashes(text, L3, { dictation, vertices }) {
+    const say = SAID[L3.code === "fr" ? "fr" : "en"];
+    text = text.split("\n").map((line) => /^\s*\|?[\s|:-]*$/.test(line) ? line : line.replace(RANGE, (all, pre, a, dash, b, at) => {
+      const before = line.slice(0, at + pre.length), after = line.slice(at + all.length);
+      if (/[=+×*/<>≤≥≈-]\s*$/.test(before) || /^\s*[=+×*/<>≤≥≈]/.test(after)) return all;
+      const years = /^(?:1\d|20)\d\d$/.test(a) && /^(?:1\d|20)\d\d$/.test(b);
+      if (dash === "-" && !years && !RANGE_WORD.test(before)) return dictation ? `${pre}${a} ${say.dash} ${b}` : all;
+      return `${pre}${a} ${dictation ? say.dash : say.rangeTo} ${b}`;
+    })).join("\n");
+    return text.replace(/(^|[\s(«"“:;,|])((?:\*{2})?)([A-Z]\d?(?:[ \u00a0]?[–-][ \u00a0]?[A-Z]\d?)+)\2(?=$|[\s)»"”:;,.!?|])/gm, (all, pre, bold, path) => {
+      const names = path.split(/[ \u00a0]?[–-][ \u00a0]?/);
+      if (!dictation && !vertices) return all;
+      return `${pre}${bold}${names.join(dictation ? ` ${say.dash} ` : names.length > 2 ? ", " : " ")}${bold}`;
+    });
   }
   function contractFrench(s) {
     const cap = (src, word) => src[0] === src[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word;
@@ -7906,8 +10573,8 @@
     EMOJI_RE = /[\u2600-\u27BF\uFE0F\u200D]|[\uD83C-\uD83E][\uDC00-\uDFFF]/g;
   }
   function findInlineClose(text, i) {
-    const next = text[i + 1];
-    if (next === void 0 || /\s/.test(next)) return -1;
+    const next2 = text[i + 1];
+    if (next2 === void 0 || /\s/.test(next2)) return -1;
     const j = inlineEnd(text, i, true);
     return j !== -1 ? j : inlineEnd(text, i, false);
   }
@@ -8011,22 +10678,22 @@
   var STRONG = /\\[a-zA-Z]+|[A-Za-z0-9)\]}]\^|\^\{|_\{|(?:^|[^A-Za-z])[A-Za-z]_[A-Za-z0-9]|[)\]]_[A-Za-z0-9]/;
   var WEAK = /^[A-Za-z0-9+\-*/=<>()[\]{}.,:;|!%^_'\\]+$/;
   var PLAIN_WORD = /^[A-Za-z]{2,}[.,;:!?]?$/;
-  var UNIT_TEXT = "[A-Za-zµ°Ω]+(?:\\^-?\\d+)?(?:[./][A-Za-zµ°Ω]+(?:\\^-?\\d+)?)*";
+  var UNIT_TEXT = "[A-Za-zµ°Ω]+(?:\\^-?\\d+|[²³])?(?:[./][A-Za-zµ°Ω]+(?:\\^-?\\d+|[²³])?)*";
   var UNIT_TOKEN = new RegExp(`^${UNIT_TEXT}$`);
   var LONE_CAPITAL = /^[A-KM-Z]$/;
-  function isPlainUnit(token, L) {
+  function isPlainUnit(token, L3) {
     const s = token.replace(/[.,;:!?)]+$/, "");
     if (!UNIT_TOKEN.test(s) || LONE_CAPITAL.test(s)) return false;
-    const units = L.units || ENGLISH.units;
-    return s.split(/[./]/).every((p) => !!units[p.replace(/\^-?\d+$/, "")]);
+    const units = L3.units || ENGLISH.units;
+    return s.split(/[./]/).every((p) => !!units[p.replace(/(?:\^-?\d+|[²³])$/, "")]);
   }
   function convertBareLatex(line, lang, opts) {
-    return mapBareMath(line, lang, (tex, punct) => " " + latexToSpeech(tex, lang, opts) + punct);
+    return mapBareMath(line, lang, (tex2, punct) => " " + latexToSpeech(tex2, lang, opts) + punct);
   }
   var OPERATOR_NEXT = /^(?:[-+*/=<>^_,;:|!)\]]|\\(?:times|cdot|div|pm|mp|in|notin|ni|neq?|leq?|geq?|l[te]qslant|geqslant|equiv|approx|sim|simeq|cong|to|mapsto|implies|iff|mid|mod|bmod|wedge|vee|land|lor|cup|cap|setminus|circ|oplus|otimes|(?:long)?(?:left|right|leftright)arrow|(?:Long)?(?:Left|Right|Leftright)arrow|q?quad|ll|gg|subset(?:eq)?|supset(?:eq)?|propto|parallel|perp)(?![A-Za-z]))/;
   function mapBareMath(line, lang, fn) {
     if (!/\\[a-zA-Z]+|[\^_]/.test(line)) return line;
-    const L = getLocale(lang);
+    const L3 = getLocale(lang);
     line = line.replace(/(\d)\s*[xX]\s*(?=10\s*\^)/g, "$1 × ");
     const toks = [];
     let cur = "", depth = 0;
@@ -8044,7 +10711,7 @@
     const mathy = (t) => !t.includes(PH_OPEN) && (STRONG.test(t) || WEAK.test(t) && !PLAIN_WORD.test(t));
     const unitAfterNumber = (k) => {
       const before = toks[k - 1] && isSpace(toks[k - 1]) ? toks[k - 2] : toks[k - 1];
-      return !!before && /\d\)?$/.test(before) && isPlainUnit(toks[k], L);
+      return !!before && /\d\)?$/.test(before) && isPlainUnit(toks[k], L3);
     };
     let out = "", i = 0;
     while (i < toks.length) {
@@ -8087,13 +10754,14 @@
       return sp.tpl("power", { b: "", e: e.replace(/^-/, sp.w("neg") + " ") }).trim();
     };
     s = s.replace(new RegExp(`(\\d+(?:[.,]\\d+)?|${PH_CLOSE})(\\s*)(${UNIT_TEXT})(?=$|[\\s,;:!?)]|\\.(?:\\s|$))`, "g"), (m, num, gap, u) => {
-      if (LONE_CAPITAL.test(u) || !gap && (num === PH_CLOSE || u.length === 1)) return m;
-      const said = sp.unitWords(u, { force: true, count: num === PH_CLOSE ? null : num });
-      return said ? `${num} ${said}` : m;
+      if (LONE_CAPITAL.test(u.replace(/[²³]$/, "")) || !gap && (num === PH_CLOSE || u.length === 1 || /^[^m][²³]$/.test(u))) return m;
+      const said2 = sp.unitWords(u, { force: true, count: num === PH_CLOSE ? null : num });
+      return said2 ? `${num} ${said2}` : m;
     });
     s = s.replace(/<=>|<->/g, word("iff")).replace(/=>/g, word("implies")).replace(/->/g, word("to")).replace(/<=/g, word("le")).replace(/>=/g, word("ge")).replace(/!=/g, word("ne"));
     s = s.replace(/([0-9A-Za-z)\]])([⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]+)/g, (_, b, sup) => `${b} ${power([...sup].map((c) => SUP_DIGITS[c]).join(""))} `);
     s = s.replace(/([0-9A-Za-z)\]])\^\(?(-?\d+|[A-Za-z])\)?/g, (_, b, e) => `${b} ${power(e)} `);
+    s = s.replace(new RegExp(`[${DOWN2}]+`, "g"), (run) => [...run].map((c) => SMALL_DOWN[c]).join(""));
     s = s.replace(/√\s*\(?([0-9A-Za-z.,]+)\)?/g, (_, x) => ` ${sp.tpl("sqrt", { x })} `).replace(/√/g, ` ${sp.tpl("sqrt", { x: "" })} `);
     s = s.replace(/[½⅓⅔¼¾]/g, (c) => ` ${sp.L.fractions[VULGAR[c]] || VULGAR[c].replace("/", ` ${sp.w("over")} `)} `);
     s = s.replace(/[∑∏∫∬∭∮⋃⋂]/g, (c) => ` ${sp.tpl("opOf", { op: sp.op(BIGOP_CH[c]) })} `);
@@ -8114,10 +10782,11 @@
     s = s.replace(/ < /g, word("lt")).replace(/ > /g, word("gt"));
     return s;
   }
+  var REMARK = new RegExp(`(${PH_CLOSE})[ \\t]+(?=\\((?:\\p{L}{2}|[ \\t]*${PH_OPEN}))`, "gu");
   var MULTIPLICITY = /(^|[\s("'«[—–-])([`$]?)(\d{1,4}|n)\.\.(\*|\d{1,4}|n)\2(?=$|[\s)"'»\],;:.!?—–-])/gm;
   var QUANT_PROSE = /(?:^|[^A-Za-zÀ-ÿ])(?:pour tout(?:es?)?|pour une?|pour|avec|for some|quel(?:le)?s? que soi(?:en)?t|soi(?:en)?t|il existe(?: une?)?(?: unique)?|for (?:all|every|any|each)|for|with|there exists?(?: an?)?(?: unique)?|let)\s*$/i;
   function dedupeVectors(s) {
-    return s.replace(/(^|[^\p{L}])((?:case|cellule|arc|arête|couple|paire|point|cell|edge|pair)\s+)(?:le\uE0D0couple|the\uE0D0pair)\uE0D0(?=-?\d)/giu, "$1$2").replace(/(le|the)\uE0D0(couple|pair)\uE0D0(?!-?\d)/g, "$1 $2 ").replace(/\b(vecteurs?|vectors?)\s+(?:vecteur|vector)\s+/gi, "$1 ").replace(/\b(vecteurs|vectors)\b([^.;:!?]*)/gi, (_, head, rest) => head + rest.replace(/(\s*(?:,|\bet\b|\band\b)\s+)(?:vecteur|vector)\s+/gi, "$1")).replace(/\b(angle|segment|ensemble|matrice|tableau|système)\s+(?:l'|le\s+|la\s+)\1\b/gi, "$1").replace(/(^|[^\p{L}])((?:cases?|cellules?|arcs?|arêtes?|couples?|paires?|points?|cells?|edges?|pairs?)\s+)(?:le couple|the pair)\s+([^.;:!?]*)/giu, (_, pre, head, rest) => pre + head + rest.replace(/((?:^|[\s,])(?:et|ou|and|or|puis|then)\s+)(?:le couple|the pair)\s+/gi, "$1")).replace(/\b(tout|chaque|aucun)\s+le couple\b/gi, "$1 couple").replace(/\b(for all|for every|for each|every|each|any)\s+the pair\b/gi, (_, w) => /all/i.test(w) ? "for all pairs" : `${w} pair`).replace(/\bintervalle\s+l'intervalle\b/gi, "intervalle").replace(/\b(angle|segment|set|matrix|table|system)\s+(?:the\s+)?\1\b/gi, "$1").replace(/\binterval\s+the\s+((?:closed|open)\s+)?interval\b/gi, "$1interval");
+    return s.replace(/(^|[^\p{L}])((?:case|cellule|arc|arête|couple|paire|point|cell|edge|pair)\s+)(?:le\uE0D0couple|the\uE0D0pair)\uE0D0(?=-?\d)/giu, "$1$2").replace(/(le|the)\uE0D0(couple|pair)\uE0D0(?!-?\d)/g, "$1 $2 ").replace(/\b(vecteurs?|vectors?)\s+(?:vecteur|vector)\s+/gi, "$1 ").replace(/\b(vecteurs|vectors)\b([^.;:!?]*)/gi, (_, head, rest) => head + rest.replace(/(\s*(?:,|\bet\b|\band\b)\s+)(?:vecteur|vector)\s+/gi, "$1")).replace(/\b(angle|segment|ensemble|matrice|tableau|système)\s+(?:l'|le\s+|la\s+)\1\b/gi, "$1").replace(/(^|[^\p{L}])((?:cases?|cellules?|arcs?|arêtes?|couples?|paires?|points?|cells?|edges?|pairs?)\s+)(?:le couple|the pair)\s+([^.;:!?]*)/giu, (_, pre, head, rest) => pre + head + rest.replace(/((?:^|[\s,])(?:et|ou|and|or|puis|then)\s+)(?:le couple|the pair)\s+/gi, "$1")).replace(/\b(tout|chaque|aucun)\s+le couple\b/gi, "$1 couple").replace(/\b(for all|for every|for each|every|each|any)\s+the pair\b/gi, (_, w) => /all/i.test(w) ? "for all pairs" : `${w} pair`).replace(/\bintervalle\s+l'intervalle\b/gi, "intervalle").replace(/\b(suites?)\s+la suite\b/gi, "$1").replace(/\b(sequences?)\s+the sequence\b/gi, "$1").replace(/\b(angle|segment|set|matrix|table|system)\s+(?:the\s+)?\1\b/gi, "$1").replace(/\binterval\s+the\s+((?:closed|open)\s+)?interval\b/gi, "$1interval");
   }
   var ABBREVIATIONS2 = {
     fr: [
@@ -8144,10 +10813,10 @@
   }
   var TERM_THEN_WORD = new RegExp("([*_])([A-Za-z]{4,40})\\1(\\s{0,3}\\([*_]?)(\\p{L}{4,40})(?=[*_]?\\s{0,3}[),;])", "gu");
   var WORD_THEN_TERM = new RegExp("(^|[^\\p{L}])(\\p{L}{4,40})([*_]?\\s{0,3}\\()([*_])([A-Za-z]{4,40})\\4(?=\\s{0,3}[),;])", "gu");
-  var bare = (w) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  var bare2 = (w) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   function sameSound(term, word) {
-    const a = bare(term), b = bare(word), key = (w) => w.replace(/z/g, "s").replace(/(.)\1/g, "$1");
-    if (key(a) !== key(b) || term.toLowerCase() === word.toLowerCase()) return "";
+    const a = bare2(term), b = bare2(word), key2 = (w) => w.replace(/z/g, "s").replace(/(.)\1/g, "$1");
+    if (key2(a) !== key2(b) || term.toLowerCase() === word.toLowerCase()) return "";
     const pairs = (w) => (w.match(/(.)\1/g) || []).map((p) => p[0].toUpperCase());
     const more = pairs(a).filter((c) => !pairs(b).includes(c)).map((c) => `deux ${c}`);
     const less = pairs(b).filter((c) => !pairs(a).includes(c)).map((c) => `un seul ${c}`);
@@ -8222,9 +10891,9 @@
   function toSpeakable(input, lang = "en", options = {}) {
     return speakable(input, lang, options).split(GLUE).join(" ").replace(BOLD_MARKS, "");
   }
-  function speakable(input, lang, { dictation = false, logic, grammar, network, caps, plain, decimals, bits, prose = false, codeVoice = "answer", shapes = false, termVoice, breaks = false } = {}) {
+  function speakable(input, lang, { dictation = false, proba, logic: logic2, grammar, network, vertices, caps, plain, decimals, bits, prose = false, codeVoice = "answer", shapes = false, termVoice, breaks = false } = {}) {
     if (input == null) return "";
-    const L = getLocale(lang);
+    const L3 = getLocale(lang);
     const stash = [];
     const keep = (s) => {
       stash.push(s);
@@ -8235,11 +10904,14 @@
     caps = caps || topics.caps;
     plain = dictation && (plain ?? topics.plain);
     if (dictation) caps = /* @__PURE__ */ new Set([...[...caps].filter((c) => c[0] === "\\"), ...plain ? "" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ"]);
-    const sp = new Speaker(L, { shapes, literal: dictation, plain });
+    const sp = new Speaker(L3, { shapes, literal: dictation, plain });
     decimals = decimals ?? topics.decimals;
     bits = bits ?? topics.bits;
-    const net = network ?? topics.network, letters = grammar ?? topics.grammar, logical = logic ?? topics.logic;
-    let text = fixMath(String(input).replace(/\r\n?/g, "\n"));
+    proba = proba ?? topics.proba;
+    sp.proba = proba;
+    vertices = vertices ?? topics.vertices;
+    const net = network ?? topics.network, letters = grammar ?? topics.grammar, logical = logic2 ?? topics.logic;
+    let text = (proba ? probaMaths : fixMath)(String(input).replace(/\r\n?/g, "\n"));
     text = text.replace(/```([^\n`]*)\n?([\s\S]*?)(?:```|$)/g, (_, info, body) => {
       let language = info.trim();
       if (!body.trim() || /\s/.test(language)) {
@@ -8247,49 +10919,58 @@
 ${body}` : "");
         language = "";
       }
-      const said = net && /^(?:text|txt|plaintext)?$/i.test(language) && networkBlock(body, lang, L.code === "fr" ? "retour à la ligne" : "new line") || codeToSpeech(body, lang, { language, dictation, voices, breaks });
-      return said ? `
-${keep(said)}
+      const said2 = net && /^(?:text|txt|plaintext)?$/i.test(language) && networkBlock(body, lang, L3.code === "fr" ? "retour à la ligne" : "new line") || codeToSpeech(body, lang, { language, dictation, voices, breaks });
+      return said2 ? `
+${keep(said2)}
 ` : "\n";
     });
-    text = text.replace(MULTIPLICITY, (_, pre, mark, a, b) => pre + (dictation ? keep(codeToSpeech(`${a}..${b}`, lang, { inline: true, dictation, voices })) : sp.tpl("multiplicity", { a: a === "n" ? "N" : a, b: b === "*" ? sp.w("many") : b === "n" ? "N" : b })));
-    if (letters) text = grammarProse(text, L);
+    text = text.replace(MULTIPLICITY, (_, pre, mark2, a, b) => pre + (dictation ? keep(codeToSpeech(`${a}..${b}`, lang, { inline: true, dictation, voices })) : sp.tpl("multiplicity", { a: a === "n" ? "N" : a, b: b === "*" ? sp.w("many") : b === "n" ? "N" : b })));
+    if (letters) text = grammarProse(text, L3);
     const noted = /* @__PURE__ */ new Set();
-    text = text.replace(/``(?!`)((?:[^`\n]|`(?!`))+)``(?!`)|`([^`\n]+)`/g, (all, wide, one, at, whole) => {
-      const code = one || wide.replace(/^ (.*\S.*) $/, "$1"), after = whole.slice(at + all.length, at + all.length + 20);
+    text = text.replace(/``(?!`)((?:[^`\n]|`(?!`))+)``(?!`)|`([^`\n]+)`/g, (all, wide, one, at, whole2) => {
+      const code = one || wide.replace(/^ (.*\S.*) $/, "$1"), after = whole2.slice(at + all.length, at + all.length + 20);
       return keep(net && (networkCode(code, lang, { dictation, after }) || "").replace(/ /g, dictation && /^[01 ]{1,24}$/.test(code) ? GLUE : " ") || letters && grammarCode(code, lang, { dictation, shapes, caps }) || /⊕/.test(code) && /^[\w\s⊕=()'.+]+$/.test(code) && latexToSpeech(code.replace(/⊕/g, " \\oplus "), lang, { network: net, logic: !net, literal: dictation, shapes, plain, glue: dictation, ...dictation ? { caseSet: caps } : {} }) || (dictation ? dictatedCode(code, lang, { voices, letters, noted, after }).replace(/ /g, GLUE).split(BREAK).join(" ") : codeToSpeech(code, lang, { inline: true, voices, letters, noted }).replace(/, sans accent$/, "$&" + (/^\s*[\p{L}\p{N}(]/u.test(after) ? "," : ""))));
     });
+    if (vertices) text = edgeNames(text);
     const fragments = [];
-    replaceMath(text, (tex) => {
-      fragments.push(tex);
+    replaceMath(text, (tex2) => {
+      fragments.push(tex2);
       return "";
     });
     const caseSet = new Set([...caseLetters(fragments).values()].filter((c) => !plain || c[0] === "\\").concat([...caps]));
-    text = replaceMath(text, (tex, display, before) => {
+    sp.caseSet = new Set([...caps].filter((c) => c[0] === "\\"));
+    text = replaceMath(text, (tex2, display, before) => {
       const q = QUANT_PROSE.exec(before.replace(/[*_\s]+$/, " "));
       const quantified = q ? /\blet\s*$/i.test(q[0]) ? "let" : true : false;
-      const corner = logical && /^\s*([A-Z](?:[A-Z\s]|_\d)*)\\(?:backslash|setminus)\s*([A-Z](?:[A-Z\s]|_\d)*)$/.exec(tex);
-      if (corner) return ` ${keep(SAID[L.code === "fr" ? "fr" : "en"].rowsCols.replace("{a}", latexToSpeech(corner[1], lang, dictation ? { caps, literal: true } : {})).replace("{b}", latexToSpeech(corner[2], lang, dictation ? { caps, literal: true } : {})))} `;
-      if (!letters && !shapes) tex = readArrows(tex, L, { writing: dictation, before, bits });
-      let said = latexToSpeech(tex, lang, { caseSet, quantified, logic: logical, grammar: letters, caps, decimals, bits, network: net, literal: dictation, shapes, plain, glue: dictation });
-      if (!said) return " ";
-      if (/^\s*(?:\\(?:leq?|geq?|leqslant|geqslant|lt|gt)(?![A-Za-z])|[<>≤≥])/.test(tex)) {
-        said = said.replace(/^(?:est|is) /, "");
-        if (/^\s*(?:\\[a-z]+|\S)\s*$/.test(tex)) said = said.replace(/ (?:à|to)$/, "");
+      const corner = logical && /^\s*([A-Z](?:[A-Z\s]|_\d)*)\\(?:backslash|setminus)\s*([A-Z](?:[A-Z\s]|_\d)*)$/.exec(tex2);
+      if (corner) return ` ${keep(SAID[L3.code === "fr" ? "fr" : "en"].rowsCols.replace("{a}", latexToSpeech(corner[1], lang, dictation ? { caps, literal: true } : {})).replace("{b}", latexToSpeech(corner[2], lang, dictation ? { caps, literal: true } : {})))} `;
+      if (!letters) tex2 = tex2.replace(/^(\s*\([A-Z](?:_\w|_\{\w+\}|'+)?\))\s*(?:\\[;,:!> ]|~|\s)*(?=\\(?:max|min|begin|left\s*\\\{))/, (all, name) => `${name} \\quad `);
+      if (!letters && !shapes) tex2 = readArrows(tex2, L3, { writing: dictation, before, bits, vertices });
+      let said2 = latexToSpeech(tex2, lang, { caseSet, quantified, proba, law: lawLead(before), logic: logical, grammar: letters, caps, decimals, bits, network: net, literal: dictation, shapes, plain, glue: dictation });
+      if (!said2) return " ";
+      if (/^\s*(?:\\(?:leq?|geq?|leqslant|geqslant|lt|gt)(?![A-Za-z])|[<>≤≥])/.test(tex2)) {
+        said2 = said2.replace(/^(?:est|is) /, "");
+        if (/^\s*(?:\\[a-z]+|\S)\s*$/.test(tex2)) said2 = said2.replace(/ (?:à|to)$/, "");
       }
-      if (L.code === "fr" && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before.slice(-40)) && /^(?:les?|vecteur|une?)\b/.test(said)) said = JOIN + said;
+      if (L3.code === "fr" && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before.slice(-40)) && /^(?:les?|vecteur|une?)\b/.test(said2)) said2 = JOIN + said2;
       return display ? `
-${keep(said)}
-` : ` ${keep(said)} `;
+${keep(said2)}
+` : ` ${keep(said2)} `;
     });
-    if (dictation && !prose && !plain && caps && caps.size) text = text.split("\n").map((l) => l.includes("|") ? l : loneNames(l, L, caps, letters)).join("\n");
-    if (dictation && L.code === "fr") {
-      text = text.replace(TERM_THEN_WORD, (all, mark, term, open, word) => `${mark}${term}${mark}${sameSound(term, word)}${open}${word}`).replace(WORD_THEN_TERM, (all, pre, word, open, mark, term) => `${pre}${word}${open}${mark}${term}${mark}${sameSound(term, word)}`);
+    if (proba) {
+      text = text.replace(/(\d)[ \u00A0\u202F]*€²/g, (_, n) => `${n} euros ${L3.code === "fr" ? "au carré" : "squared"}`);
+      text = text.replace(REMARK, "$1, ");
+      text = text.replace(/(^[ \t>*•-]*|[ \t]*)[→⟶➜➔][ \t]*/gm, (all, pre, at, whole2) => (at === 0 || whole2[at - 1] === "\n" ? pre : ", ") + `${SAID[L3.code === "fr" ? "fr" : "en"].arrow}, `);
+    } else if (!shapes) text = net ? gluedArrows(text, L3, dictation) : plainArrows(text, L3, { vertices, dictation });
+    if (!shapes && !net) text = saidDashes(text, L3, { dictation, vertices });
+    if ((dictation || proba) && !prose && !plain && caps && caps.size) text = text.split("\n").map((l) => l.includes("|") ? l : loneNames(l, L3, caps, letters)).join("\n");
+    if (dictation && L3.code === "fr") {
+      text = text.replace(TERM_THEN_WORD, (all, mark2, term, open, word) => `${mark2}${term}${mark2}${sameSound(term, word)}${open}${word}`).replace(WORD_THEN_TERM, (all, pre, word, open, mark2, term) => `${pre}${word}${open}${mark2}${term}${mark2}${sameSound(term, word)}`);
     }
-    text = text.replace(/(\S)[ \u00a0]*›[ \u00a0]*(?=\S)/g, (_, pre) => `${pre}, ${L.code === "fr" ? "puis" : "then"} `);
+    text = text.replace(/(\S)[ \u00a0]*›[ \u00a0]*(?=\S)/g, (_, pre) => `${pre}, ${L3.code === "fr" ? "puis" : "then"} `);
     const termsInEnglish = termVoice ? termVoice === "english" : voices === "mixed" || voices === "english";
-    if (termsInEnglish && L.code === "fr") {
-      text = text.replace(ENGLISH_TERM, (all, pre, mark, term) => term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all);
+    if (termsInEnglish && L3.code === "fr") {
+      text = text.replace(ENGLISH_TERM, (all, pre, mark2, term) => term.split(/\s+/).length <= 6 && !looksFrench(term) ? `${pre}${keep(`${VOICE.en}${term}${VOICE.fr}`)}` : all);
     }
     if (net) {
       text = networkProse(text, lang, { keep, dictation, xor: sp.sw("xor"), say: (code) => codeToSpeech(code, lang, { inline: true, dictation, voices }) });
@@ -8300,35 +10981,36 @@ ${keep(said)}
         (_, pre, w) => `${pre}${w === "$" ? getLocale(lang).grammar.dollar : dictation ? "A C C" : getLocale(lang).grammar.accept}`
       ));
       text = text.replace(new RegExp(`(^|[\\s(«"“])((?!(?:bac|ca|acc)(?!\\p{L}))[abc]{2,}|0[01]{2,})(?![\\p{L}\\p{N}_'’/:-]|[.,]\\d)`, "gu"), (_, pre, w) => `${pre}${w.toUpperCase().split("").join(" ")}`);
-      text = text.replace(/\{([^{}\n]*)\}/g, (all, set) => /(?:^|,)\s*[()$]\s*(?=,|$)/.test(set) ? `{${set.replace(/(^|,)\s*([()$])\s*(?=,|$)/g, (_, before, c) => `${before} ${c === "(" ? L.grammar.open : c === ")" ? L.grammar.close : L.grammar.dollar}`)}}` : all);
+      text = text.replace(/\{([^{}\n]*)\}/g, (all, set) => /(?:^|,)\s*[()$]\s*(?=,|$)/.test(set) ? `{${set.replace(/(^|,)\s*([()$])\s*(?=,|$)/g, (_, before, c) => `${before} ${c === "(" ? L3.grammar.open : c === ")" ? L3.grammar.close : L3.grammar.dollar}`)}}` : all);
     }
     if (bits) {
-      text = text.replace(/(^|[^\p{L}\p{N}_.,/:-])([01]{4,}(?: [01]{4,})*)(?![\p{L}\p{N}_/:-]|[.,]\d)/gu, (all, pre, s) => looksBinary(s.split(" ")) ? `${pre}${keep(sayBinary(s.split(" "), L.code === "fr" ? "fr" : "en"))}` : all);
+      text = text.replace(/(^|[^\p{L}\p{N}_.,/:-])([01]{4,}(?: [01]{4,})*)(?![\p{L}\p{N}_/:-]|[.,]\d)/gu, (all, pre, s) => looksBinary(s.split(" ")) ? `${pre}${keep(sayBinary(s.split(" "), L3.code === "fr" ? "fr" : "en"))}` : all);
     }
-    const sayWords = SAID[L.code === "fr" ? "fr" : "en"];
-    text = dictation ? text.replace(/\uE0E0([^\uE0E1]*)[–—-]\uE0E1/g, `$1${sayWords.dash}`) : text.replace(/^.*\uE0E0.*$/gm, (row) => row.replace(/\uE0E0[^\uE0E1]*\uE0E1[ \t]*[;|]?/g, "").replace(/ : *$/, ""));
+    const sayWords = SAID[L3.code === "fr" ? "fr" : "en"];
+    text = dictation ? text.replace(/\uE0E0([^\uE0E1]*)[–—-]\uE0E1/g, `$1${sayWords.dash}`) : text.replace(/^.*\uE0E0.*$/gm, (row) => row.replace(/\uE0E0[^\uE0E1]*\uE0E1[ \t]*[;|]?/g, "").replace(/[ \t]*;[ \t]*$/, "").replace(/ : *$/, ""));
     text = text.replace(/(^|[^\p{L}])((?:[kKMGT]?(?:bits?|octets?|bytes?)))\/s(?![\p{L}\p{N}])/gu, `$1$2 ${sayWords.perSecond}`);
     if (dictation) {
-      text = text.replace(/\.[ \u00a0]+(?=[\p{Lu}\d])/gu, (all, at, whole) => isShortened(whole, at) || isInitial(whole, at, true, prose) ? `.${GLUE}` : all).replace(/(^|[^\p{L}\p{N}\])])\[\s?(?:…|\.\.\.)\s?\]/gmu, `$1, ${sayWords.cutOut},`);
+      text = text.replace(/\.[ \u00a0]+(?=[\p{Lu}\d])/gu, (all, at, whole2) => isShortened(whole2, at) || isInitial(whole2, at, true, prose) ? `.${GLUE}` : all).replace(/(^|[^\p{L}\p{N}\])])\[\s?(?:…|\.\.\.)\s?\]/gmu, `$1, ${sayWords.cutOut},`);
       if (prose) text = text.split("\n").map(markBold).join("\n");
       text = text.replace(/([\d$\uE001]\s+)(ET|OU|XOR|AND|OR)(?=\s+[\d$\uE000])/g, (_, pre, op) => `${pre}${op === "XOR" ? op : sayWords.logical.replace("{x}", op)}`);
       text = text.replace(/«\s*([^«»\n]+?)\s*»/g, `${sayWords.openQuote} $1 ${sayWords.closeQuote}`).replace(/(^|[\s(:])["“]([^"“”\n]+)["”](?=$|[\s).,;:!?])/gm, `$1${sayWords.openQuote} $2 ${sayWords.closeQuote}`).replace(new RegExp("(^|[\\s,(])\\[(?!(?:Entr[ée]e|Enter|Ctrl|Alt|Shift|Maj|Tab|[EÉ]chap|Esc|Suppr|Del|Espace|Space|sic)\\b)(\\p{L}[\\p{L}’' -]{2,40})\\](?![([\\p{L}])", "gmu"), `$1$2, ${sayWords.fill},`).replace(new RegExp(`(, ${sayWords.fill}),(?=\\s*(?:$|[.!?;:]))`, "gm"), "$1");
     }
     text = text.replace(/([=∈∉⊂⊆∪∩:|;,]\s*)\{([^{}\n]*\S[^{}\n]*)\}/g, (_, pre, set) => {
-      const items = set.trim().replace(/(^|,)\s*([-+*/])\s*(?=,|$)/g, (__, before, op) => `${before} ${SET_SIGN[L.code === "fr" ? "fr" : "en"][op]}`);
-      return `${pre}${L.t.set.replace("{x}", () => items.trim())}`;
+      const items = set.trim().replace(/(^|,)\s*([-+*/])\s*(?=,|$)/g, (__, before, op) => `${before} ${SET_SIGN[L3.code === "fr" ? "fr" : "en"][op]}`);
+      return `${pre}${L3.t.set.replace("{x}", () => items.trim())}`;
     });
     text = text.replace(COMPARED, (_, pre, all) => pre + all.replace(/\s*([<>])(=?)\s*/g, (__, c, eq) => ` ${sp.w(eq ? c === "<" ? "le" : "ge" : c === "<" ? "lt" : "gt")} `));
     const lines = [];
     for (const raw of text.split("\n")) {
       let line = stripMarkdownLine(raw);
-      line = expandAbbreviations(line, L.code);
+      line = expandAbbreviations(line, L3.code);
       line = line.replace(CODE_IN_PROSE, (_, pre, code) => {
         const trail = /[.,;:!?]+$/.exec(code);
         const core = trail ? code.slice(0, -trail[0].length) : code;
         return `${pre}${keep(codeToSpeech(core, lang, { inline: true, dictation, voices, noted }))}${trail ? trail[0] : ""}`;
       });
-      line = convertBareLatex(line, lang, { caseSet, decimals, bits, literal: dictation, logic: logical, shapes, plain, glue: dictation });
+      line = line.replace(SMALL_AFTER_NAME, (all, pre, name, signs) => /[^⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]/.test(signs) ? `${pre}${name}${smallScripts(signs)}` : all);
+      line = convertBareLatex(line, lang, { caseSet, decimals, bits, literal: dictation, logic: logical, shapes, plain, glue: dictation, proba });
       line = replacePlainSymbols(line, sp, lang);
       line = line.replace(EMOJI_RE, " ").replace(/[*#`~|\\^_]/g, " ").replace(/[{}]/g, " ").replace(/\s+/g, " ").trim();
       if (!line) continue;
@@ -8344,7 +11026,7 @@ ${keep(said)}
         (_, pre, prep, w) => contractFrench(`${pre}${prep} ${w}`)
       ).split(JOIN).join("");
     }
-    out = dedupeVectors(out);
+    out = sayMarks(dedupeVectors(out), lang);
     return out.replace(/\s+/g, " ").replace(/\s+([,;.:!?،؛)])/g, "$1").replace(/\(\s+/g, "(").replace(/([,;،؛])(?:\s*[,;،؛])+/g, "$1").replace(/[,;،؛]\s*([.!?])/g, "$1").replace(/([.!?:])\s*[,;،؛]/g, "$1").replace(/([!?])\s*\./g, "$1").replace(/:\s*\./g, ":").replace(/\.(?:\s*\.)+/g, ".").trim();
   }
   function splitSpoken(text, max = 300) {
@@ -8352,23 +11034,23 @@ ${keep(said)}
     if (!s) return [];
     const len = (x) => stripVoices(x).length;
     if (len(s) <= max) return [s];
-    const parts = [];
+    const parts2 = [];
     const re = /[.!?]\s+/g;
     let start = 0, m;
     while (m = re.exec(s)) {
-      parts.push(s.slice(start, m.index + 1));
+      parts2.push(s.slice(start, m.index + 1));
       start = m.index + m[0].length;
     }
-    if (start < s.length) parts.push(s.slice(start));
-    for (let k = 0; max >= 100 && k < parts.length; k++) {
-      if (len(parts[k]) <= max) continue;
-      const soft = [...parts[k].slice(0, max).matchAll(/[;:,]\s+/g)].map((x) => x.index + 1);
-      const best = [/;/, /[:,]/].map((mark) => soft.filter((at) => mark.test(parts[k][at - 1])).pop() || 0).find((at) => at > max / 3);
-      if (best) parts.splice(k, 1, parts[k].slice(0, best), parts[k].slice(best).trim());
+    if (start < s.length) parts2.push(s.slice(start));
+    for (let k = 0; max >= 100 && k < parts2.length; k++) {
+      if (len(parts2[k]) <= max) continue;
+      const soft = [...parts2[k].slice(0, max).matchAll(/[;:,]\s+/g)].map((x) => x.index + 1);
+      const best = [/;/, /[:,]/].map((mark2) => soft.filter((at) => mark2.test(parts2[k][at - 1])).pop() || 0).find((at) => at > max / 3);
+      if (best) parts2.splice(k, 1, parts2[k].slice(0, best), parts2[k].slice(best).trim());
     }
     const out = [];
     let cur = "";
-    for (const p of parts) {
+    for (const p of parts2) {
       if (cur && len(cur) + 1 + len(p) > max) {
         out.push(cur);
         cur = p;
@@ -8510,8 +11192,8 @@ ${keep(said)}
       return best;
     };
     let at = -1;
-    for (const [t, list2] of tiers.entries()) {
-      at = nearest((i) => list2.some((p) => phraseAt(i, p)) || t === 0 && closesBefore(i));
+    for (const [t, list3] of tiers.entries()) {
+      at = nearest((i) => list3.some((p) => phraseAt(i, p)) || t === 0 && closesBefore(i));
       if (at > 0) break;
     }
     if (at < 0) at = nearest((i) => !NO_END.has(lower[i - 1]));
@@ -8520,10 +11202,11 @@ ${keep(said)}
     }
     return [...cutLong(words.slice(0, at), lang, max), ...cutLong(words.slice(at), lang, max)];
   }
+  var LINK_WORD = /^(?:égale|fois|plus|moins|sur|et|ou|de|à|si|vers|donc|avec|union|inter|equals|times|minus|over|and|or|of|to|if|so|with|for)$/i;
   function dictationGroups(text, lang = "en", max = 10) {
     const out = [];
-    const said = TOGETHER.reduce((s, [re, by]) => s.replace(re, by), String(text || ""));
-    for (const sentence of splitSpoken(said, 1)) {
+    const said2 = TOGETHER.reduce((s, [re, by]) => s.replace(re, by), String(text || ""));
+    for (const sentence of splitSpoken(said2, 1)) {
       let cur = [];
       const flush = () => {
         if (cur.length) out.push(cur.join(" "));
@@ -8538,12 +11221,17 @@ ${keep(said)}
         }
         if (cur.length && wordsIn(cur.join(" ")) + wordsIn(clause) > max) flush();
         if (wordsIn(clause) > max) {
-          for (const piece2 of cutLong(words, lang, max)) out.push(piece2.join(" "));
+          for (const piece3 of cutLong(words, lang, max)) out.push(piece3.join(" "));
           continue;
         }
         cur.push(...words);
       }
       flush();
+    }
+    for (let i = 0; i < out.length; i++) {
+      if (!LINK_WORD.test(stripVoices(out[i]).trim())) continue;
+      if (i + 1 < out.length) out.splice(i, 2, `${out[i]} ${out[i + 1]}`);
+      else if (i) out.splice(i - 1, 2, `${out[i - 1]} ${out[i]}`);
     }
     return out.map((group) => group.split(GLUE).join(" "));
   }
@@ -8631,11 +11319,11 @@ ${keep(said)}
       return line + read(md, lang, options);
     };
     function read(md, lang, options) {
-      const said = reader(md, lang, options);
-      if (!options.dictation) return said;
+      const said2 = reader(md, lang, options);
+      if (!options.dictation) return said2;
       const first = allCaps === void 0;
-      if (first && /[A-Z]/.test(mathsOf(md).join(" ").replace(/\\(?:text[a-z]*|mathrm|operatorname)\s*\{[^{}]*\}|\\[A-Za-z]+/g, " "))) allCaps = !!options.plain;
-      return allCaps ? (first ? ALL_CAPS_FIRST : ALL_CAPS) + said : said;
+      if (first && /[A-Z]/.test(mathsOf(md, !!options.proba).join(" ").replace(/\\(?:text[a-z]*|mathrm|operatorname)\s*\{[^{}]*\}|\\[A-Za-z]+/g, " "))) allCaps = !!options.plain;
+      return allCaps ? (first ? ALL_CAPS_FIRST : ALL_CAPS) + said2 : said2;
     }
   }
   var PARAGRAPH = "";
@@ -8651,17 +11339,19 @@ ${keep(said)}
       const text = md.replace(/^\s*(?:>\s?)+/, ""), before = prose, after = ended;
       if (gap || !prose) prose = !NO_PROSE.test(text);
       ended = /[.!?…][\s*_»”"’')\]]*$/.test(text);
-      const said = on && dictation && gap && before && prose ? gap > 1 && after ? PARAGRAPH : NEW_LINE : "";
+      const said2 = on && dictation && gap && before && prose ? gap > 1 && after ? PARAGRAPH : NEW_LINE : "";
       gap = 0;
-      return said;
+      return said2;
     };
   }
   var ROW_NAME = /^\**(?:\$[^$]{1,60}\$|`[A-Za-z]['′]*`|[A-Z]{1,2}['′]*\d*|\d{1,4}|[01](?: [01]){1,3})\**$/;
+  var namesRow = (c) => ROW_NAME.test(c) && /(?:^|[^\\A-Za-z])[A-Za-z]|\\(?:Delta|alpha|beta|gamma|delta|epsilon|varepsilon|lambda|mu|pi|rho|sigma|theta|omega|varphi|phi)(?![A-Za-z])/.test(c);
+  var IN_BRACKETS = /^(?:(\$[^$]{1,40}\$|[^\s()$`|]{1,8}) |(\d{1,5}(?:[.,]\d+)?))\((\$[^$]{1,30}\$|[A-Z]\d?|\d{1,5}(?:[.,]\d+)?)\)$/;
   var TOTAL_ROW = /^\**(?:sous-)?(?:total|totaux|somme|sum|totals)(?![\p{L}])/iu;
   function readRows() {
     let head = null, body = false;
     let bitColumns = [false, false], letters = /* @__PURE__ */ new Set();
-    return (md, lang, { grammar = false, caps, plain = false, dictation = false } = {}) => {
+    return (md, lang, { grammar = false, caps, plain = false, dictation = false, vertices } = {}) => {
       const say = SAID[String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en"];
       if (dictation) caps = new Set(plain ? "" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
       if (caps && caps.size && /^\s*\|/.test(md)) md = md.replace(/(\|\s*)([A-Z])(?=\s*\|)/g, (all, pre, c) => caps.has(c) ? `${pre}$${c}$` : all);
@@ -8673,6 +11363,15 @@ ${keep(said)}
         bitColumns = [false, false];
         letters = /* @__PURE__ */ new Set();
         return md;
+      }
+      if (vertices && head && EDGE_WORDS.test(head.join(" ")) && cells.some((c) => /^\**[A-Z]{2}\**$/.test(c))) {
+        cells = cells.map((c) => c.replace(/^(\**)([A-Z]{2})(\**)$/, (_, a, x, b) => `${a}$${x}$${b}`));
+        md = `| ${cells.join(" | ")} |`;
+      }
+      if (cells.some((c) => IN_BRACKETS.test(c))) {
+        const letter = (x) => /^[A-Z]$/.test(x) ? `$${x}$` : x;
+        cells = cells.map((c) => c.replace(IN_BRACKETS, (_, a, b, x) => `${letter(a || b)} ${say.inBrackets} ${letter(x)}`));
+        md = `| ${cells.join(" | ")} |`;
       }
       if (dictation && !TABLE_RULE.test(md)) {
         const now = writtenCells(cells).map((c) => grammar ? c.replace(/(\$|`)\s*\/\s*(?=[$`])/g, (_, end) => `${end}, ${say.sameCell}, `) : c);
@@ -8703,7 +11402,7 @@ ${keep(said)}
       const rest = cells.slice(1).map((c, k) => grammar && k === 0 && c && head[1] && STATE_COLUMN.test(head[1]) ? stateName(c, getLocale(lang).grammar) : c);
       const dash = (c) => !signs && /^[-–—]$/.test(c);
       const empty = (c) => !c || !signs && EMPTY_CELL.test(c);
-      const gaps = rest.map(empty);
+      const gaps = rest.map((c) => empty(c) && !(dictation && dash(c)));
       const filled = gaps.lastIndexOf(false);
       const few = gaps.filter(Boolean).length * 2 <= rest.length;
       const label = (x) => dictation && rest.length > 1 && ROW_NAME.test(x) ? say.row.replace("{x}", () => x) : x;
@@ -8711,53 +11410,57 @@ ${keep(said)}
         const last = rest.length - 1 - filled;
         return `${label(first)} : ${[...rest.slice(0, filled + 1).map((c, k) => dash(c) ? `${c}` : gaps[k] ? say.none : c), ...last ? [last > 1 ? say.restNone : say.none] : []].join(" ; ")}`;
       }
-      const named = dictation && rest.length > 1 && TOTAL_ROW.test(first) || gaps.slice(0, filled + 1).includes(true) || gaps.filter(Boolean).length * 2 > rest.length || rest.length > 1 && rest.some((c) => SEVERAL.test(c.replace(/\$[^$]*\$/g, "")));
-      if (!named) return first === cells[0] && rest[0] === cells[1] && !gaps.includes(true) ? md : `| ${[first, ...rest.map((c, k) => dash(c) ? `${c}` : gaps[k] ? "" : c).filter(Boolean)].join(" | ")} |`;
-      const said = rest.map((c, k) => dash(c) ? `${head[k + 1] ? `${head[k + 1]}, ` : ""}${c}` : gaps[k] ? "" : head[k + 1] ? `${head[k + 1]}, ${c}` : c).filter(Boolean).join(" ; ");
-      return empty(first) ? said : said ? `${label(first)} : ${said}` : first;
+      const named2 = dictation && rest.length > 1 && TOTAL_ROW.test(first) || gaps.slice(0, filled + 1).includes(true) || gaps.filter(Boolean).length * 2 > rest.length || rest.length > 1 && rest.some((c) => SEVERAL.test(c.replace(/\$[^$]*\$/g, "")));
+      if (!named2 && !dictation && rest.length > 1 && (namesRow(first) || first !== cells[0])) return `${first} : ${rest.map((c, k) => dash(c) ? `${c}` : gaps[k] ? "" : c).filter(Boolean).join(" ; ")}`;
+      if (!named2) return first === cells[0] && rest[0] === cells[1] && !gaps.includes(true) ? md : `| ${[first, ...rest.map((c, k) => dash(c) ? `${c}` : gaps[k] ? "" : c).filter(Boolean)].join(" | ")} |`;
+      const said2 = rest.map((c, k) => dash(c) ? `${head[k + 1] ? `${head[k + 1]}, ` : ""}${c}` : gaps[k] ? "" : head[k + 1] ? `${head[k + 1]}, ${c}` : c).filter(Boolean).join(" ; ");
+      return empty(first) ? said2 : said2 ? `${label(first)} : ${said2}` : first;
     };
     function writtenCells(cells) {
       cells.forEach((c, k) => {
         if (/^0[01]{1,3}$/.test(c)) bitColumns[k && 1] = true;
       });
-      const list2 = /^[A-Z](?:\s*[,;-]\s*[A-Z])*$/;
-      for (const c of cells) if (list2.test(c)) for (const x of c.match(/[A-Z]/g)) letters.add(x);
-      return cells.map((c, k) => !k && bitColumns[1] && /^[A-Z]{1,3}\s*\\\\?\s*[A-Z]{1,3}$/.test(c) ? `$${c.replace(/\s*\\\\?\s*/, " \\backslash ")}$` : bitColumns[k && 1] && /^[01]{2,4}$/.test(c) ? c.split("").join(" ") : /^[A-Z]{2}$/.test(c) && letters.has(c[0]) && letters.has(c[1]) ? `$${c[0]}\\ ${c[1]}$` : list2.test(c) && c.length > 1 && !c.includes("-") ? c.replace(/[A-Z]/g, "$$$&$$") : c);
+      const list3 = /^[A-Z](?:\s*[,;-]\s*[A-Z])*$/;
+      for (const c of cells) if (list3.test(c)) for (const x of c.match(/[A-Z]/g)) letters.add(x);
+      return cells.map((c, k) => !k && bitColumns[1] && /^[A-Z]{1,3}\s*\\\\?\s*[A-Z]{1,3}$/.test(c) ? `$${c.replace(/\s*\\\\?\s*/, " \\backslash ")}$` : bitColumns[k && 1] && /^[01]{2,4}$/.test(c) ? c.split("").join(" ") : /^[A-Z]{2}$/.test(c) && letters.has(c[0]) && letters.has(c[1]) ? `$${c[0]}\\ ${c[1]}$` : list3.test(c) && c.length > 1 && !c.includes("-") ? c.replace(/[A-Z]/g, "$$$&$$") : c);
     }
   }
   function spokenParts(md, lang, options = {}) {
     const line = String(md || "")[0];
     if (line === PARAGRAPH || line === NEW_LINE) {
-      const said = SAID[String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en"][line === PARAGRAPH ? "paragraph" : "newLine"];
-      const parts2 = spokenParts(md.slice(1), lang, options);
-      return parts2.length ? [{ text: said, slow: true, pause: 1 }, ...parts2] : parts2;
+      const said2 = SAID[String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en"][line === PARAGRAPH ? "paragraph" : "newLine"];
+      const parts3 = spokenParts(md.slice(1), lang, options);
+      return parts3.length ? [{ text: said2, slow: true, pause: 1 }, ...parts3] : parts3;
     }
-    const mark = String(md || "")[0], plain = mark === ALL_CAPS || mark === ALL_CAPS_FIRST;
-    const parts = partsOf(plain ? md.slice(1) : md, lang, { ...options, plain });
+    const mark2 = String(md || "")[0], plain = mark2 === ALL_CAPS || mark2 === ALL_CAPS_FIRST;
+    const parts2 = partsOf(plain ? md.slice(1) : md, lang, { ...options, plain });
     const text = SAID[String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en"].allCapsNote;
-    return mark === ALL_CAPS_FIRST && parts.length ? [{ text, slow: true, pause: 1.5 }, ...parts] : parts;
+    return mark2 === ALL_CAPS_FIRST && parts2.length ? [{ text, slow: true, pause: 1.5 }, ...parts2] : parts2;
   }
-  function partsOf(md, lang, { dictation = false, logic, grammar, network, caps, plain, decimals, bits, prose, codeVoice = "answer", shapes = false, termVoice } = {}) {
-    const drawing = umlSpeech(md, lang, { dictation, voices: codeVoice });
+  function partsOf(md, lang, { dictation = false, proba, logic: logic2, grammar, network, vertices, caps, plain, decimals, bits, prose, codeVoice = "answer", shapes = false, termVoice } = {}) {
+    const data = graphSource(md), graph = data != null && graphSpeech(data, lang);
+    if (data != null && !graph) return graphLines(data).split("\n").flatMap((line) => spokenParts(line, lang, { dictation, proba, logic: logic2, grammar, network, vertices, caps, plain, decimals, bits, prose, codeVoice, shapes, termVoice }));
+    const drawing = graph || umlSpeech(md, lang, { dictation, voices: codeVoice });
     if (drawing) {
+      const how = graph ? { proba, logic: logic2, grammar, network, vertices, caps, plain, decimals, bits } : {};
       return drawing.flatMap((step) => {
-        const parts2 = spokenParts(step, lang, { dictation: false, codeVoice, shapes, termVoice });
-        const text = parts2.map((p) => p.text).join(" ");
+        const parts3 = spokenParts(step, lang, { ...how, dictation: false, codeVoice, shapes, termVoice });
+        const text = parts3.map((p) => p.text).join(" ");
         const one = { text, slow: dictation, pause: dictation ? writingPause(text, {}) : 0 };
-        if (parts2.some((p) => p.segments)) one.segments = parts2.flatMap((p) => p.segments || [{ text: p.text, lang: String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en" }]);
+        if (parts3.some((p) => p.segments)) one.segments = parts3.flatMap((p) => p.segments || [{ text: p.text, lang: String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en" }]);
         return one;
       });
     }
-    md = fixMath(md);
-    const said = speakable(md, lang, { dictation, logic, grammar, network, caps, plain, decimals, bits, prose, codeVoice, shapes, termVoice, breaks: dictation });
+    md = (proba ? probaMaths : fixMath)(md);
     const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en";
-    let parts;
-    if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
+    const said2 = sayLongNumbers(speakable(md, lang, { dictation, proba, logic: logic2, grammar, network, vertices, caps, plain, decimals, bits, prose, codeVoice, shapes, termVoice, breaks: dictation }), base, dictation ? GLUE : " ");
+    let parts2;
+    if (!dictation) parts2 = splitSpoken(said2, 300).map((text) => ({ text, slow: false, pause: 0 }));
     else if (/^\s*```/.test(String(md || ""))) {
-      parts = splitSpoken(said.split(GLUE).join(" "), 1).flatMap((line) => line.split(BREAK)).map((t) => t.trim()).filter(Boolean).map((text) => ({ text, slow: true, pause: writingPause(stripVoices(text), { code: true }) }));
+      parts2 = splitSpoken(said2.split(GLUE).join(" "), 1).flatMap((line) => line.split(BREAK)).map((t) => t.trim()).filter(Boolean).map((text) => ({ text, slow: true, pause: writingPause(stripVoices(text), { code: true }) }));
     } else {
       const mathShare = mathShareOf(md);
-      parts = dictationGroups(said, lang).flatMap((group) => {
+      parts2 = dictationGroups(said2, lang).flatMap((group) => {
         const text = group.replace(BOLD_MARKS, ""), one = { text, slow: true, pause: writingPause(stripVoices(text), { mathShare }) };
         if (text === group) return [one];
         return [one, ...(group.match(/\uE0E2[^\uE0E2\uE0E3]+\uE0E3/g) || []).map((w) => {
@@ -8766,9 +11469,13 @@ ${keep(said)}
         })];
       });
     }
-    if (!/[]/.test(said)) return parts;
-    const voiced = voiceSegments(parts.map((p) => p.text), base);
-    return parts.map((p, k) => voiced[k].segments ? { ...p, text: voiced[k].text, segments: voiced[k].segments } : { ...p, text: voiced[k].text });
+    if (!/[]/.test(said2)) return parts2;
+    const voiced = voiceSegments(parts2.map((p) => p.text), base);
+    return parts2.map((p, k) => voiced[k].segments ? { ...p, text: voiced[k].text, segments: voiced[k].segments } : { ...p, text: voiced[k].text });
+  }
+  function graphSpeech(data, lang) {
+    const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en", model = parseGraph2(data, base);
+    return model && [graphIntro(model, base), ...graphSteps2(model, base).map((s) => s.text)];
   }
   function umlSpeech(md, lang, how) {
     const source = umlSource(md);
@@ -8789,6 +11496,7 @@ ${keep(said)}
       fr: "Architecture des ordinateurs",
       en: "Computer architecture",
       blocks: ["architecture"],
+      graphs: ["circuit", "timing"],
       compute: true,
       material: true,
       rules: [
@@ -8843,19 +11551,24 @@ ${keep(said)}
       blocks: ["maths"],
       compute: true,
       material: true,
+      graphs: ["bars", "histogram", "cumulative", "cdf", "curve", "tree", "venn", "box", "pie", "scatter"],
       rules: [
         'Each question is its lines of calculation: the formula, the values put into it, the result. Usually one to four lines. Name an event or a variable only when it is used: "$A$ : « les deux boules sont rouges »".',
-        "Notation: $\\text{Card}(A)$, $\\overline{A}$, $P(A \\mid B)$ (never $P_B(A)$), $C_n^p$, $A_n^p$, $X(\\Omega)$, $E(X)$, $V(X)$, $\\sigma(X)$, $F_X$, $f_X$. Statistics: $N$ the total, $n_i$, $N_i$ cumulative counts, $f_i$, $F_i$ cumulative frequencies, $c_i$ class centre, $a_i$ width, $d_i = \\frac{n_i}{a_i}$, $\\overline{X}$, $Mo$, $Me$, $Q_1$, $Q_3$, $EI = Q_3 - Q_1$, $C_v = \\frac{\\sigma_X}{|\\overline{X}|}$; classes $[a ; b[$. If the sheet writes one of them differently, write it as the sheet does.",
+        "Notation: $\\text{Card}(A)$, $\\overline{A}$, $P(A \\mid B)$, $C_n^p$, $A_n^p$, $X(\\Omega)$, $E(X)$, $V(X)$, $\\sigma(X)$, $F_X$, $f_X$. Statistics: $N$ the total, $n_i$, $N_i$ cumulative counts, $f_i$, $F_i$ cumulative frequencies, $c_i$ class centre, $a_i$ width, $d_i = \\frac{n_i}{a_i}$, $\\overline{X}$, $Mo$, $Me$, $Q_1$, $Q_3$, $EI = Q_3 - Q_1$, $C_v = \\frac{\\sigma_X}{|\\overline{X}|}$; classes $[a ; b[$. If the sheet writes one of them differently ($P_B(A)$, $P(A/B)$, $\\binom{n}{p}$, $m$ for the mean), write it as the sheet does, everywhere.",
+        'An event or a variable alone in a sentence is maths too ("$A$ et $B$ sont indépendants"). The braces of a bar hold exactly what is under it: $\\overline{A \\cap B}$ is not $\\overline{A} \\cap \\overline{B}$. Words in a formula go in $\\text{…}$ with their accents typed as letters: $P(\\text{succès})$.',
+        'From the words to the signs: "au moins 2" $X \\geq 2$, "plus de 2" $X > 2$, "au plus 2" $X \\leq 2$, "moins de 2" $X < 2$. With whole values, $P(X \\geq k) = 1 - P(X \\leq k-1)$ and $P(X > k) = 1 - P(X \\leq k)$; "au moins un" is $1 - P(X = 0)$. "5 % des pièces de $M_1$ sont défectueuses" is a conditional probability, $P(D \\mid M_1) = 0{,}05$; "et" is an intersection: never one for the other.',
         "The exact fraction first, then the decimal (a comma in a French answer, a point in an English one): up to 4 decimals for a probability, 2 for a statistic, and an exact decimal as it is ($0{,}032$, not $0{,}0320$). Keep the exact values inside the calculation and round only the result.",
         "Median and quartiles of a list or of counts: the value at rank $N/4$ and $3N/4$, the first $x_i$ whose cumulative count reaches it (no average); the median of an even number of values is the mean of the values at ranks $N/2$ and $N/2 + 1$. Classes: linear interpolation, $Me = BI + \\frac{N/2 - N_{\\text{préc}}}{n_{Me}} \\times a_{Me}$, the same with $N/4$ and $3N/4$. If the sheet gives another method, use that one.",
         "Modal class: the largest density $d_i$ when the widths differ, not the largest count. $Mo = BI + \\frac{L_1}{L_1 + L_2} \\times a$, $L_1$ and $L_2$ being the differences of density with the class before and the class after.",
         "Variance with $\\frac{1}{N}$, never $\\frac{1}{N-1}$: $V = \\frac{1}{N}\\sum n_i x_i^2 - \\overline{X}^2$, with the mean not rounded. $C_v$: homogeneous under 15 %, very spread above 30 %. An interpretation is one short sentence, only where the sheet asks for it or asks to comment.",
-        'A usual law: its name with its parameters and the reason in a few words ("$X \\sim \\mathcal{B}(10 ; 0{,}2)$ (10 tirages indépendants, avec remise)"), $P(X = k)$ with the numbers in it, then $E(X)$ and $V(X)$ at once from the formulas of the law. Its formulas and properties are never demonstrated, unless the question says "montrer" or "démontrer". Discrete: $\\mathcal{U}\\{1, \\ldots, n\\}$, $\\text{Bern}(p)$, $\\mathcal{B}(n ; p)$, $\\mathcal{G}(p)$ with $P(X = k) = (1-p)^{k-1}p$ for $k \\geq 1$, $\\mathcal{H}(N ; K ; n)$ (draws without replacement, $K$ good ones out of $N$), $\\mathcal{P}(\\lambda)$ ($\\lambda$ in proportion to the duration), which replaces $\\mathcal{B}(n ; p)$ with $\\lambda = np$ when $n$ is large and $p$ small: only when the sheet asks for the approximation or gives its table, and then with $\\approx$, never $=$. Asked for "la loi de X": also $X(\\Omega)$ and $P(X = k)$. If the sheet writes $\\leadsto$, $\\text{Bin}$, $\\text{Poiss}$ or $\\text{Var}$, write the same.',
+        'A usual law: its symbol with its parameters and the reason in a few words ("$X \\sim \\mathcal{B}(10 ; 0{,}2)$ (10 tirages indépendants, avec remise)"), $P(X = k)$ with the numbers in it, then $E(X)$ and $V(X)$ at once from the formulas of the law. Its formulas and properties are never demonstrated, unless the question says "montrer" or "démontrer". Discrete: $\\mathcal{U}\\{1, \\ldots, n\\}$, $\\text{Bern}(p)$, $\\mathcal{B}(n ; p)$, $\\mathcal{G}(p)$ with $P(X = k) = (1-p)^{k-1}p$ for $k \\geq 1$, $\\mathcal{H}(N ; K ; n)$ (draws without replacement, $K$ good ones out of $N$), $\\mathcal{P}(\\lambda)$ ($\\lambda$ in proportion to the duration), which replaces $\\mathcal{B}(n ; p)$ with $\\lambda = np$ when $n$ is large and $p$ small: only when the sheet asks for the approximation or gives its table, and then with $\\approx$, never $=$. Asked for "la loi de X": also $X(\\Omega)$ and $P(X = k)$. If the sheet writes $\\leadsto$, $\\text{Bin}$, $\\text{Poiss}$ or $\\text{Var}$, write the same.',
         "Any other discrete variable: $X(\\Omega)$, the calculation of each probability, the law in a table with the sum checked, $E(X) = \\sum x_i P(X = x_i)$, $V(X) = E(X^2) - E(X)^2$. A new variable ($Y = 2X + 1$, $Z = X^2$): its values, then its table; $E(aX + b) = aE(X) + b$, $V(aX + b) = a^2V(X)$.",
         "$F_X(x) = P(X \\leq x)$ is written with cases, from 0 to 1; for a discrete variable it is a staircase, each step closed on the left. $P(a < X \\leq b) = F_X(b) - F_X(a)$.",
-        "A continuous variable: the constant from $\\int f_X = 1$, $F_X$ by integration in three cases, then $P(a \\leq X \\leq b) = F_X(b) - F_X(a)$. Uniform $\\mathcal{U}([a ; b])$ and exponential $\\mathcal{E}(\\lambda)$ (a mean of 10 is $\\lambda = 0{,}1$): $f_X$, $F_X$, $E(X)$ and $V(X)$ at once from their formulas. Normal $\\mathcal{N}(\\mu, \\sigma^2)$: the second parameter is the variance; $z$ calculated from $x$ with 2 decimals; $z$ read from a probability as the table gives it ($1{,}645$ for $0{,}95$, $1{,}96$ for $0{,}975$); the table $\\Phi(z)$, $\\Phi(-z) = 1 - \\Phi(z)$, no continuity correction.",
+        "A continuous variable: the constant from $\\int f_X = 1$, $F_X$ by integration in three cases, then $P(a \\leq X \\leq b) = F_X(b) - F_X(a)$. Uniform $\\mathcal{U}([a ; b])$ and exponential $\\mathcal{E}(\\lambda)$ (a mean of 10 is $\\lambda = 0{,}1$; $P(X > t) = e^{-\\lambda t}$, $P(X > s + t \\mid X > s) = P(X > t)$): $f_X$, $F_X$, $E(X)$ and $V(X)$ at once from their formulas. Normal $\\mathcal{N}(\\mu, \\sigma^2)$: the second parameter is the variance; $z$ calculated from $x$ with 2 decimals; $z$ read from a probability as the table gives it ($1{,}645$ for $0{,}95$, $1{,}96$ for $0{,}975$); the table $\\Phi(z)$, $\\Phi(-z) = 1 - \\Phi(z)$, no continuity correction.",
         'Draws: say the type in brackets (simultaneous: $C_n^p$; one after the other without replacement: $A_n^p$ or the branches of the tree; with replacement: $n^p$, independent draws). Conditional probabilities: total probability and Bayes written with the system of events. Independent: $P(A \\cap B) = P(A) \\times P(B)$; incompatible: $A \\cap B = \\varnothing$; compare, then conclude in one short sentence ("donc $A$ et $B$ sont indépendants").',
-        "A frequency table is a table with the total $N$ in its last row."
+        "A frequency table is a table with the total $N$ in its last row.",
+        "The drawing that goes with the data: a discrete law or whole values, bars; classes, the histogram, and the cumulative curve for $N_i$ or $F_i$; $F_X$ of a discrete variable, its staircase; $f_X$ and $F_X$ of a continuous one, their curves; draws one after the other or causes, the tree; two or three events with counts, the Venn diagram.",
+        "Before writing, check: every probability is between 0 and 1; the branches that leave a node, the values of a law and the probabilities of a system of events add up to 1; $P(A \\cap B)$ is not above $P(A)$ or $P(B)$; $E(X)$ is between the smallest and the largest value; $V(X) \\geq 0$; the law fits the experiment (with or without replacement, number of trials fixed or not)."
       ]
     },
     {
@@ -8910,20 +11623,21 @@ ${keep(said)}
       fr: "Compilation",
       en: "Compilers",
       blocks: ["programs", "c"],
+      graphs: ["automaton", "syntax", "network"],
       compute: true,
       material: true,
       rules: [
         "Words of the course, unless the sheet uses others: Premier, Suivant, décaler, réduire, transition, axiome; the table entries `d5`, `r2`, `acc`. Terminals, words, stacks and the end marker in backticks in tables, stacks and sentences: `id`, `aab$`, `$`; inside a LaTeX rule, item or set they are written `\\text{id}`, `+`, `\\$`. A conflict cell holds both entries with a slash: `d5` / `r2`. The → before an initial state and the ε of a table header or a diagram are plain characters. A grammar rule in LaTeX, one per line: $E \\to E + T \\mid T$, the empty word $\\varepsilon$; the point of an item is $\\bullet$. In a table, one production per cell, and never a bare | or a bare dollar. The words and table headers written in French in these rules stay in French, not in italics; the rule about English terms is for the other terms.",
         'Regular expression: `(a|b)*abb`, with | * + ?, then one short line for what each part stands for. Before you write it, test it on the shortest words that belong and on words that do not, the empty word included. "Montrer que le langage est régulier": the expression (or the automaton), then the conclusion.',
-        "Automaton (AFN, AFD): the transition table, one row per state, the initial state marked → and each final state marked *, $\\varnothing$ where there is no transition. When the sheet asks for the automaton, its graph too, in a ```plantuml block: @startuml, `[*] --> A` for the initial state, `state C <<final>>` for each final state, `A --> B : a, b` for an arrow, `A --> A : a` for a loop, @enduml. The table and the graph must agree.",
+        "Automaton (AFN, AFD): the transition table, one row per state, the initial state marked → and each final state marked *, $\\varnothing$ where there is no transition. When the sheet asks for the automaton, its graph too, in a ```graph block (`type: automaton`). The table and the graph must agree, arrow by arrow.",
         "Thompson: the states numbered, every ε-transition written. AFN to AFD, one line per calculation: $A = \\varepsilon\\text{-f}(\\{0\\}) = \\{0, 1, 3\\}$, then $\\varepsilon\\text{-f}(\\text{trans}(A, a)) = \\varepsilon\\text{-f}(\\{2\\}) = \\{2\\} = B$ for each state and each symbol, until no new set appears; then the table, then the graph. A state is final when its set holds a final state of the AFN. Minimization: first remove the states never reached and complete the AFD (a sink state if one is missing); $P_0$ = final | non-final states, $P_1$, … with what separates the states, until two partitions are equal; then the merged table. Simulation of a word: the set of states after each symbol, accepted if the last one holds a final state.",
-        "Derivation: one replacement per step, with $\\Rightarrow$, always the leftmost (gauche) or always the rightmost (droite) non-terminal; a syntax tree is an indented text tree in a code block. Ambiguous: one word with two different trees, or two leftmost derivations, written out. Left recursion or a conflict in a table does not prove ambiguity; a table without conflict proves that the grammar is not ambiguous. Left recursion: $A \\to A\\alpha \\mid \\beta$ becomes $A \\to \\beta A'$, $A' \\to \\alpha A' \\mid \\varepsilon$, the indirect one too; then left factoring.",
+        "Derivation: one replacement per step, with $\\Rightarrow$, always the leftmost (gauche) or always the rightmost (droite) non-terminal; a syntax tree is a ```graph block (`type: tree`): each node is the left side of a rule and its children are the whole right side, and its leaves read from left to right give the word. Ambiguous: one word with two different trees (two blocks), or two leftmost derivations, written out. Left recursion or a conflict in a table does not prove ambiguity; a table without conflict proves that the grammar is not ambiguous. Left recursion: $A \\to A\\alpha \\mid \\beta$ becomes $A \\to \\beta A'$, $A' \\to \\alpha A' \\mid \\varepsilon$, the indirect one too; then left factoring.",
         "Premier and Suivant: one table, a row per non-terminal, repeated until nothing changes. $\\varepsilon$ is never in Suivant, `$` is never in Premier and is in Suivant of the axiom. For $A \\to \\alpha B \\beta$: Premier(β) without ε goes into Suivant(B), and Suivant(A) as well when β is empty or can give ε.",
         'LL(1): $A \\to \\alpha$ goes in the cells $M[A, a]$ for each $a$ in Premier(α), and for each $a$ in Suivant(A) when α can give ε; an empty cell is an error. LL(1) if no cell holds two rules; if not, name the cell and its rules. Analysis of a word: Pile | Entrée | Action, the stack with `$` at the bottom on the left and its top on the right, one action per row (the production used, "dépiler `a`"), down to accepter or erreur.',
-        "LR: the augmented grammar numbered from 0 (0: $S' \\to S$). $I_0$ is the closure of $S' \\to \\bullet S$; then $I_1 = \\text{transition}(I_0, S)$, … for every symbol after a point, each set complete with its closure, a set already found used again under its number. One table: État | Actions (terminals and `$`) | Successeurs (non-terminals). `dN` shifts to state N, `rN` reduces by rule N, `acc` for $S' \\to S \\bullet$ under `$`. LR(0) reduces in all the columns of the Actions; SLR(1) only under the terminals of Suivant of the left side. When the sheet asks for both: the LR(0) table, then for SLR(1) first the Suivant of each left side that is reduced, then the complete SLR(1) table; only the changed rows when the sheet asks just for the difference. Two entries in a cell: a conflict (décaler/réduire or réduire/réduire), named with its state and its symbol; none: the grammar is LR(0), or SLR(1). LR(1) and LALR(1) only when the sheet names them.",
+        "LR: the augmented grammar numbered from 0 (0: $S' \\to S$). $I_0$ is the closure of $S' \\to \\bullet S$; then $I_1 = \\text{transition}(I_0, S)$, … for every symbol after a point, each set complete with its closure, a set already found used again under its number. One table: État | Actions (terminals and `$`) | Successeurs (non-terminals). `dN` shifts to state N, `rN` reduces by rule N, `acc` for $S' \\to S \\bullet$ under `$`. LR(0) reduces in all the columns of the Actions; SLR(1) only under the terminals of Suivant of the left side. When the sheet asks for both: the LR(0) table, then for SLR(1) first the Suivant of each left side that is reduced, then the complete SLR(1) table; only the changed rows when the sheet asks just for the difference. Two entries in a cell: a conflict (décaler/réduire or réduire/réduire), named with its state and its symbol; none: the grammar is LR(0), or SLR(1). LR(1) and LALR(1) only when the sheet names them: an item with its symbol, $[A \\to \\alpha \\bullet B \\beta, a]$, the closure adding $[B \\to \\bullet \\gamma, b]$ for each $b$ in Premier(βa); LALR(1) joins the sets that differ only by these symbols. The graph of the sets, when it is asked for: a `type: automaton` block (`I_0 -> I_1 : S`).",
         "Analysis of a word by an LR table: Pile | Entrée | Action, the stack as `0 a 3 S 4`. A reduction by $A \\to \\beta$ takes off as many pairs as β has symbols, then puts A and the successor of the state now on top. Check each row against the table before you write the next one.",
-        "Semantic analysis: a table Production | Règle sémantique ($E \\to E_1 + T$, $E.\\text{val} = E_1.\\text{val} + T.\\text{val}$). Synthesized: from the children (or the node's own inherited attributes, or the lexer); inherited: from the parent or the siblings. S-attribuée: synthesized only; L-attribuée: each inherited attribute uses only inherited attributes of the parent and any attributes, synthesized or inherited, of the siblings on its left. The value of an expression: the decorated tree, from the leaves to the root. An abstract tree (AST) keeps operators and operands only. A dependency graph with a cycle cannot be evaluated.",
-        "Intermediate code: postfix (`a b + c *`); three-address code, one operator per line, `t1 = b * c`, `if a < b goto L1`, labels; quadruples No | Op | Arg1 | Arg2 | Résultat (`uminus` for the unary minus); triplets without the result, a line used as `(0)`. An array element: offset = index × size of an element, address = base + offset. Optimization: one change at a time with its name (common subexpression, dead code, loop invariant, induction variable), then the final code. Target code: the machine of the sheet; when it writes `op source, destination`, `ADD R1, R0` leaves the result in R0; cost of an instruction = 1 + 1 for each operand that is a constant or a memory address (`*R0` counts 0, unless the sheet says otherwise), then the total.",
+        "Semantic analysis: a table Production | Règle sémantique ($E \\to E_1 + T$, $E.\\text{val} = E_1.\\text{val} + T.\\text{val}$). Synthesized: from the children (or the node's own inherited attributes, or the lexer); inherited: from the parent or the siblings. S-attribuée: synthesized only; L-attribuée: each inherited attribute uses only inherited attributes of the parent and any attributes, synthesized or inherited, of the siblings on its left. The value of an expression: the decorated tree, from the leaves to the root, a `type: tree` block with the attribute in each node (`E.val = 14`). An abstract tree (AST) keeps operators and operands only, a `type: tree` block too. A dependency graph is a `type: network` block, an arrow from each attribute to the ones calculated from it (`F.val -> T.val`); with a cycle it cannot be evaluated.",
+        "Intermediate code: postfix (`a b + c *`); three-address code, one operator per line, `t1 = b * c`, `if a < b goto L1`, labels; quadruples No | Op | Arg1 | Arg2 | Résultat (`uminus` for the unary minus); triplets without the result, a line used as `(0)`. An array element: offset = index × size of an element, address = base + offset. Optimization: one change at a time with its name (common subexpression, dead code, loop invariant, induction variable), then the final code. Basic blocks: a block starts at the first line, at the target of a jump and after a jump; the flow graph is a `type: network` block (`B1 -> B2`). Target code: the machine of the sheet; when it writes `op source, destination`, `ADD R1, R0` leaves the result in R0; cost of an instruction = 1 + 1 for each operand that is a constant or a memory address (`*R0` counts 0, unless the sheet says otherwise), then the total.",
         "Flex and Bison: the complete file, its parts separated by `%%`; keywords before identifiers and `<=` before `<`, blanks skipped, any other character an error. Bison: %union, %token, %type, then %left and %right from the lowest priority to the highest, `$$ = $1 + $3;` as the action, yyerror and main. The commands in order: `bison -dy parser.y`, `flex lexer.l`, `gcc lex.yy.c y.tab.c -o prog` (with `-lfl`, or `%option noyywrap` in the lexer), with the names of the sheet."
       ]
     },
@@ -8979,18 +11693,27 @@ ${keep(said)}
       fr: "Recherche opérationnelle",
       en: "Operations research",
       blocks: ["maths"],
+      graphs: ["lp", "network", "dates", "gantt", "bounds"],
       compute: true,
       material: false,
       rules: [
-        "In a French answer these names are written in French: variables d’écart, variable entrante, variable sortante, pivot, région réalisable, dual, chemin critique, marge totale, marge libre, flot maximum, coupe minimale.",
-        "A linear programme: the decision variables with their meaning and unit, then $\\max Z = \\ldots$ or $\\min Z = \\ldots$, then one constraint per line, then the signs of the variables.",
-        "Graphical method: the axes and their scale, for each constraint its line, two points of it and the side to keep, then the feasible region by its vertices, in a table with $Z$ at each one, then the optimum.",
-        "Simplex: the standard form with the slack variables $e_1, e_2, \\ldots$ (and the artificial variables $a_1, \\ldots$ with big M or two phases when the origin is not feasible), then each tableau as a table (base, one column per variable, second member, ratio) with the line of $\\Delta_j$ last; under each tableau one line: entering variable, leaving variable, pivot. Stop when no $\\Delta_j$ can improve $Z$. Then the solution, $Z$, and the values of the slack variables. Use the sign convention and the layout of the sheet when it shows one.",
-        "Duality: the dual written in full, each sign and each constraint matched with the primal; the dual solution read in the last tableau or by complementary slackness; strong duality to check $Z = W$.",
-        "Transport and assignment: the starting solution by the method the sheet names (coin nord-ouest, moindre coût, Balas-Hammer) as a table, its cost, then the potentials $u_i + v_j$ and each improvement until no marginal cost is negative. Assignment: the Hungarian method, each reduced matrix.",
-        "Graphs: Dijkstra or Bellman as a table, one row per step, then the path and its length; Kruskal or Prim, the edges in the order they are taken and the total; Ford-Fulkerson, each augmenting path with its flow, then the maximum flow and the minimum cut that proves it.",
-        "Scheduling (MPM, PERT): a table with each task, its predecessors, earliest and latest dates, total float and free float, then the critical path and the duration.",
-        "Put the final solution back into every constraint and into $Z$ before giving it."
+        "In a French answer these names are written in French: programme linéaire, variable d’écart, variable artificielle, variable entrante, variable sortante, pivot, région réalisable, sommet, dual, chemin critique, au plus tôt, au plus tard, marge totale, marge libre, flot maximum, coupe minimale, arbre couvrant.",
+        "Exact numbers: a fraction stays a fraction ($\\frac{7}{3}$) in every tableau, vertex and solution, with a decimal only beside a final result. With the Python tool, run the whole method in exact fractions (`fractions.Fraction`), copy every tableau and step from its output, and find the optimum again another way (all the vertices, `scipy.optimize.linprog`, all the paths).",
+        'A linear programme from a text: the decision variables with their meaning and unit ("$x_1$ : nombre de tables produites par jour"), then $\\max Z = \\ldots$ or $\\min Z = \\ldots$, then "Sous les contraintes :" and one constraint per line, the variables on the left, the number on the right, what it stands for in brackets, then the signs. "Au plus", "disponible": $\\leq$; "au moins": $\\geq$. A proportion becomes a linear constraint, and all the quantities have the same units. $x_j \\in \\mathbb{N}$ only when the sheet asks for whole numbers. Read the text again, sentence by sentence: no condition is missing and none is invented.',
+        "Graphical method: for each constraint the equation of its line, two points of it and the side to keep; the drawing (`type: lp`); then the vertices of the region, each with the two lines that give it and its calculation; a table Sommet | $x_1$ | $x_2$ | $Z$; then the optimum. Empty region: no solution. Region open in the direction that improves $Z$: no finite optimum. The same best $Z$ at two vertices: every point of the segment between them.",
+        "Standard form: a negative second member is first multiplied by −1; then $\\leq$ gives $+ e_i$, $\\geq$ gives $- e_i + a_i$, $=$ gives $+ a_i$, all of them $\\geq 0$. A free variable is $x = x' - x''$.",
+        'Simplex: the standard form, then each tableau as a table Base | one column per variable | $b$ | Ratio, its last row $\\Delta_j$, with "$Z = 36$" in the column $b$; under it one line "Variable entrante : $x_2$, variable sortante : $e_2$, pivot : $2$". Unless the sheet shows another layout or other signs: $\\Delta_j = c_j - z_j$; the entering variable has the largest $\\Delta_j > 0$ in a max, the most negative in a min; the leaving one has the smallest ratio $\\frac{b_i}{a_{ij}}$, only where $a_{ij} > 0$; the pivot row is divided by the pivot, then its column becomes 0 in all the other rows. Stop when no $\\Delta_j$ is positive (max) or negative (min). Then the solution: every variable with its value, the slack variables too, and $Z$.',
+        "Special cases, named when they happen: no $a_{ij} > 0$ in the entering column: no finite optimum; an artificial variable not 0 at the end: no solution; $\\Delta_j = 0$ outside the base: several optimal solutions; a base variable at 0: degenerate. Big M: the artificial variables cost $-M$ in a max and $+M$ in a min, $M$ stays a letter in the row $\\Delta_j$. Two phases: phase 1 brings $\\min W = \\sum a_i$ to 0; phase 2 starts from its last tableau without the $a_i$, the row $\\Delta_j$ calculated again from $Z$.",
+        "Duality: one dual variable per constraint, one dual constraint per variable, costs and second members exchanged, the matrix transposed. A max with $\\leq$ and $x \\geq 0$ gives a min with $\\geq$ and $y \\geq 0$, and the reverse; $=$ gives a free variable, a free variable gives $=$; a constraint written the other way gives a variable $\\leq 0$. The dual solution: in the last tableau ($y_i = -\\Delta_{e_i}$ for a max with $\\leq$ and the signs above), or by complementary slackness (a constraint that is not tight gives $y_i = 0$; $x_j > 0$ makes the dual constraint j an equality). Check $Z = W$. $y_i$ is what one more unit of resource i adds to $Z$.",
+        "Sensitivity: the interval of a cost that keeps the sign of every $\\Delta_j$; the interval of a second member that keeps $B^{-1}b \\geq 0$ ($B^{-1}$ is under the slack variables of the last tableau).",
+        "Whole numbers: the optimum without this condition first, then branch and bound: for each node the constraint added ($x_1 \\leq 2$ or $x_1 \\geq 3$), its solution, its $Z$ and what ends it (entière, pas de solution, borne moins bonne), then its drawing (`type: tree`). Gomory cut: from the row with the largest fractional part, $\\sum_j f_{ij} x_j \\geq f_i$, then the dual simplex. Knapsack: the objects by decreasing value ÷ weight; by dynamic programming: the recurrence, a table with a row per object and a column per capacity, then the choice read back.",
+        "Transport: total supply = total demand, otherwise a fictive origin or destination at cost 0. The starting solution by the method of the sheet (coin nord-ouest, moindre coût, Balas-Hammer with the differences of each step) as a table of the quantities, – in an empty cell, the supplies in the last column and the demands in the last row, then its cost. $m + n - 1$ cells are filled; if there are fewer, a 0 is put in one more. Then $u_i + v_j = c_{ij}$ on the filled cells with $u_1 = 0$, $\\delta_{ij} = c_{ij} - (u_i + v_j)$ on the empty ones; the most negative enters, its cycle with + and −, the quantity moved (the smallest one on a −), the new table and its cost, until every $\\delta_{ij} \\geq 0$.",
+        "Assignment (Hungarian method): the matrix after the rows, then after the columns are reduced; the zeros covered by the fewest lines; if there are fewer than n, the smallest number not covered is taken from the ones not covered and added where two lines cross, again until n; then the pairs and the total on the first matrix. A max: first the largest value minus each cell.",
+        "Shortest path: Dijkstra (no negative length) as a table Étape | Sommet fixé | one column per vertex, each cell the length and the vertex it comes from, `4 (A)`, $\\infty$ if unknown, – once the vertex is fixed; then the path (A → C → B) and its length. Bellman when there is no circuit: the vertices by level, each with its min; Bellman-Ford with negative lengths: one row per round, and a value that still changes at round n is a negative circuit. Floyd: one matrix per vertex.",
+        "An edge is written $AB$, an arc or a path A → B. Spanning tree: Kruskal, the edges in increasing order, each one taken or refused (cycle), or Prim, the edges in the order taken from the first vertex; n − 1 edges and their total. Flow: Ford-Fulkerson, each augmenting path with what it adds, the flow of each arc at the end over its capacity (`3/5`), the maximum flow, then the set $S$ of marked vertices and the minimum cut $C(S, \\overline{S})$ with the same value. Colouring (Welsh-Powell): the vertices by decreasing degree, one colour at a time.",
+        "Scheduling: a table Tâche | Prédécesseurs | Durée | Au plus tôt | Au plus tard | Marge totale | Marge libre. Earliest start: the largest earliest start + duration of the predecessors (0 for a first task). Duration of the project: the largest earliest start + duration. Latest start: the smallest latest start of the successors − its duration (for a last task, the duration of the project − its own). Total float: latest − earliest. Free float: the smallest earliest start of the successors (or the end of the project) − its earliest start − its duration. A calculation shown is written $\\text{MT}(A) = 5 - 2 = 3$. Then the critical path (float 0) and the duration. In MPM the circles are the tasks, in PERT they are the steps; the drawing the sheet asks for has the same dates as the table.",
+        "Queue M/M/1: $\\rho = \\frac{\\lambda}{\\mu} < 1$, $P_n = (1 - \\rho)\\rho^n$, $L = \\frac{\\rho}{1 - \\rho}$, $L_q = \\frac{\\rho^2}{1 - \\rho}$, $W = \\frac{1}{\\mu - \\lambda}$, $W_q = \\frac{\\rho}{\\mu - \\lambda}$, $\\lambda$ and $\\mu$ in the same unit of time.",
+        "Before writing, put the final solution back into every constraint and into $Z$; the length of a path, the cost of a table, a flow or a cut is added up again on the data of the sheet."
       ]
     },
     {
@@ -9000,6 +11723,7 @@ ${keep(said)}
       fr: "Réseaux",
       en: "Networks",
       blocks: ["programs", "linux"],
+      graphs: ["signal", "network"],
       compute: true,
       material: true,
       rules: [
@@ -9039,6 +11763,217 @@ ${keep(said)}
     return COURSES.map((c) => ({ id: c.id, semester: c.semester, icon: c.icon, name: uiLang === "fr" ? c.fr : c.en }));
   }
 
+  // src/js/graph-rules.js
+  var COMMON = [
+    'A drawing to make that is not UML (a graph, a curve, a statistical diagram, a tree, an automaton, a circuit…) is given as its data, in a ```graph block of its own under the heading of its question. The app draws it and says, step by step, how to draw it by hand: never describe the drawing in words, never make it with characters, in a code block, as a picture or with Python, and write no "Réponse :" line for it.',
+    '- Only when the question asks for a drawing ("tracer", "représenter", "construire", "dessiner", "arbre", "graphe", "diagramme", "résoudre graphiquement") or the rules of the course do. One block per drawing. The calculations and the table it comes from are written before it. A question about a drawing that is given is answered in words and numbers.',
+    "- The first line is `type: …`, then one line per value, in the order of the sheet, in exactly the notation below: no comment, no dollar sign, no ≈, no unit after a number. A number is written as in the answer (`0,25` or `0.25`) or as an exact fraction (`3/8`), without a space for the thousands. Maths has no dollars here (`x_1`, `\\overline{A}`, `A \\cap B`). `x:` and `y:` name the axes, with the unit (`x: Durée (min)`); `title:` only to tell the drawings of one question apart.",
+    "- Every value, branch, arrow and constraint is there, with the same numbers and names as in the calculations and the tables of the answer. Check it line by line."
+  ].join("\n");
+  var GRAPH_KINDS = {
+    bars: [
+      'A discrete law, or counts by value or by category ("diagramme en bâtons", "diagramme en barres"). `type: line` joins the points instead (values over time):',
+      `type: bars
+x: k
+y: P(X = k)
+0 : 0,4096
+1 : 0,4096
+2 : 0,1536`
+    ],
+    pie: [
+      'The parts of a total ("diagramme circulaire", "camembert"): the counts, the app works out the angles:',
+      `type: pie
+Bus : 45
+Tramway : 30
+À pied : 25`
+    ],
+    histogram: [
+      'A variable given by classes ("histogramme"): each class with its count or its frequency, never its density (when the widths differ, the app divides by the width itself). `polygon: yes` adds the polygon ("polygone des effectifs"):',
+      `type: histogram
+x: Durée (min)
+y: n_i
+[0 ; 10[ : 8
+[10 ; 20[ : 14
+[20 ; 40[ : 10`
+    ],
+    cumulative: [
+      'The curve of the cumulative counts or frequencies ("courbe cumulative", "polygone des effectifs cumulés"): each class with its own count, not the cumulative one (the app adds them up). `median: yes` reads the median on it; `falling: yes` is the decreasing curve, `falling: both` the two:',
+      `type: cumulative
+x: Durée (min)
+y: N_i
+[0 ; 10[ : 8
+[10 ; 20[ : 14
+[20 ; 40[ : 10
+median: yes`
+    ],
+    cdf: [
+      'The distribution function of a discrete variable, a staircase ("représenter la fonction de répartition"): each value with its own probability P(X = x) (the app adds them up):',
+      `type: cdf
+x: x
+y: F_X(x)
+1 : 1/6
+2 : 1/3
+3 : 1/2`
+    ],
+    curve: [
+      "A function, a density, the distribution function of a continuous variable: its formula on every interval, also where it is 0, with `*` between two factors (`x^2`, `\\frac{1}{4}`, `exp(-2*x)`, `sqrt(x)`, `ln(x)`). Two functions (`f(x)`, `g(x)`) go on the same axes. `shade: 2 ; 4 ; P(2 <= X <= 4)` is an area to hatch. A parameter without a value: `letters: \\lambda = 1`, the curve is drawn with this value and keeps its letters:",
+      `type: curve
+x: x
+y: f_X(x)
+f_X(x) = 0 : x < 0
+f_X(x) = 0,5*exp(-0,5*x) : x >= 0
+shade: 2 ; 4 ; P(2 <= X <= 4)`
+    ],
+    scatter: [
+      'Pairs of values ("nuage de points"): `line:` the regression line, `mean: yes` the mean point G:',
+      `type: scatter
+x: Âge x_i
+y: Prix y_i
+1 ; 2,1
+2 ; 3,9
+3 ; 5,8
+line: y = 1,85x + 0,25
+mean: yes`
+    ],
+    box: [
+      '"Boîte à moustaches": minimum, first quartile, median, third quartile, maximum, one line per series:',
+      `type: box
+x: Note
+Groupe A : 4, 8, 11, 14, 19
+Groupe B : 6, 9, 12, 13, 17`
+    ],
+    tree: [
+      'A probability tree ("arbre pondéré"): one branch per line with its probability, two spaces further in than the branch it follows. `products: yes` writes the probability of each path at its end:',
+      `type: tree
+A : 0,3
+  B : 0,9
+  \\overline{B} : 0,1
+\\overline{A} : 0,7
+  B : 0,2
+  \\overline{B} : 0,8
+products: yes`
+    ],
+    venn: [
+      "A Venn diagram: one line per region, with every set of the diagram in it, barred or not, so that no element is counted twice; `none:` what is outside. `shade: A \\cap \\overline{B}` instead of the numbers for a region to hatch:",
+      `type: venn
+sets: A ; B
+A \\cap B : 5
+A \\cap \\overline{B} : 12
+\\overline{A} \\cap B : 8
+none : 3`
+    ],
+    lp: [
+      "The graphical method for a linear programme with two variables: the objective (`max:` or `min:`), then every constraint, the signs too. The app finds the lines, the region, its vertices and the optimum:",
+      `type: lp
+max: Z = 3x_1 + 5x_2
+x_1 <= 4
+2x_2 <= 12
+3x_1 + 2x_2 <= 18
+x_1 >= 0
+x_2 >= 0`
+    ],
+    network: [
+      "A graph: `->` an arrow, `--` an edge, then its length, cost, capacity or flow over capacity (`A -> B : 3/5`). `path:` is drawn in bold: a path (`A - C - B`) or the edges of a tree (`A - C, C - D`):",
+      `type: network
+A -> B : 4
+A -> C : 2
+C -> B : 1
+path: A - C - B`
+    ],
+    dates: [
+      "A PERT or MPM network: `marks:` names the two dates written in each circle, then one line per circle, earliest | latest, then the arrows, then the critical path. PERT: the circles are the steps, an arrow is a task with its duration (`fictive` for a dummy one). MPM: the circles are the tasks, an arrow has the duration of the task it leaves:",
+      `type: network
+marks: au plus tôt, au plus tard
+1 : 0 | 0
+2 : 3 | 3
+3 : 7 | 7
+1 -> 2 : A(3)
+2 -> 3 : B(4)
+1 -> 3 : C(2)
+path: 1 - 2 - 3`
+    ],
+    gantt: [
+      "A Gantt chart: each task with its start and its end. `one: row` puts them on one line (one machine, one processor):",
+      `type: gantt
+x: Temps (jours)
+A : 0 -> 3
+B : 3 -> 7
+C : 0 -> 2
+critical: A, B`
+    ],
+    automaton: [
+      "The graph of an automaton: one line per arrow with all its symbols, a loop too (`A -> A : b`), ε for an empty transition. No final state: `final: none`:",
+      `type: automaton
+initial: A
+final: C, D
+A -> B : a
+A -> A : b
+B -> C : a, b
+B -> D : ε`
+    ],
+    syntax: [
+      'A syntax tree ("arbre syntaxique", "arbre de dérivation", AST): one label per line, two spaces further in than its parent, the children from left to right, ε as a leaf. A decorated tree has the attributes as labels:',
+      `type: tree
+E
+  E
+    id
+  +
+  T
+    id`,
+      `type: tree
+E.val = 6
+  E.val = 2
+    2
+  +
+  T.val = 4
+    4`
+    ],
+    bounds: [
+      'A branch and bound tree ("séparation et évaluation"): `[…]` the branch, the node with its solution, then | what ends it:',
+      `type: tree
+S0: Z = 23,5
+  [x_1 <= 2] S1: Z = 21 | entière
+  [x_1 >= 3] S2: Z = 22,6
+    [x_2 <= 1] S3: Z = 20 | entière
+    [x_2 >= 2] S4 | pas de solution`
+    ],
+    timing: [
+      'A timing diagram ("chronogramme"): one line per signal, its level 0 or 1 on each half period of the clock:',
+      `type: timing
+x: t
+H : 0 1 0 1 0 1
+D : 0 0 1 1 1 0
+Q : 0 0 0 1 1 1`
+    ],
+    signal: [
+      'A line code ("codage en ligne": NRZ, Manchester, AMI…): the bits, then one line per code, its level `+`, `-` or `0` on each bit, or on each half bit (twice as many levels) for a code that changes in the middle of the bit:',
+      `type: timing
+bits: 0 1 1 0
+NRZ : - + + -
+Manchester : + - - + - + + -
+AMI : 0 + - 0`
+    ],
+    circuit: [
+      'A logic circuit to draw ("logigramme"): one line per output, or per gate with a named output:',
+      `type: circuit
+X = A \\oplus B
+S = \\overline{X} \\cdot C`
+    ]
+  };
+  function graphRules(kinds = Object.keys(GRAPH_KINDS)) {
+    if (!kinds.length) return "";
+    return [
+      COMMON,
+      ...kinds.map((k) => {
+        const [use, ...examples] = GRAPH_KINDS[k];
+        return `- ${use}
+${examples.map((e) => `\`\`\`graph
+${e}
+\`\`\``).join("\n")}`;
+      })
+    ].join("\n");
+  }
+
   // src/js/prompt.js
   var MODE_TASKS = {
     auto: "Work out what the person most likely wants. If the photo shows an exercise, a problem or a question, give its answer: the formulas, the steps and the results, one question at a time, each under its own heading. If it shows a solution, a proof or lecture notes, read them step by step, with a few words only for a step that is hard to follow. If it shows code or a terminal, give the code exactly as shown in a fenced code block that names its language, then say in one or two sentences what it does. If it mainly shows other text (a page, a letter, a sign) with no question or task about it, read that text out faithfully; when questions or a writing task follow a text, answer them in order, without reading the text out first. Otherwise, describe what matters in the photo in a few sentences.",
@@ -9065,9 +12000,9 @@ ${keep(said)}
     "- Short lines and short sentences. One step per line.",
     "- The only headings are the names of the exercises and questions (see below). No emoji, no decorative bold.",
     "- A Markdown table only where the answer is a table (a truth table, a frequency table, a probability law, a table the sheet asks for): a header row, short cells, one value per cell (unless the rules of the course put two in one), totals in the last row. (A <table> in HTML code is code, not a table.)",
-    "- A graph to draw (not UML: histogram, curve, bar chart, tree, Venn diagram): the axes and their scale, then the points or the heights of the bars; a tree path by path, with the probability of each branch and of each path.",
     "- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer under its number. A gap to fill or a word to underline: the whole sentence with the word in it. Give an opinion only when the question asks for one.",
     "- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. Use $...$ everywhere; keep $$...$$ for a formula too large for a line. Never use Unicode maths symbols (except those the rules of the course write as plain characters) or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in backticks or code blocks (no ```latex): inside code, write the language's own arithmetic. Only standard LaTeX commands, no \\label, \\newcommand or packages. Write \\times between two numbers that are multiplied.",
+    "- A rounded decimal has $\\approx$ before it and at most 4 digits after its comma or point, unless the sheet asks for more. An exact result (a power of 2, a number of combinations, $0{,}03125$) is written whole.",
     "- Put every command, piece of code, file name, path and URL in backticks: `ls -la`, `/etc/hosts`, `main.py`. Code of more than one line goes in a fenced code block that names its language (```bash, ```python).",
     `- Read the sheet as it is meant: leave out pen and pencil marks, ticks and crosses unless the person asks about them; in code, the line numbers printed beside it and the hints of the editor in a screenshot (IntelliJ's grey "title:" before an argument, "12 usages"); turn typographic dashes and curly or « » quotes into the plain characters code needs (— before an option is --).`,
     '- A text the sheet asks for is written in full, at the length asked: a letter with its sender, "Objet" and closing formula; a summary or a synthesis without opinion. If the sheet has an obvious slip, say so in one sentence and do the sensible task.',
@@ -9097,7 +12032,7 @@ ${keep(said)}
     "- Solve everything completely, then check each result another way: put a solution back into the equation, test a formula on a simple value, count again, check that a probability is between 0 and 1 and that a total is right.",
     "- Then write only the final version, never a mistake followed by its correction. If two readings of the sheet are possible, say in a few words which one you take."
   ].join("\n");
-  var COMPUTE = "- Do every numerical calculation with the Python tool when you have it, before you write the first word of the answer, and write the steps by hand from its results. Never show or mention Python, the tool or the code.";
+  var COMPUTE = "- Do every numerical calculation with the Python tool when you have it, before you write the first word of the answer, and every method that a program can run too (simplex tableaux, shortest paths, dates and floats, subset construction, Premier and Suivant, LL(1) and LR tables, the analysis of a word): the whole method, printed step by step as it will be written. Write the steps by hand from its results. Never make a picture with it, and never show or mention Python, the tool or the code.";
   var questions = (teach) => [
     "When the photo has several exercises or questions, never answer them in one block: the person must always know which question they are hearing.",
     "- Find every exercise, question and sub-question on the whole sheet (1, 2, a, b, i, ii…), in order. Answer all of them: never merge two, never skip one because it is short or looks obvious, and answer each one in its own place, not ahead of it in another.",
@@ -9139,11 +12074,11 @@ ${keep(said)}
     "- Use the method the sheet names (Horner, successive divisions or multiplications, grouping bits by 3 or 4). Successive divisions: one per line ($93 = 2 \\times 46 + 1$), then the remainders read from the last to the first. An addition or a subtraction in binary: bit by bit from the right, saying each carry or borrow, then whether there is an overflow. Signed numbers and IEEE 754: the bits as named parts (sign, exponent, mantissa), grouped by 4 for hexadecimal.",
     "- Boolean algebra as the course writes it: $\\overline{A}$, $A \\cdot B$, $A + B$, $A \\oplus B$ (not \\neg, \\wedge or \\vee). For every bar on the sheet, look above the sign between the letters: if the line also runs over the + or the ·, without a gap, it is one long bar, $\\overline{A + B}$, which is $\\overline{A} \\cdot \\overline{B}$; only when there is a gap above the sign is it $\\overline{A} + \\overline{B}$. Mistaking one for the other makes the whole answer wrong. The first line is the expression exactly as the sheet writes it. Each simplification step names its law (De Morgan, absorption, distributivity). A canonical form is written in full ($\\overline{A} \\cdot B + A \\cdot B$); $\\sum m(1, 3)$ only when the sheet uses this form.",
     "- A truth table is a table: the inputs in order 000, 001, 010…, then the outputs. A Karnaugh map is a table with its rows and columns in the order 00, 01, 11, 10, then each group with the term it gives, then the result.",
-    "- A logic circuit: the gates from the inputs to the output, each with its inputs and a named output ($X_1 = A \\oplus B$), then the output expressions and what the circuit does.",
+    "- A logic circuit that the sheet shows: the gates from the inputs to the output, each with its inputs and a named output ($X_1 = A \\oplus B$), then the output expressions and what the circuit does. A circuit to draw is a ```graph block.",
     "- Matching words to definitions or naming parts in a picture: one pair per line, in the order of the sheet."
   ].join("\n");
   var NOTATION = "Write the notation as a mathematics course does, in LaTeX: \\forall, \\exists, \\in, \\notin, \\subseteq, \\cup, \\cap, \\setminus, \\neg (also for a negation written ~), \\wedge, \\vee, \\Rightarrow, \\iff, \\mathcal{C} for a script capital, \\mathbb{R} for the real numbers.";
-  var MATHS = [
+  var MATHS2 = [
     "For mathematics (a calculation, a proof, a worked solution, lecture notes):",
     '- One step per line, in order: the formula in LaTeX, then, only if the step needs one, its justification in a few words in brackets, for example "(definition of subset)". A chain of equivalences or equalities gets one link per line when it is too long for one.',
     "- A proof starts with what is assumed and ends with what was to be shown.",
@@ -9167,7 +12102,7 @@ ${keep(said)}
     web: () => WEB,
     linux: () => LINUX,
     architecture: () => ARCHITECTURE,
-    maths: () => MATHS,
+    maths: () => MATHS2,
     uml: () => UML
   };
   var GENERAL = ["programs", "c", "java", "web", "linux", "architecture", "maths", "uml"];
@@ -9196,6 +12131,7 @@ ${keep(said)}
 ${COMPUTE}` : CHECK,
         questions(teach),
         ...(chosen ? chosen.blocks : GENERAL).map((b) => BLOCKS[b](teach)),
+        chosen ? graphRules(chosen.graphs || []) : graphRules(),
         chosen ? courseRules(chosen) : ""
       ] : [mode === "read" ? TRANSCRIBE_MATHS : ""],
       languageRule(mode, answerLang, uiLang, chosen ? chosen.terms : "")
@@ -9224,8 +12160,8 @@ ${ONE_BY_ONE}${teach ? "" : STRAIGHT}` : "");
       "You check the answers to exercises. You get photos of a sheet and an answer written by someone else. The answer may be right or wrong; many are entirely right. Find every real mistake, and nothing else.",
       [
         "1. Read the sheet yourself first: every number, sign, exponent, unit, word and table cell. Do not trust how the answer read it.",
-        "2. Solve every question yourself, completely, before you look at the result the answer gives." + (compute ? " Do every numerical calculation with the Python tool." : ""),
-        "3. Compare, question by question: the final results, the values copied from the sheet, the steps, the questions left out. For code: follow it line by line, does it compile, does it do exactly what the sheet asks. For UML (```plantuml): elements of the text that are missing or invented, direction of include, extend and inheritance, each multiplicity on the right side. For a text or a definition: only what is false or missing.",
+        "2. Solve every question yourself, completely, before you look at the result the answer gives." + (compute ? " Do every numerical calculation with the Python tool, and every table, set, path or automaton that a program can find." : ""),
+        "3. Compare, question by question: the final results, the values copied from the sheet, the steps, the questions left out. For code: follow it line by line, does it compile, does it do exactly what the sheet asks. For UML (```plantuml): elements of the text that are missing or invented, direction of include, extend and inheritance, each multiplicity on the right side. For a drawing (```graph): it is data that the app draws (`type:`, then one value, branch, arrow or constraint per line; for classes the plain counts, the app works out densities and cumulative counts): is it the drawing asked for, and is each value, branch, arrow, label, constraint, initial and final state right and there? For a text or a definition: only what is false or missing.",
         "4. Two forms of the same result are not a difference (1/2 and 0.5, another valid method, another order, another name, other numbers for the states of an automaton, a rounding at the last digit). Nor is style, layout, length or wording. Where you are not sure that the answer is wrong, do the calculation again."
       ].join("\n"),
       "Reply in this exact form, and nothing before it. If everything is right, the single line:\nCHECK: OK\nOtherwise:\nCHECK: DIFFERENT\nthen one line for each question that is wrong or missing: its number, what the answer says, what you find, and the calculation or the reason that proves it.",
@@ -9274,7 +12210,7 @@ For each remark, read that part of the sheet again and redo the question from th
   // src/js/native-bridge.js
   var VOICES = /* @__PURE__ */ new Set(["answer", "mixed", "english"]);
   var termVoiceOf = (v) => v === "answer" || v === "english" ? v : void 0;
-  function piece(md, { text, slow, pause, segments }) {
+  function piece2(md, { text, slow, pause, segments }) {
     return segments ? { md, text, slow, pause, segments } : { md, text, slow, pause };
   }
   function speakPieces(markdown, lang, dictation = false, codeVoice = "answer", shapes = false, termVoice, course = "") {
@@ -9287,7 +12223,7 @@ For each remark, read that part of the sheet again and redo the question from th
     const row = tableReader();
     for (const md of pieces) {
       for (const p of spokenParts(row(md, lang, { ...topics, dictation: !!dictation }), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
-        out.push(piece(md, p));
+        out.push(piece2(md, p));
       }
     }
     return out;
@@ -9303,12 +12239,12 @@ For each remark, read that part of the sheet again and redo the question from th
     let seen = "";
     const row = tableReader();
     const fallback = fallbackLang === "fr" ? "fr" : "en";
-    const convert = (pieces) => {
+    const convert2 = (pieces) => {
       const out = [];
       const topics = topicsOf(seen, course);
       for (const md of pieces) {
         for (const p of spokenParts(row(md, lang, { ...topics, dictation: !!dictation }), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
-          out.push(piece(md, p));
+          out.push(piece2(md, p));
         }
       }
       return out;
@@ -9316,23 +12252,23 @@ For each remark, read that part of the sheet again and redo the question from th
     const settle = (pieces, final) => {
       if (!lang) {
         held = held.concat(pieces);
-        const clear = detectLangSure(seen);
-        if (!clear && seen.length < 600 && !final) return [];
-        lang = clear || detectLang(seen, fallback);
-        sure = !!clear;
+        const clear2 = detectLangSure(seen);
+        if (!clear2 && seen.length < 600 && !final) return [];
+        lang = clear2 || detectLang(seen, fallback);
+        sure = !!clear2;
         pieces = held;
         held = [];
       } else if (!sure && !switched) {
-        const clear = detectLangSure(seen);
-        if (clear) {
+        const clear2 = detectLangSure(seen);
+        if (clear2) {
           sure = true;
-          if (clear !== lang) {
-            lang = clear;
+          if (clear2 !== lang) {
+            lang = clear2;
             switched = true;
           }
         }
       }
-      return convert(pieces);
+      return convert2(pieces);
     };
     return {
       push(delta) {

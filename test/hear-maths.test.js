@@ -87,7 +87,7 @@ test('grammars: the comma and the star of the language', () => {
 
 test('tables: where a name ends, and the cells with only a dash', () => {
   const table = '| Tâche | Durée | Début au plus tôt | Marge |\n|---|---|---|---|\n| A | 3 | – | 0 |\n| B | – | – | – |';
-  assert.deepEqual(row(table), ['Tâche; Durée; Début au plus tôt; Marge.', 'ligne grand A: 3; tiret; 0.', 'ligne grand B: Durée, tiret; Début au plus tôt, tiret; Marge, tiret.']);
+  assert.deepEqual(row(table), ['Tâche; Durée; Début au plus tôt; Marge.', 'ligne grand A: 3; tiret; 0.', 'ligne grand B: tiret; tiret; tiret.']);
   assert.deepEqual(row(table, { dictation: false }).slice(1), ['A: Durée, 3; Marge, 0.', 'B.']);
   assert.equal(row("| x | 0 | 2 |\n|---|---|---|\n| f'(x) | - | + |")[1], "f'(x): moins; plus.");
   assert.match(row('| Étape | Sommets |\n|---|---|\n| 2 | {A, C} |')[1], /l'ensemble A, C/);

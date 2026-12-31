@@ -16,7 +16,12 @@ function guessWidth(text, size, bold) {
   return w * size * (bold ? 1.07 : 1);
 }
 
-let widthOf = guessWidth;
+export let widthOf = guessWidth;
+/** Draws with another way to measure the texts (a page passes a real one). */
+export function measuring(measure, draw) {
+  widthOf = measure || guessWidth;
+  try { return draw(); } finally { widthOf = guessWidth; }
+}
 
 /** Lines of at most `max` px (a long word stays whole). */
 function wrap(text, max, size = 13, bold = false) {
@@ -91,17 +96,19 @@ function along(points, share) {
 /**
  * { svg, width, height } for a model of uml.js. `label`: what the picture is, for VoiceOver.
  */
-export function drawUml(model, { measure = guessWidth, label = 'UML' } = {}) {
-  widthOf = measure;
-  try {
-    const d = model.type === 'sequence' ? drawSequence(model) : model.type === 'activity' ? drawActivity(model)
-      : model.type === 'usecase' ? drawUseCases(model) : model.automaton ? drawAutomaton(model) : drawGraph(model);
-    const pad = 10;
-    const width = Math.ceil(d.x2 - d.x1 + 2 * pad), height = Math.ceil(d.y2 - d.y1 + 2 * pad);
-    const svg = `<svg class="uml" xmlns="http://www.w3.org/2000/svg" viewBox="${r1(d.x1 - pad)} ${r1(d.y1 - pad)} ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${esc(label)}">${d.svg}</svg>`;
-    return { svg, width, height };
-  } finally { widthOf = guessWidth; }
+export function drawUml(model, { measure, label = 'UML' } = {}) {
+  return measuring(measure, () => framed(model.type === 'sequence' ? drawSequence(model) : model.type === 'activity' ? drawActivity(model)
+    : model.type === 'usecase' ? drawUseCases(model) : model.automaton ? drawAutomaton(model) : drawGraph(model), label));
 }
+/** The whole picture, from what is drawn and the room it takes. */
+function framed(d, label) {
+  const pad = 10, width = Math.ceil(d.x2 - d.x1 + 2 * pad), height = Math.ceil(d.y2 - d.y1 + 2 * pad);
+  const svg = `<svg class="uml" xmlns="http://www.w3.org/2000/svg" viewBox="${r1(d.x1 - pad)} ${r1(d.y1 - pad)} ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${esc(label)}">${d.svg}</svg>`;
+  return { svg, width, height };
+}
+
+// (graph-draw.js draws with the same pieces)
+export { esc, r1, wrap, rect, segment, shape, element, ending, bounds, framed };
 
 /* ─────────────────────── classes, states, objects: placed by dagre ─────────────────────── */
 

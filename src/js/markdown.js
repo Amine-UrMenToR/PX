@@ -9,7 +9,8 @@ import katex from 'katex';
 import { replaceMath, mapBareMath, latexToSpeech } from './speechmath.js';
 import { fixMath, openMathAt } from './mathfix.js';
 import { rawPieces } from './chunker.js';
-import { umlCard } from './uml-view.js';
+import { umlCard, showFormulas } from './uml-view.js';
+import { DRAWN_NAMES, graphSource, graphLines } from './graph.js';
 
 const MACROS = {
   '\\R': '\\mathbb{R}', '\\N': '\\mathbb{N}', '\\Z': '\\mathbb{Z}', '\\Q': '\\mathbb{Q}', '\\C': '\\mathbb{C}',
@@ -42,6 +43,9 @@ function installLinkHook() {
 // The answer is re-rendered many times while it streams in; each formula is drawn once.
 const texCache = new Map();
 const canDraw = () => !!katex && typeof katex.renderToString === 'function';
+
+showFormulas((tex, display) => renderTex(tex, display));
+const DRAWN_BLOCK = new RegExp(`^[ \\t]*\`\`\`[ \\t]*(?:${DRAWN_NAMES})(?![\\p{L}\\p{N}_-])[\\s\\S]*?(?:\`\`\`|$(?![\\s\\S]))`, 'gimu');
 
 export function renderTex(tex, display) {
   const key = (display ? 'D' : 'I') + wordsLang + tex;
@@ -191,9 +195,9 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
   const cutOut = (s) => {
     // 1. formulas wrapped in code marks become formulas; keep real code out of the maths scan
     const plain = fixMath(s)
-      .replace(/^[ \t]*```[ \t]*(?:plantuml|puml|uml)\b[\s\S]*?(?:```|$(?![\s\S]))/gim, (m) => {
+      .replace(DRAWN_BLOCK, (m) => {
         const card = umlCard(m, wordsLang, arriving && !/```\s*$/.test(m));
-        if (!card) return keepCode(m);
+        if (!card) { const data = graphSource(m); return data == null ? keepCode(m) : graphLines(data); }
         drawings.push(card);
         return `@@KUMLN${drawings.length - 1}@@`;
       })

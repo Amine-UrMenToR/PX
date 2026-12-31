@@ -1,15 +1,22 @@
-// A UML diagram in an answer: the drawing, and under it how to draw it, one step at a time. Each
+// A drawing in an answer. A UML diagram: the picture, and under it how to draw it, one step at a time.
+// A graph (bars, tree, curve, Venn…): how to draw it, all in words, and the picture under them. Each
 // step adds its elements to the picture (in colour) while what comes later stays a faint trace.
 // The voice moves it along (stepForPiece); the arrows do it by hand.
 
 import { umlSource, parseUml, umlSteps, umlKind, umlSkipped } from './uml.js';
 import { drawUml } from './uml-draw.js';
+import { graphSource, parseGraph, graphSteps, graphTitle, graphTrouble } from './graph.js';
+import { drawChart } from './graph-draw.js';
 
 const WORDS = {
   fr: { full: 'Dessin complet', step: (k, n) => `Étape ${k} sur ${n}`, prev: 'Étape précédente', next: 'Étape suivante', zoom: 'Agrandir', close: 'Fermer', smaller: 'Plus petit', bigger: 'Plus grand', arriving: 'Le diagramme arrive…', hint: 'Appuyez sur › pour le dessiner étape par étape.' },
   en: { full: 'Full drawing', step: (k, n) => `Step ${k} of ${n}`, prev: 'Previous step', next: 'Next step', zoom: 'Enlarge', close: 'Close', smaller: 'Smaller', bigger: 'Larger', arriving: 'The diagram is on its way…', hint: 'Press › to draw it step by step.' },
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** How a formula inside a sentence is shown; markdown.js gives it (KaTeX). */
+let formula = (tex) => esc(tex);
+export const showFormulas = (draw) => { formula = draw; };
 
 let pen = null;
 /** The real width of a text on this page, when there is one. */
@@ -26,7 +33,7 @@ function measurer() {
 
 const cache = new Map();
 
-/** The HTML of a ```plantuml block; '' when it can't be drawn (it is then shown as code). */
+/** The HTML of a ```plantuml or a ```graph block; '' when it can't be drawn (it is then shown as code, or as a list). */
 export function umlCard(md, lang = 'en', arriving = false) {
   const w = WORDS[lang] || WORDS.en;
   if (arriving) return `<div class="uml-card uml-wait">${w.arriving}</div>`;
@@ -38,21 +45,43 @@ export function umlCard(md, lang = 'en', arriving = false) {
   return html;
 }
 
+/** What a card shows: the picture, the steps, what could not be read. Null when nothing can be drawn. */
+function readBlock(md, lang) {
+  const data = graphSource(md), source = data == null && umlSource(md);
+  const model = data != null ? parseGraph(data, lang) : source && parseUml(source);
+  if (!model) return null;
+  if (data != null) {
+    const name = graphTitle(model, lang);
+    return { model, name, steps: graphSteps(model, lang), lost: graphTrouble(model, lang), picture: drawChart(model, { measure: measurer(), label: name, lang }) };
+  }
+  return { model, steps: umlSteps(model, lang), lost: umlSkipped(model, lang), picture: drawUml(model, { measure: measurer(), label: `${umlKind(model, lang)}${model.title ? `, ${model.title}` : ''}` }) };
+}
+
+/** A sentence with formulas between dollars; one stays on the same line as the punctuation after it. */
+const sentence = (s) => s.replace(/ (?=[;:!?](?:\s|$))/g, '\u00A0').split(/(\$[^$]+\$\u00A0?[.,;:]*)/).map((part, k) => {
+  if (k % 2 === 0) return esc(part);
+  const end = part.lastIndexOf('$'), drawn = formula(part.slice(1, end), false);
+  return end < part.length - 1 ? `<span class="nobr">${drawn}${part.slice(end + 1)}</span>` : drawn;
+}).join('');
+
 function makeCard(md, lang, w) {
-  let model, picture, steps;
-  try {
-    const source = umlSource(md);
-    model = source && parseUml(source);
-    if (!model) return '';
-    steps = umlSteps(model, lang);
-    picture = drawUml(model, { measure: measurer(), label: `${umlKind(model, lang)}${model.title ? `, ${model.title}` : ''}` });
-  } catch { return ''; }
+  let block;
+  try { block = readBlock(md, lang); } catch { return ''; }
+  if (!block) return '';
+  const { model, picture, steps, lost, name } = block;
   if (!(picture.width > 0 && picture.height > 0) || /NaN|Infinity|undefined/.test(picture.svg.replace(/<text[\s\S]*?<\/text>/g, '').replace(/aria-label="[^"]*"/, ''))) return '';
   const words = (s) => esc(s).replace(/`([^`]*)`/g, '<code>$1</code>');
   // the whole drawing fits the width, down to 40 % of its size; below that it scrolls
   const svg = picture.svg.replace('<svg ', `<svg data-w="${picture.width}" style="width:100%;min-width:${Math.round(picture.width * 0.4)}px;max-width:${picture.width}px" `);
-  return `<div class="uml-card" data-step="-1" data-lang="${lang === 'fr' ? 'fr' : 'en'}" data-source="${esc(md)}">`
-    + (model.skipped.length ? `<p class="uml-lost">${esc(umlSkipped(model, lang))} ${model.skipped.map((l) => `<code>${esc(l)}</code>`).join(' ')}</p>` : '')
+  const start = `data-step="-1" data-lang="${lang === 'fr' ? 'fr' : 'en'}" data-source="${esc(md)}">`;
+  const missing = lost ? `<p class="uml-lost">${name === undefined ? esc(lost) : sentence(lost)}${model.skipped.map((l) => ` <code>${esc(l)}</code>`).join('')}</p>` : '';
+  // a graph: the words first, all of them, and the drawing under them
+  if (name !== undefined) return `<div class="uml-card graph-card" ${start}<p class="graph-name">${sentence(name)}</p>${missing}`
+    + `<ol class="uml-steps">${steps.map((s) => `<li data-show="${esc(s.show.join(' '))}">${sentence(s.text)}</li>`).join('')}</ol>`
+    + `<div class="uml-scroll">${svg}</div>`
+    + `<div class="uml-nav"><button type="button" data-uml="prev" aria-label="${w.prev}">‹</button><button type="button" data-uml="full" class="uml-count">${w.full}</button><button type="button" data-uml="next" aria-label="${w.next}">›</button>`
+    + `<button type="button" data-uml="zoom" class="uml-zoom">${w.zoom}</button></div></div>`;
+  return `<div class="uml-card" ${start}${missing}`
     + `<div class="uml-scroll">${svg}</div>`
     + `<div class="uml-nav"><button type="button" data-uml="prev" aria-label="${w.prev}">‹</button><button type="button" data-uml="full" class="uml-count">${w.full}</button><button type="button" data-uml="next" aria-label="${w.next}">›</button>`
     + `<button type="button" data-uml="zoom" class="uml-zoom">${w.zoom}</button></div>`
@@ -142,7 +171,7 @@ export function fullCard(md, lang, step = -1) {
 }
 
 /**
- * The step each piece read aloud is about: `ids` of the pieces made from one drawing, in order. The
- * first piece says what the diagram is (-1: the whole drawing).
+ * The step each piece read aloud is about: `ids` of the pieces made from one drawing, in order. The last
+ * ones are its steps; what comes before says what the drawing is (-1: the whole drawing).
  */
-export const stepForPiece = (ids, id) => ids.indexOf(id) - 1;
+export const stepForPiece = (ids, id, card) => Math.max(-1, ids.indexOf(id) - (ids.length - stepsOf(card).length));

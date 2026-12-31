@@ -7,6 +7,7 @@ import { renderMarkdown, PIECE_MARK } from './markdown.js';
 import { rawPieces } from './chunker.js';
 import { fixMath } from './mathfix.js';
 import { wireCards, showStep, fullCard, stepForPiece } from './uml-view.js';
+import { DRAWN_NAMES } from './graph.js';
 
 const root = document.getElementById('answer');
 const post = (message) => {
@@ -69,7 +70,7 @@ function followVoice() {
   const n = passages.get(current);
   cards().forEach((card, k) => {
     const mine = Number(card.dataset.n);
-    if (n !== undefined && mine === n && drawings.has(n)) { followed = k; go(card, k, stepForPiece(drawings.get(n), current)); }
+    if (n !== undefined && mine === n && drawings.has(n)) { followed = k; go(card, k, stepForPiece(drawings.get(n), current, card)); }
     else if (followed === k && n !== undefined) { followed = -1; go(card, k, -1); }
   });
 }
@@ -80,7 +81,7 @@ function go(card, k, step) {
   post({ step, drawing: k });
 }
 
-const INDENTED_CODE = /^[ \t]+```(?![ \t]*(?:plantuml|puml|uml)\b)/i;
+const INDENTED_CODE = new RegExp(`^[ \\t]+\`\`\`(?![ \\t]*(?:${DRAWN_NAMES})(?![\\p{L}\\p{N}_-]))`, 'iu');
 
 /**
  * Which passage each spoken piece belongs to. `pieces`: [{id, md}] in reading order, each with the
