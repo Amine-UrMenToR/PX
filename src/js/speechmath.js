@@ -18,6 +18,7 @@ import { umlSource, parseUml, umlSteps, umlIntro } from './uml.js';
 import { graphSource, parseGraph, graphSteps, graphIntro, graphLines } from './graph.js';
 import { sayLongNumbers } from './numbers.js';
 import { builtSetAt, derivationOf, formulaOf, regexOf, tokensOf, typedGrammar } from './grammartext.js';
+import { derives, lendCode, lendTex, namesBack, ruleRows } from './grammarnames.js';
 import { boldRules, boldSigns, joinedRules, signCell, wrappedSigns } from './signs.js';
 import { codeToSpeech, dictatedCode, BREAK, CODE_IN_PROSE, stripVoices, voiceSegments, VOICE } from './codespeech.js';
 
@@ -1038,8 +1039,10 @@ const TERMINAL = {
 const POWER_WORDS = /(?:^|[^A-Za-z\\\d.,])[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})\s*[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
 
 // `$ E' T' id`, `a b $`: the stack or the input of a parser (`$ gcc x.c` is a command)
-const STACK = /^(?=.*[$']|\d+ .*[A-Za-z])(?:\$|[A-Z]\w*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2})(?:\s+(?:\$|[A-Z]\w*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2}))*$/;
-const RULE_CODE = /^(?:\(?\d+[).:]?\s+)?[A-Z]\w*'*\s*(?:→|->)/;
+const STACK = /^(?=.*[$']|\d+ .*[A-Za-z])(?:\$|[A-ZÀ-Ý][\wà-ÿ]*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2})(?:\s+(?:\$|[A-ZÀ-Ý][\wà-ÿ]*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2}))*$/;
+const RULE_CODE = /^(?:\(?\d+[).:]?\s+|M\[[^\]]+\]\]?\s*=\s*)?[A-Z]\w*'*\s*(?:→|->|::=)/;
+// | ( E ) | id: the rest of a rule, on a line or in a cell of its own
+const MORE_CODE = /^\|(?:\s+(?:[A-Z]\w*'*|[a-z]|id|num|nb|nombre|ε|\d+|[^\w\s'"≤≥≠]{1,2}|'[^'\s]{1,12}'|"[^"\s]{1,12}"))+$/;
 
 /** What the readers of a grammar put in a formula: a word (with the look of its sign), a piece of code. */
 const grammarWords = (L, shapes, writing) => ({
@@ -1132,12 +1135,19 @@ function sayTokens(list, lang, how) {
 }
 
 /** Inline code that is a rule, an item, a stack or "acc" in a grammar answer, said as such. Null for other code. */
-function grammarCode(code, lang, { dictation, shapes, caps }) {
-  const L = getLocale(lang), g = L.grammar, s = code.trim(), how = { grammar: true, literal: dictation, shapes, caps };
+function grammarCode(code, lang, { dictation, shapes, caps, told }) {
+  const L = getLocale(lang), g = L.grammar, s = code.trim().replace(/∣/g, '|'), how = { grammar: true, literal: dictation, shapes, caps };
   if (s === 'acc' && !dictation) return g.accept;
   // <= alone is an operator of the language; <id, 1> <:=>, (num, 60)
   const alone = s.length > 1 && TERMINAL[L.code === 'fr' ? 'fr' : 'en'][s], tokens = alone ? null : tokensOf(s);
   if (alone || tokens) return alone || sayTokens(tokens, lang, how);
+  // Expr → Expr + Terme | Terme: read as X → X + Y | Y, then the names come back
+  const named = (lent) => {
+    const said = lent && grammarCode(lent.text, lang, { dictation, shapes, caps, told });
+    return said ? namesBack(said, lent, lang, dictation, told) : null;
+  };
+  const words = named(lendCode(s));
+  if (words) return words;
   // Premier(E) = {(, id}, Action[0, id] = s5, q0 --a--> q1, E.val = E1.val + T.val
   const typed = formulaOf(s) || derivationOf(s);
   if (typed) return latexToSpeech(typed, lang, how);
@@ -1159,16 +1169,18 @@ function grammarCode(code, lang, { dictation, shapes, caps }) {
     });
     if (found && !tex.includes(null)) return latexToSpeech(tex.join(''), lang, { ...how, words: true });
   }
-  if (RULE_CODE.test(s)) {
-    const at = s.search(/→|->/);
+  const small = named(lendCode(s, true));
+  if (small) return small;
+  if (RULE_CODE.test(s) || MORE_CODE.test(s)) {
+    const at = Math.max(0, s.search(/→|->|::=/));
     // the point of an item, S → a.Sb (not 0..9, nor what is inside an action {…})
     // (print('+'): its quotes are said, they are not primes)
-    const actions = [];
-    const items = s.slice(0, at) + s.slice(at).replace(/\{[^{}]*\}/g, (a) => (/['"]|\p{L}{2}\s*\(/u.test(a)
-      ? `\uE0F2${actions.push(codeToSpeech(a, lang, { inline: true, dictation, letters: true }).replace(/,/g, CODE_PAUSE)) - 1}\uE0F2` : a))
+    const actions = [], inCode = (c) => `\uE0F2${actions.push(codeToSpeech(c, lang, { inline: true, dictation, letters: true }).replace(/,/g, CODE_PAUSE)) - 1}\uE0F2`;
+    const items = s.slice(0, at) + s.slice(at).replace(/(^|[\s|=])(['"‘“])([^\s'"’”]{1,12})['"’”](?=[\s|.,;]|$)/g, (_, pre, q, x) => pre + inCode(quoted(q, x))).replace(/\{[^{}]*\}/g, (a) => (/['"]|\p{L}{2}\s*\(/u.test(a)
+      ? inCode(a) : a))
       .replace(/\{[^{}]*\}|\.{2,}|\d\.\d|[.·]/g, (m) => (/^[.·]$/.test(m) ? ' • ' : m));
     const tex = items.replace(/[{}$%&#_]/g, '\\$&').replace(/→|->/g, ' \\to ').replace(/[ελ]/g, (c) => (c === 'λ' ? ' \\lambda ' : ' \\varepsilon '))
-      .replace(/(^|[^\\A-Za-z])((?!to(?![a-z])|[abc]{2,}(?![a-z]))[a-z]{2,})(?![A-Za-z])/g, (_, pre, w) => `${pre}\\text{ ${w} }`)
+      .replace(/(^|[^\\A-Za-zÀ-ÿ])((?!to(?![a-z])|[abc]{2,}(?![a-z]))[a-zà-ÿ]{2,})(?![A-Za-zÀ-ÿ])/g, (_, pre, w) => `${pre}\\text{ ${w} }`)
       .replace(/\uE0F2(\d+)\uE0F2/g, (_, k) => ` \\text{ ${actions[k]} } `);
     return latexToSpeech(tex, lang, { grammar: true, literal: dictation, shapes, caps });
   }
@@ -1177,7 +1189,7 @@ function grammarCode(code, lang, { dictation, shapes, caps }) {
   if (dictation && /^[a-z]{5,}$/.test(s) && new Set(s).size <= s.length * 0.6) return `${s.toUpperCase().split('').join(' ')},`;
   if (/^(?:id|num)$/.test(s)) return s;
   if (!STACK.test(s)) return null;
-  return s.split(/\s+/).map((t) => (t === '$' ? g.dollar : /^[A-Za-z]$/.test(t) ? `${caps && caps.has(t) ? `${L.w.capital} ` : ''}${t.toUpperCase()}` : /^[A-Z]\w*'+$/.test(t) ? latexToSpeech(t, lang, { grammar: true, literal: dictation, shapes, caps })
+  return s.split(/\s+/).map((t) => (t === '$' ? g.dollar : /^[A-Za-z]$/.test(t) ? `${caps && caps.has(t) ? `${L.w.capital} ` : ''}${t.toUpperCase()}` : /^[A-ZÀ-Ý][\wà-ÿ]*'+$/.test(t) ? (/^.[\wà-ÿ]*[a-zà-ÿ]{2}/.test(t) && namesBack(latexToSpeech(t.replace(/^[^']+/, 'X'), lang, how), { given: new Map([['X', t.replace(/'+$/, '')]]), count: 1 }, lang, dictation, told)) || latexToSpeech(t, lang, how)
     : codeToSpeech(t, lang, { inline: true, dictation, letters: true }))).join(' ');
 }
 
@@ -1305,6 +1317,14 @@ const RULE_AFTER = /(^|[^\\])(?:;|\\text\s*\{\s*;\s*\})(?=(?:\s|~|\\[ ,;:!]|\\q?
 // what a stack or an input is made of: symbols, states, signs and the end marker
 const HELD_SYMBOL = /\\\$|\\(?:text|mathrm|mathbf|mathtt|texttt)\s*\{\s*[^\s{}\\]{1,10}\s*\}|[A-Z](?:'|_\d|_\{\d+\})*|[a-z]+|\d+|\\ast(?![A-Za-z])|\\[{}]|:=|[()[\]+*/=<>,;:!?-]/g;
 
+// '+', "begin", \text{ '(' }: a terminal between quotes (the prime of E' stands right after a symbol)
+const QUOTED_TERMINAL = /(^|[\s,|]|\\[,;:! ]|\\(?:mid|to|(?:long)?rightarrow|q?quad)(?![A-Za-z]))(?:(['‘"“])((?:\\[{}$%&#_]|[^\s'’"”\\{}]){1,12})['’"”](?![\w'])|\\(?:text\w*|math\w+)\s*\{\s*(['‘"“])(\\[{}$%&#_]|[^\s'’"”\\{}]{1,12})['’"”]\s*\})/g;
+const quoted = (q, x) => (/['‘]/.test(q) ? `'${x}'` : `"${x}"`);
+// (|x - 2| ≤ 1, |x| + |y|: two bars around something are its length or its absolute value)
+const CLOSED = String.raw`\s*(?:$|[=_^<>≤≥≠]|\\(?:leq?|geq?|neq?|lt|gt|equiv|approx)(?![A-Za-z]))`;
+const MORE_CHOICES = new RegExp(String.raw`^\s*(?:\\(mid|vert)(?![A-Za-z])(?!(?:[^\\]|\\(?!\1))*\\\1(?![A-Za-z])${CLOSED})|\|\s+(?![^|]*\|${CLOSED})`
+  + String.raw`|\|(?![^|]*\|\s*(?:$|[^\sA-Za-z(\\]|\\(?!varepsilon|epsilon|text))))\s*[^\s=]`);
+
 /** \$ ( L , S and * id \$ and T *: the stack or the input of a parser. Its comma and its star are symbols to write. */
 function isHeld(tex) {
   const t = tex.replace(/\\[ ,;:!]/g, ' ').trim();
@@ -1353,6 +1373,10 @@ function looseBrackets(s, sign) {
 function readGrammar(tex, L, shapes, writing) {
   const g = L.grammar, { code, word, signs } = grammarWords(L, shapes, writing), SAY = SAID[L.code === 'fr' ? 'fr' : 'en'];
   const sign = (c) => word({ '(': g.open, ')': g.close, '[': g.openSquare, ']': g.closeSquare }[c]);
+  // E \to E '+' T, \text{ "begin" }: the quotes of a terminal are written too, they are not primes
+  tex = tex.replace(QUOTED_TERMINAL, (_, pre, q, a, r, b) => pre + word(code(quoted(q || r, (a || b).replace(/\\/g, '')))));
+  // \mid ( E ) \mid \text{id}: the rest of a rule, on a line or in a cell of its own
+  const more = MORE_CHOICES.test(tex);
   const bnf = BNF.test(tex), arrow = !tex.includes('::=');
   // 0 : S' \to S, (1)\ S \to a S b: the number of the rule, not something to write in it
   tex = tex.replace(NUMBERED_RULE, (_, pre, a, b, c) => `${pre} \\text{${g.rule} ${a || b || c}: } `);
@@ -1445,11 +1469,11 @@ function readGrammar(tex, L, shapes, writing) {
       return writing ? `${word(g.openSquare)} ${inside}, ${terminal(next)} ${word(g.closeSquare)}` : `${word(g.item)} ${inside} \\text{, ${g.itemWith} } ${terminal(next)}`;
     });
   s = signsOfCalls(s, ruleSigns);
-  if (bnf || isRule(s)) {
+  if (bnf || more || isRule(s)) {
     const dotted = /\\bullet|•|\\cdot|\./.test(tex);
     // S \to \{ L \}: the braces are written like any other sign of the rule
     s = s.replace(/(=\s*\\\{(?:(?!\\\}).)*\\\})|\\([{}])/g, (_, set, c) => set || word(signs[c]))
-      .replace(/(\\(?:to|(?:long)?rightarrow)(?![A-Za-z]))([\s\S]*)$/, (_, to, right) => to + symbols(point(right))).replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `)
+      .replace(more ? /^()([\s\S]*)$/ : /(\\(?:to|(?:long)?rightarrow)(?![A-Za-z]))([\s\S]*)$/, (_, to, right) => to + symbols(point(right))).replace(/^\s*\((\d+)\)/, (_, n) => `\\text{ (${n}) } `)
       // * is a symbol of the language too ("étoile", not "fois"), but a^* stays a power
       .replace(/(\^\s*\{?\s*)?(?:\*|\\ast(?![A-Za-z]))/g, (all, up) => (up ? all : word(g.star)))
       // the brackets of a rule are symbols of the language, said one by one
@@ -1490,6 +1514,8 @@ function readGrammar(tex, L, shapes, writing) {
     return `${word(said.replace(/ en$/, ''), g.doubleArrow)}${CODE_PAUSE} \\text{ ${fr ? 'indice' : 'sub'} } ${under.length < 4 ? under.split('').join(' ') : `\\text{ ${under} }`} ${CODE_PAUSE}${fr ? ' \\text{ en } ' : ' '}`;
   });
   s = s.replace(/\\(?:Right|Longright)arrow(?![A-Za-z])\s*\^\s*\{?\s*(\*|\\ast|\+)\s*\}?/g, (_, m) => word(m === '+' ? g.derivesPlus : g.derivesStar, g.doubleArrow));
+  // S \Rightarrow L = R \Rightarrow \text{id} = R ;: these signs are symbols of the language (";" may stand between two derivations)
+  if (/[=;]/.test(s) && derives(tex)) s = s.replace(/(\\text\s*\{[^{}]*\}|\\;)|=|;(?!\s*[A-Z](?:'|_?\d)*\s*\\(?:Right|Longright)arrow)/g, (c, kept) => kept || word(signs[c]));
   if (!/=|\\(?:forall|exists|in|neq?|leq?|geq?|land|lor|wedge|vee)(?![A-Za-z])/.test(s)) {
     // \Rightarrow ( x , L B ): the brackets and the comma are symbols of the word derived
     if (/\\(?:Right|Longright)arrow(?![A-Za-z])/.test(s) && !/\\(?:text|mathrm)\s*\{[^{}]*\p{L}{4}[^{}]*\}/u.test(tex)) {
@@ -4081,11 +4107,12 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
   // M[T', *] = T' → * F T', typed: "M de T prime et étoile, égale …", as in a formula
   if (letters && !dictation) text = text.replace(/\$M\[(?:\\.|[^$\\\n])*\]\$(?=\s*=\s)/g, (cell) => `${cell},`);
   const noted = new Set();       // the names already said "sans accent"
+  const told = new Set();        // the names of a grammar already said "en un mot"
   // (``a `b` c``: code that holds a backtick)
   text = text.replace(/``(?!`)((?:[^`\n]|`(?!`))+)``(?!`)|`([^`\n]+)`/g, (all, wide, one, at, whole) => {
     const code = one || wide.replace(/^ (.*\S.*) $/, '$1'), after = whole.slice(at + all.length, at + all.length + 20);
     const sure = (net && (networkCode(code, lang, { dictation, after }) || '').replace(/ /g, dictation && /^[01 ]{1,24}$/.test(code) ? GLUE : ' '))
-      || (letters && grammarCode(code, lang, { dictation, shapes, caps })), maths = !sure && !/⊕/.test(code) && mathsOfCode(code, letters);
+      || (letters && grammarCode(code, lang, { dictation, shapes, caps, told })), maths = !sure && !/⊕/.test(code) && mathsOfCode(code, letters);
     if (maths) return `$${maths}$`;
     return keep(sure
     || (/⊕/.test(code) && /^[\w\s⊕=()'.+]+$/.test(code) && latexToSpeech(code.replace(/⊕/g, ' \\oplus '), lang, { network: net, logic: !net, literal: dictation, shapes, plain, glue: dictation, ...(dictation ? { caseSet: caps } : {}) }))
@@ -4111,8 +4138,12 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
     if (corner) return ` ${keep(SAID[L.code === 'fr' ? 'fr' : 'en'].rowsCols.replace('{a}', latexToSpeech(corner[1], lang, dictation ? { caps, literal: true } : {})).replace('{b}', latexToSpeech(corner[2], lang, dictation ? { caps, literal: true } : {})))} `;
     // ("(P) max Z = …", "(S) { …": the name of the program or of the system, then a pause)
     if (!letters) tex = tex.replace(/^(\s*\([A-Z](?:_\w|_\{\w+\}|'+)?\))\s*(?:\\[;,:!> ]|~|\s)*(?=\\(?:max|min|begin|left\s*\\\{))/, (all, name) => `${name} \\quad `);
+    if (letters) tex = ruleRows(tex.replace(/∣/g, '\\mid '));
     if (!letters && !shapes) tex = readArrows(tex, L, { writing: dictation, before, bits, vertices });
-    let said = latexToSpeech(tex, lang, { caseSet, quantified, proba, law: lawLead(before), logic: logical, grammar: letters, caps, decimals, bits, network: net, vertices, literal: dictation, shapes, plain, glue: dictation });
+    const how = { caseSet, quantified, proba, law: lawLead(before), logic: logical, grammar: letters, caps, decimals, bits, network: net, vertices, literal: dictation, shapes, plain, glue: dictation };
+    // \text{Expr} \to \text{Expr} + \text{Terme}: read with a letter for each name
+    const lent = letters && lendTex(tex);
+    let said = (lent && namesBack(latexToSpeech(lent.text, lang, how), lent, lang, dictation, told)) || latexToSpeech(tex, lang, how);
     if (!said) return ' ';
     // "les moyennes $\geq 10$", "des contraintes $\leq$": the subject is in the sentence
     if (/^\s*(?:\\(?:leq?|geq?|leqslant|geqslant|lt|gt)(?![A-Za-z])|[<>≤≥])/.test(tex)) {
@@ -4124,7 +4155,7 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
     return display ? `\n${keep(said, true)}\n` : ` ${keep(said, true)} `;
   });
   // x := 5, x <> y, written without $ nor `
-  text = text.replace(/[ \t]*:=[ \t]*/g, () => ` ${SAID[L.code === 'fr' ? 'fr' : 'en'].assign} `)
+  text = text.replace(/(^|[^ \t])[ \t]*:=[ \t]*/g, (_, pre) => `${pre} ${SAID[L.code === 'fr' ? 'fr' : 'en'].assign} `)
     .replace(/(^|\s)<>(?=[\s.,;:)]|$)/gm, (_, pre) => pre + TERMINAL[L.code === 'fr' ? 'fr' : 'en']['<>']);
 
   if (!prose) {

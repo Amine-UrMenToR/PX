@@ -226,7 +226,7 @@ export const COURSES = [
         'entries `d5`, `r2`, `acc`. Terminals, words, stacks and the end marker in backticks in tables, stacks and sentences: `id`, `aab$`, `$`; inside a LaTeX rule, ' +
         'item or set they are written `\\text{id}`, `+`, `\\$`. A conflict cell holds both entries with a slash: `d5` / `r2`. The → ' +
         'before an initial state and the ε of a table header or a diagram are plain characters. A ' +
-        'grammar rule in LaTeX, one per line: $E \\to E + T \\mid T$, the empty word $\\varepsilon$; the point of an item is ' +
+        'grammar rule in LaTeX, one per line: $E \\to E + T \\mid T$, with names $\\text{Expr} \\to \\text{Expr} + \\text{Terme}$, the empty word $\\varepsilon$; the point of an item is ' +
         '$\\bullet$. In a table, one production per cell, and never a bare | or a bare dollar. The words and table headers ' +
         'written in French in these rules stay in French, not in italics; the rule about English terms is for the other terms.',
       'Regular expression: `(a|b)*abb`, with | * + ?, then one short line for what each part stands for. Before you write it, ' +

@@ -5,6 +5,7 @@
 // Pure functions, no DOM.
 
 import { ACTING } from './signs.js';
+import { markNamed, TERMINAL_WORD as WORD } from './grammarnames.js';
 
 /** The end marker "\$" while a line is read: one character, a symbol like the others. */
 const MARK = '\uE0F3';
@@ -15,8 +16,6 @@ const FIRST = 0xE100;
 /* ─────────────────────────────── symbols ─────────────────────────────── */
 
 const LETTERS = { 'ε': 'varepsilon', 'ϵ': 'varepsilon', 'λ': 'lambda', 'Λ': 'Lambda', 'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'ω': 'omega', 'Σ': 'Sigma', 'Γ': 'Gamma', '∅': 'emptyset', '⊥': 'bot' };
-// the terminals of a language that are words, alone or one after the other
-const WORD = /^(?:id|num|nb|nombre|if|then|else|begin|end|while|do|int|float|char|bool|real|var|program|print|read|write|return|for|si|alors|sinon|fin|fsi|pour|fpour|d[eé]but|tantque|faire|entier|r[eé]el)$/;
 const QUOTED = /(?:'(?=[^'\s]{1,12}')|"(?=[^"\s]{1,12}")|‘(?=[^’\s]{1,12}’)|’(?=[^’\s]{1,12}’)|“(?=[^”\s]{1,12}”)|«[ \u00a0]?(?=[^»\s]{1,12}[ \u00a0]?»))([^'"’”»\s]+)(?:['"’”]|[ \u00a0]?»)/y;
 const OPERATOR = /(?::=|<=|>=|<>|==|!=|->|=>|&&|\|\||\+\+|--|\*\*|[()[\]+\-−*/=<>!?;:&%#@~{}.])/y;
 const at = (re, s, i) => { re.lastIndex = i; return re.exec(s); };
@@ -327,7 +326,7 @@ function markTraces(s, hide) {
 /* ─────────────────────────────── rules, words and stacks ─────────────────────────────── */
 
 // a rule written without $ or `: E → TE', S → a S b | ε, R → + T { print('+') } R
-const PLAIN_RULE = /(^\s*(?:[-*+]\s+|\d+[.)]\s+)?|[|:;,(]\s*|\s)([A-Z]'*\s*(?:→|->)\s*)((?: ;(?=\s*$)|\{[^{}\n`\uE0F4]{0,90}\}|[^;\n`$\uE0F4]){1,120})/;
+const PLAIN_RULE = /(^\s*(?:[-*+]\s+|\d+[.)]\s+)?|[|:;,(]\s*|\s)([A-Z]'*\s*(?:→|->|::=)\s*)((?: ;(?=\s|$)|\{[^{}\n`\uE0F4]{0,90}\}|[^;\n`$\uE0F4]){1,120})/;
 const isRuleWord = (t) => /^(?:[A-Za-z0-9'α-ω•·.()[\]+*/=<>|,\uE0F3-]{1,12}|:=|&&|[:;!?&%])$/.test(t) && !/\.\.|\d\.\d/.test(t)
   && !/[a-z]{3,}/.test(t.replace(/^(?:while|begin|end|print|read|write|int|float|char|bool|real|var|nombre)$|num|then|else|[a-d]{3}/g, ''))
   && !/^(?:et|ou|le|la|de|du|si|on|en|un|in|to|is|or|of|by|if[a-z]|il|au|ne|se|ce|at|as|we|it)$/.test(t)
@@ -370,6 +369,9 @@ function markDerivations(text) {
   return `${text.slice(0, from)}\`${side}\`${markDerivations(rest)}`;
 }
 
+/** True when what follows the ";" of a rule is the rest of it. `first`: the rule opens its line. */
+const endsRule = (rest, first) => !rest.trim() || (!/→|->|::=/.test(rest) && (first || rest.includes('|')) && rest.trim().split(/\s+/).every(isRuleWord));
+
 function markRules(text, inTable) {
   const m = PLAIN_RULE.exec(text);
   if (!m) return text;
@@ -385,6 +387,8 @@ function markRules(text, inTable) {
     const bare = word.length > 1 ? word.replace(/[.,:]$/, '') : word;
     // S' → S . On accepte: a new sentence, not the symbols O and n
     if (/(?:^|\s)[.•·]\s+$/.test(tail) && NEW_SENTENCE.test(m[3].slice(tail.length))) break;
+    // X → Y ; | while Y do X: a terminal, when the rest of the line is the rule's too ("X → Y ; X → Z" are two rules)
+    if (bare === ';' && !endsRule(text.slice(from + m[2].length + tail.length + all.length), !text.slice(0, m.index).trim() && !/[|:;,(]/.test(m[1]))) break;
     if ((inTable && bare.includes('|')) || !(isRuleWord(bare) || (choice && /^(?:si|alors|sinon|fsi)$/.test(bare)))) break;
     tail += bare === word ? all : bare;
     if (bare !== word) break;
@@ -911,6 +915,9 @@ export function typedGrammar(text, formulas, say) {
   let s = formulas(String(text).replace(CODE, hide), (tex, display) => hide(display ? `$$${tex}$$` : `$${tex}$`), MARK);
   s = s.split('\n').map((line) => {
     if (/^\s*\|?[\s|:-]*$/.test(line)) return line;
+    // (∣ typed for the bar of a choice)
+    if (line.includes('∣') && !/^\s*\|/.test(line) && /→|->|::=/.test(line)) line = line.replace(/ ∣ /g, ' | ');
+    line = hideCode(markNamed(line));
     line = markChains(markTraces(markTokens(hideCode(markDerivations(line)), code), hide), hide);
     line = markActions(hideCode(markRules(line, /^\s*\|/.test(line))), code);
     line = markRegexes(line, code);
