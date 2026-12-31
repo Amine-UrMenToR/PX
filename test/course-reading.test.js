@@ -372,7 +372,7 @@ test('items, cells of the table and sets of a grammar answer', () => {
 
 test('ranges, minus signs and long divisions of a network answer', () => {
   says('Ports : 0 – 1023, 49152–65535. N - 1 = 7 et N – 1. 2^8 - 2 = 254', 'reseau',
-    '0 à 1023', '49152 à 65535', 'N moins 1 égale 7', 'moins 2 égale 254');
+    '0 à 1023', '49 mille 152 à 65 mille 535', 'N moins 1 égale 7', 'moins 2 égale 254');
   says('La fenêtre est de `N-1` trames, `A/B`, `A:1`, `N(S)-1`, `SYN-ACK`.', 'reseau',
     'N moins 1 trames', 'A slash B', 'A deux-points 1', 'N de S moins 1', 'SYN-ACK');
   says('$\\lim_{\\rho \\to 1} T = +\\infty$ et $f : \\mathbb{R} \\to \\mathbb{R}$', 'reseau', 'tend vers 1', 'de R dans R');

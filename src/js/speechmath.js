@@ -15,6 +15,7 @@ import { stripTags } from './html-tags.js';
 import { isNetworkTopic, NETWORK_WORDS, NETWORK_NAMES, networkBlock, networkCode, networkProse, networkTex, sayBits, SURE_BITS, hasBits } from './netspeech.js';
 import { isInitial, isShortened } from './chunker.js';
 import { umlSource, parseUml, umlSteps, umlIntro } from './uml.js';
+import { sayLongNumbers } from './numbers.js';
 import { codeToSpeech, dictatedCode, BREAK, CODE_IN_PROSE, stripVoices, voiceSegments, VOICE } from './codespeech.js';
 
 /* ───────────────────────────── vocabulary tables ───────────────────────────── */
@@ -3480,6 +3481,8 @@ function cutLong(words, lang, max) {
  * Spoken text cut into dictation groups of at most `max` words: at commas, semicolons and colons
  * first, then before a connector ("implique", "et", "such that"), the way a teacher dictates.
  */
+const LINK_WORD = /^(?:égale|fois|plus|moins|sur|et|ou|de|à|si|vers|donc|avec|union|inter|equals|times|minus|over|and|or|of|to|if|so|with|for)$/i;
+
 export function dictationGroups(text, lang = 'en', max = 10) {
   const out = [];
   const said = TOGETHER.reduce((s, [re, by]) => s.replace(re, by), String(text || ''));
@@ -3499,6 +3502,12 @@ export function dictationGroups(text, lang = 'en', max = 10) {
       cur.push(...words);
     }
     flush();
+  }
+  // "égale", "fois", "à": never a group of its own
+  for (let i = 0; i < out.length; i++) {
+    if (!LINK_WORD.test(stripVoices(out[i]).trim())) continue;
+    if (i + 1 < out.length) out.splice(i, 2, `${out[i]} ${out[i + 1]}`);
+    else if (i) out.splice(i - 1, 2, `${out[i - 1]} ${out[i]}`);
   }
   return out.map((group) => group.split(GLUE).join(' '));
 }
@@ -3716,8 +3725,8 @@ function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, 
     });
   }
   md = (proba ? probaMaths : fixMath)(md);                                                  // (a formula in a ```latex block isn't dictated as code)
-  const said = speakable(md, lang, { dictation, proba, logic, grammar, network, caps, plain, decimals, bits, prose, codeVoice, shapes, termVoice, breaks: dictation });
   const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+  const said = sayLongNumbers(speakable(md, lang, { dictation, proba, logic, grammar, network, caps, plain, decimals, bits, prose, codeVoice, shapes, termVoice, breaks: dictation }), base, dictation ? GLUE : ' ');
   let parts;
   if (!dictation) parts = splitSpoken(said, 300).map((text) => ({ text, slow: false, pause: 0 }));
   else if (/^\s*```/.test(String(md || ''))) {

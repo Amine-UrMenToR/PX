@@ -151,10 +151,12 @@ final class VoiceAndPauseTests: XCTestCase {
         XCTAssertEqual(words("il est"), ["il", "est"])
     }
 
-    func testAWordOfOneAccentedLetterIsNeverDescribedByTheVoice() {
-        XCTAssertEqual(["à", "À", "à,", "où", "« là »", "dû", "sûr.", "a\u{0300}"].map(Speaker.sayable), ["a", "a", "a,", "ou", "« la »", "du", "sur.", "a"])
-        for text in ["A", "a", "carré", "égale", "déjà", "à 3", "de 0 à 3", "ça", "é", "", "...", "supérieur ou égal à 1"] {
-            XCTAssertEqual(Speaker.sayable(text), text, "left as it is")
+    func testALetterOnItsOwnIsNeverDescribedByTheVoice() {
+        XCTAssertEqual(["à", "À", "à,", "où", "« là »", "dû", "sûr.", "a\u{0300}"].map { Speaker.sayable($0, french: true) }, ["a", "a", "a,", "ou", "« la »", "du", "sur.", "a"])
+        XCTAssertEqual(["A", "X,", "égal à", "inférieur ou égal à,"].map { Speaker.sayable($0, french: true) }, ["a", "x,", "égal a", "inférieur ou égal a,"])
+        XCTAssertEqual(["A", "à", "P of A"].map { Speaker.sayable($0, french: false) }, ["a", "à", "P of A"])
+        for text in ["P de A", "IP", "a", "jusqu'à", "carré", "égale", "déjà", "à 3", "de 0 à 3", "ça", "é", "", "...", "supérieur ou égal à 1"] {
+            XCTAssertEqual(Speaker.sayable(text, french: true), text, "left as it is")
         }
     }
 

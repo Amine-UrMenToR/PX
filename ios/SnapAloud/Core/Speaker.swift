@@ -147,7 +147,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         let french = line.voice?.language.lowercased().hasPrefix("fr") ?? false
         let chunks = Self.chunks(of: line.text, from: offset, wordByWord: wordPause > 0, french: french)
         for (k, chunk) in chunks.enumerated() {
-            let utterance = NumberedUtterance(string: french ? Self.sayable(chunk.text) : chunk.text)
+            let utterance = NumberedUtterance(string: Self.sayable(chunk.text, french: french))
             lastNumber += 1
             utterance.number = lastNumber
             utterance.voice = line.voice
@@ -165,14 +165,19 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     /// French words with the same sound without their accent.
     nonisolated private static let sameSound = ["à": "a", "où": "ou", "là": "la", "dû": "du", "sûr": "sur"]
 
-    /// What is given to a French voice for `text`. With a pause between words, "à" is said on its own, and a
-    /// voice may then describe the letter ("a accent grave") instead of saying the word: it gets "a",
-    /// which sounds the same. Anything longer than such a word is left as it is.
-    nonisolated static func sayable(_ text: String) -> String {
+    /// What is given to a voice for `text`. A voice describes a letter it is given on its own, which happens at
+    /// every "à" and every letter of a formula with a pause between words: the iPhone's French voices say
+    /// "a accent grave" for "à" and "A majuscule" for "A" (measured), some do it for a last "à" too.
+    /// They get "a", which sounds the same. Any other text is left as it is.
+    nonisolated static func sayable(_ text: String, french: Bool) -> String {
         let word = text.trimmingCharacters(in: CharacterSet.punctuationCharacters.union(.whitespacesAndNewlines))
-        guard word.count <= 3, let plain = sameSound[word.precomposedStringWithCanonicalMapping.lowercased()],
-              let range = text.range(of: word) else { return text }
-        return text.replacingCharacters(in: range, with: plain)
+        if word.count == 1, word.allSatisfy({ $0.isASCII && $0.isUppercase }) { return text.lowercased() }
+        guard french else { return text }
+        if word.count <= 3, let plain = sameSound[word.precomposedStringWithCanonicalMapping.lowercased()], let range = text.range(of: word) {
+            return text.replacingCharacters(in: range, with: plain)
+        }
+        if word.hasSuffix(" à"), let range = text.range(of: "à", options: .backwards) { return text.replacingCharacters(in: range, with: "a") }
+        return text
     }
 
     /// The silence after a word. Longer after a comma or a full stop, which must still be heard among
