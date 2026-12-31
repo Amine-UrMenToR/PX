@@ -8168,15 +8168,23 @@
     if ((word.match(/id|num|nb/g) || []).length < 2 || !/[-+*/=]/.test(word)) return all;
     return `${pre}${lead}\`${word.includes(MARK) ? spaced(word) || word : word}\`${run.slice(lead.length + word.length)}`;
   });
-  var SYMBOL = /(?:id|num|nombre|nb|if|then|else)(?![a-z])|[A-Z]['’′]*|[a-z]|\d+|:=|<=|>=|<>|==|!=|&&|[()[\]+*/=<>;:,!&?−-]|\uE0F3/y;
+  var SYMBOL = /[A-Z]['’′]*|[a-z]+|\d+|:=|<=|>=|<>|==|!=|&&|[()[\]+*/=<>;:,!&?−-]|\uE0F3/y;
+  var LETTERS_APART = /^(?!(?:de|ce|ca|be|bac|acc|add|by|day|way)$)(?:[a-e]+|[a-dw-z]+|(?=[a-z]*(?:ibt|bta))[abeist]+)$/;
+  var LINK2 = /^(?:and|or|not|true|false|div|mod|et|ou|non|vrai|faux)$/;
+  var SHORT_WORD = /^(?:[EL]t|[EIO]n|[LD][ea]|[UA]n|[AD]u|Ou|Si|[AI][st]|I[fl]|To|Or|By)(?![A-Za-z'’′])/;
   function spaced(s, signs = false) {
     const out = [];
     for (let i = skip(s, 0); i < s.length; i = skip(s, i)) {
       const m = at(SYMBOL, s, i);
-      if (!m) return null;
-      out.push(m[0].replace(/[’′]/g, "'"));
+      if (!m || SHORT_WORD.test(s.slice(i, i + 3))) return null;
+      const t = m[0].replace(/[’′]/g, "'");
       i += m[0].length;
+      if (!/^[a-z]{2,}$/.test(t) || WORD2.test(t) || LINK2.test(t)) out.push(t);
+      else if (LETTERS_APART.test(t) || s[i] === MARK) out.push(...t);
+      else return null;
     }
+    const isWord2 = (t) => t.length > 1 && /^[a-z]+$/.test(t) && !/^(?:id|num|nb)$/.test(t);
+    if (out.every((t) => t === MARK || isWord2(t)) || out.some((t) => LINK2.test(t)) && !out.some((t) => /^(?:id|num|nb|[^\w\uE0F3]+)$/.test(t))) return null;
     const opens = (list3, a, b) => list3.reduce((d, t) => d > 0 ? d : d + (t === a) - (t === b), 0) > 0;
     if (out.some((t, k) => t === "," && !opens(out.slice(0, k).reverse(), "(", ")") && !opens(out.slice(k + 1), ")", "("))) return null;
     return out.length > 1 && out.includes(MARK) && (signs || out.some((t) => /[A-Za-z0-9]/.test(t))) ? out.join(" ") : null;

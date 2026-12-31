@@ -378,16 +378,31 @@ const markWords = (text) => text.replace(TERMINAL_WORDS, (all, pre, run) => {
   return `${pre}${lead}\`${word.includes(MARK) ? spaced(word) || word : word}\`${run.slice(lead.length + word.length)}`;
 });
 
-const SYMBOL = /(?:id|num|nombre|nb|if|then|else)(?![a-z])|[A-Z]['’′]*|[a-z]|\d+|:=|<=|>=|<>|==|!=|&&|[()[\]+*/=<>;:,!&?−-]|\uE0F3/y;
-/** $E'T, id+id$: its symbols one by one, as `$ E' T`. Null when it isn't a stack nor an input. `signs`: ")$" is one too. */
+const SYMBOL = /[A-Z]['’′]*|[a-z]+|\d+|:=|<=|>=|<>|==|!=|&&|[()[\]+*/=<>;:,!&?−-]|\uE0F3/y;
+// small letters side by side that are symbols one after the other: aabb, xyz, ibtaea
+const LETTERS_APART = /^(?!(?:de|ce|ca|be|bac|acc|add|by|day|way)$)(?:[a-e]+|[a-dw-z]+|(?=[a-z]*(?:ibt|bta))[abeist]+)$/;
+// words that a language may have, and any sentence too
+const LINK = /^(?:and|or|not|true|false|div|mod|et|ou|non|vrai|faux)$/;
+// "En $", "On $": a word, and not the symbols O and n
+const SHORT_WORD = /^(?:[EL]t|[EIO]n|[LD][ea]|[UA]n|[AD]u|Ou|Si|[AI][st]|I[fl]|To|Or|By)(?![A-Za-z'’′])/;
+/**
+ * $E'T, id+id$, begin id end$: its symbols one by one, as `$ E' T`. Null when it isn't a stack nor an input:
+ * "la case $" is a piece of a sentence, and its words stay whole. `signs`: ")$" is one too.
+ */
 function spaced(s, signs = false) {
   const out = [];
   for (let i = skip(s, 0); i < s.length; i = skip(s, i)) {
     const m = at(SYMBOL, s, i);
-    if (!m) return null;
-    out.push(m[0].replace(/[’′]/g, "'"));
+    if (!m || SHORT_WORD.test(s.slice(i, i + 3))) return null;
+    const t = m[0].replace(/[’′]/g, "'");
     i += m[0].length;
+    if (!/^[a-z]{2,}$/.test(t) || WORD.test(t) || LINK.test(t)) out.push(t);
+    else if (LETTERS_APART.test(t) || s[i] === MARK) out.push(...t);
+    else return null;
   }
+  // "fin $", "vrai ou $": only words
+  const isWord = (t) => t.length > 1 && /^[a-z]+$/.test(t) && !/^(?:id|num|nb)$/.test(t);
+  if (out.every((t) => t === MARK || isWord(t)) || (out.some((t) => LINK.test(t)) && !out.some((t) => /^(?:id|num|nb|[^\w\uE0F3]+)$/.test(t)))) return null;
   // "+, $, )" is a list; the comma of "$ ( L , S" and of ", a ) $" is a sign of the word
   const opens = (list, a, b) => list.reduce((d, t) => (d > 0 ? d : d + (t === a) - (t === b)), 0) > 0;
   if (out.some((t, k) => t === ',' && !opens(out.slice(0, k).reverse(), '(', ')') && !opens(out.slice(k + 1), ')', '('))) return null;
