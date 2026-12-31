@@ -174,8 +174,15 @@ const LOOSE = /[_^]\s*(?:\d\d|[-−]\s*[\dA-Za-z\\]|\()|[<>!=]=|=<|[=-]>|\\(?:su
 const NUMBER = '\\d+(?:(?:[.,]|\\{,\\})\\d+)?';
 const LOOSE_E = new RegExp(`((?:^|[^A-Za-z\\\\])e\\s*\\^)\\s*([-−](?:${NUMBER})?(?:\\\\[a-z]+ ?|[a-z](?![a-z]))?(?:[a-z](?![a-z]))?)(?![\\d}])`, 'g');
 const LOOSE_POWER = new RegExp(`([_^])\\s*((?:[-−]\\s*)?${NUMBER}|[-−]\\s*[A-Za-z](?![A-Za-z]))`, 'g');
+// R \to < \mid <= \mid <>, E \to E <= E: in a rule of a grammar these signs are written as they are typed
+const RULE_START = /^\s*(?:\(?\d+\s*[:.)]\s*)?(?:[A-Z]\w*'*|\\(?:text|mathrm)\s*\{[^{}]*\}|<[^<>]*>|\\langle(?![A-Za-z])[^<>]*?\\rangle)\s*(?:\\(?:to|(?:long)?rightarrow)(?![A-Za-z])|::=)/;
+const SIGN_ALONE = /(?:\\(?:to|rightarrow|mid)(?![A-Za-z])|\|)\s*(?:[<>!]=|=>|->|<>)|(?:[<>!]=|=>|->)\s*(?:\\mid(?![A-Za-z])|\||$)/;
+const RULE_SIDE = /\\(?:to|(?:long)?rightarrow)(?![A-Za-z])(?:[\sA-Z'<>=!+*/().;|-]|id|num|\\(?:(?:text|mathrm)\s*\{[^{}]*\}|mid(?![A-Za-z])|(?:var)?epsilon(?![A-Za-z])|[,;:! ]))*$/;
 export function tidyTex(tex) {
+  // [0-9]^+\.[0-9]^+: \. is an accent in LaTeX, and \+ nothing at all
+  if (/\\[.+*?]/.test(tex)) tex = tex.replace(/\\(?:text\w*|math\w+)\s*\{[^{}]*\}|\\\\|\\([.+*?])/g, (all, c) => (c ? `\\backslash ${c}` : all));
   if (!LOOSE.test(tex) || CODE_IN_IT.test(tex)) return tex;
+  if (/[<>!]=|=>|->/.test(tex) && RULE_START.test(tex) && (SIGN_ALONE.test(tex) || RULE_SIDE.test(tex))) return tex;
   const tidy = (part) => part
     .replace(/(\\(?:sum|prod)\s*)_([a-z])\s*=\s*(\w)(?=\s*\^)/g, '$1_{$2=$3}')
     .replace(/(.?)\s*([_^])\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g, (_, base, sign, x) => {
@@ -234,13 +241,155 @@ function fixMarks(text) {
 }
 const HAS_MARKS = new RegExp(`\\\\[\`'^"~]|\\\\c[ {]|[A-Za-z][\`´]|[A-Z}]\\s*~|[\\u0300-\\u036f]|${MARKED.source}`, 'u');
 
+// ── the end marker of a grammar, typed as a bare dollar ──
+// Suivant(E) = {$, )}, Action[1, $] = acc, the stack $E'T and the input id + id$: none of these dollars
+// is the edge of a formula. Taken for one, "{$, )} et Suivant(T) = {+, $" would be shown and read as maths.
+
+/** "]0 ; 1[" right after a dollar is an interval; "], [B → b, $]" closes a bracket opened before it. */
+const INTERVAL = /^\][ \t]*(?:\\[A-Za-z]+|[ \t](?![A-Za-zÀ-ÿ]{2})|[^\s\\[\]=→,;$])+[,;][^[\]=→$\n]*[[\]]/;
+/** What starts a new block of the text: a formula never goes on in it. */
+export const NEW_BLOCK = /^[ \t]*(?:\||[-*•][ \t]|\d+[.)][ \t]|#{1,6}[ \t]|>|```|\n|$)/;
+
+/** False when the dollar at `i` can't open a formula, by what is right after it: {$, )}, M[E, $], id$. */
+export function opensMath(text, i) {
+  const next = text[i + 1], then = text[i + 2];
+  if (next === undefined || /\s/.test(next)) return false;
+  if (then === '$') return true;                                     // $+$, $)$
+  if (/[,;}"'’»”]/.test(next) || (next === '*' && then === '*') || (next === '/' && !/\d/.test(then || ''))) return false;   // ($/26$ is a prefix)
+  if (/[.:!?]/.test(next)) return then !== undefined && !/\s/.test(then);
+  if (next !== ')' && next !== ']') return true;
+  const line = text.slice(text.lastIndexOf('\n', i - 1) + 1, i);     // f(w$), [A → a, $]
+  return line.lastIndexOf(next === ')' ? '(' : '[') <= line.lastIndexOf(next) || (next === ']' && INTERVAL.test(text.slice(i + 1, i + 60)));
+}
+
+const HIDDEN = /```[\s\S]*?(?:```|$)|``(?!`)[^\n]*?[^`]``(?!`)|`[^`\n]+`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\\\$/g;
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+/** $P(A|B)$, $|x|$: a bar that isn't between two cells. */
+const BAR_IN_MATHS = /\$[^$|]*[({][^$|)}]*\|[^$]*[)}][^$|]*\$|\$[^$|]*\|[^$|\s][^$|]*\|\$/;
+/** The columns of a parser at work: a bar between two of its cells is never in a formula. */
+const PARSER_COLUMNS = /\|[\s*]*(?:pile|stack|entrée|input|tampon|buffer)(?![\p{L}\p{N}])/iu;
+const PARSER_WORD = /(?:^|[^\p{L}])(?:piles?|stack|entrées?|input|tampon|buffer|marqueur|marker|cha[iî]ne|string|action|(?:premier|suivant|first|follow)(?=\s*\()|LL|LR|SLR|LALR)(?![\p{L}])/iu;
+const SENTENCE = /(?:^|[\s(])(?:et|ou|car|est|sont|à|du|des|la|les|le|un|une|the|and|or|is|are|on|puis|dans|par|pour|avec|donc|devient|becomes|with|from)(?=[\s),.;:]|$)|(?:^|\s)[ld]['’][a-zà-ÿ]{3,}/i;
+
+/** How deep in unescaped braces `t` ends (-1: it closes one it didn't open). */
+function braceDepth(t) {
+  let depth = 0;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '\\') i++;
+    else if (t[i] === '{') depth++;
+    else if (t[i] === '}' && --depth < 0) return -1;
+  }
+  return depth;
+}
+const count = (t, re) => (t.match(re) || []).length;
+/** Can `t`, the text between two dollars, be a formula? `about`: the line speaks of a parser. */
+function canBeFormula(t, about) {
+  if (!t || braceDepth(t) || /\\[A-Za-z]+\s*\{[^{}]*$/.test(t)) return false;
+  const loose = /^\s|\s$/.test(t);
+  if (loose && (!MATHS_INSIDE.test(t) || /^\s*[,;)}\]/]/.test(t) || (/^\s/.test(t) && !/\s$/.test(t)))) return false;
+  const words = t.replace(/\\(?:text[a-z]*|mathrm|operatorname)\s*\{[^{}]*\}/g, '').replace(/([\p{L}\p{N}}'])\([^()]*\)/gu, '$1');
+  return !(SENTENCE.test(words) && (loose || (about && !t.includes('\\')))) && !(about && !t.includes('\\') && PARSER_WORD.test(words));
+}
+/** Is something still open in `t`: \{+, ( or [A \to a \bullet,? ([0, 1[ is closed; so is a lone sign) */
+function unfinished(t) {
+  if (/^\\?.$|^\\[A-Za-z]+$/.test(t.trim())) return false;
+  const s = t.replace(/\\(?:left|right|[bB]igg?[lrm]?)\s*(?:\\[{}|]|[^\sA-Za-z\\])/g, '');
+  return count(s, /\\\{/g) !== count(s, /\\\}/g) || count(s, /[[\]]/g) % 2 === 1 || /[,;]\s*$/.test(s);
+}
+/** A dollar in a set or between brackets, by what follows it: $, )\}   $ \}   $] */
+const IN_LIST = /^\s*(?:[,;/)\]}]|\\\}|\\(?:right|[bB]igg?r?)(?![A-Za-z]))/;
+
+/** The lines of `text`, a table being given cell by cell: [from, to, is it a cell]. */
+function partsOfText(text, seen, table) {
+  const lines = text.split('\n'), parts = [];
+  let from = 0;
+  lines.forEach((line, n) => {
+    const at = from, end = at + line.length, hidden = seen.slice(at, end);
+    from = end + 1;
+    if (!/^\s*\|/.test(hidden)) {
+      if (line.trim()) table.columns = table.rows = table.parser = 0;
+      parts.push([at, end, false]);
+      return;
+    }
+    const bars = [...hidden.matchAll(/\\.|\|/g)].filter((m) => m[0] === '|').map((m) => at + m.index);
+    const cells = bars.map((bar, k) => [bar + 1, bars[k + 1] ?? end]).filter(([a, b], k) => k < bars.length - 1 || text.slice(a, b).trim());
+    if (TABLE_RULE.test(line)) { table.columns = cells.length; return; }
+    if (!table.rows) {
+      table.parser = PARSER_COLUMNS.test(line);
+      table.columns = TABLE_RULE.test(lines[n + 1] || '') && lines[n + 1].includes('|') ? count(lines[n + 1], /-+/g) : 0;
+    }
+    table.rows = (table.rows || 0) + 1;
+    // (in the table of a parser, only in a row that would have a cell too many: $(E | )$ is two cells)
+    const inside = (!table.parser || (table.columns && cells.length > table.columns)) && BAR_IN_MATHS.test(hidden), apart = !inside && (table.parser || (table.columns && cells.length <= table.columns));
+    for (const [a, b] of cells) if (apart || (!inside && text.slice(a, b).trim() === '$')) parts.push([a, b, true]);
+    if (!apart) parts.push([at, end, false]);
+  });
+  return parts;
+}
+
+/**
+ * The answer with each dollar that is a sign of the text, not the edge of a formula, written "\$".
+ * `table`: what is known of a table that comes row by row ({} to start with; kept from piece to piece).
+ */
+export function endMarkers(markdown, table = {}) {
+  // $$E'T$ and $id$$ in a cell: a formula that starts, or ends, with the marker
+  const text = markdown.includes('$$') ? markdown.replace(/^[ \t]*\|.*$/gm, (row) => row
+    .replace(/(\|[ \t]*)\$\$(?!\$)([^$|]*[^$|\\])\$(?=[ \t]*(?:\||$))/g, (m, bar, t) => `${bar}$\\$${t}$`)
+    .replace(/(\|[ \t]*)\$(?!\$)([^$|]*[^$|\\])\$\$(?=[ \t]*(?:\||$))/g, (m, bar, t) => `${bar}$${t}\\$$`)) : markdown;
+  // (same length: what is code, or a formula of another kind, isn't looked at)
+  const seen = text.replace(HIDDEN, (m) => m.replace(/[^\n]/g, '\uE0F2'));
+  const parts = partsOfText(text, seen, table);
+  const dollars = [...seen.matchAll(/\$/g)].map((m) => m.index);
+  if (!dollars.length) return text;
+  const signs = new Set(), done = new Set();
+  for (const [from, to, cell] of parts) {
+    const part = seen.slice(from, to), about = PARSER_WORD.test(part);
+    const here = dollars.filter((p) => p >= from && p < to && !done.has(p));
+    const fits = (t) => canBeFormula(t, about);
+    for (let k = 0; k < here.length; k++) {
+      const p = here[k], q = here[k + 1], opens = opensMath(seen, p);
+      if (q !== undefined) {
+        const inner = seen.slice(p + 1, q);
+        // \text{si $x > 0$}: the formula goes on until its braces are closed
+        if (opens && /\\[A-Za-z]+\s*\{[^{}]*$/.test(inner)) {
+          let j = k + 1;
+          while (j < here.length && braceDepth(seen.slice(p + 1, here[j])) > 0) j++;
+          if (j < here.length) { k = j; continue; }
+        }
+        // $\{ $, ) \}$, $[A \to a \bullet, $]$: the marker inside a formula
+        if (opens && unfinished(inner)) {
+          let j = k + 1;
+          const all = () => seen.slice(p + 1, here[j]), open = () => unfinished(all()) || /\s$/.test(all());
+          while (j < here.length && open() && IN_LIST.test(seen.slice(here[j] + 1, to))) j++;
+          if (j > k + 1 && j < here.length && !open() && !braceDepth(all()) && (all().includes('\\') || !(SENTENCE.test(all()) || PARSER_WORD.test(all())))) {
+            for (let m = k + 1; m < j; m++) signs.add(here[m]);
+            k = j;
+            continue;
+          }
+        }
+        if ((opens || /^\s/.test(inner)) && fits(inner)) { k++; continue; }
+      } else if (opens && !cell) {
+        // a formula that goes on in the next line
+        const next = dollars.find((d) => d > p), inner = next === undefined ? '' : seen.slice(p + 1, next);
+        if (fits(inner) && !inner.split('\n').slice(1).some((l) => NEW_BLOCK.test(l))) { done.add(next); continue; }
+      }
+      // 5 $, $20: money, nothing changes; alone on its line: a formula set over several lines
+      const before = seen.slice(from, p), after = seen.slice(p + 1, to);
+      if (cell || !(/\d\s?$/.test(before) || /^\d/.test(after) || !(before + after).trim())) signs.add(p);
+    }
+    for (const p of here) done.add(p);
+  }
+  return signs.size ? text.replace(/\$/g, (c, i) => (signs.has(i) ? '\\$' : c)) : text;
+}
+
 const MATHS_INSIDE = /\\[a-zA-Z]+|[A-Za-z0-9)\]}]\s*[\^_=<>+]|^\s*[A-Za-z]\s*$|^\s+-?\d+(?:[.,]\d+)?\s+$/;
 
 /** The answer with every formula between $…$ or $$…$$, as the rest of the app expects it. */
-export function fixMath(markdown) {
+export function fixMath(markdown, table) {
   let s = String(markdown ?? '');
   // ~~~ is the other way to mark a block of code
   if (s.includes('~~~')) s = s.replace(/^([ \t]*)~~~+([^\n~]*)\n([\s\S]*?\n)[ \t]*~~~+[ \t]*$/gm, '$1```$2\n$3$1```');
+  if (table || s.includes('$')) s = endMarkers(s, table);
   const marks = HAS_MARKS.test(s);
   if (!marks && !/[`$]|\\[([]/.test(s)) return s;
   const code = [];
@@ -256,9 +405,9 @@ export function fixMath(markdown) {
     return tex == null ? keep(m) : `$${tex}$`;
   });
   // "$ x^2 $": spaces just inside the dollars
-  s = s.replace(/(^|[^\\$])\$(?!\$)([^$\n]+)\$(?!\$)/g, (m, pre, inner) =>
+  s = s.replace(/(^|[^\\$])\$(?!\$)((?:\\.|[^$\\\n])+)\$(?!\$)/g, (m, pre, inner) =>
     (inner !== inner.trim() && MATHS_INSIDE.test(inner) ? `${pre}$${inner.trim()}$` : m));
-  if (LOOSE.test(s)) s = s.replace(/(^|[^\\$])(\$\$?)(?!\$)([^$]+)\2(?!\$)|(\\[([])([\s\S]+?)(\\[)\]])/g, (m, pre, mark, inner, open, tex, close) =>
+  if (LOOSE.test(s)) s = s.replace(/(^|[^\\$])(\$\$?)(?!\$)((?:\\[\s\S]|[^$\\])+)\2(?!\$)|(\\[([])([\s\S]+?)(\\[)\]])/g, (m, pre, mark, inner, open, tex, close) =>
     (mark ? (inner.includes('\n\n') || (mark === '$' && inner.includes('\n')) ? m : `${pre}${mark}${tidyTex(inner)}${mark}`) : `${open}${tidyTex(tex)}${close}`));
   return s.replace(/\uE0F0(\d+)\uE0F1/g, (_, i) => code[Number(i)]);
 }
@@ -268,7 +417,18 @@ export function fixMath(markdown) {
  * arrives, "$\frac{1" must wait: shown as it is, it would be raw code on the screen.
  */
 export function openMathAt(text) {
-  const s = String(text ?? '');
+  const all = String(text ?? ''), last = all.lastIndexOf('\n') + 1;
+  // (in the lines that are finished, the dollars that are signs are known)
+  const s = endMarkers(all.slice(0, last)) + all.slice(last), at = mathAt(s);
+  let i = 0;
+  for (let j = 0; j < at; j++) if (s[j] === all[i]) i++;             // (back to a place in the text as it was)
+  return at === -1 ? -1 : i;
+}
+
+/** The end of a text still being written that may become "$ 0 $" or "$ \frac{1}{2} $": no word in it. */
+const MAY_BECOME = /^\$[ \t]+(?![,;)}\]/])(?:\\[A-Za-z]*|[^\p{L}\\$\n|]|\p{L}(?!\p{L}))*$/u;
+
+function mathAt(s) {
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (c === '`') {
@@ -312,6 +472,13 @@ export function openMathAt(text) {
         continue;
       }
       if (s[i + 1] === undefined) return i;
+      if (!opensMath(s, i)) {
+        // "$ 0 $", written with spaces: whole, or on its way. A typed end marker is shown at once
+        const inner = /^\$([ \t][^$\n]*)\$/.exec(s.slice(i, i + 400));
+        if (inner && canBeFormula(inner[1], false)) i += inner[0].length - 1;
+        else if (MAY_BECOME.test(s.slice(i, i + 400)) && !/\d\s?$/.test(s.slice(Math.max(0, i - 2), i))) return i;
+        continue;
+      }
       const paragraph = s.indexOf('\n\n', i);
       const close = s.indexOf('$', i + 1);
       if (close === -1) {

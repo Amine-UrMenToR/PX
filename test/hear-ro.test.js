@@ -118,3 +118,46 @@ test('formal languages: spaces, tokens and sets of states', () => {
   // a word stays a word
   assert.match(g('| État | a |\n|---|---|\n| 1 | ACC |'), /ACC/);
 });
+
+const check = (cases, o) => { for (const [md, want] of cases) for (const way of [].concat(md)) assert.equal(one(way, o), want, way); };
+
+test('a couple before ∈ is a couple, never an open interval', () => {
+  check([
+    ['$(i, j) \\in A$', 'le couple I, J, appartient à A.'],
+    ['$\\forall (i, j) \\in A, x_{ij} \\geq 0$', 'pour tout couple I, J, appartenant à A, X indice I J est supérieur ou égal à 0.'],
+    ['$\\sum_{(i, j) \\in A} c_{ij} x_{ij}$', 'la somme sur les couples I, J, appartenant à A de C indice I J, fois X indice I J.'],
+    ['$\\exists (a, b) \\in \\mathbb{Z}^2$', 'il existe un couple A, B, appartenant à Z au carré.'],
+    ['$\\text{si } (x, y) \\in D$', 'si le couple X, Y, appartient à D.'],
+    ['$\\{ (x, y) \\in \\mathbb{R}^2 \\mid x \\leq y \\}$', "l'ensemble des couples X, Y, appartenant à R au carré tels que X est inférieur ou égal à Y."],
+  ]);
+  // these are intervals
+  for (const md of ['$x \\in (0, 1)$', '$(0, 1) \\cup (2, 3)$']) assert.doesNotMatch(one(md, { course: 'proba' }), /couple/, md);
+  assert.match(one('$\\sum_{(i, j) \\in A} c_{ij}$', { lang: 'en' }), /^the sum over the pairs I, J, in A of C sub I J/);
+});
+
+test('a linear programme typed without formula marks is read as the formula', () => {
+  check([
+    [['Z = 3x₁ + 2x₂', '$Z = 3x_1 + 2x_2$', '`Z = 3x₁ + 2x₂`'], 'Z égale 3 X indice 1 plus 2 X indice 2.'],
+    [['2x₁ + x₂ ≤ 100', '$2x_1 + x_2 \\leq 100$'], '2 X indice 1 plus X indice 2 est inférieur ou égal à 100.'],
+    ['3x - 2y = 6', '3 X moins 2 Y égale 6.'],
+    ['**x₁ = 20**, **x₂ = 60** et Z = 40.', 'X indice 1 égale 20, X indice 2 égale 60 et Z égale 40.'],
+    ['3*x₁ + 2*x₂', '3 fois X indice 1 plus 2 fois X indice 2.'],
+    ['On a x₁* = 3 et x₂* = 5.', 'On a X indice 1 étoile égale 3 et X indice 2 étoile égale 5.'],
+    ['Z* = 26', 'Z étoile égale 26.'],
+    ['*x₁* est la variable.', 'X indice 1 est la variable.'],
+  ]);
+  // the name of a row stands before a colon: with a comma, "X indice 3, 2" would be another index
+  const table = (x) => `| Base | b | Contrainte | Valeur |\n|---|---|---|---|\n| ${x} | 2 | 3x₁ + 2x₂ ≤ 12 | 4 |`;
+  for (const x of ['x₃', '$x_3$', '**x₃**']) assert.equal(said(table(x)).pop(), 'X indice 3: 2; 3 X indice 1 plus 2 X indice 2 est inférieur ou égal à 12; 4.', x);
+  assert.match(written(table('x₃')), /ligne X indice 3: 2; 3 X indice 1/);
+  // not formulas
+  check([['Jeton - valeur', 'Jeton - valeur.'], ['TP 3 - TP 4', 'TP 3 - TP 4.'], ['H₂O et CO₂', 'H2O et CO2.']]);
+});
+
+test('the signs inside \\text{} are said', () => {
+  check([
+    ['$\\text{si x ≥ 0 et y ≤ 3}$', 'si x est supérieur ou égal à 0 et y est inférieur ou égal à 3.'],
+    ['$\\text{coût} = \\text{3 × 5 = 15}$', 'coût égale 3 fois 5 égale 15.'],
+    ['$\\text{A → B → C}$', 'A vers B vers C.'],
+  ]);
+});

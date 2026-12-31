@@ -115,16 +115,16 @@ test('languages and regular expressions: words one after the other, not products
   assert.equal(fr("T' \\to * F T' \\mid \\varepsilon"), 'T prime donne étoile F T prime ou epsilon.');
   assert.equal(fr("(5) E \\to T E'"), '(5) E donne T E prime.');
   assert.equal(fr('E \\to a \\| b'), 'E donne A ou B.', 'the bar escaped in a table');
-  assert.equal(fr('(a \\mid b)^* abb'), 'entre parenthèses A ou B, étoile, A B B.');
+  assert.equal(fr('(a \\mid b)^* abb'), 'parenthèse ouvrante A ou B parenthèse fermante étoile A B B.');
   assert.equal(fr('(a|b)^*abb'), fr('(a \\mid b)^* abb'));
-  assert.equal(fr('(a|b|c)^*'), 'entre parenthèses A ou B ou C, étoile.');
+  assert.equal(fr('(a|b|c)^*'), 'parenthèse ouvrante A ou B ou C parenthèse fermante étoile.');
   assert.equal(fr('a^+b^*'), 'A exposant plus, B étoile.');
   assert.equal(fr('L = \\{a^n b^n \\mid n \\geq 0\\}'),
     "L égale l'ensemble des A puissance N, B puissance N tels que N est supérieur ou égal à 0.");
   assert.equal(fr('|w|_a = 2'), 'le nombre de A dans W égale 2.');
-  assert.equal(fr('|w|', { dictation: true }), 'une barre verticale W une barre verticale.');
+  assert.equal(fr('|w|', { dictation: true }), 'barre verticale W barre verticale.');
   assert.equal(fr('\\text{Premier}(E) = \\{ (, \\mathrm{id} \\}'), "Premier de E égale l'ensemble parenthèse ouvrante, id.");
-  assert.equal(toSpeakable('Suivant(E) = { ), $ }', 'fr'), 'Suivant(E) égale l\'ensemble parenthèse fermante, dollar.');
+  assert.equal(toSpeakable('Suivant(E) = { ), $ }', 'fr'), 'Suivant de E égale l\'ensemble parenthèse fermante, dollar.');
   assert.equal(fr('0^n 1^n'), '0 puissance N, 1 puissance N.');
   // elsewhere a product stays a product, and ℝ^* is not a language
   assert.equal(toSpeakable('$a^n b^n$', 'fr'), 'A puissance N, fois B puissance N.');
@@ -147,7 +147,7 @@ test('words of a language are spelled: abb, 0110, (a|b)*abb', () => {
   const fr = (s, o) => toSpeakable(s, 'fr', { grammar: true, ...o });
   assert.equal(fr('Le mot `abb` et le mot $\\text{aab}$.'), 'Le mot A B B et le mot A A B.');
   assert.equal(fr('`(a|b)*abb`'), 'parenthèse ouvrante A ou B parenthèse fermante étoile A B B.');
-  assert.equal(fr('`(a|b)*abb`', { dictation: true }), 'parenthèse ouvrante A barre verticale B parenthèse fermante étoile A B B.');
+  assert.equal(fr('`(a|b)*abb`', { dictation: true }), 'parenthèse ouvrante A ou B parenthèse fermante étoile A B B.');
   assert.equal(fr('Le mot 0110, puis $0110$.'), 'Le mot 0 1 1 0, puis 0 1 1 0.');
   assert.equal(fr('Après le bac, 1000 mots.'), 'Après le bac, 1000 mots.');
   assert.equal(fr('`cat f | wc`'), toSpeakable('`cat f | wc`', 'fr'), 'a pipe between commands stays a pipe');

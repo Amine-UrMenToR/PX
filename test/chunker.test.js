@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SpeechChunker, findCut } from '../src/js/chunker.js';
+import { SpeechChunker, findCut, rawPieces } from '../src/js/chunker.js';
 
 const all = (text, opts) => {
   const c = new SpeechChunker(opts);
@@ -56,4 +56,15 @@ test('a lone dollar sign (a price) cannot block reading across paragraphs', () =
 
 test('code blocks stay whole', () => {
   assert.deepEqual(all('Run this:\n```\na. b\nc\n```\nDone now.'), ['Run this:', '```\na. b\nc\n```', 'Done now.']);
+});
+
+test('the end marker $ of a parser never keeps the next lines waiting', () => {
+  const md = 'Trace de $id * id$ :\n\n| Pile | Entrée |\n|---|---|\n| $ | id * id $ |\n| $ F | * id $ |\n\n- Suivant(E) = {$, )}\n- Suivant(F) = {*, $}\n\nOn a $x = 1$ ici.';
+  const pieces = all(md, { tables: true });
+  assert.deepEqual(pieces.map((p) => p.trim()).filter(Boolean), rawPieces(md).map((p) => p.trim()).filter(Boolean));
+  for (const line of ['| $ | id * id $ |', '| $ F | * id $ |', '- Suivant(E) = {$, )}', '- Suivant(F) = {*, $}']) assert.ok(pieces.some((p) => p.trim() === line), line);
+  // letter by letter: the same pieces
+  const c = new SpeechChunker({ tables: true }), slow = [];
+  for (const letter of md) slow.push(...c.push(letter));
+  assert.deepEqual(slow.concat(c.flush()).map((p) => p.trim()).filter(Boolean), pieces.map((p) => p.trim()).filter(Boolean));
 });

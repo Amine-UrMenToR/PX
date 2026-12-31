@@ -285,8 +285,8 @@ test('a networks answer: addresses, bits, bytes and frame fields are said digit 
 });
 
 test('a set written without $ is said as a set, its signs too', () => {
-  assert.equal(toSpeakable('Premier(S) = {a, b, ε}', 'fr'), "Premier(S) égale l'ensemble a, b, epsilon.");
-  assert.equal(toSpeakable('Suivant(F) = {+, *, $}', 'fr', { }), "Suivant(F) égale l'ensemble plus, étoile, dollar.");
+  assert.equal(toSpeakable('Premier(S) = {a, b, ε}', 'fr'), "Premier de S égale l'ensemble A, B, epsilon.");
+  assert.equal(toSpeakable('Suivant(F) = {+, *, $}', 'fr', { }), "Suivant de F égale l'ensemble plus, étoile, dollar.");
   assert.equal(toSpeakable('M = {A, C}', 'en'), 'M equals the set A, C.');
 });
 

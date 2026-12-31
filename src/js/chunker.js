@@ -2,6 +2,8 @@
 // read aloud one by one: at line breaks and sentence ends, never inside maths or code.
 // Reading can then start after the first sentence instead of after the whole answer.
 
+import { NEW_BLOCK, opensMath } from './mathfix.js';
+
 const ABBREVIATIONS = new Set(['e.g', 'i.e', 'etc', 'vs', 'cf', 'dr', 'mr', 'mrs', 'ms', 'st', 'fig', 'eq', 'p', 'pp',
   'approx', 'resp', 'm', 'mme', 'mlle', 'ex', 'env', 'no', 'n°', 'apt', 'c.-à-d', 'c-à-d', 'c.à.d', 'cad']);
 
@@ -68,6 +70,7 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320, prose 
   const row = /^\s*\|/.test(text);                        // a row of a table stays whole: its columns go together
   for (let i = 0; i < n; i++) {
     const c = text[i];
+    if (row && c === '\n' && text.slice(0, i).trim()) return i + 1;    // (whatever is still open in it)
     if (mode === null) {
       if (c === '\\') {
         const nx = text[i + 1];
@@ -86,8 +89,7 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320, prose 
       if (c === '~' && text.startsWith('~~~', i) && !text.slice(0, i).trim()) { mode = '~~~'; i += 2; continue; }
       if (c === '$') {
         if (text[i + 1] === '$') { mode = '$$'; i++; continue; }
-        const nx = text[i + 1];
-        if (nx !== undefined && !/\s/.test(nx)) mode = '$';
+        if (opensMath(text, i)) mode = '$';                // (not the marker of {$, )} or of w$)
         continue;
       }
       if (c === '\n') {
@@ -126,6 +128,11 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320, prose 
       if (c === '\\') { i++; continue; }
       if (c === '$') mode = null;
       else if (c === '\n' && text[i + 1] === '\n') mode = null;      // a lone $ (a price?) never spans paragraphs
+      else if (c === '\n') {                               // nor two items of a list
+        const next = text.slice(i + 1, i + 9);
+        if (!final && next.length < 8 && !next.includes('\n')) return -1;
+        if (next && NEW_BLOCK.test(next)) return i + 1;
+      }
     } else if (mode === '$$') {
       if (c === '$' && text[i + 1] === '$') { mode = null; i++; }
     } else if (mode === '\\(' || mode === '\\[') {

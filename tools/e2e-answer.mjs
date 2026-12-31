@@ -213,6 +213,11 @@ try {
   got = await rendered('a*b*, 2*3*4, (a|b)*c*d, 2*x + 3*y, *mot* et *deux mots*');
   assert.deepEqual(got.em, ['mot', 'deux mots']);
   assert.ok(got.text.startsWith('a*b*, 2*3*4, (a|b)*c*d, 2*x + 3*y,'), got.text);
+  // the end marker $ of a parser is not the start of a formula
+  got = await rendered('Suivant(E) = {$, )} et Suivant(F) = {*, +, $, )} avec $x^2$.');
+  assert.equal(got.text, 'Suivant(E) = {$, )} et Suivant(F) = {*, +, $, )} avec [x^2].');
+  got = await rendered('Trace :\n| Pile | Entrée | Action |\n|---|---|---|\n| $ E | id + id $ | E → T E\' |\n| $ E\' T | id $ | T → id |\n| `(a|b)*` | $(a|b)^*$ | <id, 1> |');
+  assert.deepEqual(got.cells, ['$ E', 'id + id $', "E → T E'", "$ E' T", 'id $', 'T → id', '(a|b)*', '[(a|b)^*]', '<id, 1>']);
   assert.equal((await rendered('Donc $\\frac{a}{b')).text, 'Donc …');
   assert.equal((await rendered('Le prix est 5 $ et voilà')).text, 'Le prix est 5 $ et voilà');
 

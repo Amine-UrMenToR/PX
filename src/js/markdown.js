@@ -182,7 +182,8 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
   const drawings = [];
   const keepCode = (m) => { code.push(m); return `@@KCODE${code.length - 1}@@`; };
   let earlier = '';                                          // (marks: the pieces before this one)
-  const cutMaths = (s) => replaceMath(s, (tex, wide, before) => {
+  const table = {};                                          // (marks: a table comes row by row)
+  const cutMaths = (s, sign) => replaceMath(s, (tex, wide, before) => {
     const text_ = wide ? earlier + before : '';
     const line = text_.slice(text_.lastIndexOf('\n') + 1);
     const display = wide && !isTableRow(line);
@@ -191,10 +192,10 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
     if (!display) return token;
     const { indent, start } = placeInList(text_.slice(0, text_.length - line.length), line);
     return `${start ? '' : `\n\n${indent}`}${token}\n\n${indent}`;
-  });
+  }, sign);
   const cutOut = (s) => {
     // 1. formulas wrapped in code marks become formulas; keep real code out of the maths scan
-    const plain = fixMath(s)
+    const plain = fixMath(s, table)
       .replace(DRAWN_BLOCK, (m) => {
         const card = umlCard(m, wordsLang, arriving && !/```\s*$/.test(m));
         if (!card) { const data = graphSource(m); return data == null ? keepCode(m) : graphLines(data); }
@@ -204,7 +205,7 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
       .replace(/```[\s\S]*?(?:```|$)/g, keepCode)
       .replace(/`[^`\n]+`/g, keepCode);
     // 2. cut out the maths, then the formulas written without dollars
-    return cutMaths(cutMaths(plain).split('\n').map((line) => (isTableRow(line)
+    return cutMaths(cutMaths(plain, '\\$').split('\n').map((line) => (isTableRow(line)
       ? (line.match(/(?:\\.|[^|\\])+|[|\\]/g) || []).map((cell) => (cell === '|' ? cell : delimitBare(cell, lang))).join('')
       : delimitBare(line, lang))).join('\n'));
   };

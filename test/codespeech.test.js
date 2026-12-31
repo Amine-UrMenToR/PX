@@ -227,9 +227,9 @@ test('Linux: permissions digit by digit, redirections, special variables, ls -l 
 
 test('nothing is skipped: every sign of a lab solution is said', () => {
   const dropped = [];
-  const code = 'p::before { content: "« → … »"; }\n/* © 2026 – ½ */\nlet s = a ≤ b;';
+  const code = 'p::before { content: "« → … »"; }\n/* © 2026 – ½ ¤ */\nlet s = a ≤ b;';
   codeToSpeech(code, 'fr', { language: 'css', dictation: true, onDrop: (c) => dropped.push(c) });
-  assert.deepEqual(dropped, ['½']);
+  assert.deepEqual(dropped, ['¤']);
 });
 
 test('voices: the code words for an English voice, the signs and the French text for a French one', async () => {

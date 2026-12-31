@@ -65,8 +65,8 @@ test('logic: where a bar over several letters ends, the next state, the corner o
 });
 
 test('arrows between nodes, cells, arcs and cycles', () => {
-  assert.equal(say('$S_1 \\to D$'), 'grand S indice 1 vers grand D.');
-  assert.equal(say('$A \\to C \\to E$', { lang: 'en' }), 'capital A to capital C to capital E.');
+  assert.equal(say('$S_1 \\to D$'), 'grand S indice 1 flèche vers grand D.');
+  assert.equal(say('$A \\to C \\to E$', { lang: 'en' }), 'capital A arrow to capital C arrow to capital E.');
   assert.match(say('$\\lim_{x \\to 0} g(x)$'), /tend vers 0/);
   assert.match(say('$X_n \\to X$'), /tend vers/);
   assert.equal(say('la case $(O_3, D_2)$ entre'), 'la case grand O indice 3, grand D indice 2 entre.');
@@ -144,7 +144,7 @@ test('where a square, a bar, an index, a sum or a fraction ends is heard', () =>
   assert.equal(say('$\\sum_{i=1}^{4} x_i + 2$'), 'la somme pour I allant de 1 à 4 de X indice I, fin de la somme, plus 2.');
   assert.equal(say('$Q_{n+1} = \\overline{D}$', { course: 'architecture' }), "grand Q indice N plus 1, fin de l'indice, égale non grand D.");
   assert.equal(say('$\\min(\\min(a, b), c) + 1$'), 'le minimum entre le minimum entre A et B, et C, fin du minimum, plus 1.');
-  assert.equal(say('$C \\to \\overline{D}$', { course: 'architecture' }), 'grand C vers non grand D.');
+  assert.equal(say('$C \\to \\overline{D}$', { course: 'architecture' }), 'grand C flèche vers non grand D.');
   assert.match(say('$X \\sim N(0, 1)$'), /loi normale de paramètres 0 et 1/);
   assert.match(say('Une mémoire de 32K mots', { course: 'architecture' }), /32K mots/);
   assert.equal(say('98 ET 224 = 96', { course: 'reseau' }), '98 ET logique 224 égale 96.');
@@ -191,7 +191,7 @@ test('a sign that is a symbol of the language is said by its name', () => {
   assert.match(g('$F \\to {!} F \\mid \\& a$'), /^grand F donne point d'exclamation grand F ou et commercial A\.$/);
   assert.match(g('$S \\to \\{ a ; S \\} \\mid b ? S : S$'), /accolade ouvrante A point-virgule grand S accolade fermante ou B point d'interrogation grand S deux-points grand S/);
   assert.match(g("$S \\to a$\n\nPile : `$ E' F`"), /dollar grand E prime grand F/);
-  assert.match(g('$X_1 = a^*(bX_0 + \\varepsilon)$'), /A étoile, ouvrez la parenthèse B grand X/);
+  assert.match(g('$X_1 = a^*(bX_0 + \\varepsilon)$'), /A étoile parenthèse ouvrante B grand X indice 0 plus epsilon parenthèse fermante/);
 });
 
 test('hexadecimal and Gray numbers, and the path of a menu', () => {
@@ -199,4 +199,21 @@ test('hexadecimal and Gray numbers, and the path of a menu', () => {
   assert.match(say('en binaire $(1011010)_2 = (1110111)_{Gray}$', { course: 'architecture' }), /1 1 1 0, 1 1 1 en code Gray/);
   assert.match(say('Mantisse : $1000\\,0000\\ldots 0$', { course: 'architecture' }), /1 0 0 0, 0 0 0 0, et ainsi de suite jusqu'au dernier 0/);
   assert.equal(say('Insertion › Graphiques › Combiné', { course: 'excel' }), 'Insertion, puis Graphiques, puis Combiné.');
+});
+
+test('typed Greek letters keep their index and their power, in every course', () => {
+  const cases = [['λ₁ = 2 et λ₂ = 3', 'lambda indice 1 égale 2 et lambda indice 2 égale 3.'], ['σ² = 4', 'sigma au carré égale 4.'], ['σ₁² = 4', 'sigma indice 1 au carré égale 4.']];
+  for (const course of ['', 'proba', 'ro', 'reseau']) {
+    for (const [md, want] of cases) assert.equal(say(md, { course, dictation: false }), want, `${course}: ${md}`);
+  }
+  // an index, then its value: a comma would make it the index "3, 2"
+  for (const md of ['x₃ : 2', '$x_3 : 2$', '$x_3$ : 2']) assert.equal(say(md, { course: 'ro', dictation: false }), 'X indice 3: 2.', md);
+  assert.equal(say('$f_1 : \\mathbb{R} \\to \\mathbb{R}$', { dictation: false }), 'F indice 1, de R dans R.');
+});
+
+test('a formula written as inline code is the formula, in every course', () => {
+  const cases = [['`x₁ + x₂ ≤ 4`', 'X indice 1 plus X indice 2 est inférieur ou égal à 4'], ['`3 × 4`', '3 fois 4'], ['`x²`', 'X au carré'], ['`A ⊂ B`', 'A est inclus dans B']];
+  for (const course of ['', 'proba', 'ro', 'compilation', 'reseau', 'architecture']) {
+    for (const [md, want] of cases) assert.equal(say(md, { course, dictation: false }), `${want}.`, `${course}: ${md}`);
+  }
 });

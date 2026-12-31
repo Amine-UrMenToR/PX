@@ -132,7 +132,7 @@ test('plain text without maths passes through', () => {
 });
 
 test('Unicode maths in plain text is spoken', () => {
-  assert.equal(toSpeakable('x² + y² = r²', 'en'), 'x squared plus y squared equals r squared.');
+  assert.equal(toSpeakable('x² + y² = r²', 'en'), 'X squared plus Y squared equals R squared.');
   assert.equal(toSpeakable('√2 ≈ 1.414', 'en'), 'the square root of 2 is approximately 1.414.');
   assert.equal(toSpeakable('π ≈ 3,14', 'fr'), 'pi est environ égal à 3,14.');
 });

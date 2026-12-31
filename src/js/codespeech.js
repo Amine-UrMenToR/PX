@@ -46,7 +46,14 @@ const WORDS = {
       '‘': 'apostrophe', '“': 'guillemet', '”': 'guillemet', '·': 'point médian', '✓': 'coche', '✔': 'coche', '✗': 'croix',
       '✘': 'croix', '§': 'paragraphe', '²': 'exposant 2', '³': 'exposant 3', '±': 'plus ou moins', '≠': 'différent de',
       '≤': 'inférieur ou égal à', '≥': 'supérieur ou égal à', '¿': "point d'interrogation inversé", '¡': "point d'exclamation inversé",
+      // signs of mathematics: the words they have in a formula
+      '∪': 'union', '∩': 'inter', '∈': 'appartient à', '∉': "n'appartient pas à", '∋': 'contient', '⊂': 'est inclus dans', '⊆': 'est inclus dans', '⊄': "n'est pas inclus dans",
+      '⊃': 'contient', '⊇': 'contient', '∅': 'ensemble vide', '∀': 'pour tout', '∃': 'il existe', '∄': "il n'existe pas", '≈': 'environ égal à', '≃': 'environ égal à', '≡': 'est équivalent à',
+      '√': 'racine carrée de', '∞': 'infini', '∑': 'somme', '∏': 'produit', '∫': 'intégrale', '∖': 'privé de', '⇒': 'implique', '⟹': 'implique', '⇐': 'est impliqué par',
+      '⇔': 'si et seulement si', '⟺': 'si et seulement si', '↔': 'correspond à', '↦': 'a pour image', '⟶': 'flèche', '−': 'moins', '⋅': 'point médian', '∘': 'rond', '⊕': 'ou exclusif',
+      '∧': 'et', '∨': 'ou', '¬': 'non', '⟨': 'chevron ouvrant', '⟩': 'chevron fermant', '≔': 'deux-points égal', '∣': 'barre verticale', '′': 'prime', '∗': 'étoile', '⋆': 'étoile', '½': 'un demi', '¼': 'un quart',
     },
+    raised: 'exposant', lowered: 'indice',
     shellPipe: 'pipe',
     // a unit stuck to a number in code: 10px, 0.3s, 90deg (units1: one of them, 1px)
     units: { px: 'pixels', pt: 'points', s: 'secondes', ms: 'millisecondes', deg: 'degrés', rad: 'radians', turn: 'tours',
@@ -118,7 +125,13 @@ const WORDS = {
       '·': 'middle dot', '✓': 'check mark', '✔': 'check mark', '✗': 'cross', '✘': 'cross', '§': 'section sign',
       '²': 'superscript 2', '³': 'superscript 3', '±': 'plus or minus', '≠': 'not equal to', '≤': 'less than or equal to',
       '≥': 'greater than or equal to', '¿': 'inverted question mark', '¡': 'inverted exclamation mark',
+      '∪': 'union', '∩': 'intersection', '∈': 'is in', '∉': 'is not in', '∋': 'contains', '⊂': 'is a subset of', '⊆': 'is a subset of', '⊄': 'is not a subset of',
+      '⊃': 'contains', '⊇': 'contains', '∅': 'empty set', '∀': 'for all', '∃': 'there exists', '∄': 'there does not exist', '≈': 'approximately equal to', '≃': 'approximately equal to', '≡': 'is equivalent to',
+      '√': 'square root of', '∞': 'infinity', '∑': 'sum', '∏': 'product', '∫': 'integral', '∖': 'minus', '⇒': 'implies', '⟹': 'implies', '⇐': 'is implied by',
+      '⇔': 'if and only if', '⟺': 'if and only if', '↔': 'corresponds to', '↦': 'maps to', '⟶': 'arrow', '−': 'minus', '⋅': 'middle dot', '∘': 'composed with', '⊕': 'exclusive or',
+      '∧': 'and', '∨': 'or', '¬': 'not', '⟨': 'open angle bracket', '⟩': 'close angle bracket', '≔': 'colon equals', '∣': 'vertical bar', '′': 'prime', '∗': 'star', '⋆': 'star', '½': 'one half', '¼': 'one quarter',
     },
+    raised: 'superscript', lowered: 'subscript',
     shellPipe: 'pipe',
     units: { px: 'pixels', pt: 'points', s: 'seconds', ms: 'milliseconds', deg: 'degrees', rad: 'radians', turn: 'turns',
       fr: 'F R', '%': 'percent', em: 'E M', rem: 'rem', vh: 'V H', vw: 'V W', vmin: 'V min', vmax: 'V max', ch: 'C H',
@@ -608,6 +621,9 @@ function url(text, L, ctx, out) {
 }
 
 const isWordChar = (c) => !!c && /[\p{L}\p{N}_]/u.test(c);
+// x₁, aⁿ, x²: small signs, which no voice says ("indice 1", "exposant N")
+const SMALL = /[⁰¹²³⁴-⁹⁺⁻⁼ⁿⁱᵏᵐᵖᵗ₀-₉₊₋₌ₐ-ₜᵢⱼᵣᵤᵥ]/;
+const RAISED = /^[⁰¹²³⁴-⁹⁺⁻⁼ⁿⁱᵏᵐᵖᵗ]+/, LOWERED = /^[₀-₉₊₋₌ₐ-ₜᵢⱼᵣᵤᵥ]+/;
 
 // The context of prose found in code: comments, messages, the text of a page.
 const proseCtx = (ctx, lang) => ({ ...ctx, program: false, shell: false, markup: false, hash: false, slash: false, dash: false,
@@ -774,6 +790,7 @@ function speakLine(line, L, ctx, out = []) {
     } else say(proseNatural(text, WORDS[lang], ctx), 'word', lang);
   };
 
+  const small = SMALL.test(line);
   while (i < n) {
     const c = line[i];
     const rest = line.slice(i);
@@ -920,6 +937,10 @@ function speakLine(line, L, ctx, out = []) {
       i = end < 0 ? n : i + end + 3;
       continue;
     }
+    if (small && (m = RAISED.exec(rest) || LOWERED.exec(rest))) {
+      say(`${RAISED.test(c) ? L.raised : L.lowered} ${m[0].normalize('NFKD').match(/\d+|./gu).map((x) => L.sym[x] || x.toUpperCase()).join(' ')}`);
+      i += m[0].length; continue;
+    }
     // URLs
     if ((m = /^[a-z][a-z0-9+.-]*:\/\/[^\s'"<>()`]+/i.exec(rest))) { url(m[0], L, ctx, out); prev = 'word'; spaced = false; i += m[0].length; continue; }
     // ${VAR} → "dollar VAR" (in dictation its braces are said: they are typed)
@@ -1059,7 +1080,7 @@ function speakLine(line, L, ctx, out = []) {
       continue;
     }
     // names (in assembly, registers and short mnemonics are spelled)
-    if ((m = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(rest))) {
+    if ((m = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(small ? rest.split(SMALL, 1)[0] : rest))) {
       if (ctx.sheet && has(SHEET_WORDS, m[0])) {
         let said = SHEET_WORDS[m[0]];
         if (ctx.dictation && m[0] === 'AUJOURDHUI') { say(`aujourdhui, ${L.noApostrophe},`, 'word'); i += m[0].length; continue; }

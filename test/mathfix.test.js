@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fixMath, openMathAt } from '../src/js/mathfix.js';
+import { endMarkers, fixMath, openMathAt } from '../src/js/mathfix.js';
+import { CASES } from './fixtures/end-markers.js';
 import { toSpeakable, spokenParts } from '../src/js/speechmath.js';
 import { rawPieces, SpeechChunker } from '../src/js/chunker.js';
 
@@ -82,4 +83,24 @@ test('a letter carrying a bar, a hat or an accent is written the way the screen 
     assert.equal(fixMath(to), to, 'and once is enough');
   }
   for (const done of ['$P(\\overline{A})$', '$\\text{Me} = 3$', '$P(A | B)$', 'le code `a` et `P(Ā)`', 'déjà vu à Orléans']) assert.equal(fixMath(done), done);
+});
+
+test('the end marker $ of a parser is a sign, not the start of a formula', () => {
+  for (const c of CASES) {
+    const [from, to] = Array.isArray(c) ? c : [c, c];
+    assert.equal(endMarkers(from), to, from);
+    assert.equal(endMarkers(to), to, `twice: ${from}`);
+    // as the voice gets it: line by line, what is known of a table being kept
+    const table = {};
+    if (!/\$\$|\$[^$\n]*\n[^$\n]*\$/.test(from)) assert.equal(from.split('\n').map((l) => endMarkers(l, table)).join('\n'), to, `line by line: ${from}`);
+  }
+});
+
+test('a formula that is being written waits, an end marker is shown at once', () => {
+  const waits = ['Continue en $ 0 ', 'On a $ \\frac{1}{2', 'On a $ P(X = 3) = 0,2', 'On a $ ', 'On a $', 'On ajoute $ à Suivant(S), puis $x', 'La formule $x^2$ et $y',
+    'La pile est vide : $ et la formule $ x = 2'];
+  const shown = ['Continue en $ 0 $', 'Continue en $ 0 $ et', 'On a $ \\frac{1}{2} $', 'On ajoute $ à Suivant', 'Suivant(E) = {$, )}', 'Suivant(E) = { $, ) }',
+    'Suivant(E) = { $ , ) }', '| $ E | id', '| $ E | id + id $ |', 'Il coûte 5 $ ', 'Il coûte 5 $ et', 'La pile est vide : $ et la formule $ x = 2 $', 'w$ est lu'];
+  for (const t of waits) assert.notEqual(openMathAt(t), -1, t);
+  for (const t of shown) assert.equal(openMathAt(t), -1, t);
 });
