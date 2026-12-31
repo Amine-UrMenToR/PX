@@ -151,6 +151,13 @@ final class VoiceAndPauseTests: XCTestCase {
         XCTAssertEqual(words("il est"), ["il", "est"])
     }
 
+    func testAWordOfOneAccentedLetterIsNeverDescribedByTheVoice() {
+        XCTAssertEqual(["à", "À", "à,", "où", "« là »", "dû", "sûr.", "a\u{0300}"].map(Speaker.sayable), ["a", "a", "a,", "ou", "« la »", "du", "sur.", "a"])
+        for text in ["A", "a", "carré", "égale", "déjà", "à 3", "de 0 à 3", "ça", "é", "", "...", "supérieur ou égal à 1"] {
+            XCTAssertEqual(Speaker.sayable(text), text, "left as it is")
+        }
+    }
+
     func testACommaIsStillHeardAmongTheOtherPauses() {
         XCTAssertEqual(Speaker.gap(after: "carré", pause: 0.5), 0.5, accuracy: 0.001)
         XCTAssertEqual(Speaker.gap(after: "X,", pause: 0.5), 1, accuracy: 0.001)

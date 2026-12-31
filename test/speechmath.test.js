@@ -160,7 +160,7 @@ test('French: details a teacher would correct', () => {
   assert.equal(fr('On a $y(x) = Ce^{2x}$, avec $C \\in \\mathbb{R}$.'), 'On a Y de X égale C E puissance 2 X, avec C appartenant à R.');
   // probability and statistics
   assert.equal(fr('$P_A(B) = 0{,}5$'), 'P de B sachant A, égale 0,5.');
-  assert.equal(fr('$X$ suit la loi binomiale $\\mathcal{B}(10 ; 0{,}2)$.'), 'X suit la loi binomiale B de paramètres 10 et 0,2.');
+  assert.equal(fr('$X$ suit la loi binomiale $\\mathcal{B}(10 ; 0{,}2)$.'), 'X suit la loi binomiale de paramètres 10 et 0,2.');
   assert.equal(fr('$\\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n} x_i$'), 'X barre égale 1 sur N fois la somme pour I allant de 1 à N de X indice I.');
   // analysis: what "sur" and "carré" attach to
   assert.equal(fr('$g(x) = \\frac{\\ln x}{x}$'), 'G de X égale logarithme népérien de X, le tout sur X.');

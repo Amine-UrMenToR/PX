@@ -59,3 +59,27 @@ test('the pieces shown are the pieces read, with nothing lost', () => {
   read.push(...chunker.flush());
   assert.deepEqual(raw.map((s) => s.trim()).filter(Boolean), read);
 });
+
+test('a letter carrying a bar, a hat or an accent is written the way the screen draws it', () => {
+  const same = {
+    '$P(succès) = 0{,}3$': '$P(\\text{succès}) = 0{,}3$',
+    '$P(échec)$': '$P(\\text{échec})$',
+    '$P(\\text{succ\\`es})$': '$P(\\text{succès})$',
+    '$P(Ā)$': '$P(\\overline{A})$',
+    '$P(A\\cap B\u0304)$': '$P(A\\cap \\overline{B})$',
+    '$P_Ā(B)$': '$P_{\\overline{A}}(B)$',
+    'P(Ā) = 0,7': '$P(\\overline{A})$ = 0,7',
+    '$x̄ = 12{,}5$': '$\\overline{x} = 12{,}5$',
+    '$p̂ = 0{,}3$': '$\\hat{p} = 0{,}3$',
+    '$P(A`)$': "$P(A')$",
+    '$X ~ B(n, p)$': '$X \\sim B(n, p)$',
+    '$Var(X) + Cov(X, Y)$': '$\\operatorname{Var}(X) + \\operatorname{Cov}(X, Y)$',
+    '$ln(2) + exp(-x)$': '$\\ln(2) + \\exp(-x)$',
+    '$20 %$': '$20 \\%$',
+  };
+  for (const [from, to] of Object.entries(same)) {
+    assert.equal(fixMath(from), to);
+    assert.equal(fixMath(to), to, 'and once is enough');
+  }
+  for (const done of ['$P(\\overline{A})$', '$\\text{Me} = 3$', '$P(A | B)$', 'le code `a` et `P(Ā)`', 'déjà vu à Orléans']) assert.equal(fixMath(done), done);
+});

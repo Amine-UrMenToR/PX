@@ -162,7 +162,7 @@ test('probability and sets: symmetric difference, arrangements, Card', () => {
   assert.equal(toSpeakable('$A \\triangle B = (A \\setminus B) \\cup (B \\setminus A)$', 'fr'),
     'A différence symétrique B égale entre parenthèses A privé de B, union entre parenthèses B privé de A.');
   assert.equal(toSpeakable('$\\triangle ABC$', 'fr'), 'triangle A B C.');
-  assert.equal(toSpeakable('$A_n^p$ et $C_n^k$', 'fr'), 'A N P et C N K.');
+  assert.equal(toSpeakable('$A_n^p$ et $C_n^k$', 'fr'), 'A, N en bas, P en haut et C, N en bas, K en haut.');
   assert.equal(toSpeakable('$x_1^2$', 'fr'), 'X indice 1 au carré.');
   assert.equal(toSpeakable('$\\text{Card}(A \\cup B)$', 'fr'), 'Card de A union B.');
   assert.equal(toSpeakable('$A \\triangle B$', 'en'), 'A symmetric difference B.');

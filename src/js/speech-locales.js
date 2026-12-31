@@ -30,7 +30,7 @@ const en = {
     equilibrium: 'is in equilibrium with', hook: 'injects into', leadsto: 'leads to', dotProduct: 'dot',
     crossProduct: 'cross', yields: 'gives',
     openParen: 'open parenthesis', closeParen: 'close parenthesis',
-    openBracket: 'open bracket', closeBracket: 'close bracket',
+    openBracket: 'open bracket', closeBracket: 'close bracket', openBrace: 'open brace', closeBrace: 'close brace',
     cartesian: 'cross', existsOne: 'there exists a unique', bigO: 'big O', littleO: 'little o',
     // said to someone who writes: where each of these ends
     endRoot: 'end of root', endExponent: 'end of exponent', endIndex: 'end of subscript', endFraction: 'end of fraction',
@@ -73,6 +73,7 @@ const en = {
     intervalOpen: 'the open interval from {a} to {b}',
     intervalLeftOpen: 'the interval from {a}, excluded, to {b}, included',
     intervalRightOpen: 'the interval from {a}, included, to {b}, excluded',
+    inBrackets: 'in square brackets {x}', inBraces: 'in braces {x}', indicator: 'the indicator function of', indicatorAt: 'at',
     evalAt: '{x}, evaluated at {a}', evalFromTo: '{x}, evaluated from {a} to {b}',
     lawB: 'the binomial distribution with parameters {args}',
     lawN: 'the normal distribution with parameters {args}',
@@ -238,7 +239,7 @@ const fr = {
     equilibrium: 'est en équilibre avec', hook: "s'injecte dans", leadsto: 'suit', dotProduct: 'scalaire',
     crossProduct: 'vectoriel', yields: 'donne',
     openParen: 'ouvrez la parenthèse', closeParen: 'fermez la parenthèse',
-    openBracket: 'ouvrez le crochet', closeBracket: 'fermez le crochet',
+    openBracket: 'ouvrez le crochet', closeBracket: 'fermez le crochet', openBrace: "ouvrez l'accolade", closeBrace: "fermez l'accolade",
     cartesian: 'croix', existsOne: 'il existe un unique', bigO: 'grand O', littleO: 'petit o',
     // said to someone who writes: where each of these ends
     endRoot: 'fin de la racine', endExponent: "fin de l'exposant", endIndex: "fin de l'indice", endFraction: 'fin de la fraction',
@@ -281,6 +282,7 @@ const fr = {
     intervalOpen: "l'intervalle ouvert de {a} à {b}",
     intervalLeftOpen: "l'intervalle de {a}, exclu, à {b}, inclus",
     intervalRightOpen: "l'intervalle de {a}, inclus, à {b}, exclu",
+    inBrackets: 'entre crochets {x}', inBraces: 'entre accolades {x}', indicator: "l'indicatrice de", indicatorAt: 'en',
     evalAt: '{x}, évalué en {a}', evalFromTo: '{x}, évalué de {a} à {b}',
     lawB: 'la loi binomiale de paramètres {args}',
     lawN: 'la loi normale de paramètres {args}',

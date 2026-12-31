@@ -53,6 +53,10 @@ function isListMarker(text, i) {
   return /^\s*$/.test(text.slice(lineStart, j));
 }
 
+/** "4!", "(n - k)!", "k!", "0, 1, …": a mark that belongs to a formula more often than to a sentence. */
+const inFormula = (text, i) => (text[i] === '!' ? /(?:[\d)}]|(?:^|[^A-Za-zÀ-ÿ])[A-Za-z])$/.test(text.slice(Math.max(0, i - 2), i))
+  : text[i] === '…' || text.slice(i - 2, i + 1) === '...');
+
 /**
  * Where the first complete piece of `text` ends (an index to cut at), or -1 when more text is
  * needed. `final` means no more text will come.
@@ -95,6 +99,11 @@ export function findCut(text, final = false, { minLen = 24, maxLen = 320, prose 
         if (nx === undefined) break;                       // can't tell yet whether the sentence ends here
         if (/\s/.test(nx) && i + 1 >= minLen) {
           if (c === '.' && (ABBREVIATIONS.has(wordBefore(text, i)) || isListMarker(text, i))) continue;
+          if (!prose && inFormula(text, i)) {                // 4! = 24, 1 + … + n: the formula goes on
+            const after = /^[ \t\u00a0\u202f]*([\s\S]?)/.exec(text.slice(i + 1))[1];
+            if (!after && !final) break;
+            if (/[=≈≠≤≥<>∈×÷+*/−–,;-]/.test(after) && after) continue;
+          }
           const initial = c === '.' && isInitial(text, i, final, prose);
           if (initial === null) break;
           if (initial) continue;

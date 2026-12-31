@@ -103,11 +103,18 @@ export const COURSES = [
     rules: [
       'Each question is its lines of calculation: the formula, the values put into it, the result. Usually one to four ' +
         'lines. Name an event or a variable only when it is used: "$A$ : « les deux boules sont rouges »".',
-      'Notation: $\\text{Card}(A)$, $\\overline{A}$, $P(A \\mid B)$ (never $P_B(A)$), $C_n^p$, $A_n^p$, $X(\\Omega)$, ' +
+      'Notation: $\\text{Card}(A)$, $\\overline{A}$, $P(A \\mid B)$, $C_n^p$, $A_n^p$, $X(\\Omega)$, ' +
         '$E(X)$, $V(X)$, $\\sigma(X)$, $F_X$, $f_X$. Statistics: $N$ the total, $n_i$, $N_i$ cumulative counts, $f_i$, ' +
         '$F_i$ cumulative frequencies, $c_i$ class centre, $a_i$ width, $d_i = \\frac{n_i}{a_i}$, $\\overline{X}$, $Mo$, ' +
         '$Me$, $Q_1$, $Q_3$, $EI = Q_3 - Q_1$, $C_v = \\frac{\\sigma_X}{|\\overline{X}|}$; classes $[a ; b[$. If the sheet ' +
-        'writes one of them differently, write it as the sheet does.',
+        'writes one of them differently ($P_B(A)$, $P(A/B)$, $\\binom{n}{p}$, $m$ for the mean), write it as the sheet does, everywhere.',
+      'An event or a variable alone in a sentence is maths too ("$A$ et $B$ sont indépendants"). The braces of a bar hold ' +
+        'exactly what is under it: $\\overline{A \\cap B}$ is not $\\overline{A} \\cap \\overline{B}$. Words in a formula go ' +
+        'in $\\text{…}$ with their accents typed as letters: $P(\\text{succès})$.',
+      'From the words to the signs: "au moins 2" $X \\geq 2$, "plus de 2" $X > 2$, "au plus 2" $X \\leq 2$, "moins de 2" ' +
+        '$X < 2$. With whole values, $P(X \\geq k) = 1 - P(X \\leq k-1)$ and $P(X > k) = 1 - P(X \\leq k)$; "au moins un" is ' +
+        '$1 - P(X = 0)$. "5 % des pièces de $M_1$ sont défectueuses" is a conditional probability, $P(D \\mid M_1) = 0{,}05$; ' +
+        '"et" is an intersection: never one for the other.',
       'The exact fraction first, then the decimal (a comma in a French answer, a point in an English one): up to 4 decimals for a probability, 2 for a statistic, ' +
         'and an exact decimal as it is ($0{,}032$, not $0{,}0320$). Keep the exact values inside the calculation and round only ' +
         'the result.',
@@ -121,7 +128,7 @@ export const COURSES = [
       'Variance with $\\frac{1}{N}$, never $\\frac{1}{N-1}$: $V = \\frac{1}{N}\\sum n_i x_i^2 - \\overline{X}^2$, with the ' +
         'mean not rounded. $C_v$: homogeneous under 15 %, very spread above 30 %. An interpretation is one short sentence, ' +
         'only where the sheet asks for it or asks to comment.',
-      'A usual law: its name with its parameters and the reason in a few words ("$X \\sim \\mathcal{B}(10 ; 0{,}2)$ (10 tirages ' +
+      'A usual law: its symbol with its parameters and the reason in a few words ("$X \\sim \\mathcal{B}(10 ; 0{,}2)$ (10 tirages ' +
         'indépendants, avec remise)"), $P(X = k)$ with the numbers in it, then $E(X)$ and $V(X)$ at once from the formulas of ' +
         'the law. Its formulas and properties are never demonstrated, unless the question says "montrer" or "démontrer". ' +
         'Discrete: $\\mathcal{U}\\{1, \\ldots, n\\}$, $\\text{Bern}(p)$, $\\mathcal{B}(n ; p)$, $\\mathcal{G}(p)$ with ' +
@@ -138,7 +145,8 @@ export const COURSES = [
         'closed on the left. $P(a < X \\leq b) = F_X(b) - F_X(a)$.',
       'A continuous variable: the constant from $\\int f_X = 1$, $F_X$ by integration in three cases, then ' +
         '$P(a \\leq X \\leq b) = F_X(b) - F_X(a)$. Uniform $\\mathcal{U}([a ; b])$ and exponential $\\mathcal{E}(\\lambda)$ ' +
-        '(a mean of 10 is $\\lambda = 0{,}1$): $f_X$, $F_X$, $E(X)$ and $V(X)$ at once from their formulas. Normal ' +
+        '(a mean of 10 is $\\lambda = 0{,}1$; $P(X > t) = e^{-\\lambda t}$, $P(X > s + t \\mid X > s) = P(X > t)$): $f_X$, ' +
+        '$F_X$, $E(X)$ and $V(X)$ at once from their formulas. Normal ' +
         '$\\mathcal{N}(\\mu, \\sigma^2)$: the second parameter is the variance; $z$ calculated from $x$ with 2 decimals; $z$ read from a ' +
         'probability as the table gives it ($1{,}645$ for $0{,}95$, $1{,}96$ for $0{,}975$); the table $\\Phi(z)$, ' +
         '$\\Phi(-z) = 1 - \\Phi(z)$, no continuity correction.',
@@ -147,6 +155,10 @@ export const COURSES = [
         'and Bayes written with the system of events. Independent: $P(A \\cap B) = P(A) \\times P(B)$; incompatible: ' +
         '$A \\cap B = \\varnothing$; compare, then conclude in one short sentence ("donc $A$ et $B$ sont indépendants").',
       'A frequency table is a table with the total $N$ in its last row.',
+      'Before writing, check: every probability is between 0 and 1; the branches that leave a node, the values of a law and ' +
+        'the probabilities of a system of events add up to 1; $P(A \\cap B)$ is not above $P(A)$ or $P(B)$; $E(X)$ is between ' +
+        'the smallest and the largest value; $V(X) \\geq 0$; the law fits the experiment (with or without replacement, ' +
+        'number of trials fixed or not).',
     ],
   },
   {

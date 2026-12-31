@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COURSES, SEMESTERS, courseById, courseList } from '../src/js/courses.js';
-import { buildPrompt } from '../src/js/prompt.js';
+import { buildPrompt, buildCheck } from '../src/js/prompt.js';
 import { toSpeakable, isGrammarTopic, spokenParts, tableReader } from '../src/js/speechmath.js';
 
 test('14 courses, 7 in each semester, each with its own name, icon and rules', () => {
@@ -203,7 +203,7 @@ test('statistics, optimisation and UML: what is written differently is said diff
   assert.equal(en('$E(X)^2$'), 'E of X, all squared.');
   assert.notEqual(fr('$\\sigma(X)^2$'), fr('$\\sigma(X^2)$'));
   assert.equal(fr('$V(X) = \\sigma(X)^2$'), 'V de X égale sigma de X, le tout au carré.');
-  assert.equal(fr('$P(A)^n$'), 'P de A, le tout puissance N.');
+  assert.equal(fr('$P(A)^n$'), 'entre parenthèses P de A, puissance N.');
   assert.equal(fr('$n(n+1)^2$'), fr('$n (n+1)^2$'), 'a product stays a product');
   assert.equal(fr('$f(x)^{-1}$'), 'F de X, le tout puissance moins 1.');
   assert.equal(fr('$Z_{\\max} = 250$'), 'Z indice max, égale 250.');
@@ -213,7 +213,7 @@ test('statistics, optimisation and UML: what is written differently is said diff
   assert.equal(fr('$C_3^{3-k}$'), 'C, 3 en bas, 3 moins K en haut.');
   assert.equal(fr('$C_{n-1}^{k-1}$'), 'C, N moins 1 en bas, K moins 1 en haut.');
   assert.equal(fr('$C_1^2$'), 'C indice 1 au carré.');
-  assert.equal(fr('$A_{10}^{3}$'), 'A 10 3.');
+  assert.equal(fr('$A_{10}^{3}$'), 'A, 10 en bas, 3 en haut.');
   assert.equal(fr('Adherent 1 — effectue — 0..* Pret, de 1..20'), 'Adherent 1 — effectue — 0 à plusieurs Pret, de 1 à 20.');
   assert.equal(fr('Multiplicité `1..*`'), 'Multiplicité 1 à plusieurs.');
   assert.equal(en('0..* and 1..n'), '0 to many and 1 to N.');
@@ -261,4 +261,18 @@ test('S3 courses: what their sheets need, and nothing proved without being asked
   assert.match(of('c'), /one heading for the exercise and one complete program/);
   assert.match(of('web'), /name="viewport"/);
   for (const c of COURSES) assert.match(of(c.id), /As short as a correct answer can be/, c.id);
+});
+
+test('probability: the sheet’s own notation, the words turned into the right sign, and a check before writing', () => {
+  const rules = buildPrompt({ mode: 'auto', lang: 'fr', uiLang: 'fr', course: 'proba' }).system;
+  assert.match(rules, /From the words to the signs: "au moins 2" \$X \\geq 2\$, "plus de 2" \$X > 2\$, "au plus 2" \$X \\leq 2\$, "moins de 2" \$X < 2\$/);
+  assert.match(rules, /"au moins un" is \$1 - P\(X = 0\)\$/);
+  assert.match(rules, /P\(D \\mid M_1\) = 0\{,\}05/);
+  assert.match(rules, /Before writing, check: every probability is between 0 and 1/);
+  assert.match(rules, /write it as the sheet does, everywhere/);
+  assert.doesNotMatch(rules, /never \$P_B\(A\)\$/);
+  assert.match(rules, /P\(\\text\{succès\}\)/);
+  // the model that checks an answer reads the same rules
+  const check = buildCheck({ draft: '$P(A) = 0{,}5$', course: 'proba' });
+  assert.match(JSON.stringify(check), /From the words to the signs/);
 });

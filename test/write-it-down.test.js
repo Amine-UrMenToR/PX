@@ -87,7 +87,7 @@ test('there exists a unique, n-th derivatives, growth rates, inner products', ()
   assert.equal(fr('[AB]'), 'le segment A B.');
   assert.equal(fr('[AB)', { dictation: true }), 'ouvrez le crochet grand A grand B fermez la parenthèse.');
   assert.equal(fr('C_n^k', { dictation: true }), 'grand C, N en bas, K en haut.');
-  assert.equal(fr('C_n^k'), 'C N K.');
+  assert.equal(fr('C_n^k'), 'C, N en bas, K en haut.');
 });
 
 test('a capital Greek letter is said when someone writes, or when the small one is there too', () => {
