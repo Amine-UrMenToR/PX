@@ -172,6 +172,18 @@ try {
       assert.ok(marked, `nothing marked for ${JSON.stringify(p.md)}`);
     }
   }
+  // the steps of a drawing are sentences: signs and formulas are drawn in them, never their marks
+  const steps = await page.evaluate((md) => {
+    window.SnapAnswer.show(md, [], 'fr', false, -1);
+    return [...document.querySelectorAll('.graph-card .uml-steps li')].map((li) => {
+      for (const x of li.querySelectorAll('.katex-mathml')) x.remove();
+      return li.textContent.replace(/\u00A0/g, ' ') + [...li.querySelectorAll('code')].map((x) => ` <${x.textContent}>`).join('');
+    });
+  }, '```graph\ntype: automaton\nstart: 0\nfinal: 2\n0 -> 1: .\n1 -> 2: $\n1 -> 1: a\n```');
+  assert.ok(steps.some((s) => s === 'Flèche de 0 vers 1 : le caractère point.'), steps.join('\n'));
+  assert.ok(steps.some((s) => s === 'Flèche de 1 vers 2 : $. <$>'), steps.join('\n'));
+  assert.ok(steps.length > 4 && steps.every((s) => !/[`\\]/.test(s)), steps.join('\n'));
+
   await page.evaluate(([md, p]) => window.SnapAnswer.show(md, p, 'fr', false, 7), [ANSWER, list]);
   await page.setViewportSize({ width: 330, height: real + 20 });
   await page.screenshot({ path: path.join(out, 'answer-light.png') });

@@ -27,7 +27,7 @@ const EN = [
   ['50\\%', '50 percent'],
   ['\\{x \\in \\mathbb{R} \\mid x > 0\\}', 'the set of X in R such that X is greater than 0'],
   ['A(1, 2)', 'A, with coordinates 1, 2'],
-  ['(x+1)^2', 'the quantity X plus 1, squared'],
+  ['(x+1)^2', 'the quantity X plus 1, all squared'],
   ['\\overline{AB}', 'segment A B'],
   ['\\bar{z}', 'Z bar'],
   ['e^{-x^2}', 'E to the power of negative X squared'],
@@ -175,7 +175,7 @@ test('French: details a teacher would correct', () => {
   assert.equal(fr('Elle passe de $20\\ ^\\circ\\mathrm{C}$ à $100\\,^{\\circ}\\text{C}$.'), 'Elle passe de 20 degrés Celsius à 100 degrés Celsius.');
   assert.equal(fr('$\\mathrm{pH} = -\\log[\\mathrm{H_3O^+}]$'), 'pH égale moins log de la concentration en H 3 O plus.');
   assert.equal(fr('$v = \\frac{150\\text{ km}}{2\\text{ h}}$'), 'V égale 150 kilomètres sur 2 heures.');
-  assert.equal(fr('$\\mathrm{PGCD}(84, 36) = 12$'), 'P G C D de 84 et 36 égale 12.');
+  assert.equal(fr('$\\mathrm{PGCD}(84, 36) = 12$'), 'P G C D de 84 et 36, égale 12.');
   assert.equal(fr('$E = 10\\,000\\ \\mathrm{J}$'), 'E égale 10000 joules.');
   // sets, quantifiers, events: the relation qualifies, it is not a second verb
   assert.equal(fr('La suite $(u_n)_{n \\in \\mathbb{N}}$ converge.'), 'La suite U indice N, N appartenant à N converge.');

@@ -211,7 +211,7 @@ test('the corners of a region keep the names of the answer, and a wrong one is r
 test('the DAG of an expression: operators, shared circles, the left operand on the left', () => {
   const dag = 'type: network\nx (-) -> t3 (*)\nx (-) -> c\nt3 (*) -> t1 (+)\nt3 (*) -> t1 (+)\nt1 (+) -> a\nt1 (+) -> b';
   const told = steps(dag);
-  assert.equal(told[0], '6 ronds, de haut en bas : $x$ (opérateur $-$) ; puis t3 (opérateur `*`) et $c$, côte à côte ; puis t1 (opérateur `+`) ; puis $a$ et $b$, côte à côte.');
+  assert.equal(told[0], '6 ronds, de haut en bas, le signe dans le rond et le nom à côté : $x$ (opérateur $-$) ; puis t3 (opérateur `*`) et $c$, côte à côte ; puis t1 (opérateur `+`) ; puis $a$ et $b$, côte à côte.');
   assert.deepEqual(told.slice(3, 5), ['Flèche de t3 vers t1.', 'Une deuxième flèche de t3 vers t1.']);
   assert.equal(steps(dag, 'en')[4], 'A second arrow from t3 to t1.');
   assert.match(said(dag, { course: 'compilation' }).join(' '), /opérateur moins[\s\S]*opérateur étoile[\s\S]*opérateur plus/);
@@ -240,4 +240,27 @@ test('a rounded value is told as rounded', () => {
   const cumul = (last) => `type: cumulative\nx: t\ny: N_i\nmedian: yes\n[0 ; 10[ : 10\n[10 ; 40[ : ${last}`;
   assert.match(steps(cumul(30)).at(-1), /\$Me = 20\$/);
   assert.match(steps(cumul(37)).at(-1), /\$Me \\approx 20\{,\}9459\$/);
+});
+
+test('the DAG of a block: a name alone is its circle, a value from before the block is a leaf', () => {
+  const list = (body) => steps(`type: network\n${body}`);
+  // t1 and t2 are the two names of one circle
+  assert.deepEqual(list('t3 (*) -> t1\nt3 (*) -> t2\nt1, t2 (+) -> a\nt1, t2 (+) -> b'), [
+    '4 ronds, de haut en bas, le signe dans le rond et le nom à côté : t3 (opérateur `*`) ; puis le rond t1, t2 (opérateur `+`) ; puis $a$ et $b$, côte à côte.',
+    'Flèche de t3 vers le rond t1, t2.', 'Une deuxième flèche de t3 vers le rond t1, t2.', 'Flèche du rond t1, t2 vers $a$.', 'Flèche du rond t1, t2 vers $b$.']);
+  // a = b + c ; b = a - d ; c = b + c ; d = a - d, in any order of its lines: the first values are b_0, c_0, d_0
+  const down = 'c (+) -> b, d (-)\nc (+) -> c\nb, d (-) -> a (+)\nb, d (-) -> d\na (+) -> b\na (+) -> c';
+  const first = '6 ronds, de haut en bas, le signe dans le rond et le nom à côté : $c$ (opérateur `+`) ; puis le rond b, d (opérateur $-$) ; puis $a$ (opérateur `+`) et $d_0$, côte à côte ; puis $b_0$ et $c_0$, côte à côte.';
+  const up = 'a (+) -> b\na (+) -> c\nb, d (-) -> a\nb, d (-) -> d\nc (+) -> b\nc (+) -> c';
+  for (const body of [down, up, down.replace(/-> ([bcd])$/gm, '-> $1_0')]) assert.equal(list(body)[0], first, body);
+  // the counter of a loop
+  assert.match(list('t3 (*) -> t1 (*)\nt1 (*) -> 4\nt1 (*) -> i\nt6, i (+) -> i\nt6, i (+) -> 1').join('\n'), /Flèche de t1 vers \$i_0\$\.\nFlèche du rond t6, i vers \$i_0\$\./);
+});
+
+test('classes of different widths: the marks of the axis; a point as the sign of an arrow; a rounded point', () => {
+  const h = steps('type: histogram\n[18000 ; 24000[ : 20\n[24000 ; 30000[ : 8\n[30000 ; 60000[ : 6');
+  assert.equal(h[0], "L'axe horizontal : de 18000 à 60000, gradué de 6000 en 6000 ; marquez 18000, 24000, 30000 et 60000.");
+  assert.match(h[1], /^L'axe vertical, la densité \$d_i = /);
+  assert.ok(steps('type: automaton\ninitial: 0\nfinal: 2\n0 -> 1 : [0-9]\n1 -> 2 : .\n2 -> 2 : [0-9]').includes('Flèche de 1 vers 2 : le caractère point.'));
+  assert.match(steps('type: lp\nmax: 40x + 30y\nx + y <= 12\n2x + y <= 16\nx >= 0\ny >= 0').join('\n'), /En pointillés, la droite \$Z = 40x \+ 30y = 400\$, par le point \$x = 0\$, \$y = \\frac\{40\}\{3\}\$, environ 13,33 et le point \$x = 10\$, \$y = 0\$\./);
 });

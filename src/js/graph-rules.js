@@ -43,7 +43,8 @@ Tramway : 30
   ],
   histogram: [
     'A variable given by classes ("histogramme"): each class with its count or its frequency, never its density (when the ' +
-      'widths differ, the app divides by the width itself). `polygon: yes` adds the polygon ("polygone des effectifs"):',
+      'widths differ, the app divides by the width itself: the widths $a_i$ and the densities $d_i$ are in the table of the answer, ' +
+      'before the block). `polygon: yes` adds the polygon ("polygone des effectifs"):',
     `type: histogram
 x: Durée (min)
 y: n_i
@@ -148,11 +149,13 @@ C -> B : 1
 path: A - C - B`,
   ],
   dag: [
-    'The DAG of an expression or of a basic block: a circle is `name (operator)`, or a name alone for a leaf; one arrow per ' +
-      'operand, the left one first, two arrows when it is used twice:',
+    'The DAG of an expression or of a basic block: a circle is `names (operator)`, or a name alone for a leaf; all the ' +
+      'variables that hold the value are its names (here `t1 = a * b`, `t2 = t1 - c`, `x = t2`), written the same in every line; ' +
+      'the value a variable had before the block changes it is the leaf `x_0`; one arrow per operand, the left one first, two arrows ' +
+      'when it is used twice:',
     `type: network
-t2 (-) -> t1 (*)
-t2 (-) -> c
+t2, x (-) -> t1 (*)
+t2, x (-) -> c
 t1 (*) -> a
 t1 (*) -> b`,
   ],

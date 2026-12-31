@@ -51,7 +51,7 @@ test('a table read while it arrives is read like the whole table', () => {
   const S = load();
   const md = "Grammaire LL(1) :\n\n| | `a` | `b` | `$` |\n|---|---|---|---|\n| $S$ | 1 | | 2 |\n| $S'$ | | 3 | |\n\nFin.\n";
   const whole = Array.from(S.speakPieces(md, 'fr'));
-  assert.deepEqual(whole.map((p) => p.text), ['Grammaire LL(1):', 'A, B, dollar.', 'S: A, 1; dollar, 2.', 'S prime: B, 3.', 'Fin.']);
+  assert.deepEqual(whole.map((p) => p.text), ['Grammaire LL(1):', 'Tableau de 4 colonnes: vide; A; B; dollar.', 'S: colonne A: 1; colonne dollar: 2.', 'S prime: colonne B: 3.', 'Fin.']);
   assert.equal(whole[2].md, '| $S$ | 1 | | 2 |', 'the piece still points at its row on the screen');
   const stream = S.createStream('fr', 'fr');
   const got = [];
@@ -66,9 +66,9 @@ test('a row of a table is one piece, whatever its cells hold', () => {
   const md = `| Critère | Java | C |\n|---|---|---|\n| Objet | Oui. Mais pas tout. | |\n| Types | ${long} | non |\n| Mémoire | | manuelle |\n`;
   const pieces = Array.from(S.speakPieces(md, 'fr'));
   assert.ok(pieces.some((p) => p.md === '| Objet | Oui. Mais pas tout. | |'));
-  assert.equal(pieces.at(-1).text, 'Mémoire: C, manuelle.');
+  assert.equal(pieces.at(-1).text, 'Mémoire: colonne C: manuelle.');
   for (const p of pieces) assert.ok(p.text.length <= 320, `${p.text.length} characters in one go`);
-  assert.match(pieces.map((p) => p.text).join(' '), /Types: Java, une valeur assez longue numéro 1, .* numéro 12; C, non\./);
+  assert.match(pieces.map((p) => p.text).join(' '), /Types: Java: une valeur assez longue numéro 1, .* numéro 12; colonne C: non\./);
 });
 
 test('createStream holds pieces until it knows the language, then speaks them in order', () => {

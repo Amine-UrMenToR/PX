@@ -239,8 +239,8 @@ const DERIVED_LETTERS = new Set([...FUNC_LETTERS, 'u', 'v', 'w', 'y', 'z']);
 
 // Words said here only (speech-locales.js holds the others)
 const SAID = {
-  fr: { leSign: 'inférieur ou égal', geSign: 'supérieur ou égal', neSign: 'différent', endSet: "fin de l'ensemble", openAngle: 'chevron ouvrant', closeAngle: 'chevron fermant', emptyCall: 'parenthèses vides', cardinal: 'le cardinal', size: "le nombre d'éléments de", topBottom: 'la fraction, en haut {n}, en bas {d}', upTo: "jusqu'à", sequence: 'la suite', setOf: "l'ensemble", arrow: 'flèche', arrowTo: 'flèche vers', arrowTyped: 'tiret supérieur', rangeTo: 'à', cutOut: 'points de suspension entre crochets', paragraph: 'Nouveau paragraphe.', newLine: 'À la ligne.', allCapsNote: 'Lettres en majuscules.', row: 'ligne {x}', none: 'vide', restNone: 'le reste vide', endMin: 'fin du {f}', inBrackets: 'entre parenthèses', ofParen: ', entre parenthèses,', leftArrow: 'flèche vers la gauche', sameCell: 'et aussi', logical: '{x} logique', runOf: '{n} fois le chiffre {x}', barTwice: 'double barre sur {x}, fin de la barre,', squareOf: 'le carré de {x}', cubeOf: 'le cube de {x}', inParens: '{x} entre parenthèses', overUnder: 'la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,', endSum: 'fin de la somme', endProd: 'fin du produit', allCaps: 'en majuscules', small: 'petit', comma2: 'virgule', dash: 'tiret', bar: 'barre sur {x}, fin de la barre,', barAll: '{x}, le tout barre,', rowsCols: 'lignes {a}, colonnes {b}', perSecond: 'par seconde', fill: 'à compléter', openQuote: 'ouvrez les guillemets', closeQuote: 'fermez les guillemets', supPlus: 'exposant plus', supMinus: 'exposant moins', zeros: '{n} zéros', ones: '{n} fois 1', then: 'puis', comma: 'virgule', assign: 'deux-points égal', approxFollows: 'suit à peu près', approxIs: 'est à peu près', tendsTo: 'tend vers' },
-  en: { leSign: 'less than or equal', geSign: 'greater than or equal', neSign: 'not equal', endSet: 'end of set', openAngle: 'open angle bracket', closeAngle: 'close angle bracket', emptyCall: 'empty parentheses', cardinal: 'the number of elements', size: 'the number of elements in', topBottom: 'the fraction, on top {n}, below {d}', upTo: 'up to', sequence: 'the sequence', setOf: 'the set', arrow: 'arrow', arrowTo: 'arrow to', arrowTyped: 'dash greater than', rangeTo: 'to', cutOut: 'an ellipsis in square brackets', paragraph: 'New paragraph.', newLine: 'New line.', allCapsNote: 'Letters in capitals.', row: 'row {x}', none: 'empty', restNone: 'the rest empty', endMin: 'end of the {f}', inBrackets: 'in parentheses', ofParen: ', in parentheses,', leftArrow: 'an arrow to the left', sameCell: 'and also', logical: 'logical {x}', runOf: '{n} times the digit {x}', barTwice: 'double bar over {x}, end of bar,', squareOf: 'the square of {x}', cubeOf: 'the cube of {x}', inParens: '{x} in parentheses', overUnder: 'the fraction, numerator {n}, denominator {d}, end of fraction,', endSum: 'end of the sum', endProd: 'end of the product', allCaps: 'in capitals', small: 'small', comma2: 'comma', dash: 'dash', bar: 'bar over {x}, end of bar,', barAll: '{x}, all under a bar,', rowsCols: 'rows {a}, columns {b}', perSecond: 'per second', fill: 'to fill in', openQuote: 'open quote', closeQuote: 'close quote', supPlus: 'superscript plus', supMinus: 'superscript minus', zeros: '{n} zeros', ones: '{n} ones', then: 'then', comma: 'point', assign: 'colon equals', approxFollows: 'approximately follows', approxIs: 'is approximately', tendsTo: 'tends to' },
+  fr: { allOf: 'le tout', leSign: 'inférieur ou égal', geSign: 'supérieur ou égal', neSign: 'différent', endSet: "fin de l'ensemble", openAngle: 'chevron ouvrant', closeAngle: 'chevron fermant', emptyCall: 'parenthèses vides', cardinal: 'le cardinal', size: "le nombre d'éléments de", topBottom: 'la fraction, en haut {n}, en bas {d}', upTo: "jusqu'à", sequence: 'la suite', setOf: "l'ensemble", arrow: 'flèche', arrowTo: 'flèche vers', arrowTyped: 'tiret supérieur', rangeTo: 'à', cutOut: 'points de suspension entre crochets', paragraph: 'Nouveau paragraphe.', newLine: 'À la ligne.', allCapsNote: 'Lettres en majuscules.', row: 'ligne {x}', none: 'vide', restNone: 'le reste vide', columns: 'Tableau de {n} colonnes', column: 'colonne {x}', dashes: '{n} tirets', empties: '{n} cases vides', charDot: 'le caractère point', endMin: 'fin du {f}', inBrackets: 'entre parenthèses', ofParen: ', entre parenthèses,', leftArrow: 'flèche vers la gauche', sameCell: 'et aussi', logical: '{x} logique', runOf: '{n} fois le chiffre {x}', barTwice: 'double barre sur {x}, fin de la barre,', squareOf: 'le carré de {x}', cubeOf: 'le cube de {x}', inParens: '{x} entre parenthèses', overUnder: 'la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,', endSum: 'fin de la somme', endProd: 'fin du produit', allCaps: 'en majuscules', small: 'petit', comma2: 'virgule', dash: 'tiret', bar: 'barre sur {x}, fin de la barre,', barAll: '{x}, le tout barre,', rowsCols: 'lignes {a}, colonnes {b}', perSecond: 'par seconde', fill: 'à compléter', openQuote: 'ouvrez les guillemets', closeQuote: 'fermez les guillemets', supPlus: 'exposant plus', supMinus: 'exposant moins', zeros: '{n} zéros', ones: '{n} fois 1', then: 'puis', comma: 'virgule', assign: 'deux-points égal', approxFollows: 'suit à peu près', approxIs: 'est à peu près', tendsTo: 'tend vers' },
+  en: { allOf: 'all', leSign: 'less than or equal', geSign: 'greater than or equal', neSign: 'not equal', endSet: 'end of set', openAngle: 'open angle bracket', closeAngle: 'close angle bracket', emptyCall: 'empty parentheses', cardinal: 'the number of elements', size: 'the number of elements in', topBottom: 'the fraction, on top {n}, below {d}', upTo: 'up to', sequence: 'the sequence', setOf: 'the set', arrow: 'arrow', arrowTo: 'arrow to', arrowTyped: 'dash greater than', rangeTo: 'to', cutOut: 'an ellipsis in square brackets', paragraph: 'New paragraph.', newLine: 'New line.', allCapsNote: 'Letters in capitals.', row: 'row {x}', none: 'empty', restNone: 'the rest empty', columns: 'Table with {n} columns', column: 'column {x}', dashes: '{n} dashes', empties: '{n} empty cells', charDot: 'the character dot', endMin: 'end of the {f}', inBrackets: 'in parentheses', ofParen: ', in parentheses,', leftArrow: 'an arrow to the left', sameCell: 'and also', logical: 'logical {x}', runOf: '{n} times the digit {x}', barTwice: 'double bar over {x}, end of bar,', squareOf: 'the square of {x}', cubeOf: 'the cube of {x}', inParens: '{x} in parentheses', overUnder: 'the fraction, numerator {n}, denominator {d}, end of fraction,', endSum: 'end of the sum', endProd: 'end of the product', allCaps: 'in capitals', small: 'small', comma2: 'comma', dash: 'dash', bar: 'bar over {x}, end of bar,', barAll: '{x}, all under a bar,', rowsCols: 'rows {a}, columns {b}', perSecond: 'per second', fill: 'to fill in', openQuote: 'open quote', closeQuote: 'close quote', supPlus: 'superscript plus', supMinus: 'superscript minus', zeros: '{n} zeros', ones: '{n} ones', then: 'then', comma: 'point', assign: 'colon equals', approxFollows: 'approximately follows', approxIs: 'is approximately', tendsTo: 'tends to' },
 };
 
 /** 6 or 10⁻³: what a unit can follow ("10⁻³ mol" is still moles). */
@@ -920,9 +920,9 @@ const GRAMMAR_WORDS = new RegExp('(?:^|[^\\p{L}\\p{N}])(?:grammaires?|grammars?|
   '|détermini[sz](?:ation|er)|determini[sz]ation)(?![\\p{L}\\p{N}])', 'iu');
 const GRAMMAR_NAMES = /(?:^|[^\p{L}\p{N}])(?:(?:AFDC?|AFN|DFA|NFA|LALR|SLR)(?![\p{L}\p{N}])|LL\(\d\)|S?LR\(\d\)|(?:Premier|Suivant|First|Follow|FIRST|FOLLOW|PREMIER|SUIVANT)\()/u;
 
-/** A grammar typed without formula marks: its rules, sets, traces and stacks become formulas and code (grammartext.js). */
 // a pause in code said inside a formula: its comma isn't one to write
 const CODE_PAUSE = '\uE0D9';
+/** A grammar typed without formula marks: its rules, sets, traces and stacks become formulas and code (grammartext.js). */
 function grammarProse(text, L) {
   const g = L.grammar, names = TERMINAL[L.code === 'fr' ? 'fr' : 'en'];
   return typedGrammar(text, replaceMath, { signs: { ...names, '(': g.open, ')': g.close, '[': g.openSquare, ']': g.closeSquare }, to: g.to, dollar: g.dollar });
@@ -1125,7 +1125,7 @@ function readChoices(tex, or) {
 }
 
 // E.\text{val}, E_1.val, \text{id.val}: an attribute of a symbol
-const ATTRIBUTE = /(^|[^A-Za-z\\])([A-Z]\d*(?:'|_\{?\w+\}?)*|\\(?:text|mathrm)\s*\{(?:\w+|N B)\})\s*\.\s*(?:\\(?:text|mathrm|mathit|textit|texttt|operatorname)\s*\{\s*([A-Za-zÀ-ÿ_]+)\s*\}|([a-z]{2,}))/g;
+const ATTRIBUTE = /(^|[^A-Za-z\\])([A-Z]\d*(?:'|_\{?\w+\}?)*|\\(?:text|mathrm)\s*\{(?:\w+|N B)\}(?:_\{?\w+\}?)?)\s*\.\s*(?:\\(?:text|mathrm|mathit|textit|texttt|operatorname)\s*\{\s*([A-Za-zÀ-ÿ_]+)\s*\}|([a-z]{2,}))/g;
 // \text{id.val}: written in one piece
 const WHOLE_ATTRIBUTE = /\\(?:text|mathrm|mathit|textit|texttt|mathtt|operatorname)\s*\{\s*([A-Za-z]\w*)('*)\s*\.\s*([A-Za-zÀ-ÿ_]{2,})\s*\}/g;
 // \text{id}, or id alone: a terminal whose name is a word
@@ -1210,11 +1210,21 @@ const QUOTING_CALL = /(^|[^\\A-Za-z])(?:\\(?:text\w*|math\w+|operatorname)\s*\{\
 // E.val = E_1.val + T.val inside braces, with no comma: what an action does
 const ACTS = /^[^,]*[A-Z](?:_\{?\w+\}?|\d|')*\s*\.\s*(?:\\(?:text\w*|math\w+)\s*\{\s*)?[a-z]{2,}[^,]*=[^,]*$/;
 
+/** The number written before a rule: "0 :", "(1)", "1." and then a rule, at the start or after a space between two rules. */
+const NUMBERED_RULE = /(^|\\q?quad(?![A-Za-z])|\\\\|[,;](?=(?:\s|~|\\[ ,;:!])*\())(?:\s|~|\\[ ,;:!])*(?:\((?:r_?)?\{?(\d{1,3})\}?\)\s*:?|(\d{1,3})\s*[:.)]|(\d{1,3})\s*\\q?quad(?![A-Za-z]))(?:\s|~|\\[ ,;:!]|\\q?quad(?![A-Za-z]))*(?=[A-Z](?:'|\^\{?\\prime\}?|_\{?\w+\}?)*\s*(?:\\(?:to|(?:long)?rightarrow)(?![A-Za-z])|→))/g;
+
+/** S \to A ; A \to b: a semicolon between two rules, not a sign of the first one. */
+const RULE_AFTER = /(^|[^\\])(?:;|\\text\s*\{\s*;\s*\})(?=(?:\s|~|\\[ ,;:!]|\\q?quad(?![A-Za-z]))*[A-Z](?:'|\^\{?\\prime\}?|_\{?\w+\}?)*\s*(?:\\(?:to|(?:long)?rightarrow)(?![A-Za-z])|→))/g;
+
 /** $S \to a S b \mid \varepsilon$ → "S donne a S b ou epsilon"; $q_0 \xrightarrow{a} q_1$ → "par a, vers". */
 function readGrammar(tex, L, shapes, writing) {
   const g = L.grammar, { code, word, signs } = grammarWords(L, shapes, writing), SAY = SAID[L.code === 'fr' ? 'fr' : 'en'];
   const sign = (c) => word({ '(': g.open, ')': g.close, '[': g.openSquare, ']': g.closeSquare }[c]);
   const bnf = BNF.test(tex), arrow = !tex.includes('::=');
+  // 0 : S' \to S, (1)\ S \to a S b: the number of the rule, not something to write in it
+  tex = tex.replace(NUMBERED_RULE, (_, pre, a, b, c) => `${pre} \\text{${g.rule} ${a || b || c}: } `);
+  const nextRule = (s) => s.replace(RULE_AFTER, (_, pre) => `${pre},`);
+  tex = writing ? tex.replace(/\\\{(?:(?!\\\}).)*\\\}/g, nextRule) : nextRule(tex);
   tex = readClosures(tex.replace(/\\(?:text|mathrm|mathit)\s*\{\s*([A-Z])\s*\}(?=\s*_)/g, '$1'), L, writing)
     // \{ E.val := E_1.val + T.val \}, \{ \text{print}('+') \}: an action, its braces are said
     .replace(/\\\{((?:(?!\\[{}]).)*)\\\}/g, (all, inside) => (/[\p{L}\p{N}_'’}\])]\s*(?:\\(?:text\w*|math\w+)\s*\{\s*)?(?::\s*=|\\coloneqq)/u.test(inside) || (inside.search(QUOTING_CALL) >= 0 && /['"]/.test(inside)) || ACTS.test(inside)
@@ -1293,8 +1303,8 @@ function readGrammar(tex, L, shapes, writing) {
     // the point of an item (S \to a \bullet S), E.val, M[S, a], ε-f({0}): none of them is a calculation
     .replace(/\\bullet(?![A-Za-z])|•/g, () => word(g.dot, g.dotShape))
     .replace(ATTRIBUTE, (_, pre, of, a, b) => `${pre}${of} \\text{ ${g.dot} ${a || b} } `)
-    .replace(/(^|[^A-Za-z\\])M\s*\[([^\][,]+),((?:[^\][]|[\][](?=\s*\]))+)\]/g, (_, pre, x, y) => (writing
-      ? `${pre}M ${word(g.openSquare)} ${x}, ${terminal(y)} ${word(g.closeSquare)}` : `${pre}M ${word(g.of)} ${x} ${word(g.and)} ${terminal(y)}`))
+    .replace(/(^|[^A-Za-z\\])M\s*\[([^\][,]+),((?:[^\][]|[\][](?=\s*\]))+)\]/g, (all, pre, x, y, at, whole) => (writing
+      ? `${pre}M ${word(g.openSquare)} ${x}, ${terminal(y)} ${word(g.closeSquare)}` : `${pre}M ${word(g.of)} ${x} ${word(g.and)} ${terminal(y)}${/^\s*(?:=|\\(?:neq?|to|in)(?![A-Za-z]))/.test(whole.slice(at + all.length)) ? ' \\text{,} ' : ''}`))
     .replace(CELL, (_, name, x, y) => `${name} ${word(g.openSquare)} ${x}${/\\\}\s*$/.test(x) ? ' \\endSet' : ''}, ${terminal(y.replace(/\\right\s*$/, ''))} ${word(g.closeSquare)}`)
     // [A \to \alpha \bullet B\beta, a]: an item and what may follow it, not an interval
     .replace(/(?:\\left\s*)?\[([^\][]*\\(?:to|(?:long)?rightarrow)(?![A-Za-z])[^\][]*),([^\][,]+?)(?:\\right\s*)?\]/g, (_, rule, next) => {
@@ -1327,7 +1337,7 @@ function readGrammar(tex, L, shapes, writing) {
     s = s.replace(/\\\{((?:(?!\\\}).)*)\\\}/g, (all, set) => (/(?:^|,)\s*(?:[()*+=/<>!?:;-]|\\ast)\s*(?=,|$)/.test(set)
       ? `\\{${set.replace(/(^|,)(\s*)([()*+=/<>!?:;-]|\\ast)(\s*)(?=,|$)/g, (_, before, x, c, y) => `${before}${x}${terminal(c)}${y}`)}\\}` : all));
     // the partition \{B, C\} \mid \{A\}: neither a choice nor a division
-    s = s.replace(/\\\}\s*(?:\\(?:mid|vert)(?![A-Za-z])|\\?\|)\s*\\\{/g, () => `\\} ${writing ? word(g.bar) : ','} \\{`)
+    s = s.replace(/\\\}\s*(?:\\(?:mid|vert)(?![A-Za-z])|\\?\|)\s*\\\{/g, () => `\\} ${word(writing ? g.bar : `, ${g.between},`)} \\{`)
       // transition(I_4, (): the last argument is a bracket
       .replace(/,\s*([()*+=/<>!?:;,-]|\\ast)\s*(?=\))/g, (_, c) => `, ${terminal(c)}`)
       .replace(/\\\{(?:(?!\\\}).)*\\\}/g, (set) => set.replace(ITEMS, (_, to, right) => to + ruleSigns(right)));
@@ -2021,6 +2031,12 @@ class Speaker {
     return !!f && f.t === 'frac' && !!n && n.t !== 'sym' && this.product(f, n) === `, ${this.w('times')}`;
   }
 
+  /** (4/3)M − 1: the term before the sign is a fraction and its factor, not 4/3 times (M − 1). */
+  endsFractionTimes(list, i) {
+    for (let k = i - 2; k >= 0 && list[k + 1].t !== 'sym'; k--) if (this.fractionTimes(list, k)) return true;
+    return false;
+  }
+
   // the word (if any) to say between two adjacent factors
   joiner(prev, n, integral = false) {
     const said = this.product(prev, n, integral);
@@ -2157,7 +2173,7 @@ class Speaker {
         if (slashed || ((ADDITIVE.has(n.k) || n.k === 'equals' || STATED.has(n.k)) && this.endsProduct(list, i))) parts.push(',');
       }
       // xⁿ + 1, √x + 1, uₙ + 1: a pause before the sign, which xⁿ⁺¹, √(x + 1), uₙ₊₁ don't have
-      if (prev && n.t === 'sym' && ADDITIVE.has(n.k) && (this.opensRight(prev) || this.endsFraction(prev)) && (!this.inside || this.writing)) parts.push(',');
+      if (prev && n.t === 'sym' && ADDITIVE.has(n.k) && (this.opensRight(prev) || this.endsFraction(prev) || this.endsFractionTimes(list, i)) && (!this.inside || this.writing)) parts.push(',');
       // 2ⁿ × m, √2 × 3: not 2ⁿˣᵐ nor √(2 × 3)
       if (prev && n.t === 'sym' && (n.k === 'times' || n.k === 'cdot' || n.k === 'div' || (n.k === 'over' && this.literal && prev.t === 'sqrt')) && (((prev.t === 'sqrt' || prev.t === 'script') && this.opensRight(prev)) || this.endsFraction(prev)) && (!this.inside || this.writing)) parts.push(this.endOf(prev));
       // Σ nᵢxᵢ² − m²: the last term is not in the sum
@@ -2445,11 +2461,12 @@ class Speaker {
     }
     if (this.writing) return `${this.tpl('fracLong', { n: ns, d: ds })} ${this.w('endFraction')},`;
     // "-b ± √…, all over 2a" — where nothing before could be taken as part of the numerator
-    const alone = !ctx.prev || ctx.prev.t === 'punct' || ctx.prev.t === 'text' || (ctx.prev.t === 'sym' && RELATIONS.has(ctx.prev.k));
-    if (dSimple && alone && !ctx.nested && !ctx.underRoot && !(this.proba && several)) return this.tpl('fracAllOver', { n: ns, d: ds });
-    // 1/(b − a) × (x − a), n!/(k!(n − k)!) pᵏ: what follows is not below the line
     const next = ctx.next, goesOn = !!next && !(next.t === 'punct' || next.t === 'text' || next.t === 'bar' || (next.t === 'sym' && RELATIONS.has(next.k)));
-    if (this.proba && several && goesOn && !ctx.nested) return `${this.tpl('fracLong', { n: ns, d: ds })}, ${this.w('endFraction')},`;
+    const multiplied = goesOn && (next.t !== 'sym' || /^(?:times|cdot|div)$/.test(next.k));               // ((a − b)/c) × d: d is not below the line
+    const alone = !ctx.prev || ctx.prev.t === 'punct' || ctx.prev.t === 'text' || (ctx.prev.t === 'sym' && RELATIONS.has(ctx.prev.k));
+    if (dSimple && alone && !ctx.nested && !ctx.underRoot && !multiplied && !(this.proba && several)) return this.tpl('fracAllOver', { n: ns, d: ds });
+    // 1/(b − a) × (x − a), n!/(k!(n − k)!) pᵏ: what follows is not below the line
+    if (goesOn && !ctx.nested) return `${this.tpl('fracLong', { n: ns, d: ds })}, ${this.w('endFraction')},`;
     return this.tpl('fracLong', { n: ns, d: ds });                              // the fraction x+1, over x-1
   }
 
@@ -2512,7 +2529,8 @@ class Speaker {
   }
 
   sqrt(n) {
-    const x = this.arg(n.body, { underRoot: this.proba && n.body.length === 1 });       // √(f(1 − f)/n): "le tout sur N" would leave N out of the root
+    const x = this.arg(n.body, { underRoot: this.proba && n.body.length === 1,          // √(f(1 − f)/n): "le tout sur N" would leave N out of the root
+      nested: !this.writing && n.body.length === 1 && n.body[0].t === 'frac' });        // √(55/64), not √55/64: "la racine carrée de la fraction 55 sur 64\"
     const pause = this.closing(n.body, 'endRoot');
     if (!n.idx || !n.idx.length || isNum(n.idx, '2')) return this.tpl('sqrt', { x }) + pause;
     if (isNum(n.idx, '3')) return this.tpl('cbrt', { x }) + pause;
@@ -2536,7 +2554,7 @@ class Speaker {
       if (n.sub && !n.sub.some((y) => y.t === 'sym' && y.k === 'equals')) return this.tpl('restrictedTo', { x, a: this.seq(n.sub) });
       if (n.sub) return this.tpl('evalAt', { x, a: this.seq(n.sub) });
     }
-    let b = '';
+    let b = '', mustBracket = false;
     if (base) {
       // (1011)₂, 1011₂, (1F)₁₆: a number written in another base — its digits, then the base
       if (n.sub && isNumOnly(n.sub) && !(n.sup && n.sup.length) && !n.primes) {
@@ -2577,7 +2595,7 @@ class Speaker {
       }
       // (x + 1)², (a/b)², (xʸ)², (sin x)²: the brackets matter; (x)² doesn't need them
       const spread = (x) => !!x && ((x.t === 'frac' && (this.writing || !this.namedFraction(x))) || (x.t === 'script' && !!x.sup && x.sup.length > 0) || x.t === 'sqrt' || x.t === 'apply' || x.t === 'fnapply');
-      const mustBracket = base.t === 'group' && (base.open === '(' || base.open === '[') && (base.body.length > 1 || spread(base.body[0])) && (n.sup || n.primes);
+      mustBracket = base.t === 'group' && (base.open === '(' || base.open === '[') && (base.body.length > 1 || spread(base.body[0])) && (n.sup || n.primes);
       b = mustBracket ? this.group(base, { force: true }) : this.node(base, ctx);
       // {0, 1}*, {a, b}²: where the set ends
       if (isSet(base) && n.sup && n.sup.length && !(n.sup.length === 1 && (n.sup[0].k === 'complement' || n.sup[0].v === 'c'))) b = `${b.replace(/[,\s]+$/, '')}, ${this.say('endSet')},`;
@@ -2596,10 +2614,13 @@ class Speaker {
       const s = ranked ? this.say('inParens').replace('{x}', () => this.arg(ranked)) : this.indexWord(n.sub) || this.arg(n.sub, { inExp: true });
       this.below--;
       const upright = ctx.upright || (base && (base.t === 'text' || base.t === 'word' || base.t === 'font'));
-      if (upright && isNumOnly(n.sub)) b = `${b} ${s}`;                                 // H2O
+      // H₂O: "H 2 O"; prod₀, a word: "prod indice 0"
+      const title = !base ? '' : base.t === 'text' || base.t === 'word' ? base.v.trim() : base.t === 'font' ? this.uprightText(base.body) : '';
+      const isWord = /^\p{L}{2,}$/u.test(title || '') && !/^(?:[A-Z][a-z]?)+$/.test(title);
+      if (upright && !isWord && isNumOnly(n.sub)) b = `${b} ${s}`;
       else b = this.tpl('sub', { b, s }) + (ranked && this.isSimple(ranked) ? '' : this.closing(n.sub, 'endIndex'));
     }
-    if (n.sup && n.sup.length) b = this.sup(b, n.sup, base, ctx);
+    if (n.sup && n.sup.length) b = this.sup(b, n.sup, base, mustBracket && !(n.sub && n.sub.length) ? { ...ctx, whole: true } : ctx);
     return b.trim();
   }
 
@@ -2652,8 +2673,11 @@ class Speaker {
       if (one.k === 'prime') return `${b} ${this.w('prime')}`;
     }
     // inside an exponent, e^{x²} is "e puissance x carré": "x au carré" there would sound like (e^x)²
-    if (isNum(sup, '2')) return this.tpl(ctx.inExp ? 'squaredInExp' : 'squared', { b });
-    if (isNum(sup, '3')) return this.tpl(ctx.inExp ? 'cubedInExp' : 'cubed', { b });
+    // (k − 1)²: "entre parenthèses K moins 1, le tout au carré" — "K moins 1, au carré" could be k − 1²
+    const whole = !!ctx.whole && !this.writing && !/(?:fermez l[ae] \S+|close \S+(?: \S+)?),$/.test(b);
+    if (whole) b = `${b.replace(/[,\s]+$/, '')}, ${this.say('allOf')}`;
+    if (isNum(sup, '2')) return this.tpl(ctx.inExp && !whole ? 'squaredInExp' : 'squared', { b }) + (whole ? ',' : '');
+    if (isNum(sup, '3')) return this.tpl(ctx.inExp && !whole ? 'cubedInExp' : 'cubed', { b }) + (whole ? ',' : '');
     const baseIsNumber = !!base && base.t === 'num';
     const letter = base ? this.funcBase(base) : null;
     const upper = letter && letter.letter.length === 1 && letter.letter >= 'A' && letter.letter <= 'Z';
@@ -2719,6 +2743,10 @@ class Speaker {
       if (this.proba && body.some((x) => x.t === 'sym' && RELATIONS.has(x.k)) && !body.some((x) => x.t === 'punct')) return this.wrapGroup('{', inner({ inProb: true }), 'inBraces') + ',';
       // {{A, B}, {C}}: the outer braces are said, or its last set would seem to be the whole
       if (splitTop(body, ',;').some((p) => p.length === 1 && isSet(p[0]))) return this.unit(`${this.w('openBrace')} ${inner({ inSet: true })} ${this.w('closeBrace')},`);
+      const rules = this.grammar ? splitTop(body, ',') : [];
+      if (rules.length > 1 && rules.every((p) => p.some((x) => (x.t === 'sym' && x.k === 'to') || (x.t === 'text' && x.v.trim().startsWith(this.L.grammar.to))))) {
+        return this.tpl('set', { x: rules.map((p) => this.seq(p, { inSet: true })).join('; ') }) + ',';
+      }
       return this.tpl('set', { x: inner({ inSet: true }) }) + ',';
     }
     if (open === '⌊') return this.tpl('floor', { x: inner() }) + (this.closing(body, 'endFloor') || ',');
@@ -2798,7 +2826,7 @@ class Speaker {
       // E(X)² to write it: "le carré de E de X" (the square of an expression is said after its bracket)
       if (this.literal && (isNum(n.sup, '2') || isNum(n.sup, '3'))) return this.unit(this.say(isNum(n.sup, '2') ? 'squareOf' : 'cubeOf').replace('{x}', () => x));
       // "E de X au carré, moins E de X, le tout au carré": the whole of what? In probability its brackets are said
-      return this.sup(this.proba ? this.wrapGroup('(', x) : this.tpl('wholeCall', { x }), n.sup, null);
+      return this.proba ? this.sup(this.wrapGroup('(', x), n.sup, null, { whole: true }) : this.sup(this.tpl('wholeCall', { x }), n.sup, null);
     }
     const info = this.funcBase(n.f);
     const f = n.f;
@@ -2831,8 +2859,11 @@ class Speaker {
     const prob = !!info && (info.letter === 'P' || info.letter === 'E');
     // PGCD(84, 36): "le PGCD de 84 et 36"
     const parts = splitTop(n.arg.body, ',;');
-    if (this.isNamedFunction(f) && parts.length === 2 && parts.every((p) => p.length && this.isSimple(p))) {
-      return this.tpl('of', { f: this.node(f), x: parts.map((p) => this.seq(p)).join(` ${this.w('and')} `) });
+    if (parts.length >= 2 && parts.every((p) => p.length && this.isSimple(p) && !p.some((x) => x.t === 'sym' && x.k === 'dots')) && !(info && info.letter === 'P') && !this.words
+        && (this.isNamedFunction(f) || !this.writing)) {
+      const each = parts.map((p) => this.seq(p));
+      // f(0, c) = 0: "F de 0 et C, égale 0" — "F de 0, C égale 0" would be f(0) and c = 0
+      return this.unit(`${this.tpl('of', { f: this.node(f), x: `${each.slice(0, -1).join(', ')} ${this.w('and')} ${each[each.length - 1]}` })},`);
     }
     // E(X²): "E de X carré", as it is said in class; "E de X au carré" could be E(X)²
     const lone = this.proba && !this.writing && info && /^[EV]$/.test(info.letter) && n.arg.t === 'group' && n.arg.body.length === 1 && n.arg.body[0];
@@ -3149,7 +3180,8 @@ function lawLead(before) {
 }
 /** The same signs typed in other ways: [\![0, n]\!], \complement A, \#A, and B(10 ; 0,2) after "la loi". */
 function setSigns(tex, L, { proba = false, law = '' } = {}) {
-  let s = tex.replace(/(?:\\left\s*)?\[\s*(?:\\!\s*)+(?:\\left\s*)?\[/g, '⟦').replace(/(?:\\right\s*)?\]\s*(?:\\!\s*)+(?:\\right\s*)?\]/g, '⟧')
+  let s = tex.replace(/\\(?:text|textrm|mathrm|mathit)\s*\{\s*log\s*\}(?=\s*_)/g, () => '\\log')
+    .replace(/(?:\\left\s*)?\[\s*(?:\\!\s*)+(?:\\left\s*)?\[/g, '⟦').replace(/(?:\\right\s*)?\]\s*(?:\\!\s*)+(?:\\right\s*)?\]/g, '⟧')
     .replace(/(\^\s*\{?\s*)?\\complement(?![A-Za-z])\s*(?:_\s*(?:\{[^{}]*\}|\\[A-Za-z]+|\w))?\s*(?:\^\s*)?(\{[^{}]*\}|\([^()]*\)|\\(?:overline|bar)\s*\{[^{}]*\}|[A-Z](?![A-Za-z])(?:_\s*(?:\{[^{}]*\}|\w))?)/g,
       (all, above, set) => (above ? all : `${set[0] !== '{' ? set : /^\{\s*[A-Z]\s*\}$/.test(set) ? set.slice(1, -1).trim() : `(${set.slice(1, -1)})`}^{c}`));
   if (proba) {
@@ -3711,6 +3743,8 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
     : sp.tpl('multiplicity', { a: a === 'n' ? 'N' : a, b: b === '*' ? sp.w('many') : b === 'n' ? 'N' : b })));
   if (!proba && !prose) text = typedBars(text, letters);
   if (letters) text = grammarProse(text, L);
+  // M[T', *] = T' → * F T', typed: "M de T prime et étoile, égale …", as in a formula
+  if (letters && !dictation) text = text.replace(/\$M\[(?:\\.|[^$\\\n])*\]\$(?=\s*=\s)/g, (cell) => `${cell},`);
   const noted = new Set();       // the names already said "sans accent"
   // (``a `b` c``: code that holds a backtick)
   text = text.replace(/``(?!`)((?:[^`\n]|`(?!`))+)``(?!`)|`([^`\n]+)`/g, (all, wide, one, at, whole) => {
@@ -4017,24 +4051,32 @@ function cutLong(words, lang, max) {
  * Spoken text cut into dictation groups of at most `max` words: at commas, semicolons and colons
  * first, then before a connector ("implique", "et", "such that"), the way a teacher dictates.
  */
+const SET_BEGINS = /(?:l'ensemble|the set) \S+(?: \S+)?,$/i;
 const LINK_WORD = /^(?:égale|fois|plus|moins|sur|et|ou|de|à|si|vers|donc|avec|union|inter|equals|times|minus|over|and|or|of|to|if|so|with|for)$/i;
 
 export function dictationGroups(text, lang = 'en', max = 10) {
   const out = [];
   const said = TOGETHER.reduce((s, [re, by]) => s.replace(re, by), String(text || ''));
   for (const sentence of splitSpoken(said, 1)) {
-    let cur = [];
-    const flush = () => { if (cur.length) out.push(cur.join(' ')); cur = []; };
+    let cur = [], from = 0;                                                             // (where its last clause begins)
+    const flush = () => { if (cur.length) out.push(cur.join(' ')); cur = []; from = 0; };
     for (const clause of sentence.match(/(?:[^,;:]|[,:](?=\d)|[,;:](?=\uE0D0))+[,;:]?/g) || [sentence]) {
       let words = clause.trim().split(/\s+/).filter(Boolean);
       if (!words.length) continue;
       // "égale" alone, then a long clause: it starts that clause
       if (cur.length && cur.length < 3 && !/[,;:]$/.test(cur[cur.length - 1]) && wordsIn(clause) > max) { words = [...cur, ...words]; cur = []; }
-      if (cur.length && wordsIn(cur.join(' ')) + wordsIn(clause) > max) flush();
+      if (cur.length && wordsIn(cur.join(' ')) + wordsIn(clause) > max) {
+        // "égale l'ensemble 1, | 2, 4, 5": a set begins with its group, not at the end of the one before
+        const last = cur.slice(from), begun = from > 0 && wordsIn(clause) < 4 && SET_BEGINS.test(last.join(' ')) && wordsIn(last.join(' ')) + wordsIn(clause) <= max;
+        if (begun) cur = cur.slice(0, from);
+        flush();
+        if (begun) cur = last;
+      }
       if (wordsIn(clause) > max) {
         for (const piece of cutLong(words, lang, max)) out.push(piece.join(' '));
         continue;
       }
+      from = cur.length;
       cur.push(...words);
     }
     flush();
@@ -4099,6 +4141,7 @@ function rowCells(line) {
 }
 
 const EMPTY_CELL = /^(?:[-–—]|&nbsp;)?$/;
+const IS_DOT = /^(?:\.|`\.`|\$\\?\.\$|\$\\text\{\.\}\$)$/;     // a full stop, the character itself
 const TABLE_RULE = /^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/;
 // "→ q0", "$\to q_0$", "* q2", "q2 \*", "$q_2^*$": the marks of the first and the final states
 const ARROW = String.raw`(?:→|->|\\(?:long)?rightarrow(?![A-Za-z])|\\to(?![A-Za-z]))`;
@@ -4177,6 +4220,36 @@ function lineReader() {
 const ROW_NAME = /^\**(?:\$[^$]{1,60}\$|`[A-Za-z]['′]*`|[A-Z]{1,2}['′]*\d*|[A-Za-zα-ωΔΩ]['′]?[₀-₉ᵢⱼₖₙ]{1,3}['′*]{0,2}|[a-z]\d{1,2}|\d{1,4}|[01](?: [01]){1,3})\**$/;
 /** The same without the numbers: $e_1$, $\\Delta_j$, `A`, O1 (not 3, nor $\\frac{1}{2}$). */
 const namesRow = (c) => ROW_NAME.test(c) && /(?:^|[^\\A-Za-z])[A-Za-zα-ωΔΩ]|\\(?:Delta|alpha|beta|gamma|delta|epsilon|varepsilon|lambda|mu|pi|rho|sigma|theta|omega|varphi|phi)(?![A-Za-z])/.test(c);
+/** [0 ; 10[, $[18\,000 ; 24\,000[$: a class of values. */
+const isInterval = (c) => /^\**\$?\s*[[\]][^[\]]*[;,][^[\]]*[[\]]\s*\$?\**$/.test(c);
+/** 3, A, W1, B', $S_1$: a name so short that the one of its column goes in front of it. */
+const BARE_NAME = /^\**[$`]?(?:\d{1,4}|[A-Za-z]|[A-Z]{1,2}\d{0,2}['′]{0,2}|[A-Z]_\{?[\dA-Za-z]\}?)[$`]?\**$/;
+/** "état" in front of "1", "objet" in front of "3": the first column, when it is one word for one thing. */
+const rowWord = (h) => {
+  const s = String(h || '').replace(/[*_]/g, '').trim();
+  if (/^(?:n[°ºo]\.?|#)$/i.test(s)) return 'N°';
+  return /^\p{L}{3,}$/u.test(s) && !/^(?:bases?|sym[bp]oles?|symbols?|total|noms?|names?)$/i.test(s) && (!/s$/i.test(s) || /^(?:mois|cas|processus|process|class|pass)$/i.test(s)) ? s : '';
+};
+/** a, $, D1, $x_1$, ε: a column that no word names. */
+const isSignColumn = (h) => !!h && !/\p{L}{3}/u.test(h.replace(/\$[^$]*\$|`[^`]*`/g, ' '));
+/** i \ c, $X \backslash Y$, De \ Vers: the corner of a table read both ways, what its rows are and what its columns are. */
+const CORNER_NAME = String.raw`(\$[^$]{1,40}\$|[\p{L}\d](?:[\p{L}\d'’ _-]{0,30}[\p{L}\d'’])?)`;
+const CORNER = new RegExp(String.raw`^${CORNER_NAME}( *)(\\\\?|∖|/)( *)${CORNER_NAME}$`, 'u');
+const cornerOf = (cells) => {
+  const sign = /\\(?:backslash|setminus)(?![A-Za-z])/;
+  if (cells.slice(1).some((c) => sign.test(c))) return null;                         // A ∖ B next to B ∖ A: sets
+  const one = cells[0].replace(/\*\*/g, '').replace(/^\$([^$]+?)\s*(?:\\(?:backslash|setminus)(?![A-Za-z])|\\\\)\s*([^$]+)\$$/, (_, a, b) => `$${a}$ \\ $${b}$`).replace(/^([^$]+?)\s*\\(?:backslash|setminus)(?![A-Za-z])\s*([^$]+)$/, (_, a, b) => `${a} \\ ${b}`);
+  const m = CORNER.exec(one.trim());
+  if (!m) return null;
+  // i / c, when the other columns are named by a value or a letter (v / p is a ratio, Entrée/Sortie a title)
+  if (m[3] === '/' && !(((m[2] && m[4]) || (m[1][0] === '$' && m[5][0] === '$')) && cells.slice(1).every((c) => !c || BARE_NAME.test(c) || TOTAL_ROW.test(c)))) return null;
+  // AB \ CD above 00, 01, 11, 10: a Karnaugh map, its variables one after the other
+  const map = cells.slice(1).every((c) => /^\**\$?[01](?: ?[01]){0,2}\$?\**$/.test(c));
+  const name = (x) => (map && /^\$?(?:[A-Z](?:_\d|_\{\d\})?\s*){2,4}\$?$/.test(x) ? `$${x.match(/[A-Z](?:_\d|_\{\d\})?/g).join('\\ ')}$` : /^\p{L}['′]?\d{0,2}$/u.test(x) ? `$${x}$` : x);
+  return [name(m[1]), name(m[5])];
+};
+// The columns whose cells are lists or strings: always with their names
+const SETS_COLUMN = /^\**(?:premiers?|suivants?|first|follow)(?![\p{L}])/iu, STACK_COLUMN = /^\**(?:piles?|stack)\**$/i;
 // 4 (A), $\\infty$ (B), 20 (4): a length and where it comes from, a quantity and its cost
 const IN_BRACKETS = /^(?:(\$[^$]{1,40}\$|[^\s()$`|]{1,8}) |(\d{1,5}(?:[.,]\d+)?))\((\$[^$]{1,30}\$|[A-Z]\d?|\d{1,5}(?:[.,]\d+)?)\)$/;
 const TOTAL_ROW = /^\**(?:sous-)?(?:total|totaux|somme|sum|totals)(?![\p{L}])/iu;
@@ -4188,7 +4261,7 @@ const isStateSet = (cell) => {
 function readRows() {
   let head = null, body = false;
   // which columns hold bits (0 the names of the rows, then all the others), the letters said alone in this table
-  let bitColumns = [false, false], letters = new Set(), naming = false;
+  let bitColumns = [false, false], letters = new Set(), naming = false, corner = null;
   return (md, lang, { grammar = false, caps, plain = false, dictation = false, vertices } = {}) => {
     const say = SAID[String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'];
     if (dictation) caps = new Set(plain ? '' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
@@ -4197,21 +4270,27 @@ function readRows() {
     // a table of keys or operators: a sign alone in its cell is what the cell says
     if (/^\s*\|/.test(md)) md = md.replace(/(\|\s*)(?:\\([*^_~\\])|([*^_~]))(?=\s*\|)/g, (_, pre, a, b) => `${pre}\`${a || b}\``);
     let cells = rowCells(md);
-    if (!cells) { head = null; body = false; bitColumns = [false, false]; letters = new Set(); naming = false; return md; }
+    if (!cells) { head = null; body = false; bitColumns = [false, false]; letters = new Set(); naming = false; corner = null; return md; }
     // the column "Arête" of Kruskal's table: AB is an edge
     if (vertices && head && EDGE_WORDS.test(head.join(' ')) && cells.some((c) => /^\**[A-Z]{2}\**$/.test(c))) { cells = cells.map((c) => c.replace(/^(\**)([A-Z]{2})(\**)$/, (_, a, x, b) => `${a}$${x}$${b}`)); md = `| ${cells.join(' | ')} |`; }
     // the state AC of a minimal automaton: the states A and C together, not a word
     if (grammar && body && head && (STATE_COLUMN.test(head[0]) || STATE_COLUMN.test(head[1] || 'x')) && cells.some(isStateSet)) { cells = cells.map((c) => (isStateSet(c) ? c.replace(/[A-Z]+/, (x) => `$${x.split('').join('\\ ')}$`) : c)); md = `| ${cells.join(' | ')} |`; }
     if (cells.some((c) => IN_BRACKETS.test(c))) { const letter = (x) => (/^[A-Z]$/.test(x) ? `$${x}$` : x); cells = cells.map((c) => c.replace(IN_BRACKETS, (_, a, b, x) => `${letter(a || b)} ${say.inBrackets} ${letter(x)}`)); md = `| ${cells.join(' | ')} |`; }
-    if (dictation && !TABLE_RULE.test(md)) {
+    if (!TABLE_RULE.test(md)) {
       // two rules in one cell of a parsing table
-      const now = writtenCells(cells).map((c) => (grammar ? c.replace(/(\$|`)\s*\/\s*(?=[$`])/g, (_, end) => `${end}, ${say.sameCell}, `) : c));
+      const now = writtenCells(cells, dictation).map((c) => (grammar && dictation ? c.replace(/(\$|`)\s*\/\s*(?=[$`])/g, (_, end) => `${end}, ${say.sameCell}, `) : c));
       if (now.some((c, k) => c !== cells[k])) { cells = now; md = `| ${now.join(' | ')} |`; }
     }
     if (TABLE_RULE.test(md)) { body = !!head; return md; }
-    // "Tour ; n % 2 ; s": where a name of several words ends
-    if (!head && dictation && cells.length > 2) { head = cells; return cells.map((c) => c || say.none).join(' ; '); }
-    if (!head) { head = cells; return cells.some((c) => /\\(?:backslash|setminus)/.test(c) || /[,\s]/.test(c.replace(/\$[^$]*\$/g, 'x'))) ? cells.filter(Boolean).join(' ; ') : md; }
+    if (!head) {
+      head = cells;
+      naming = cells.slice(1).some((c) => SETS_COLUMN.test(c)) || (!dictation && cells.length > 2 && cells.some((c) => STACK_COLUMN.test(c)));
+      // |x| + |y|: no table
+      if (cells.length < 2 || cells.every((c) => !c) || (!/^\s*\|\s/.test(md) && cells.some((c) => /^[-+−–×·*/=<>≤≥≠∪∩,.]/.test(c)))) return md;
+      corner = cornerOf(cells);
+      const names = corner ? [say.rowsCols.replace('{a}', () => corner[0]).replace('{b}', () => corner[1]), ...cells.slice(1)] : cells;
+      return `${say.columns.replace('{n}', cells.length)} : ${names.map((c) => (IS_DOT.test(c) ? say.charDot : c || say.none)).join(' ; ')}`;
+    }
     if (!body) return md;
     // a dash is an empty cell, unless it is the minus of a sign table
     const signs = !grammar && (cells.some((c) => /^(?:\$?\+\$?|\$-\$)$/.test(c)) || /signe|\bsign\b|[A-Za-z]['’′]?\([xtn]\)/i.test(cells[0]) && cells.some((c) => c === '-'));
@@ -4221,34 +4300,53 @@ function readRows() {
     const rest = cells.slice(1).map((c, k) => (grammar && k === 0 && c && head[1] && STATE_COLUMN.test(head[1]) ? stateName(c, getLocale(lang).grammar) : c));
     // (a dash is said to someone who writes: toSpeakable takes it out for the others)
     const dash = (c) => !signs && /^[-–—]$/.test(c);
-    const empty = (c) => !c || (!signs && EMPTY_CELL.test(c));
-    const gaps = rest.map((c) => empty(c) && !(dictation && dash(c)));
-    const filled = gaps.lastIndexOf(false);
+    const gaps = rest.map((c) => !dash(c) && (!c || (!signs && EMPTY_CELL.test(c))));
+    const filled = gaps.lastIndexOf(false), nameless = !first || (!signs && EMPTY_CELL.test(first) && !dash(first));
+    if (filled < 0 && nameless) return '';
     // only the last cells empty (the "Rapport" of a simplex row): the order still says it all
     const few = gaps.filter(Boolean).length * 2 <= rest.length;
-    // to write it: "ligne C indice 1 : 4 ; 7 ; vide ; 6"
-    const label = (x) => (dictation && rest.length > 1 && ROW_NAME.test(x) ? say.row.replace('{x}', () => x) : x);
-    if (dictation && !naming && rest.length > 1 && few && filled >= 0 && !empty(first) && !TOTAL_ROW.test(first) && !rest.some((c) => SEVERAL.test(c.replace(/\$[^$]*\$/g, '')))) {
-      const last = rest.length - 1 - filled;
-      return `${label(first)} : ${[...rest.slice(0, filled + 1).map((c, k) => (dash(c) ? `\uE0E0${c}\uE0E1` : gaps[k] ? say.none : c)), ...(last ? [last > 1 ? say.restNone : say.none] : [])].join(' ; ')}`;
+    // "état 1 : 1 ; 2"; to write it: "ligne C indice 1 : 4 ; 7 ; vide ; 6"
+    const word = first === cells[0] && BARE_NAME.test(first) ? rowWord(corner ? corner[0] : head[0]) : '';
+    // (in a table read both ways the row says that it is one: "ligne 0 : 0,1 ; 0,2")
+    const label = word ? `${word} ${first}` : (dictation || corner) && rest.length > 1 && ROW_NAME.test(first) ? say.row.replace('{x}', () => first) : dash(first) ? say.dash : first || say.none;
+    const several = rest.length > 1 && rest.some((c) => SEVERAL.test(c.replace(/\$[^$]*\$/g, '')));
+    const named = rest.some((c, k) => !gaps[k] && !dash(c)) && (naming || several || (rest.length > 1 && (!few || (dictation ? nameless || TOTAL_ROW.test(first) : gaps.slice(0, filled + 1).includes(true)))));
+    // a pile and what is left to read: the first cell is no name
+    const stack = STACK_COLUMN.test(head[0]);
+    if (named) {
+      naming = true;
+      // (a column with no name: its cell only)
+      const cell = (c, k) => `${head[k] ? `${isSignColumn(head[k]) ? say.column.replace('{x}', () => (IS_DOT.test(head[k]) ? say.charDot : head[k])) : head[k]} : ` : ''}${dash(c) ? say.dash : c}`;
+      const said = rest.map((c, k) => (gaps[k] ? '' : cell(c, k + 1))).filter(Boolean).join(' ; ');
+      return stack && first ? `${cell(first, 0)} ; ${said}` : nameless ? said : `${label} : ${said}`;
     }
-    const named = naming || (dictation && rest.length > 1 && TOTAL_ROW.test(first)) || gaps.slice(0, filled + 1).includes(true) || gaps.filter(Boolean).length * 2 > rest.length
-      || (rest.length > 1 && rest.some((c) => SEVERAL.test(c.replace(/\$[^$]*\$/g, ''))));
+    if (stack) return [first || say.none, inOrder(rest, gaps, dash, say)].join(' ; ');
     // "E indice 1 : 1 ; 0 ; 4": with a comma only, the name and the first value would be heard as 1,1
-    if (!named && !dictation && rest.length > 1 && (namesRow(first) || first !== cells[0])) return `${first} : ${rest.map((c, k) => (dash(c) ? `\uE0E0${c}\uE0E1` : gaps[k] ? '' : c)).filter(Boolean).join(' ; ')}`;
-    if (!named) return first === cells[0] && rest[0] === cells[1] && !gaps.includes(true) ? md : `| ${[first, ...rest.map((c, k) => (dash(c) ? `\uE0E0${c}\uE0E1` : gaps[k] ? '' : c)).filter(Boolean)].join(' | ')} |`;
-    naming = rest.length > 1;
-    const said = rest.map((c, k) => (dash(c) ? `\uE0E0${head[k + 1] ? `${head[k + 1]}, ` : ''}${c}\uE0E1` : gaps[k] ? '' : head[k + 1] ? `${head[k + 1]}, ${c}` : c)).filter(Boolean).join(' ; ');
-    return empty(first) ? said : said ? `${label(first)} : ${said}` : first;
+    if ((dictation || corner) && rest.length > 1 || word || first !== cells[0] || namesRow(first) || isInterval(first) || nameless || gaps.includes(true) || rest.some(dash)) return `${label} : ${inOrder(rest, gaps, dash, say)}`;
+    return rest[0] === cells[1] ? md : `| ${[first, ...rest].join(' | ')} |`;
   };
+  // the cells one after the other; the dashes and the empty cells are said, and counted from three in a row
+  function inOrder(rest, gaps, dash, say) {
+    const out = [];
+    for (let k = 0, n; k < rest.length; k += n) {
+      const same = dash(rest[k]) ? (j) => dash(rest[j]) : gaps[k] ? (j) => gaps[j] : null;
+      n = 1;
+      if (!same) { out.push(rest[k]); continue; }
+      while (k + n < rest.length && same(k + n)) n += 1;
+      if (gaps[k] && k && n > 1 && k + n === rest.length) out.push(say.restNone);
+      else if (n > 2) out.push((gaps[k] ? say.empties : say.dashes).replace('{n}', n));
+      else for (let j = 0; j < n; j++) out.push(gaps[k] ? say.none : say.dash);
+    }
+    return out.join(' ; ');
+  }
   // to write them: 00, 01, 11, 10 digit by digit; the names A, C and the edge AC of a graph are capitals, not words
-  function writtenCells(cells) {
+  // (00, 01, 11, 10 for everyone: "onze" is no pair of bits)
+  function writtenCells(cells, writing) {
     cells.forEach((c, k) => { if (/^0[01]{1,3}$/.test(c)) bitColumns[k && 1] = true; });
+    if (!writing) return cells.map((c, k) => (bitColumns[k && 1] && /^[01]{2,4}$/.test(c) ? c.split('').join(' ') : c));
     const list = /^[A-Z](?:\s*[,;-]\s*[A-Z])*$/;
     for (const c of cells) if (list.test(c)) for (const x of c.match(/[A-Z]/g)) letters.add(x);
-    // the corner AB\CD of a Karnaugh map
-    return cells.map((c, k) => (!k && bitColumns[1] && /^[A-Z]{1,3}\s*\\\\?\s*[A-Z]{1,3}$/.test(c) ? `$${c.replace(/\s*\\\\?\s*/, ' \\backslash ')}$`
-      : bitColumns[k && 1] && /^[01]{2,4}$/.test(c) ? c.split('').join(' ')
+    return cells.map((c, k) => (bitColumns[k && 1] && /^[01]{2,4}$/.test(c) ? c.split('').join(' ')
       : /^[A-Z]{2}$/.test(c) && letters.has(c[0]) && letters.has(c[1]) ? `$${c[0]}\\ ${c[1]}$`
       : list.test(c) && c.length > 1 && !c.includes('-') ? c.replace(/[A-Z]/g, '$$$&$$') : c));
   }

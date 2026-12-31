@@ -75,7 +75,7 @@ test('regular expressions: every bracket, star and choice', () => {
   const table = 'Voici la table :\n| Motif | Mots |\n|---|---|\n| `(a|b)*` | mots sur a, b |\n| $(a|b)^*$ | tous |\n| `a\\|b` | a ou b |\n| $a \\mid b$ | un seul |';
   assert.deepEqual(said(table).slice(-4), [
     'parenthèse ouvrante A ou B parenthèse fermante étoile, mots sur a, b.',
-    'parenthèse ouvrante A ou B parenthèse fermante étoile, tous.', 'A ou B, a ou b.', 'A ou B, un seul.',
+    'parenthèse ouvrante A ou B parenthèse fermante étoile: tous.', 'A ou B, a ou b.', 'A ou B: un seul.',
   ]);
 });
 
@@ -148,13 +148,13 @@ test('the end marker: stacks, inputs and sets, with every bracket and comma', ()
   ]);
   const trace = '| Pile | Entrée | Action |\n|---|---|---|\n| $ ( E | ) $ | décaler |\n| $( | id)$ | décaler |\n| $ T * ( | id ) * id $ | décaler |\n| $ | $ | accepter |';
   assert.deepEqual(said(trace).slice(1), [
-    'dollar parenthèse ouvrante E, parenthèse fermante dollar, décaler.', 'dollar parenthèse ouvrante, id parenthèse fermante dollar, décaler.',
-    'dollar T étoile parenthèse ouvrante, id parenthèse fermante étoile id dollar, décaler.', 'dollar, dollar, accepter.',
+    'Pile: dollar parenthèse ouvrante E; Entrée: parenthèse fermante dollar; Action: décaler.', 'Pile: dollar parenthèse ouvrante; Entrée: id parenthèse fermante dollar; Action: décaler.',
+    'Pile: dollar T étoile parenthèse ouvrante; Entrée: id parenthèse fermante étoile id dollar; Action: décaler.', 'Pile: dollar; Entrée: dollar; Action: accepter.',
   ]);
   const list = '| Pile | Entrée | Action |\n|---|---|---|\n| $(L | ,(a,a))$ | décaler |\n| $ ( L , S | ) $ | L → L , S |';
   assert.deepEqual(said(list).slice(1), [
-    'dollar parenthèse ouvrante L: Entrée, virgule parenthèse ouvrante A virgule A parenthèse fermante parenthèse fermante dollar; Action, décaler.',
-    'dollar parenthèse ouvrante L virgule S: Entrée, parenthèse fermante dollar; Action, L donne L virgule S.',
+    'Pile: dollar parenthèse ouvrante L; Entrée: virgule parenthèse ouvrante A virgule A parenthèse fermante parenthèse fermante dollar; Action: décaler.',
+    'Pile: dollar parenthèse ouvrante L virgule S; Entrée: parenthèse fermante dollar; Action: L donne L virgule S.',
   ]);
 });
 
@@ -172,4 +172,16 @@ test('written as it is heard: a sign is never cut in two', () => {
     '<si> ::= if ( <cond> ) then <bloc> else <bloc>', '| Pile | Entrée |\n|---|---|\n| $ ( ( ( E | ) ) ) * ( id + id ) $ |']) {
     for (const piece of said(md, { dictation: true })) assert.doesNotMatch(piece.replace(/[.,;:]$/, ''), CUT, `${md} / ${piece}`);
   }
+});
+
+test('numbered rules, the rules of a set and the blocks of a partition are said one by one', () => {
+  assert.equal(one("$(0)\\ S' \\to S$"), 'règle 0: S prime donne S.');
+  assert.equal(one('$(1)\\ E \\to E + T,\\ (2)\\ E \\to T$', { lang: 'en' }), 'rule 1: E gives E plus T, rule 2: E gives T.');
+  // a semicolon between two rules is a pause; one that a rule contains is a sign to write
+  const items = "$I_0 = \\{S' \\to \\bullet S ; S \\to \\bullet c\\}$";
+  assert.equal(one(items, { dictation: false }), "I indice 0 égale l'ensemble S prime donne point S; S donne point C.".replace(/\b([SI])\b/g, 'grand $1').replace('point C', 'point C'));
+  assert.doesNotMatch(said(items, { dictation: true }).join(' '), /point-virgule/);
+  assert.match(one('$L \\to L ; I \\mid I$'), /L donne L point-virgule I ou I\./);
+  assert.equal(one('$\\Pi_0 = \\{A, B\\} \\mid \\{C\\}$').replace(/^.*?égale /, ''), "l'ensemble A, B, barre, l'ensemble C.");
+  assert.equal(one('$\\Pi_0 = \\{A, B\\} \\mid \\{C\\}$', { lang: 'en' }).replace(/^.*?equals /, ''), 'the set A, B, bar, the set C.');
 });

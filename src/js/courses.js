@@ -156,7 +156,9 @@ export const COURSES = [
         'branches of the tree; with replacement: $n^p$, independent draws). Conditional probabilities: total probability ' +
         'and Bayes written with the system of events. Independent: $P(A \\cap B) = P(A) \\times P(B)$; incompatible: ' +
         '$A \\cap B = \\varnothing$; compare, then conclude in one short sentence ("donc $A$ et $B$ sont indépendants").',
-      'A frequency table is a table with the total $N$ in its last row.',
+      'A frequency table is a table with the total $N$ in its last row. What a drawing is made from is in a table before it: ' +
+        'classes of different widths, the columns $a_i$ and $d_i$ (the heights of the histogram); a cumulative curve, the column ' +
+        '$N_i$ or $F_i$.',
       'The drawing that goes with the data: a discrete law or whole values, bars; classes, the histogram, and the cumulative ' +
         'curve for $N_i$ or $F_i$; $F_X$ of a discrete variable, its staircase; $f_X$ and $F_X$ of a continuous one, their curves; ' +
         'draws one after the other or causes, the tree; two or three events with counts, the Venn diagram.',
@@ -286,8 +288,8 @@ export const COURSES = [
         'Optimization: one change at a time with its name (common subexpression, dead code, loop invariant, induction ' +
         'variable), then the final code. Basic blocks: a block starts at the first line, at the target of a jump and after a ' +
         'jump; the flow graph is a `type: network` block (`B1 -> B2`). The DAG of a block or of an expression, a `type: network` ' +
-        'block too: a calculation that comes back is one circle only, a circle has the names of all the variables with its value, then the ' +
-        'code read from it. Target code: the machine of the sheet; when it writes `op source, destination`, ' +
+        'block too: a calculation that comes back is one circle only, a copy (`x = t4`) adds its name to the circle that has the value, so ' +
+        'every variable of the block is written on one circle (`t4, x (-)`); then the code read from it. Target code: the machine of the sheet; when it writes `op source, destination`, ' +
         '`ADD R1, R0` leaves the result in R0; cost of an instruction = 1 + 1 for each operand that is a constant or a ' +
         'memory address (`*R0` counts 0, unless the sheet says otherwise), then the total.',
       'Flex and Bison: the complete file, its parts separated by `%%`; keywords before identifiers and `<=` before `<`, ' +

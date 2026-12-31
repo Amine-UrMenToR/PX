@@ -57,10 +57,11 @@ function readBlock(md, lang) {
   return { model, steps: umlSteps(model, lang), lost: umlSkipped(model, lang), picture: drawUml(model, { measure: measurer(), label: `${umlKind(model, lang)}${model.title ? `, ${model.title}` : ''}` }) };
 }
 
-/** A sentence with formulas between dollars; one stays on the same line as the punctuation after it. */
-const sentence = (s) => s.replace(/ (?=[;:!?](?:\s|$))/g, '\u00A0').split(/(\$[^$]+\$\u00A0?[.,;:]*)/).map((part, k) => {
+/** A sentence with formulas between dollars and signs between backticks; each stays on the same line as the punctuation after it. */
+const sentence = (s) => s.replace(/ (?=[;:!?](?:\s|$))/g, '\u00A0').split(/(`[^`]+`\u00A0?[.,;:]*|\$[^$]+\$\u00A0?[.,;:]*)/).map((part, k) => {
   if (k % 2 === 0) return esc(part);
-  const end = part.lastIndexOf('$'), drawn = formula(part.slice(1, end), false);
+  const end = part.lastIndexOf(part[0]), inside = part.slice(1, end);
+  const drawn = part[0] === '`' ? `<code>${esc(inside)}</code>` : formula(inside, false);
   return end < part.length - 1 ? `<span class="nobr">${drawn}${part.slice(end + 1)}</span>` : drawn;
 }).join('');
 

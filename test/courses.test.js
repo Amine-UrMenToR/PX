@@ -92,7 +92,7 @@ test('grammars of a compilers course: letters one by one, the arrow gives, the e
 
 test('a compilers answer: items, closures, cells, attributes, stacks and tables are said as they are meant', () => {
   const say = (s, o) => toSpeakable(s, 'fr', { grammar: true, ...o });
-  assert.equal(say("$I_0 = \\{S' \\to \\bullet S,\\ S \\to \\bullet a S b\\}$"), "I indice 0 égale l'ensemble S prime donne point S, S donne point A S B.");
+  assert.equal(say("$I_0 = \\{S' \\to \\bullet S,\\ S \\to \\bullet a S b\\}$"), "I indice 0 égale l'ensemble S prime donne point S; S donne point A S B.");
   assert.equal(say('$A = \\varepsilon\\text{-f}(\\{0\\}) = \\{0, 1\\}$'), "A égale epsilon-fermeture de l'ensemble 0, égale l'ensemble 0, 1.");
   assert.equal(say('$\\varepsilon\\text{-f}(\\text{trans}(E, c))$'), 'epsilon-fermeture de trans de E et C.');
   assert.equal(say('$M[S, a]$'), 'M de S et A.');
@@ -113,7 +113,7 @@ test('a compilers answer: items, closures, cells, attributes, stacks and tables 
 test('languages and regular expressions: words one after the other, not products', () => {
   const fr = (s, o) => toSpeakable(`$${s}$`, 'fr', { grammar: true, ...o });
   assert.equal(fr("T' \\to * F T' \\mid \\varepsilon"), 'T prime donne étoile F T prime ou epsilon.');
-  assert.equal(fr("(5) E \\to T E'"), '(5) E donne T E prime.');
+  assert.equal(fr("(5) E \\to T E'"), 'règle 5: E donne T E prime.');
   assert.equal(fr('E \\to a \\| b'), 'E donne A ou B.', 'the bar escaped in a table');
   assert.equal(fr('(a \\mid b)^* abb'), 'parenthèse ouvrante A ou B parenthèse fermante étoile A B B.');
   assert.equal(fr('(a|b)^*abb'), fr('(a \\mid b)^* abb'));
@@ -170,19 +170,19 @@ test('tables: a row with an empty cell says which column each value is in', () =
     return md.split('\n').flatMap((l) => spokenParts(row(l, lang, { grammar }), lang, { grammar })).map((p) => p.text);
   };
   const table = read("| | `id` | `*` | `$` |\n|---|---|---|---|\n| $E$ | 1 | | |\n| $E'$ | | 5 | 3 |\n| $T$ | – | — | - |", 'fr', true);
-  assert.deepEqual(table, ['id, étoile, dollar.', 'E: id, 1.', 'E prime: étoile, 5; dollar, 3.', 'T.']);
+  assert.deepEqual(table, ['Tableau de 4 colonnes: vide; id; étoile; dollar.', 'E: colonne id: 1.', 'E prime: colonne étoile: 5; colonne dollar: 3.', 'T: 3 tirets.']);
   // two values in one cell: the column names say where the next cell starts
   assert.deepEqual(read('| N | Premier | Suivant |\n|---|---|---|\n| $E$ | `(`, `id` | `)`, `$` |').slice(1),
-    ['E: Premier, parenthèse ouvrante, I D; Suivant, parenthèse fermante, dollar.']);
+    ['E: Premier: parenthèse ouvrante, I D; Suivant: parenthèse fermante, dollar.']);
   // full rows, decimal commas, a bar inside a formula or code: read in order, as before
   assert.deepEqual(read('| $x_i$ | 0 | 1 |\n|---|---|---|\n| $P(X = x_i)$ | $0{,}4$ | 0,6 |').slice(1),
     ['P de grand X égale X indice I: 0,4; 0,6.']);
-  assert.deepEqual(read('| A | B | C |\n|---|---|---|\n| $|x|$ | | `a|b` |').slice(1), ['la valeur absolue de X: C, A barre verticale B.']);
-  // only the end of the row is empty: nothing to add; and the minus of a sign table is not an empty cell
-  assert.deepEqual(read('| Base | $x_1$ | $x_2$ | Rapport |\n|---|---|---|---|\n| $z$ | 3 | 4 | |').slice(1), ['Z: 3; 4.']);
+  assert.deepEqual(read('| A | B | C |\n|---|---|---|\n| $|x|$ | | `a|b` |').slice(1), ['la valeur absolue de X: colonne C: A barre verticale B.']);
+  // only the end of the row is empty: said, the row is written whole; and the minus of a sign table is not an empty cell
+  assert.deepEqual(read('| Base | $x_1$ | $x_2$ | Rapport |\n|---|---|---|---|\n| $z$ | 3 | 4 | |').slice(1), ['Z: 3; 4; vide.']);
   assert.equal(read("| $x$ | a | b |\n|---|---|---|\n| $f'(x)$ | + | - |").at(-1), 'F prime de X: plus; moins.');
   // text between two tables: the second one has its own columns
-  assert.equal(read('| A | B |\n|---|---|\n| 1 | |\n\nSuite.\n\n| C | D | E |\n|---|---|---|\n| 1 | | 2 |').at(-1), '1: E, 2.');
+  assert.equal(read('| A | B |\n|---|---|\n| 1 | |\n\nSuite.\n\n| C | D | E |\n|---|---|---|\n| 1 | | 2 |').at(-1), '1: colonne E: 2.');
 });
 
 test('automata: the arrow and the star of a state are said as what they mean', () => {
@@ -203,7 +203,7 @@ test('statistics, optimisation and UML: what is written differently is said diff
   assert.equal(en('$E(X)^2$'), 'E of X, all squared.');
   assert.notEqual(fr('$\\sigma(X)^2$'), fr('$\\sigma(X^2)$'));
   assert.equal(fr('$V(X) = \\sigma(X)^2$'), 'V de X égale sigma de X, le tout au carré.');
-  assert.equal(fr('$P(A)^n$'), 'entre parenthèses P de A, puissance N.');
+  assert.equal(fr('$P(A)^n$'), 'entre parenthèses P de A, le tout puissance N.');
   assert.equal(fr('$n(n+1)^2$'), fr('$n (n+1)^2$'), 'a product stays a product');
   assert.equal(fr('$f(x)^{-1}$'), 'F de X, le tout puissance moins 1.');
   assert.equal(fr('$Z_{\\max} = 250$'), 'Z indice max, égale 250.');

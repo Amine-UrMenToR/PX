@@ -91,7 +91,7 @@ test('Boolean algebra is recognised in French, accents included', () => {
 test('a power of a number right after a factor is multiplied; a lone number is not', () => {
   assert.equal(toSpeakable('$P(X=2)=\\binom{5}{2}(0{,}3)^2(0{,}7)^3$', 'fr'),
     'P de X égale 2, égale 2 parmi 5 fois 0,3 au carré fois 0,7 au cube.');
-  assert.equal(toSpeakable('$\\binom{n}{k}p^k(1-p)^{n-k}$', 'fr'), 'K parmi N, fois P puissance K, fois entre parenthèses 1 moins P, puissance N moins K.');
+  assert.equal(toSpeakable('$\\binom{n}{k}p^k(1-p)^{n-k}$', 'fr'), 'K parmi N, fois P puissance K, fois entre parenthèses 1 moins P, le tout puissance N moins K.');
   // bits in groups of 4, a function of a number, the normal table: no "fois"
   assert.equal(toSpeakable('$0100\\ 1101$', 'fr'), '0100 1101.');
   assert.equal(toSpeakable('$1011~0110$', 'fr'), '1011 0110.');
@@ -319,12 +319,12 @@ test('networks: addresses, prefixes and ranges, with or without $', () => {
   says('$172.16.37.200$ et $/26$, $192.168.1.0/26$', 'reseau', '172 point 16 point 37 point 200 et slash 26', '192 point 168 point 1 point 0 slash 26');
   says('192.168.1.65-192.168.1.126 puis .0, .64, .128', 'reseau', 'point 65 à 192 point', 'point 0, point 64, point 128');
   says('Gain $10^{20/10}$ et $10^{20}/10$', 'reseau', '20 sur 10', '10 puissance 20, divisé par 10');
-  says('| N° | Sens |\n|---|---|\n| 1 | A → B |', 'reseau', 'numéro, Sens', 'A vers B');
-  assert.match(heard('| N° | Way |\n|---|---|\n| 1 | A → B |', 'en', 'reseau'), /number, Way/);
+  says('| N° | Sens |\n|---|---|\n| 1 | A → B |', 'reseau', 'Tableau de 2 colonnes: numéro; Sens', 'numéro 1: A vers B');
+  assert.match(heard('| N° | Way |\n|---|---|\n| 1 | A → B |', 'en', 'reseau'), /number; Way\. \/ number 1: A to B/);
 });
 
 test('compilation: every bracket of an item is said, and a set is no decimal', () => {
-  says('$\\{F \\to (\\bullet E), E \\to \\bullet E + T\\}$', 'compilation', 'F donne parenthèse ouvrante point E parenthèse fermante, E donne point E plus T');
+  says('$\\{F \\to (\\bullet E), E \\to \\bullet E + T\\}$', 'compilation', 'F donne parenthèse ouvrante point E parenthèse fermante; E donne point E plus T');
   says('$\\text{transition}(I_4, () = I_4$ et $S \\to [ \\bullet L ]$', 'compilation', 'I indice 4, parenthèse ouvrante', 'crochet ouvrant point L crochet fermant');
   says('$\\Sigma = \\{0,1\\}$ et $\\{0,25, 0,5\\}$', 'compilation', 'ensemble 0, 1', '0,25, 0,5');
   assert.ok(!/divise/.test(says('$\\{B,C\\} \\mid \\{A\\}$', 'compilation', 'B, C')));
@@ -333,8 +333,8 @@ test('compilation: every bracket of an item is said, and a set is no decimal', (
 
 test('compilation: a and A are told apart in rules, stacks and tables; plain rules are read as rules', () => {
   says('Règle $A \\to a$, pile `0 a 2 A 3`', 'compilation', 'grand A donne A', '0 A 2 grand A 3');
-  says('| État | a | $\\$$ | A |\n|---|---|---|---|\n| 0 | s3 | | 2 |', 'compilation', 'a, dollar, grand A', 'grand A, 2');
-  says("| | id | ( |\n|---|---|---|\n| E | E → TE' | |", 'compilation', 'id, parenthèse ouvrante', 'E donne T E prime');
+  says('| État | a | $\\$$ | A |\n|---|---|---|---|\n| 0 | s3 | | 2 |', 'compilation', 'a; dollar; grand A', 'État 0: colonne a: s3; colonne grand A: 2');
+  says("| | id | ( |\n|---|---|---|\n| E | E → TE' | |", 'compilation', 'id; parenthèse ouvrante', 'E donne T E prime; vide');
   says('S → a S b | ε, puis B → b', 'compilation', 'grand S donne A grand S B ou epsilon', 'grand B donne B');
 });
 
@@ -360,13 +360,13 @@ test('a long run of rule-like letters stays fast', () => {
 
 test('items, cells of the table and sets of a grammar answer', () => {
   says('`S → a.Sb` et $S \\to a \\cdot S b$ ; $\\{F \\to (. E), E \\to . T\\}$', 'compilation',
-    'grand S donne A point grand S B', 'grand F donne parenthèse ouvrante point grand E parenthèse fermante, grand E donne point grand T');
+    'grand S donne A point grand S B', 'grand F donne parenthèse ouvrante point grand E parenthèse fermante; grand E donne point grand T');
   says("$M[E', )] = E' \\to \\varepsilon$ et M[T', *] = T' → * F T'", 'compilation',
-    'M de E prime et parenthèse fermante égale E prime donne epsilon', 'M de T prime et étoile égale T prime donne étoile F T prime');
+    'M de E prime et parenthèse fermante, égale E prime donne epsilon', 'M de T prime et étoile, égale T prime donne étoile F T prime');
   says("$[S' \\to \\bullet S, \\$]$", 'compilation', "l'item S prime donne point S, avec dollar");
   says("A → Aα | β devient A → βA', A' → αA' | ε.", 'compilation', 'A donne A alpha ou bêta', 'A donne bêta A prime', 'A prime donne alpha A prime ou epsilon');
   says('On réduit par T → F (4) dans la table SLR(1). Si A → a il y a conflit', 'compilation', 'grand T donne grand F (4) dans la table', 'grand A donne A il y a conflit');
-  says('| État | a | $ |\n|---|---|---|\n| 1 | d2 | acc |\n| 2 | $ | r1 |', 'compilation', 'accepter', '2, dollar');
+  says('| État | a | $ |\n|---|---|---|\n| 1 | d2 | acc |\n| 2 | $ | r1 |', 'compilation', 'accepter', 'État 2: dollar; r1');
 });
 
 test('the terminal id is one word everywhere in a compilers answer: rule, stack, input, action, sentence', () => {

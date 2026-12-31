@@ -753,7 +753,7 @@ function family(s, m) {
 
 function drawNetwork(s, m) {
   const col = columns(m), size = 13, marked = m.nodes.some((n) => n.marks.length), two = m.nodes.some((n) => n.marks.length > 1);
-  const w = m.nodes.map((n) => wide(n.label, size)), inner = Math.max(0, ...m.nodes.flatMap((n) => n.marks.map((t) => wide(t, 11.5))));
+  const w = m.nodes.map((n) => wide(n.sign || n.label, size)), inner = Math.max(0, ...m.nodes.flatMap((n) => n.marks.map((t) => wide(t, 11.5))));
   const longest = Math.max(...w), rings = m.finals && m.finals.length ? 3.6 : 0, down = !!m.down;
   const r = marked ? clamp(Math.max(longest / 2 + 6, two ? inner + 7 : inner / 2 + 9), 20, 30) : clamp(longest / 2 + 7 + rings, 15 + rings, 32);
   const names = m.edges.map((e) => (e.label ? wide(e.label, 11.5) : 0));
@@ -861,11 +861,18 @@ function drawNetwork(s, m) {
     s.draw(key, `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="${r1(r)}" class="box"/>`);
     if (rings && m.finals.includes(k)) s.draw(`z:${k}`, `<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="${r1(r - rings)}" class="frame"/>`);
     // (a long name: written smaller, inside its circle)
-    if (!marked) { const fit = Math.min(size, (size * 2 * (r - rings - 3)) / (w[k] || 1)); s.text(key, p.x, p.y + fit * 0.36, n.label, { size: r1(fit), cls: '', hold: false }); return; }
+    if (!marked) { const fit = Math.min(size, (size * 2 * (r - rings - 3)) / (w[k] || 1)); s.text(key, p.x, p.y + fit * 0.36, n.sign || n.label, { size: r1(fit), cls: '', hold: false }); return; }
     s.text(key, p.x, p.y - (n.marks.length ? 4 : -4.6), n.label, { size, cls: 'b', hold: false });
     if (!n.marks.length) return;
     s.draw(`k:${k}`, segment(p.x - r, p.y, p.x + r, p.y) + (n.marks.length > 1 ? segment(p.x, p.y, p.x, p.y + r) : ''));
     n.marks.slice(0, 2).forEach((t, i) => s.text(`k:${k}`, p.x + (n.marks.length > 1 ? (i ? 1 : -1) * r * 0.42 : 0), p.y + 13.5, t, { size: 11.5, cls: '', hold: false }));
+  });
+  // the DAG of a block: the operator inside its circle, the names that have its value next to it
+  m.nodes.forEach((n, k) => {
+    if (!n.sign || !n.short) return;
+    const p = at[k], far = r + 5, slant = r * 0.72 + 4;
+    s.name(`n:${k}`, n.short, (lw) => [[1, 0, 0], [-1, 0, 0.4], [1, -1, 1], [-1, -1, 1.4], [1, 1, 2], [-1, 1, 2.4]].flatMap(([x, y, cost]) => [0, 7].map((more, i) => (
+      { x: p.x + x * ((y ? slant : far) + more + lw / 2), y: p.y + y * (slant + more * 0.6), cost: cost + i * 0.7 }))), { size: 12, cls: 'b' });
   });
 }
 

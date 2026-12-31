@@ -28,7 +28,7 @@ test('an edge is two letters, in a sentence, a formula or a table', () => {
   assert.match(written('arête AB gardée'), /grand A grand B/);
   assert.match(written("L'arête A–B est gardée."), /grand A tiret grand B/);
   const table = '| Arête | Poids | Décision |\n|---|---|---|\n| AB | 2 | gardée |\n| CD | 4 | rejetée |';
-  assert.deepEqual(said(table).slice(1), ['A B: 2; gardée.', 'C D: 4; rejetée.']);
+  assert.deepEqual(said(table).slice(1), ['Arête A B: 2; gardée.', 'Arête C D: 4; rejetée.']);
   assert.match(written(table), /grand A grand B: 2; gardée/);
   // the names of the course are not edges
   assert.match(one('Le PL a une solution.'), /Le PL a/);
@@ -44,17 +44,17 @@ test('a number range is "à", or its dash when it is to be written', () => {
 
 test('a tableau: each row starts with its name, an empty cell and a label in brackets are heard', () => {
   const simplex = '| Base | $x_1$ | $x_2$ | $e_1$ | $b$ | Ratio |\n|---|---|---|---|---|---|\n| $e_1$ | 1 | 0 | 1 | 4 | – |\n| $\\Delta_j$ | 3 | 5 | 0 | | |';
-  assert.deepEqual(said(simplex).slice(-2), ['E indice 1: 1; 0; 1; 4.', 'delta majuscule indice J: 3; 5; 0.']);
+  assert.deepEqual(said(simplex).slice(-2), ['E indice 1: 1; 0; 1; 4; tiret.', 'delta majuscule indice J: 3; 5; 0; le reste vide.']);
   assert.match(written(simplex), /ligne E indice 1: 1; 0; 1; 4; tiret\. ligne delta majuscule indice J: 3; 5; 0; le reste vide\.$/);
   const dijkstra = '| Étape | Sommet fixé | B | C |\n|---|---|---|---|\n| 0 | A (0) | 4 (A) | $\\infty$ |';
-  assert.match(one(dijkstra), /A entre parenthèses 0, 4 entre parenthèses A, l'infini/);
+  assert.match(one(dijkstra), /^Tableau de 4 colonnes: Étape; Sommet fixé; B; C\. Étape 0: A entre parenthèses 0; 4 entre parenthèses A; l'infini/);
   assert.match(written(dijkstra), /grand A entre parenthèses 0; 4 entre parenthèses grand A;/);
 });
 
 test('the names of a linear programme: Δ and δ, the cut, the pivot, (P) and (D)', () => {
   assert.equal(one('$\\Delta_j = c_j - z_j$'), 'delta majuscule indice J égale C indice J, moins Z indice J.');
   assert.match(one('$\\delta_{13} = c_{13} - (u_1 + v_3)$'), /^delta indice 13 égale/);
-  assert.match(one('$C(S, \\overline{S}) = 8$'), /C de S, S barre égale 8/);
+  assert.match(one('$C(S, \\overline{S}) = 8$'), /C de S et S barre, égale 8/);
   assert.equal(one('$L_1 \\leftarrow L_1 - 2L_2$'), 'L indice 1 reçoit L indice 1 moins 2 L indice 2.');
   assert.match(written('$L_1 \\leftarrow L_1 - 2L_2$'), /flèche vers la gauche/);
   assert.match(one('$(P) \\; \\max Z = 3x_1$'), /^P, le maximum de grand Z égale 3 X indice 1/);
@@ -90,7 +90,9 @@ test('points, arcs and routes: each couple keeps its noun', () => {
 });
 
 test('recurrences: cells and several arguments, with where each one ends', () => {
-  assert.equal(one('$F(i, c) = F(i-1, c)$'), 'F de I, C égale F de, entre parenthèses, I moins 1, C, fermez la parenthèse.');
+  assert.equal(one('$F(i, c) = F(i-1, c)$'), 'F de I et C, égale F de, entre parenthèses, I moins 1, C, fermez la parenthèse.');
+  assert.equal(one('$F(0, c) = 0$'), 'F de 0 et C, égale 0.');
+  assert.equal(one('$F(0, c) = 0$', { lang: 'en' }), 'F of 0 and C, equals 0.');
   assert.equal(written('$F(i, c) = F(i-1, c)$'), 'grand F de I, C égale grand F de ouvrez la parenthèse I moins 1, C fermez la parenthèse.');
   assert.match(one('$C[i][j] = C[i-1][j]$'), /^C ouvrez le crochet I fermez le crochet ouvrez le crochet J fermez le crochet, égale C ouvrez le crochet I moins 1 fermez le crochet/);
   assert.equal(one('$f(x+1) + 2 = 5$'), 'F de X plus 1, plus 2 égale 5.');

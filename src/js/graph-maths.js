@@ -149,8 +149,10 @@ export function product(list, lang) {
   return { v, md: number(v, lang) };
 }
 
-/** Nothing after the fourth decimal: written "=", and not "≈". */
-export const near = (v) => Math.abs(v - Number(v.toFixed(4))) < 1e-9 * Math.max(1, Math.abs(v));
+/** Nothing after the fourth decimal: written "=", and not "≈". (28736,8421… is not: its size doesn't make it exact.) */
+export const near = (v) => { const r = tidy(v); return Math.abs(r - Number(r.toFixed(4))) < 1e-9; };
+/** The largest step that falls on every gap of an axis: 6000 for 6000, 12000 and 18000. */
+export const commonStep = (gaps) => gaps.map((g) => Math.round(g * 1e4)).reduce((a, b) => gcd(a, b), 0) / 1e4;
 
 /** A calculated number, rounded as it is written by hand (28736,84 ; 0,0417), with the comma or the point of the language. */
 export function number(v, lang = 'fr', digits = 0) {

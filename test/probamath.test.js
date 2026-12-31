@@ -59,11 +59,11 @@ const USUAL = [
   // laws
   ['X \\sim \\mathcal{B}(10 ; 0{,}2)', 'X suit la loi binomiale de paramètres 10 et 0,2.'],
   ['\\binom{n}{k}', 'K parmi N.'], ['C_n^k', 'C, N en bas, K en haut.'],
-  ['P(X = k) = (1-p)^{k-1} p', "grand P de X égale K, égale entre parenthèses 1 moins P, puissance K moins 1, fin de l'exposant, fois P."],
-  ['\\frac{\\lambda^k}{k!}e^{-\\lambda}', 'lambda puissance K, le tout sur K factorielle, fois E puissance moins lambda.'],
+  ['P(X = k) = (1-p)^{k-1} p', "grand P de X égale K, égale entre parenthèses 1 moins P, le tout puissance K moins 1, fin de l'exposant, fois P."],
+  ['\\frac{\\lambda^k}{k!}e^{-\\lambda}', 'la fraction lambda puissance K, sur K factorielle, fin de la fraction, fois E puissance moins lambda.'],
   // mean and variance
-  ['E(X^2)', 'E de X carré.'], ['E(X)^2', 'entre parenthèses E de X, au carré.'], ['E^2(X)', 'E au carré de X.'],
-  ['V(X) = E(X^2) - E(X)^2', 'V de X égale E de X carré, moins entre parenthèses E de X, au carré.'],
+  ['E(X^2)', 'E de X carré.'], ['E(X)^2', 'entre parenthèses E de X, le tout au carré.'], ['E^2(X)', 'E au carré de X.'],
+  ['V(X) = E(X^2) - E(X)^2', 'V de X égale E de X carré, moins entre parenthèses E de X, le tout au carré.'],
   ['E(2X + 3) = 2E(X) + 3', 'E de entre parenthèses 2 X plus 3, égale 2 E de X, plus 3.'],
   ['\\sum_{i=1}^{4} p_i = 1', 'la somme pour I allant de 1 à 4 de P indice I égale 1.'],
   // continuous laws

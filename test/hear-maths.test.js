@@ -87,10 +87,10 @@ test('grammars: the comma and the star of the language', () => {
 
 test('tables: where a name ends, and the cells with only a dash', () => {
   const table = '| Tâche | Durée | Début au plus tôt | Marge |\n|---|---|---|---|\n| A | 3 | – | 0 |\n| B | – | – | – |';
-  assert.deepEqual(row(table), ['Tâche; Durée; Début au plus tôt; Marge.', 'ligne grand A: 3; tiret; 0.', 'ligne grand B: tiret; tiret; tiret.']);
-  assert.deepEqual(row(table, { dictation: false }).slice(1), ['A: Durée, 3; Marge, 0.', 'B.']);
+  assert.deepEqual(row(table), ['Tableau de 4 colonnes: Tâche; Durée; Début au plus tôt; Marge.', 'Tâche grand A: 3; tiret; 0.', 'Tâche grand B: 3 tirets.']);
+  assert.deepEqual(row(table, { dictation: false }).slice(1), ['Tâche A: 3; tiret; 0.', 'Tâche B: 3 tirets.']);
   assert.equal(row("| x | 0 | 2 |\n|---|---|---|\n| f'(x) | - | + |")[1], "f'(x): moins; plus.");
-  assert.match(row('| Étape | Sommets |\n|---|---|\n| 2 | {A, C} |')[1], /l'ensemble A, C/);
+  assert.match(row('| Étape | Sommets |\n|---|---|\n| 2 | {A, C} |')[1], /^Étape 2: l'ensemble grand A, grand C/);
 });
 
 test('text to copy: quotation marks and blanks', () => {
@@ -107,6 +107,7 @@ test('a name in capitals is said once as such, when a small letter could be mean
 });
 
 /** What the app is given to say, piece by piece, without the private marks. */
+const said = (md, { lang = 'fr', course = '', dictation = true } = {}) => globalThis.SnapSpeech.speakPieces(md, lang, dictation, 'mixed', false, undefined, course).map((p) => p.text.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim());
 const pieces = (md, course = '', lang = 'fr') => globalThis.SnapSpeech.speakPieces(md, lang, true, 'mixed', false, undefined, course).map((p) => (p.text ?? p).replace(/[\uE000-\uF8FF]/g, ''));
 
 test('capitals: "grand" for each, or one notice when no small letter is a name', () => {
@@ -123,8 +124,8 @@ test('capitals: "grand" for each, or one notice when no small letter is a name',
   }
   // the corner of a Karnaugh map follows the same rule
   const map = '| AB\\CD | 00 | 01 |\n|---|---|---|\n| 10 | 1 | 0 |';
-  assert.equal(pieces('$A \\cdot B + C = D$.\n\n' + map, 'architecture')[2], 'lignes A B, colonnes C D; 0 0; 0 1.');
-  assert.equal(row(map, { course: 'architecture' })[0], 'lignes grand A grand B, colonnes grand C grand D; 0 0; 0 1.');
+  assert.equal(pieces('$A \\cdot B + C = D$.\n\n' + map, 'architecture').slice(2, 4).join(' '), 'Tableau de 3 colonnes: lignes A B, colonnes C D; 0 0; 0 1.');
+  assert.equal(row(map, { course: 'architecture' })[0], 'Tableau de 3 colonnes: lignes grand A grand B, colonnes grand C grand D; 0 0; 0 1.');
 });
 
 test('what is written in one stroke is said in one breath', () => {
@@ -163,7 +164,7 @@ test('the signs of a language are read as signs, not as operations', () => {
 
 test('a table is dictated row by row, with nothing left to guess', () => {
   assert.deepEqual(row('| | X | Y | Z |\n|---|---|---|---|\n| A | 4 | | 5 |\n| B | 1 | | |\n| D | 1 | | 2 |\n| Total | 6 | 0 | 7 |'),
-    ['vide; X; Y; Z.', 'ligne A: 4; vide; 5.', 'ligne B: X, 1.', 'ligne D: X, 1; Z, 2.', 'Total: X, 6; Y, 0; Z, 7.']);
+    ['Tableau de 4 colonnes: vide; X; Y; Z.', 'ligne A: 4; vide; 5.', 'ligne B: colonne X: 1.', 'ligne D: colonne X: 1; colonne Z: 2.', 'Total: colonne X: 6; colonne Y: 0; colonne Z: 7.']);
   assert.match(row('| AB\\CD | 00 | 01 | 11 |\n|---|---|---|---|\n| 01 | 1 | 0 | 1 |', { course: 'architecture' })[1], /^ligne 0 1: 1; 0; 1/);
   assert.match(row('| | a | b |\n|---|---|---|\n| S | $S \\to a$ / $S \\to b$ | |', { course: 'compilation' })[1], /et aussi/);
 });
@@ -185,7 +186,7 @@ test('long inputs cost no time', () => {
 test('a sign that is a symbol of the language is said by its name', () => {
   const g = (md) => pieces(`La grammaire :\n${md}`, 'compilation').slice(1).join(' ');
   assert.equal(g('$I_2 = \\text{transition}(I_0, \\text{(}) = \\{S \\to ( \\bullet L ),\\ L \\to \\bullet L , S,\\ L \\to \\bullet S\\}$'),
-    "Lettres en majuscules. I indice 2 égale transition de I indice 0, parenthèse ouvrante, égale l'ensemble S donne parenthèse ouvrante point L parenthèse fermante, L donne point L virgule S, L donne point S.");
+    "Lettres en majuscules. I indice 2 égale transition de I indice 0, parenthèse ouvrante, égale l'ensemble S donne parenthèse ouvrante point L parenthèse fermante; L donne point L virgule S; L donne point S.");
   assert.match(g('$I_7 = \\text{transition}(I_4, \\text{,})$ et $A \\to a$'), /transition de grand I indice 4, virgule/);
   assert.match(g('$L \\to L \\bullet , S$ et $A \\to a$'), /grand L donne grand L point, puis virgule grand S/);
   assert.match(g('$F \\to {!} F \\mid \\& a$'), /^grand F donne point d'exclamation grand F ou et commercial A\.$/);
@@ -216,4 +217,51 @@ test('a formula written as inline code is the formula, in every course', () => {
   for (const course of ['', 'proba', 'ro', 'compilation', 'reseau', 'architecture']) {
     for (const [md, want] of cases) assert.equal(say(md, { course, dictation: false }), `${want}.`, `${course}: ${md}`);
   }
+});
+
+test('a table read both ways: what its rows and its columns are, and each row says that it is one', () => {
+  const two = (corner, o = {}) => said(`| ${corner} | 0 | 1 | 2 |\n|---|---|---|---|\n| 0 | 0 | 0 | 0 |\n| 1 | 0 | 5 | 5 |`, { course: 'ro', dictation: false, ...o });
+  for (const c of ['$i$ \\ $c$', 'i \\ c', '$i \\backslash c$', '$i \\setminus c$', 'i\\c', '$i$ \\\\ $c$', 'i / c', '$i$ / $c$', '**$i$ \\ $c$**']) {
+    assert.deepEqual(two(c), ['Tableau de 4 colonnes: lignes I, colonnes C; 0; 1; 2.', 'ligne 0: 0; 0; 0.', 'ligne 1: 0; 5; 5.'], c);
+  }
+  assert.deepEqual(two('i \\ c', { lang: 'en' }), ['Table with 4 columns: rows I, columns C; 0; 1; 2.', 'row 0: 0; 0; 0.', 'row 1: 0; 5; 5.']);
+  // the word of the rows goes in front of their number
+  assert.deepEqual(two('Objet \\ Capacité').slice(0, 2), ['Tableau de 4 colonnes: lignes Objet, colonnes Capacité; 0; 1; 2.', 'Objet 0: 0; 0; 0.']);
+  // a joint law, with its totals
+  const law = '| $X \\backslash Y$ | 0 | 1 | Total |\n|---|---|---|---|\n| 0 | 0,1 | 0,2 | 0,3 |\n| Total | 0,4 | 0,6 | 1 |';
+  assert.deepEqual(said(law, { course: 'proba', dictation: false }), ['Tableau de 4 colonnes: lignes X, colonnes Y; 0; 1; Total.', 'ligne 0: 0,1; 0,2; 0,3.', 'Total: 0,4; 0,6; 1.']);
+  // a Karnaugh map, typed or not, in the two modes: its variables and its bits one by one
+  for (const c of ['AB\\CD', 'AB \\ CD', '$AB \\backslash CD$']) for (const course of ['architecture', undefined]) {
+    const map = `| ${c} | 00 | 01 | 11 | 10 |\n|---|---|---|---|---|\n| 01 | 1 | 0 | 0 | 1 |`;
+    assert.deepEqual(said(map, { course, dictation: false }), ['Tableau de 5 colonnes: lignes A B, colonnes C D; 0 0; 0 1; 1 1; 1 0.', 'ligne 0 1: 1; 0; 0; 1.'], c);
+    assert.match(said(map, { course, dictation: true }).join(' '), /lignes (?:grand )?A (?:grand )?B, colonnes (?:grand )?C (?:grand )?D; 0 0; 0 1; 1 1; 1 0\. ligne 0 1: 1; 0; 0; 1\./);
+  }
+  // no corner: a difference of sets, a title, a ratio
+  assert.match(said('| $A \\setminus B$ | $B \\setminus A$ |\n|---|---|\n| 1 | 2 |', { course: 'proba', dictation: false })[0], /A privé de B; B privé de A/);
+  assert.match(said('| Entrée/Sortie | Nom |\n|---|---|\n| 1 | a |', { course: 'c', dictation: false })[0], /: Entrée\/Sortie; Nom/);
+  assert.match(said('| $v/p$ | 2 | 3 |\n|---|---|---|\n| 1 | 4 | 5 |', { course: 'ro', dictation: false })[0], /: V sur P; 2; 3/);
+});
+
+test('tables: how many columns, the name of each row, the empty cells and the dashes', () => {
+  const heard = (md, course, o = {}) => said(md, { course, dictation: false, ...o });
+  assert.deepEqual(heard('| Objet | Poids | Valeur |\n|---|---|---|\n| 1 | 3 | 4 |', 'ro'), ['Tableau de 3 colonnes: Objet; Poids; Valeur.', 'Objet 1: 3; 4.']);
+  assert.deepEqual(heard('| N° | Op | Arg1 | Arg2 | Résultat |\n|---|---|---|---|---|\n| 0 | * | b | c | t1 |\n| 1 | uminus | t1 | – | t2 |', 'compilation'),
+    ['Tableau de 5 colonnes: numéro; Op; Arg1; Arg2; Résultat.', 'numéro 0: étoile; b; c; t1.', 'numéro 1: uminus; t1; tiret; t2.']);
+  assert.deepEqual(heard('| Pile | Entrée | Action |\n|---|---|---|\n| $ 0 | id + id $ | décaler |', 'compilation'), ['Tableau de 3 colonnes: Pile; Entrée; Action.', 'Pile: dollar 0; Entrée: id plus id dollar; Action: décaler.']);
+  assert.match(heard('| État | a | b | c | d |\n|---|---|---|---|---|\n| 1 | – | – | – | 2 |', 'compilation')[1], /3 tirets; 2/);
+});
+
+test('powers, roots and fractions say where they end', () => {
+  const p = (tex, lang = 'fr', course = 'proba') => said(`$${tex}$`, { course, lang, dictation: false }).join(' ');
+  assert.equal(p('\\frac{4}{3}M - 1'), '4 sur 3, fois grand M, moins 1.');
+  assert.equal(p('(K - 1)^2'), 'entre parenthèses grand K moins 1, le tout au carré.');
+  assert.equal(p('(x + 1)^3', 'en'), 'the quantity X plus 1, all cubed.');
+  assert.equal(p('\\sqrt{\\frac{55}{64}} = \\frac{\\sqrt{55}}{8}'), 'la racine carrée de la fraction 55 sur 64, égale la racine carrée de 55, sur 8.');
+  assert.equal(p('\\sqrt{\\frac{55}{64}}', 'en'), 'the square root of the fraction 55 over 64.');
+  assert.match(p('Me = 24\\,000 + \\frac{625 - 250}{475} \\times 6\\,000'), /plus la fraction 625 moins 250, sur 475, fin de la fraction, fois 6 mille\.$/);
+  assert.match(p('Me = 24\\,000 + \\frac{625 - 250}{475} \\times 6\\,000', 'en'), /plus the fraction 625 minus 250, over 475, end of fraction, times 6 thousand\.$/);
+  // a word with an index is no chemical formula
+  assert.equal(p('\\text{prod}_0 + \\text{somme}_2', 'fr', 'compilation'), 'prod indice 0 plus somme indice 2.');
+  assert.equal(p('\\text{CO}_2', 'fr', 'reseau'), 'CO 2.');
+  assert.equal(p('\\text{log}_2(8)', 'fr', 'architecture'), p('\\log_2(8)', 'fr', 'architecture'));
 });
