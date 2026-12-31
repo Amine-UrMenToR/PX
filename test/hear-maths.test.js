@@ -70,7 +70,7 @@ test('arrows between nodes, cells, arcs and cycles', () => {
   assert.match(say('$\\lim_{x \\to 0} g(x)$'), /tend vers 0/);
   assert.match(say('$X_n \\to X$'), /tend vers/);
   assert.equal(say('la case $(O_3, D_2)$ entre'), 'la case grand O indice 3, grand D indice 2 entre.');
-  assert.equal(say('arcs $(A, C)$ et $(B, D)$, saturés'), 'arcs A, C et B, D, saturés.');
+  assert.equal(say('arcs $(A, C)$ et $(B, D)$, saturés'), "arcs A, C et l'arc B, D, saturés.");
   assert.equal(say('$\\forall (i, j)$'), 'pour tout couple I, J.');
   assert.equal(say('(cycle $A - B - C - A$)'), '(cycle A tiret B tiret C tiret A).');
   assert.equal(say('(cycle $A - B - C - A$)', { dictation: false }), '(cycle A, B, C, A).');
@@ -163,7 +163,7 @@ test('the signs of a language are read as signs, not as operations', () => {
 
 test('a table is dictated row by row, with nothing left to guess', () => {
   assert.deepEqual(row('| | X | Y | Z |\n|---|---|---|---|\n| A | 4 | | 5 |\n| B | 1 | | |\n| D | 1 | | 2 |\n| Total | 6 | 0 | 7 |'),
-    ['vide; X; Y; Z.', 'ligne A: 4; vide; 5.', 'ligne B: X, 1.', 'ligne D: 1; vide; 2.', 'Total: X, 6; Y, 0; Z, 7.']);
+    ['vide; X; Y; Z.', 'ligne A: 4; vide; 5.', 'ligne B: X, 1.', 'ligne D: X, 1; Z, 2.', 'Total: X, 6; Y, 0; Z, 7.']);
   assert.match(row('| AB\\CD | 00 | 01 | 11 |\n|---|---|---|---|\n| 01 | 1 | 0 | 1 |', { course: 'architecture' })[1], /^ligne 0 1: 1; 0; 1/);
   assert.match(row('| | a | b |\n|---|---|---|\n| S | $S \\to a$ / $S \\to b$ | |', { course: 'compilation' })[1], /et aussi/);
 });

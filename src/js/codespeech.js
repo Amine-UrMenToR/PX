@@ -502,6 +502,8 @@ function accentNote(word, L, ctx) {
  * mot"). The name itself is said whole, so a voice can say it naturally.
  */
 function nameTokens(word, L, ctx) {
+  // the terminal of a grammar is a word, the same one in a rule, a stack, an input
+  if (ctx.letters && word === 'id') return [{ s: word, lang: null }];
   const spelled = ctx.dictation && TYPED_SPELL.has(word.toLowerCase());
   const lang = spelled ? null : ctx.prose && !isCodeLike(word) ? ctx.prose : langOfName(word, ctx);
   let name = nameWords(word, L, !!ctx.dictation), letters = '';

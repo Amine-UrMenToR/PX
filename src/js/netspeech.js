@@ -150,7 +150,8 @@ export function networkProse(text, lang, { say, keep, xor, dictation = false }) 
 export function networkTex(tex, lang, { xor, say, dictation = false }) {
   const w = wordsOf(lang);
   return tex
-    // an address or a prefix is not a calculation
+    // an address or a prefix is not a calculation: 2001:db8::1, 10.0.0.1/24
+    .replace(/(^|[^\w:.])((?=[0-9A-Fa-f:]*::|(?:[0-9A-Fa-f]{1,4}:){7})(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:\s*\/\s*\d{1,3})?)(?![\w:])/g, (_, pre, a) => `${pre} \\text{ ${say(a.replace(/\s/g, ''))} } `)
     .replace(/(^|[^\d.,])(\d{1,3}(?:\.\d{1,3}){3}(?:\s*\/\s*\d{1,2})?)(?![\d.])/g, (_, pre, a) => `${pre} \\text{ ${say(a.replace(/\s/g, ''))} } `)
     .replace(/(^|[=,(;]\s*|\\(?:to|rightarrow)\s*)\/\s*(\d{1,2})(?![\d.])/g, (_, pre, n) => `${pre} \\text{ ${w.slash} ${n} } `)
     .replace(/\\(?:text|mathtt|texttt|mathrm)\s*\{\s*([01]{3,}(?: [01]+)*)\s*\}/g, (_, d) => ` \\text{ ${d.split(' ').map(sayBits).join(', ')} } `)

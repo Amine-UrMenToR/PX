@@ -84,8 +84,8 @@ test('direct by default, explanations only when they are asked for', () => {
 test('grammars of a compilers course: letters one by one, the arrow gives, the end marker', () => {
   const md = 'La grammaire :\n$S \\to aSb \\mid \\varepsilon$';
   assert.ok(isGrammarTopic(md));
-  assert.equal(toSpeakable(md, 'fr'), 'La grammaire: S donne A S B ou epsilon.');
-  assert.equal(toSpeakable(md, 'en'), 'La grammaire: S gives A S B or epsilon.');
+  assert.equal(toSpeakable(md, 'fr'), 'La grammaire: grand S donne A grand S B ou epsilon.');
+  assert.equal(toSpeakable(md, 'en'), 'La grammaire: capital S gives A capital S B or epsilon.');
   assert.equal(toSpeakable('$S \\Rightarrow aSb$', 'fr', { grammar: true }), 'S se dérive en A S B.');
   assert.ok(!isGrammarTopic('$x \\to 0$ et $f(x) \\to 1$'));
 });
@@ -98,7 +98,7 @@ test('a compilers answer: items, closures, cells, attributes, stacks and tables 
   assert.equal(say('$M[S, a]$'), 'M de S et A.');
   assert.equal(say('$M[S, a]$', { dictation: true }), 'grand M crochet ouvrant grand S, A crochet fermant.');
   assert.equal(say('$E.\\text{val} = E_1.\\text{val} + T.\\text{val}$'), 'E point val égale E indice 1 point val plus T point val.');
-  assert.equal(say("`$ E' T' id`"), 'dollar E prime T prime I D.');
+  assert.equal(say("`$ E' T' id`"), 'dollar E prime T prime id.');
   assert.equal(say("`S' → a•S b`"), 'S prime donne A point S B.');
   assert.equal(say('`acc`'), 'accepter.');
   assert.doesNotMatch(say('`$ gcc lex.yy.c`'), /dollar/, 'a command keeps its silent prompt');
@@ -170,7 +170,7 @@ test('tables: a row with an empty cell says which column each value is in', () =
     return md.split('\n').flatMap((l) => spokenParts(row(l, lang, { grammar }), lang, { grammar })).map((p) => p.text);
   };
   const table = read("| | `id` | `*` | `$` |\n|---|---|---|---|\n| $E$ | 1 | | |\n| $E'$ | | 5 | 3 |\n| $T$ | – | — | - |", 'fr', true);
-  assert.deepEqual(table, ['I D, étoile, dollar.', 'E: I D, 1.', 'E prime: étoile, 5; dollar, 3.', 'T.']);
+  assert.deepEqual(table, ['id, étoile, dollar.', 'E: id, 1.', 'E prime: étoile, 5; dollar, 3.', 'T.']);
   // two values in one cell: the column names say where the next cell starts
   assert.deepEqual(read('| N | Premier | Suivant |\n|---|---|---|\n| $E$ | `(`, `id` | `)`, `$` |').slice(1),
     ['E: Premier, parenthèse ouvrante, I D; Suivant, parenthèse fermante, dollar.']);

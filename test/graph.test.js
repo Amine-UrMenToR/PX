@@ -74,7 +74,7 @@ test('a discrete law and its distribution function', () => {
 test('classes of different widths: the height is the density', () => {
   const h = steps('type: histogram\nx: Durée (min)\ny: n_i\n[0 ; 10[ : 8\n[10 ; 20[ : 14\n[20 ; 40[ : 10');
   assert.match(h[1], /\\frac\{n_i\}\{a_i\}/);
-  assert.match(h.at(-1), /^De 20 à 40, un rectangle de hauteur \$\\frac\{10\}\{20\} = 0\{,\}5\$\.$/);
+  assert.equal(h.at(-1), 'De 20 à 40, un rectangle de hauteur $\\frac{10}{20}$, soit 0,5.');
   // the same width everywhere: the count itself
   assert.equal(steps('type: histogram\nx: Note\ny: n_i\n[0 ; 5[ : 3\n[5 ; 10[ : 7').at(-1), 'De 5 à 10, un rectangle de hauteur 7.');
   assert.match(steps('type: cumulative\nx: Durée (min)\ny: N_i\nmedian: yes\n[0 ; 10[ : 8\n[10 ; 20[ : 14\n[20 ; 40[ : 10').join('\n'), /En 20, un point à la hauteur 22\.[\s\S]*La médiane : à la hauteur 16/);
@@ -190,4 +190,54 @@ test('in the other modes the drawing is told with the names of the answer', () =
   const t = 'type: automaton\ninitial: q_0\nfinal: q_1\nq_0 -> q_1 : a\nq_1 -> q_1 : ε';
   assert.match(said(t, { course: 'compilation' }).join('\n'), /Flèche de Q indice 0 vers Q indice 1: A\.\nUne boucle sur Q indice 1: epsilon\./i);
   assert.match(said(t, { course: 'compilation', lang: 'en' }).join('\n'), /Q sub 0 to Q sub 1/i);
+});
+
+const REGION = 'type: lp\nmax: Z = 40x_1 + 30x_2\n2x_1 + x_2 <= 100\nx_1 + x_2 <= 80\nx_1 <= 40\nx_1 >= 0\nx_2 >= 0\n';
+test('the corners of a region keep the names of the answer, and a wrong one is reported', () => {
+  const named = REGION + 'corners: O(0 ; 0), A(40 ; 0), B(40 ; 20), C(20 ; 60), E(0 ; 80)';
+  assert.match(steps(named).join('\n'), /Ses sommets : \$O\$, de coordonnées 0 et 0 ; \$A\$, 40 et 0 ; \$B\$, 40 et 20 ; \$C\$, 20 et 60 ; \$E\$, 0 et 80\./);
+  assert.match(steps(named).at(-1), /^L'optimum est le sommet \$C\$/);
+  assert.doesNotMatch(graphIntro(draw(named), 'fr'), /Attention/);
+  // one name per line, and rounded values
+  assert.match(steps(REGION + 'P : (20 ; 60)\nsommet $Q$ (40, 20)').join('\n'), /\$Q\$, 40 et 20 ; \$P\$, 20 et 60/);
+  assert.match(steps('type: lp\n3x + y <= 10\nx + 3y <= 12\nx, y >= 0\ncorners: R(2,25 ; 3,25)').join('\n'), /\$R\$, \$\\frac\{9\}\{4\}\$|\$R\$, 2,25 et 3,25/);
+  // 40, 25 is not a corner, and 40, 20 is not in the list
+  const wrong = graphIntro(draw(REGION + 'corners: O(0 ; 0), A(40 ; 0), B(40 ; 25), C(20 ; 60), D(0 ; 80)'), 'fr');
+  assert.match(wrong, /le point \$B\$, de coordonnées 40 et 25, n'est pas un sommet de la région/);
+  assert.match(wrong, /il manque le sommet \$E\$, de coordonnées 40 et 20/);
+  assert.match(graphIntro(draw(REGION + 'corners: B(40 ; 25)', 'en'), 'en'), /is not a vertex of the region/);
+});
+
+test('the DAG of an expression: operators, shared circles, the left operand on the left', () => {
+  const dag = 'type: network\nx (-) -> t3 (*)\nx (-) -> c\nt3 (*) -> t1 (+)\nt3 (*) -> t1 (+)\nt1 (+) -> a\nt1 (+) -> b';
+  const told = steps(dag);
+  assert.equal(told[0], '6 ronds, de haut en bas : $x$ (opérateur $-$) ; puis t3 (opérateur `*`) et $c$, côte à côte ; puis t1 (opérateur `+`) ; puis $a$ et $b$, côte à côte.');
+  assert.deepEqual(told.slice(3, 5), ['Flèche de t3 vers t1.', 'Une deuxième flèche de t3 vers t1.']);
+  assert.equal(steps(dag, 'en')[4], 'A second arrow from t3 to t1.');
+  assert.match(said(dag, { course: 'compilation' }).join(' '), /opérateur moins[\s\S]*opérateur étoile[\s\S]*opérateur plus/);
+  // a circle with two names is one circle
+  const two = steps('type: network\nt2 (*) -> b\nt2 (*) -> t1, t3 (uminus)\nt1, t3 (uminus) -> c');
+  assert.match(two[0], /le rond t1, t3 \(opérateur uminus\)/);
+  assert.deepEqual(two.slice(2), ['Flèche de t2 vers le rond t1, t3.', 'Flèche du rond t1, t3 vers $c$.']);
+  // other lines and arrows between the same circles
+  const many = steps('type: network\nA -> B : 3\nA -> B : 5\nA -> B : 6\nB - C\nC - B').join('\n');
+  assert.match(many, /Une deuxième flèche de \$A\$ vers \$B\$ : 5\.\nEncore une flèche de \$A\$ vers \$B\$ : 6\.[\s\S]*Un deuxième trait entre \$C\$ et \$B\$/);
+});
+
+test('the nodes of a tree of bounds are called by their short names', () => {
+  const tree = steps('type: tree\nS0: x_1 = 3, Z = 39/2\n  [x_2 <= 2] S1: Z = 56/3\n    [x_1 <= 3] S3: Z = 18\n    [x_1 >= 4] S4: vide\n  [x_2 >= 3] S2: Z = 18');
+  assert.match(tree[1], /^Ligne 2, sous \$S0\$,/);
+  assert.match(tree[2], /^Ligne 3, sous \$S1\$,/);
+  const numbered = 'type: tree\n1 : Z = 21\n  [x <= 1] 2 : Z = 19\n  [x >= 2] 3 : Z = 20';
+  assert.match(steps(numbered)[1], /^Ligne 2, sous le nœud 1,/);
+  assert.match(steps(numbered, 'en')[1], /under node 1/);
+});
+
+test('a rounded value is told as rounded', () => {
+  const h = 'type: histogram\nx: t\ny: n_i\n[0 ; 10[ : 8\n[10 ; 40[ : 40';
+  assert.match(steps(h).at(-1), /\\frac\{40\}\{30\}\$, soit environ 1,3333\.$/);
+  assert.match(steps(h, 'en').at(-1), /so about 1\.3333/);
+  const cumul = (last) => `type: cumulative\nx: t\ny: N_i\nmedian: yes\n[0 ; 10[ : 10\n[10 ; 40[ : ${last}`;
+  assert.match(steps(cumul(30)).at(-1), /\$Me = 20\$/);
+  assert.match(steps(cumul(37)).at(-1), /\$Me \\approx 20\{,\}9459\$/);
 });

@@ -127,23 +127,34 @@ none : 3`,
   ],
   lp: [
     'The graphical method for a linear programme with two variables: the objective (`max:` or `min:`), then every constraint, ' +
-      'the signs too. The app finds the lines, the region, its vertices and the optimum:',
+      'the signs too. The app finds the lines, the region, its vertices and the optimum. `corners:` the vertices of the region ' +
+      'with the names they have in the answer:',
     `type: lp
 max: Z = 3x_1 + 5x_2
 x_1 <= 4
 2x_2 <= 12
 3x_1 + 2x_2 <= 18
 x_1 >= 0
-x_2 >= 0`,
+x_2 >= 0
+corners: O(0 ; 0), A(4 ; 0), B(4 ; 3), C(2 ; 6), D(0 ; 6)`,
   ],
   network: [
     'A graph: `->` an arrow, `--` an edge, then its length, cost, capacity or flow over capacity (`A -> B : 3/5`). `path:` is ' +
-      'drawn in bold: a path (`A - C - B`) or the edges of a tree (`A - C, C - D`):',
+      'drawn in bold: a path (`A - C - B`), one `path:` line per path, or the edges of a tree (`A - C, C - D`):',
     `type: network
 A -> B : 4
 A -> C : 2
 C -> B : 1
 path: A - C - B`,
+  ],
+  dag: [
+    'The DAG of an expression or of a basic block: a circle is `name (operator)`, or a name alone for a leaf; one arrow per ' +
+      'operand, the left one first, two arrows when it is used twice:',
+    `type: network
+t2 (-) -> t1 (*)
+t2 (-) -> c
+t1 (*) -> a
+t1 (*) -> b`,
   ],
   dates: [
     'A PERT or MPM network: `marks:` names the two dates written in each circle, then one line per circle, earliest | latest, ' +

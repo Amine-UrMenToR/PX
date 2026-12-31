@@ -79,3 +79,42 @@ test('operations research: the rules cover the whole usual programme', () => {
   const rules = COURSES.find((c) => c.id === 'ro').rules.join('\n');
   for (const word of [/type: lp/, /simplex/i, /big M|grand M/i, /dual/i, /branch and bound|séparation/i, /Gomory/, /transport/i, /Hungarian|hongroise/i, /Dijkstra/, /Bellman/, /Kruskal/, /Ford/, /critical|critique/i, /M\/M\/1/]) assert.match(rules, word);
 });
+
+test('points, arcs and routes: each couple keeps its noun', () => {
+  assert.equal(one('les points $(0 ; 100)$ et $(50 ; 0)$'), 'les points 0; 100 et le point 50; 0.');
+  assert.equal(one('les points $(0 ; 100)$, $(20 ; 60)$ et $(50 ; 0)$'), 'les points 0; 100, le point 20; 60 et le point 50; 0.');
+  assert.equal(one('les arcs $(A, C)$ et $(B, D)$'), "les arcs A, C et l'arc B, D.");
+  assert.equal(one('La droite passe par $(0 ; 3)$ et $(6 ; 0)$.'), 'La droite passe par le point 0; 3 et le point 6; 0.');
+  assert.equal(one('Le sommet $E(0 ; 80)$'), 'Le sommet E de coordonnées 0; 80.');
+  assert.equal(written('Le sommet $E(0 ; 80)$'), 'Le sommet grand E de coordonnées 0; 80.');
+});
+
+test('recurrences: cells and several arguments, with where each one ends', () => {
+  assert.equal(one('$F(i, c) = F(i-1, c)$'), 'F de I, C égale F de, entre parenthèses, I moins 1, C, fermez la parenthèse.');
+  assert.equal(written('$F(i, c) = F(i-1, c)$'), 'grand F de I, C égale grand F de ouvrez la parenthèse I moins 1, C fermez la parenthèse.');
+  assert.match(one('$C[i][j] = C[i-1][j]$'), /^C ouvrez le crochet I fermez le crochet ouvrez le crochet J fermez le crochet, égale C ouvrez le crochet I moins 1 fermez le crochet/);
+  assert.equal(one('$f(x+1) + 2 = 5$'), 'F de X plus 1, plus 2 égale 5.');
+});
+
+test('a ratio in a sentence is said "sur", a date and a mask are left alone', () => {
+  assert.match(one('Le test vaut 10/2 et 18/3.'), /10 sur 2 et 18 sur 3/);
+  assert.match(one('The ratio is 10/2 here.', { lang: 'en' }), /10 over 2/);
+  assert.match(one('Le 14/03/2026'), /14\/03\/2026/);
+  assert.match(one('ouvert 24/7'), /24\/7/);
+});
+
+test('"flèche vers" and the vertex after it are never apart', () => {
+  for (const group of said('Chemin critique : A → C → B → D → E → F → G → H', { dictation: true })) assert.doesNotMatch(group, /flèche( vers)?$/, group);
+});
+
+test('formal languages: spaces, tokens and sets of states', () => {
+  const g = (md, o) => one(md, { course: 'compilation', ...o });
+  assert.equal(g("$E' \\to + \\, \\text{id} \\, E' \\mid \\varepsilon$"), 'E prime donne plus id E prime ou epsilon.');
+  assert.equal(g('$S \\to a \\, S \\, b$'), 'grand S donne A grand S B.');
+  const table = '| État | a | b |\n|---|---|---|\n| → AC | B | AC |\n| *B | B | AC |';
+  for (const dictation of [false, true]) assert.match(g(table, { dictation }), /état initial grand A grand C: grand B; grand A grand C\. état final grand B: grand B; grand A grand C\.$/);
+  // no small letter could be taken for a capital: nothing to announce
+  assert.equal(g("$E \\to E + T \\mid \\text{id}$"), 'E donne E plus T ou id.');
+  // a word stays a word
+  assert.match(g('| État | a |\n|---|---|\n| 1 | ACC |'), /ACC/);
+});

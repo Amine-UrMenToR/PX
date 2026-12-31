@@ -1,25 +1,30 @@
 // Long numbers, said so that they can be written. A voice says 0,201326592 in one breath, and "Pause between
 // words" sees one word. Here 1048576 is "1 million, 48 mille, 576" and 0,201326592 is "0 virgule 2 0 1, 3 2 6, 5 9 2":
-// real words, with their pauses. Numbers of up to four digits and up to three decimals stay as they are.
+// real words, with their pauses. 8664 is "8 mille 664" (the same sound in French; in English a year stays a year).
+// Numbers of up to three digits and up to three decimals stay as they are.
 import { VOICE } from './codespeech.js';
 import { SURE_BITS, sayBits } from './netspeech.js';
 
 const WORDS = {
-  fr: { scale: [null, ['mille', 'mille'], ['million', 'millions'], ['milliard', 'milliards']], one: 'mille', ',': 'virgule', '.': 'point', zeros: 'zéros', then: 'puis', followed: 'suivi de' },
-  en: { scale: [null, ['thousand', 'thousand'], ['million', 'million'], ['billion', 'billion']], ',': 'comma', '.': 'point', zeros: 'zeros', then: 'then', followed: 'followed by' },
+  fr: { scale: [null, ['mille', 'mille'], ['million', 'millions'], ['milliard', 'milliards'], ['mille milliards', 'mille milliards']], one: 'mille', ',': 'virgule', '.': 'point', zeros: 'zéros', then: 'puis', followed: 'suivi de' },
+  en: { scale: [null, ['thousand', 'thousand'], ['million', 'million'], ['billion', 'billion'], ['trillion', 'trillion']], ',': 'comma', '.': 'point', zeros: 'zeros', then: 'then', followed: 'followed by' },
 };
 const MANY_ZEROS = 7;                                                // from here on they are counted
 
-/** The end of a number said in several parts: a comma after it separates two numbers. */
-const END = '\uE0D6';
+/** Where a number said in several parts starts and ends: a comma after it separates two numbers. */
+const START = '\uE0D7', END = '\uE0D6';
 
 /** 12500 → "12 mille 500", 1048576 → "1 million, 48 mille, 576". */
 function quantity(digits, w) {
   const groups = [];
   for (let end = digits.length; end > 0; end -= 3) groups.unshift(digits.slice(Math.max(0, end - 3), end));
+  // 1 300 000 000 000: "mille 300 milliards"
+  const thousands = w.one && groups.length === 5 && Number(groups[1]) ? groups.shift() : '';
   const said = groups.map((g, i) => {
     const n = Number(g), k = groups.length - 1 - i;
     if (!n) return '';
+    if (thousands && !i) return `${Number(thousands) > 1 ? `${Number(thousands)} ` : ''}${w.one} ${n} ${w.scale[k][1]}`;
+    if (k === 4 && n === 1 && w.one) return w.scale[k][0];
     if (!k) return String(n);
     return k === 1 && n === 1 && w.one ? w.one : `${n} ${w.scale[k][n > 1 ? 1 : 0]}`;
   }).filter(Boolean);
@@ -44,12 +49,17 @@ function digitsOf(digits, w, first) {
   }).join(', ');
 }
 
-/** A whole number of five digits or more. */
-function whole(digits, w) {
+/** A whole number of four digits or more. */
+function whole(digits, w, alone) {
+  if (digits.length === 4) {
+    // 1011 may be bits, 0110 is; 1999 and 2026 are years in English
+    if (digits[0] === '0') return oneByOne(digits, 4);
+    return /^[01]+$/.test(digits) || (!w.one && alone && /^(?:19|20)/.test(digits)) ? digits : quantity(digits, w);
+  }
   // 0110 1101 is bits, 11000 is eleven thousand; 0612345678 is a code
   if (SURE_BITS.test(digits) && (digits[0] === '0' || digits.length > 7 || !digits.endsWith('00'))) return sayBits(digits);
   if (digits[0] === '0') return digitsOf(digits, w);
-  if (digits.length > 12) return digitsOf(digits, w, digits.length % 3 || 3);
+  if (digits.length > 15) return digitsOf(digits, w, digits.length % 3 || 3);
   return quantity(digits, w);
 }
 
@@ -60,7 +70,7 @@ function whole(digits, w) {
 export function sayLongNumbers(text, lang, glue = ' ') {
   let w = WORDS[lang === 'fr' ? 'fr' : 'en'];
   // six digits said one by one are enough to remember: a longer number can be written in two goes
-  const join = (said) => (glue === ' ' ? said : (said.match(/(?:^| )\d(?=[ ,]|$)/g) || []).length > 7 ? said.replace(/([^,]) /g, `$1${glue}`) : said.replace(/ /g, glue)) + END;
+  const join = (said) => START + (glue === ' ' ? said : (said.match(/(?:^| )\d(?=[ ,]|$)/g) || []).length > 7 ? said.replace(/([^,]) /g, `$1${glue}`) : said.replace(/ /g, glue)) + END;
   return String(text || '').split(new RegExp(`([${VOICE.en}${VOICE.fr}])`)).map((part) => {
     if (part === VOICE.en || part === VOICE.fr) { w = WORDS[part === VOICE.fr ? 'fr' : 'en']; return part; }
     if (!/\d{4}|\d[,\s\u00a0\u202f]\d{3}/.test(part)) return part;
@@ -68,12 +78,17 @@ export function sayLongNumbers(text, lang, glue = ' ') {
     const commas = new RegExp(`(^|[^\\p{L}\\p{N}.,])([1-9]\\d{0,2}(?:,\\d{3}){${w === WORDS.fr ? 2 : 1},})(?![\\p{L}\\p{N}]|,\\d)`, 'gu');
     return part.replace(commas, (_, pre, n) => pre + n.replace(/,/g, ''))
       .replace(/(^|[^\p{L}\p{N}.,])([1-9]\d{0,2}(?:[ \u00a0\u202f]\d{3})+)(?![\p{L}\p{N}]|[ \u00a0\u202f]\d)/gu, (_, pre, n) => pre + n.replace(/\D/g, ''))
-      .replace(/(^|[^\p{L}\p{N}.,])(\d+)(?:([.,])(\d+))?(?![\p{L}\p{N}]|[.,]\d)/gu, (all, pre, int, sep, frac = '') => {
-        if (int.length < 5 && frac.length < 4) return all;
-        const n = int.length < 5 ? int : whole(int, w);
-        return pre + join(sep ? `${n} ${w[sep]} ${frac.length < 4 ? frac : digitsOf(frac, w)}` : n);
+      .replace(/(^|[^\p{L}\p{N}.,])(\d+)(?:([.,])(\d+))?(?![\p{L}\p{N}]|[.,]\d)/gu, (all, pre, int, sep, frac = '', at, whole_) => {
+        if (int.length < 4 && frac.length < 4) return all;
+        // 2026-12-30, 14/03/2026, 2023/2024
+        if (int.length === 4 && !sep && (/^[/-]\d/.test(whole_.slice(at + all.length)) || /\d[/-]$/.test(whole_.slice(0, at + pre.length)))) return all;
+        const n = int.length < 4 ? int : whole(int, w, !sep);
+        return n === int && !sep ? all : pre + join(sep ? `${n} ${w[sep]} ${frac.length < 4 ? frac : digitsOf(frac, w)}` : n);
       });
-  }).join('')
-    // {1048576, 2097152}: where the first one ends
-    .replace(new RegExp(`(,[^,;:.!?]*${END}),(?=[ ${glue}]?-?\\d)`, 'g'), '$1;').split(END).join('');
+  }).join('').split(/((?:[.!?:](?=\s|$)|\n)+)/).map((sentence) => (!PAUSED.test(sentence) ? sentence
+    // {1048576, 2097152, 250}: where each one ends, once a number of the sentence has a pause inside
+    : sentence.replace(new RegExp(`${START}[^${END}]*${END}|,(?=[ ${glue}](?:${START}|-?${START}?\\d|(?:moins|minus)[ ${glue}]))`, 'g'),
+      (all, at) => (all === ',' && /[\d\uE0D6]/.test(sentence[at - 1] || '') ? ';' : all))))
+    .join('').split(START).join('').split(END).join('');
 }
+const PAUSED = new RegExp(`${START}[^${END}]*,[^${END}]*${END}`);

@@ -218,7 +218,7 @@ export const COURSES = [
   {
     id: 'compilation', semester: 'S5', icon: 'gearshape.2',
     fr: 'Compilation', en: 'Compilers',
-    blocks: ['programs', 'c'], graphs: ['automaton', 'syntax', 'network'], compute: true, material: true,
+    blocks: ['programs', 'c'], graphs: ['automaton', 'syntax', 'network', 'dag'], compute: true, material: true,
     rules: [
       'Words of the course, unless the sheet uses others: Premier, Suivant, décaler, réduire, transition, axiome; the table ' +
         'entries `d5`, `r2`, `acc`. Terminals, words, stacks and the end marker in backticks in tables, stacks and sentences: `id`, `aab$`, `$`; inside a LaTeX rule, ' +
@@ -285,7 +285,9 @@ export const COURSES = [
         'address = base + offset. ' +
         'Optimization: one change at a time with its name (common subexpression, dead code, loop invariant, induction ' +
         'variable), then the final code. Basic blocks: a block starts at the first line, at the target of a jump and after a ' +
-        'jump; the flow graph is a `type: network` block (`B1 -> B2`). Target code: the machine of the sheet; when it writes `op source, destination`, ' +
+        'jump; the flow graph is a `type: network` block (`B1 -> B2`). The DAG of a block or of an expression, a `type: network` ' +
+        'block too: a calculation that comes back is one circle only, a circle has the names of all the variables with its value, then the ' +
+        'code read from it. Target code: the machine of the sheet; when it writes `op source, destination`, ' +
         '`ADD R1, R0` leaves the result in R0; cost of an instruction = 1 + 1 for each operand that is a constant or a ' +
         'memory address (`*R0` counts 0, unless the sheet says otherwise), then the total.',
       'Flex and Bison: the complete file, its parts separated by `%%`; keywords before identifiers and `<=` before `<`, ' +
@@ -358,9 +360,10 @@ export const COURSES = [
         '"disponible": $\\leq$; "au moins": $\\geq$. A proportion becomes a linear constraint, and all the quantities have the ' +
         'same units. $x_j \\in \\mathbb{N}$ only when the sheet asks for whole numbers. Read the text again, sentence by ' +
         'sentence: no condition is missing and none is invented.',
-      'Graphical method: for each constraint the equation of its line, two points of it and the side to keep; the drawing ' +
-        '(`type: lp`); then the vertices of the region, each with the two lines that give it and its calculation; a table ' +
-        'Sommet | $x_1$ | $x_2$ | $Z$; then the optimum. Empty region: no solution. Region open in the direction that improves ' +
+      'Graphical method: for each constraint the equation of its line, two points of it and the side to keep; the vertices of ' +
+        'the region, each with the two lines that give it and its calculation, named $O$ (the origin), $A$, $B$, $C$… and never ' +
+        'like a line; the drawing (`type: lp`) with these names in `corners:`; a table Sommet | $x_1$ | $x_2$ | $Z$; then the ' +
+        'optimum. Empty region: no solution. Region open in the direction that improves ' +
         '$Z$: no finite optimum. The same best $Z$ at two vertices: every point of the segment between them.',
       'Standard form: a negative second member is first multiplied by −1; then $\\leq$ gives $+ e_i$, $\\geq$ gives ' +
         '$- e_i + a_i$, $=$ gives $+ a_i$, all of them $\\geq 0$. A free variable is $x = x\' - x\'\'$.',
@@ -414,8 +417,8 @@ export const COURSES = [
         'duration. Latest start: the smallest latest start of the successors − its duration (for a last task, the duration of the project − its own). ' +
         'Total float: latest − earliest. Free float: the smallest earliest start of the successors (or the end of the ' +
         'project) − its earliest start − its duration. A calculation shown is written $\\text{MT}(A) = 5 - 2 = 3$. Then the ' +
-        'critical path (float 0) and the duration. In MPM the circles are the tasks, in PERT they are the steps; the drawing the sheet asks for ' +
-        'has the same dates as the table.',
+        'critical path (float 0), all of them when there are several, and the duration. In MPM the circles are the tasks (also when the ' +
+        'sheet only says "graph of the project"), in PERT they are the steps; the drawing the sheet asks for has the same dates as the table.',
       'Queue M/M/1: $\\rho = \\frac{\\lambda}{\\mu} < 1$, $P_n = (1 - \\rho)\\rho^n$, $L = \\frac{\\rho}{1 - \\rho}$, ' +
         '$L_q = \\frac{\\rho^2}{1 - \\rho}$, $W = \\frac{1}{\\mu - \\lambda}$, $W_q = \\frac{\\rho}{\\mu - \\lambda}$, $\\lambda$ and ' +
         '$\\mu$ in the same unit of time.',

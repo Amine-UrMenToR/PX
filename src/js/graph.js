@@ -8,7 +8,7 @@
 //   parseGraph(source, lang) → { kind, title, … } or null when nothing can be drawn
 //   graphSteps(model, lang)  → [{ text, show }]  text: Markdown; show: keys of the elements it draws
 
-import { tidy, plainMaths, formula, readNumber, number, exact, fraction, product, graduate, graduateFractions } from './graph-maths.js';
+import { tidy, near, plainMaths, formula, readNumber, number, exact, fraction, product, graduate, graduateFractions } from './graph-maths.js';
 
 /** The names of the code blocks that are drawn. */
 export const GRAPH_NAMES = 'graphs?|graphes?|graphiques?|charts?|plots?';
@@ -50,13 +50,13 @@ const KEYS = {
   letters: /^(?:letters?|lettres?)$/, given: /^(?:given|params?|parameters?|parametres?|avec|with)$/, products: /^(?:products?|produits?)$/, sets: /^(?:sets?|ensembles?)$/,
   path: /^(?:path|chemin|bold|gras|critical path|chemin critique)$/, critical: /^(?:critical|critiques?|critical tasks|taches critiques)$/, one: /^(?:(?:one|single)(?: (?:row|line|bar))?|une (?:seule )?ligne|rows?|lignes?)$/,
   initial: /^(?:initial(?: states?)?|start(?: states?)?|etats? initia(?:l|ux)|initiale?|depart|debut)$/, final: /^(?:finals?(?: states?)?|accept(?:ing|s)?(?: states?)?|etats? (?:final|finaux|finals|acceptants?|accepteurs?|terminal|terminaux)|finaux|finales?|acceptants?|terminaux)$/,
-  marks: /^(?:marks?|marques?)$/, max: /^(?:max(?:imi[sz]er?)?|maximum)$/, min: /^(?:min(?:imi[sz]er?)?|minimum)$/,
+  marks: /^(?:marks?|marques?)$/, corners: /^(?:corners?|vertices|vertex|sommets?)$/, max: /^(?:max(?:imi[sz]er?)?|maximum)$/, min: /^(?:min(?:imi[sz]er?)?|minimum)$/,
   window: /^(?:window|fenetre|(?:x )?range|interval(?:le)?)$/, bits: /^(?:bits?|message|(?:suite|sequence|bit sequence)(?: binaire)?)$/, inputs: /^(?:inputs?|entrees?)$/, outputs: /^(?:outputs?|sorties?)$/,
 };
 const OPTIONS = {
   bars: ['x', 'y'], line: ['x', 'y'], histogram: ['x', 'y', 'polygon'], cumulative: ['x', 'y', 'median', 'falling'], cdf: ['x', 'y'],
   curve: ['x', 'y', 'shade', 'point', 'line', 'given', 'letters', 'window'], scatter: ['x', 'y', 'line', 'regression', 'mean'], tree: ['products'], pie: [], box: ['x'],
-  venn: ['sets', 'shade'], lp: ['x', 'y', 'max', 'min'], network: ['path', 'marks'], automaton: ['initial', 'final', 'path'], gantt: ['x', 'critical', 'one'], timing: ['x', 'bits'], circuit: ['inputs', 'outputs'],
+  venn: ['sets', 'shade'], lp: ['x', 'y', 'max', 'min', 'corners'], network: ['path', 'marks'], automaton: ['initial', 'final', 'path'], gantt: ['x', 'critical', 'one'], timing: ['x', 'bits'], circuit: ['inputs', 'outputs'],
 };
 const yes = (s) => /^(?:yes|oui|true|vrai|1|on|both|les deux)$/.test(bare(s));
 
@@ -95,6 +95,8 @@ export function named(raw) {
   const rule = /^(\p{Lu}\d*['′’]?|<[^<>]+>)\s*(?:->|→|::=)\s*(\S.*)$/u.exec(s);                                              // a rule of a grammar: "S -> aSb"
   if (rule) return `$${inText(rule[1])} \\to ${inText(rule[2].replace(/ε/g, '\\varepsilon ')).replace(/\|/g, '\\mid ')}$`;
   if (/^(?:\p{Lu}\d*['′’]?|id\d*|num\d*)(?:_\w+)?\.\p{Ll}+$/u.test(s)) return `$${s.replace(/^(id|num)\d*/, '\\text{$&}').replace(/\.(\p{Ll}{2,})$/u, '.\\text{$1}')}$`;      // an attribute: "E.val"
+  const signed = /^(\S(?:.*\S)?)\s*\(\s*([-+*/=%<>!&|^.:]{1,3}|=?\[ ?\]=?|[^\p{L}\d\s()])\s*\)$/u.exec(s);      // the operator of a circle: "t3 (*)"
+  if (signed) return `${named(signed[1])} (\`${signed[2]}\`)`;
   const unit = /^(\p{L}(?:_\w+)?) (\([^()]*\))$/u.exec(s);                 // "t (s)"
   if (unit) return `$${unit[1]}$ ${unit[2]}`;
   if (GREEK_ALONE.test(s)) return `$\\${s}$`;
@@ -552,6 +554,8 @@ function readTree(m, lines, lang) {
     const said = value ? p.label : on ? on[2] : r.text;
     const node = { id: `${m.nodes.length}`, depth: parent.depth + 1, parent, children: [], value: value || null, on: on ? named(on[1]) : '', lines: said.split(/\s+\|\s+/).map(named) };
     node.label = node.lines[0];
+    const short = m.odds ? null : /^([A-Za-z]\w{0,3}|\d{1,2})\s*:\s*\S/.exec(said) || /^(\p{Lu}_?\d{1,2})[\s,(]+\S/u.exec(said);
+    node.short = short && (/^\d/.test(short[1]) ? (lang === 'fr' ? `le nœud ${short[1]}` : `node ${short[1]}`) : named(short[1]));
     parent.children.push(node);
     m.nodes.push(node);
     stack.push({ column: r.column, node });
@@ -709,10 +713,17 @@ function setTest(source, find) {
   try { const r = any(); return at === tokens.length ? r : null; } catch { return null; }
 }
 
-/* lp: "max: 3x + 5y", then the constraints. */
+/* lp: "max: 3x + 5y", then the constraints; "corners: O(0 ; 0), A(4 ; 0)" the names the answer gives to the vertices. */
+const CORNER = /\$?(\p{Lu}(?:_?\{?\d+\}?)?['′’]?)\$?\s*[:=]?\s*\(([^()<>=≤≥]*)\)/u;
 function readProgram(m, lines, lang) {
   const all = [...(m.options.max || []).map((t) => ['max', t]), ...(m.options.min || []).map((t) => ['min', t])], constraints = [];
+  const fr = lang === 'fr';
+  m.corners = [];
+  const corners = (text) => { for (const [, name, at] of text.matchAll(new RegExp(CORNER.source, 'gu'))) { const p = numbersOf(at, lang) || [], q = p.length === 2 ? p : numbersOf(at.replace(/^([^,]*),([^,]*)$/, '$1 ; $2'), lang); if (q && q.length === 2) m.corners.push({ name: name.replace(/_(\d{2,})$/, '_{$1}'), x: q[0].v, y: q[1].v }); else m.skipped.push(`${name}(${at})`); } };
+  (m.options.corners || []).forEach(corners);
+  const alone = new RegExp(`^\\s*(?:(?:[Ss]ommet|[Pp]oint|[Vv]ertex|[Cc]orner)\\s+)?${CORNER.source}\\s*[;.]?\\s*$`, 'u');
   for (const l of lines) {
+    if (alone.test(l)) { corners(l); continue; }
     const goal = /^\s*(?:(max|min)[\p{L}]*\.?)\s*[:=]?\s*(.+)$/iu.exec(l.replace(/\$/g, ''));
     if (goal && !/[<>≤≥]|\\[lg]eq?/.test(l)) all.push([goal[1].toLowerCase(), goal[2]]); else constraints.push(l.trim());
   }
@@ -747,6 +758,9 @@ function readProgram(m, lines, lang) {
     try { const text = texts[0]; m.goal = { ...linear(text), way: all[0][0] === 'max' ? 1 : -1, md: all[0][1].replace(/\$/g, '').replace(/^\s*(\w+)\s*(?:\([^()]*\))?\s*=\s*/, '').replace(/([a-z])(\d+)(?!\w)/g, '$1_$2').replace(/\s*\*\s*/g, ''), name: (/^\s*\$?\s*(\w+)\s*(?:\([^()]*\))?\s*=/.exec(all[0][1]) || [, 'Z'])[1] }; } catch { m.skipped.push(all[0].join(': ')); }
   }
   solve(m);
+  const place = (v) => `${fr ? 'de coordonnées' : 'with coordinates'} ${exact(v.x, lang).md} ${fr ? 'et' : 'and'} ${exact(v.y, lang).md}`;
+  for (const c of m.lost) m.warnings.push(fr ? `Le point $${c.name}$, ${place(c)}, n'est pas un sommet de la région.` : `The point $${c.name}$, ${place(c)}, is not a vertex of the region.`);
+  for (const v of m.missing) m.warnings.push(fr ? `Il manque le sommet $${v.name}$, ${place(v)}, dans la liste des sommets.` : `The vertex $${v.name}$, ${place(v)}, is missing from the list of vertices.`);
   if (!m.x.label) m.x.label = `$${m.names[0]}$`;
   if (!m.y.label) m.y.label = `$${m.names[1]}$`;
 }
@@ -766,8 +780,16 @@ function solve(m) {
   found.sort((u, v) => Math.atan2(u.y - cy, u.x - cx) - Math.atan2(v.y - cy, v.x - cx));
   const first = found.reduce((best, v, k) => (v.x + v.y < found[best].x + found[best].y - 1e-9 ? k : best), 0);
   m.vertices = [...found.slice(first), ...found.slice(0, first)];
-  let letter = 0;
-  for (const v of m.vertices) v.name = !v.x && !v.y ? 'O' : 'ABCDEFGHIJKLMN'[letter++];
+  // each vertex has the name the answer gives to it (its numbers may be rounded there), or the next free letter
+  const given = [...m.corners], letters = [...'ABCDEFGHIJKLMN'].filter((c) => !given.some((g) => g.name === c)), off = (a, b) => Math.abs(a - b) / (0.006 + 1e-3 * Math.abs(b));
+  m.missing = [];
+  for (const v of m.vertices) {
+    const far = (c) => Math.max(off(c.x, v.x), off(c.y, v.y)), [c] = given.filter((g) => far(g) <= 1).sort((a, b) => far(a) - far(b));
+    if (c) { v.name = c.name; given.splice(given.indexOf(c), 1); continue; }
+    v.name = !v.x && !v.y ? 'O' : letters.shift();
+    if (m.corners.length && v.name !== 'O') m.missing.push(v);
+  }
+  m.lost = given;
   m.empty = !m.vertices.length;
   // the window: the vertices and where the lines cut the axes
   const cut = (side) => m.limits.map((l) => (l[side] ? l.c / l[side] : NaN)).filter((v) => v > 1e-9 && Number.isFinite(v));
@@ -845,17 +867,21 @@ function readNetwork(m, lines, lang) {
   // "3 ; 5", "3 | 5", and "3, 5" when two things are written in each circle
   const marks = (text) => { const list = text.split(/\s*[|;]\s*/), more = text.split(names && names.length > 1 ? /\s*[,/]\s*/ : /,\s+/); return (list.length < 2 && more.length > 1 && more.length <= Math.max(2, names ? names.length : 2) ? more : list).map(named); };
   // (a and A are two nodes; in "path: a b" they may be the same)
-  const id = (raw) => plainMaths(raw).replace(/\s+/g, ''), known = (raw) => { const k = id(raw); if (ids.has(k)) return ids.get(k); const near = [...ids].filter(([o]) => o.toLowerCase() === k.toLowerCase()); return near.length === 1 ? near[0][1] : undefined; };
+  // (in the graph of an expression "t3 (*)" and "t3" are one circle, "t1, t4 (+)" too)
+  const signed = (raw) => (auto ? null : /^(\S(?:.*\S)?)\s*\(\s*([-+*/=%<>!&|^.:]{1,3}|=?\[ ?\]=?|[^\p{L}\d\s()]|u?minus|u?plus|and|or|not|et|ou|non|div|mod)\s*\)$/iu.exec(raw.trim()));
+  const operator = (sign) => (sign ? { short: named(sign[1]), sign: /^[-\u2212]$/.test(sign[2]) ? '$-$' : /^\w+$/.test(sign[2]) ? sign[2] : `\`${sign[2]}\`` } : { short: '', sign: '' });
+  const id = (raw) => plainMaths((signed(raw) || [0, raw])[1]).replace(/\s+/g, ''), known = (raw) => { const k = id(raw); if (ids.has(k)) return ids.get(k); const near = [...ids].filter(([o]) => o.toLowerCase() === k.toLowerCase()); return near.length === 1 ? near[0][1] : undefined; };
   const add = (list, k) => { if (list && !list.includes(k)) list.push(k); };
   const node = (raw) => {
     let s = raw.trim().replace(/^"(.*)"$/, '$1'), last = false;
     if (auto && /^\(\(.*\)\)$|^\*\S+$|^\S+\*$/.test(s)) { last = true; s = s.replace(/^\(\((.*)\)\)$/, '$1').replace(/^\*|\*$/g, ''); }
     s = s.replace(/^\((.*)\)$/, '$1');
-    const k = id(s);
+    const k = id(s), sign = signed(s);
+    if (ids.has(k) && sign) Object.assign(m.nodes[ids.get(k)], { label: named(s), ...operator(sign) });
     if (!ids.has(k)) {
       const set = auto && /^\\?\{(.*?)\\?\}$/.exec(s);
       ids.set(k, m.nodes.length);
-      m.nodes.push({ label: set ? `$\\{${cutNames(set[1]).join(', ')}\\}$` : named(s), marks: [] });
+      m.nodes.push({ label: set ? `$\\{${cutNames(set[1]).join(', ')}\\}$` : named(s), ...operator(sign), marks: [] });
     }
     if (last) add(m.finals, ids.get(k));
     return ids.get(k);
@@ -868,6 +894,7 @@ function readNetwork(m, lines, lang) {
     if (twin) { for (const s of list) if (!twin.list.includes(s)) twin.list.push(s); twin.label = twin.list.join(', '); return; }
     m.edges.push({ from, to, list, label: list.join(', '), dummy: !auto && /^(?:(?:tache|arc|fleche) )?(?:fictive?|dummy)\b/.test(bare(text)), arrow: auto || /[<>→←]|to|arrow/.test(sign), both: !auto && /^<-+>$/.test(sign) });
   };
+  const starts = new Set(auto ? [] : lines.map((l) => ARROW.exec(arrowLine(l.trim()))).filter(Boolean).map((e) => id(e[1])));
   for (const l of lines) {
     const t = arrowLine(l.trim().replace(/;$/, '')), start = auto && /^(?:\[\*\]|(?:start|d[ée]but|d[ée]part|init)(?!\w))?\s*(?:-{1,2}>|→|\\to(?![A-Za-z]))\s*([^:]+)$/i.exec(t), stop = auto && /^(.+?)\s*(?:-{1,2}>|→)\s*\[\*\]/.exec(t);
     if (start) { for (const s of cutNames(start[1])) add(m.initial, node(s)); continue; }
@@ -879,7 +906,7 @@ function readNetwork(m, lines, lang) {
       if (next && text) { m.skipped.push(t); continue; }
       if (next) { const stops = t.split(/\s*(?:<?-{1,2}>|→|--)\s*/).map(node); stops.slice(1).forEach((k, i) => join(stops[i], k, e[2], '')); continue; }
       const one = node(e[1]);
-      for (const to of cutNames(e[3])) join(one, node(to), e[2], text);
+      for (const to of starts.has(id(e[3])) ? [e[3]] : cutNames(e[3])) join(one, node(to), e[2], text);
       continue;
     }
     const r = pair(t), word = auto && r && cutNames(r.value).map((v) => ['initial', 'final'].find((k) => KEYS[k].test(bare(v))));
@@ -1102,7 +1129,7 @@ export function graphSteps(m, lang = 'fr') {
     histogram() {
       across(); upwards();
       m.rows.forEach((r, k) => {
-        const h = m.divided ? `$\\frac{${plainTex(r.value, lang)}}{${tex(r.width, lang)}} ${near(r.height) ? '=' : '\\approx'} ${tex(r.height, lang)}$` : r.value.md;
+        const h = m.divided ? `$\\frac{${plainTex(r.value, lang)}}{${tex(r.width, lang)}}$, ${near(r.height) ? (fr ? 'soit' : 'that is') : fr ? 'soit environ' : 'so about'} ${n(r.height)}` : r.value.md;
         const open = !r.open ? '' : fr ? ' (classe ouverte : même largeur que sa voisine)' : ' (open class: as wide as the one next to it)';
         step(`b:${k}`, `De ${n(r.a)} à ${n(r.b)}${open}, un rectangle de hauteur ${h}.`, `From ${n(r.a)} to ${n(r.b)}${open}, a rectangle of height ${h}.`);
       });
@@ -1115,7 +1142,8 @@ export function graphSteps(m, lang = 'fr') {
         c.points.forEach((p, k) => dot(`p:${i}:${k}`, p.x, level(p.y)));
         joined(`j:${i}`);
       });
-      if (m.median) step('med', `La médiane : à la hauteur ${level(m.median.y)}, un trait pointillé jusqu'à la courbe, puis un autre vers le bas jusqu'à l'axe : $Me = ${tex(m.median.x, lang)}$.`, `The median: at height ${level(m.median.y)}, a dashed line to the curve, then another one down to the axis: $Me = ${tex(m.median.x, lang)}$.`);
+      const median = m.median && `$Me ${near(m.median.x) ? '=' : '\\approx'} ${tex(m.median.x, lang)}$`;
+      if (m.median) step('med', `La médiane : à la hauteur ${level(m.median.y)}, un trait pointillé jusqu'à la courbe, puis un autre vers le bas jusqu'à l'axe : ${median}.`, `The median: at height ${level(m.median.y)}, a dashed line to the curve, then another one down to the axis: ${median}.`);
     },
     cdf() {
       across(); upwards();
@@ -1183,8 +1211,9 @@ export function graphSteps(m, lang = 'fr') {
       for (const node of byLevel(m)) {
         if (!node.children.length || (node === m.root && !m.root.label)) continue;
         // the same name twice in a row: which one, from the left
-        const twins = byLevel(m).filter((x) => x.depth === node.depth && x.label === node.label), which = twins.length > 1 ? twins.indexOf(node) + 1 : 0;
-        const under = `${row(node.depth + 1 + shift)}, ${which ? (fr ? `sous le ${which === 1 ? '1er' : `${which}e`} ${node.label}` : `under the ${which}${['th', 'st', 'nd', 'rd'][which % 10] && Math.floor(which / 10) !== 1 ? ['th', 'st', 'nd', 'rd'][which % 10] : 'th'} ${node.label}`) : fr ? `sous ${node.label}` : `under ${node.label}`}`;
+        const own = node.short && byLevel(m).filter((x) => x.short === node.short).length === 1 ? node.short : node.label;
+        const twins = byLevel(m).filter((x) => x.depth === node.depth && x.label === node.label), which = own === node.label && twins.length > 1 ? twins.indexOf(node) + 1 : 0;
+        const under = `${row(node.depth + 1 + shift)}, ${which ? (fr ? `sous le ${which === 1 ? '1er' : `${which}e`} ${node.label}` : `under the ${which}${['th', 'st', 'nd', 'rd'][which % 10] && Math.floor(which / 10) !== 1 ? ['th', 'st', 'nd', 'rd'][which % 10] : 'th'} ${node.label}`) : fr ? `sous ${own}` : `under ${own}`}`;
         const c = node.children, said = c.map((x) => `${x.on ? (fr ? `branche ${x.on}, vers ` : `branch ${x.on}, to `) : ''}${inside(x)}`), long = said.some((s) => s.includes(' ; ') || s.includes(', '));
         step(c.map((x) => `n:${x.id}`), `${under}${c.length > 1 ? ', de gauche à droite' : ''} : ${said.join(long ? ' ; puis ' : ', ')}.`, `${under}${c.length > 1 ? ', from left to right' : ''}: ${said.join(long ? ' ; then ' : ', ')}.`);
       }
@@ -1256,8 +1285,10 @@ export function graphSteps(m, lang = 'fr') {
       SAY.network(true);
     },
     network(arrows = false) {
-      const col = columns(m), name = (k) => m.nodes[k].label;
-      const line = (c, last) => (c.length > 1 ? `${list(c.map(name))}, ${last}` : name(c[0])), { down } = m;
+      // ("t1, t4": one circle, not two)
+      const col = columns(m), name = (k) => (m.nodes[k].sign ? `${/,/.test(m.nodes[k].short) ? (fr ? 'le rond ' : 'the circle ') : ''}${m.nodes[k].short}` : m.nodes[k].label);
+      const full = (k) => (m.nodes[k].sign ? `${name(k)} (${fr ? 'opérateur' : 'operator'} ${m.nodes[k].sign})` : m.nodes[k].label);
+      const line = (c, last) => (c.length > 1 ? `${list(c.map(full))}, ${last}` : full(c[0])), { down } = m;
       if (!arrows) step(m.nodes.map((_, k) => `n:${k}`), `${m.nodes.length} ronds, ${down ? 'de haut en bas' : 'de gauche à droite'} : ${col.map((c) => line(c, down ? 'côte à côte' : "l'un sous l'autre")).join(' ; puis ')}.`,
         `${m.nodes.length} circles, from ${down ? 'top to bottom' : 'left to right'}: ${col.map((c) => line(c, down ? 'side by side' : 'one below the other')).join(' ; then ')}.`);
       const two = m.markNames || (fr ? ['au plus tôt', 'au plus tard'] : ['earliest', 'latest']);
@@ -1270,9 +1301,12 @@ export function graphSteps(m, lang = 'fr') {
       m.edges.forEach((e, k) => {
         const task = /^\$?([^$()]+?)\s*\((-?[\d.,{}/]+)\)\$?$/.exec(e.label), value = task && (fr ? task[2] : task[2]).replace(/[{}]/g, ''), word = task && named(task[1]);
         const above = task ? (fr ? ` : ${word}, et ${value} entre parenthèses` : `: ${word}, and ${value} in brackets`) : e.label ? (fr ? ` : ${e.label}` : `: ${e.label}`) : '';
+        // (two arrows between the same circles: the second one is told as such)
+        const plain = !e.arrow || e.both, twins = m.edges.slice(0, k).filter((o) => plain === (!o.arrow || o.both) && ((o.from === e.from && o.to === e.to) || (plain && o.from === e.to && o.to === e.from))).length;
+        const nth = (first, second, other) => (!twins ? first : twins === 1 ? second : other);
         if (e.from === e.to) step(`e:${k}`, `Une boucle sur ${name(e.from)}${above}.`, `A loop on ${name(e.from)}${above}.`);
-        else if (e.arrow && !e.both) step(`e:${k}`, `Flèche ${e.dummy ? 'en pointillés, ' : ''}de ${name(e.from)} vers ${name(e.to)}${above}.`, `${e.dummy ? 'Dashed arrow' : 'Arrow'} from ${name(e.from)} to ${name(e.to)}${above}.`);
-        else step(`e:${k}`, `Un trait${e.both ? ' à deux flèches' : ''} entre ${name(e.from)} et ${name(e.to)}${above}.`, `A line${e.both ? ' with two arrows' : ''} between ${name(e.from)} and ${name(e.to)}${above}.`);
+        else if (e.arrow && !e.both) step(`e:${k}`, `${nth('Flèche', 'Une deuxième flèche', 'Encore une flèche')} ${e.dummy ? 'en pointillés, ' : ''}de ${name(e.from)} vers ${name(e.to)}${above}.`.replace(' de le ', ' du '), `${e.dummy ? nth('Dashed arrow', 'A second arrow, dashed,', 'Another arrow, dashed,') : nth('Arrow', 'A second arrow', 'Another arrow')} from ${name(e.from)} to ${name(e.to)}${above}.`);
+        else step(`e:${k}`, `${nth('Un trait', 'Un deuxième trait', 'Encore un trait')}${e.both ? ' à deux flèches' : ''} entre ${name(e.from)} et ${name(e.to)}${above}.`, `${nth('A line', 'A second line', 'Another line')}${e.both ? ' with two arrows' : ''} between ${name(e.from)} and ${name(e.to)}${above}.`);
       });
       const edges = m.paths.filter((p) => p.several), whole = m.paths.filter((p) => !p.several), key = (p) => p.used.map((e) => `f:${m.edges.indexOf(e)}`);
       whole.forEach((p) => step(key(p), `En gras, le chemin ${p.stops.map(name).join(', ')}.`, `In bold, the path ${p.stops.map(name).join(', ')}.`));
@@ -1341,7 +1375,6 @@ export function graphSteps(m, lang = 'fr') {
   return steps;
 }
 
-const near = (v) => Math.abs(v - Number(v.toFixed(4))) < 1e-9;
 const plainTex = (x, lang) => (x.percent ? tex(tidy(x.v * 100), lang) : x.d ? `${x.n}/${x.d}` : tex(x.v, lang));
 
 /** The nodes of a tree, a level after the other. */
@@ -1372,7 +1405,9 @@ export function columns(m) {
     const ready = left.map((c, k) => (c ? -1 : k)).filter((k) => k >= 0);
     while (ready.length) { const k = ready.shift(); order.push(k); for (const t of out[k]) { depth[t] = Math.max(depth[t], depth[k] + 1); if (!--left[t]) ready.push(t); } }
   }
-  if (order.length === n && Math.max(...depth) > 3 && !m.nodes.some((k) => k.marks.length)) {
+  // the graph of an expression: each circle below all those that use it, the left operand on the left
+  const tops = m.nodes.some((k) => k.sign);
+  if (order.length === n && Math.max(...depth) > 3 && !tops && !m.nodes.some((k) => k.marks.length)) {
     // (one long row: as near to the start as each one is, when no arrow then goes back)
     const close = into.map((c) => (c ? -1 : 0)), queue = close.flatMap((d, k) => (d ? [] : [k]));
     while (queue.length) { const k = queue.shift(); for (const t of out[k]) if (close[t] < 0) { close[t] = close[k] + 1; queue.push(t); } }
@@ -1395,9 +1430,14 @@ export function columns(m) {
   const settle = () => col.forEach((c) => c.forEach((k, i) => place.set(k, (i + 0.5) / c.length)));
   settle();
   const near_ = (k, side) => { const list = m.edges.flatMap((e) => (e.from === k ? [e.to] : e.to === k ? [e.from] : [])).filter((t) => t !== k && (side ? depth[t] < depth[k] : depth[t] > depth[k])); return list.length ? list.reduce((s, t) => s + place.get(t), 0) / list.length : place.get(k); };
-  for (let round = 0; round < 6; round++) { for (const c of round % 2 ? [...col].reverse() : col) { const goal = new Map(c.map((k) => [k, near_(k, round % 2 === 0)])); c.sort((a, b) => goal.get(a) - goal.get(b) || a - b); settle(); } }
+  if (tops) {
+    const rank = new Map(), visit = (k) => { if (rank.has(k)) return; rank.set(k, rank.size); out[k].forEach(visit); };
+    into.forEach((c, k) => { if (!c) visit(k); });
+    m.nodes.forEach((_, k) => visit(k));
+    col.forEach((c) => c.sort((a, b) => rank.get(a) - rank.get(b)));
+  } else for (let round = 0; round < 6; round++) { for (const c of round % 2 ? [...col].reverse() : col) { const goal = new Map(c.map((k) => [k, near_(k, round % 2 === 0)])); c.sort((a, b) => goal.get(a) - goal.get(b) || a - b); settle(); } }
   // (more states in a row than a sheet or a phone is wide: from top to bottom; long names on the lines too)
   const long = (s) => s.replace(/\\[A-Za-z]+|[${}]/g, '').length * 6.3, gap = (i) => Math.max(38, ...m.edges.filter((e) => Math.min(depth[e.from], depth[e.to]) === i && Math.abs(depth[e.from] - depth[e.to]) === 1).map((e) => long(e.label) + 26));
-  m.down = m.kind === 'automaton' ? col.length > 6 : col.reduce((sum, _, i) => sum + 38 + (i ? gap(i - 1) : 0), 0) > 450;
+  m.down = tops ? true : m.kind === 'automaton' ? col.length > 6 : col.reduce((sum, _, i) => sum + 38 + (i ? gap(i - 1) : 0), 0) > 450;
   return (m.columns = col.filter((c) => c.length));
 }

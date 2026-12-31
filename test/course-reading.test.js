@@ -309,7 +309,7 @@ const says = (md, course, ...wanted) => {
 
 test('networks: bits are spelled, numbers of octets are not', () => {
   says('Un paquet de 1,000 bytes en 0,001 s, 100 % et 1100 octets', 'reseau', '1,000 bytes', '0,001 seconde', '100 %', '1100 octets');
-  says('Débit : $1100 \\times 8 = 8800$ bits', 'reseau', '1100 fois 8 égale 8800');
+  says('Débit : $1100 \\times 8 = 8800$ bits', 'reseau', '1100 fois 8 égale 8 mille 800');
   says('$1101 \\oplus 1011 = 0110$ et `1101 ⊕ 1011`', 'reseau', '1 1 0 1 ou exclusif 1 0 1 1 égale 0 1 1 0 et 1 1 0 1 ou exclusif 1 0 1 1');
   says('Complément : ~1011 = 0100, bit faux 10**1**0010', 'reseau', 'complément de 1 0 1 1 égale 0 1 0 0', '1 0 1 0, 0 1 0');
   says('Bloc `4500 003c 1c46` et N - 1 trames', 'reseau', '4 5 0 0, 0 0 3 C, 1 C 4 6', 'N moins 1');
@@ -335,7 +335,7 @@ test('compilation: a and A are told apart in rules, stacks and tables; plain rul
   says('Règle $A \\to a$, pile `0 a 2 A 3`', 'compilation', 'grand A donne A', '0 A 2 grand A 3');
   says('| État | a | $\\$$ | A |\n|---|---|---|---|\n| 0 | s3 | | 2 |', 'compilation', 'a, dollar, grand A', 'grand A, 2');
   says("| | id | ( |\n|---|---|---|\n| E | E → TE' | |", 'compilation', 'id, parenthèse ouvrante', 'E donne T E prime');
-  says('S → a S b | ε, puis B → b', 'compilation', 'S donne A S B ou epsilon', 'donne B');
+  says('S → a S b | ε, puis B → b', 'compilation', 'grand S donne A grand S B ou epsilon', 'grand B donne B');
 });
 
 test('the chosen course settles how an answer is read; a table forgets the one before', () => {
@@ -360,18 +360,44 @@ test('a long run of rule-like letters stays fast', () => {
 
 test('items, cells of the table and sets of a grammar answer', () => {
   says('`S → a.Sb` et $S \\to a \\cdot S b$ ; $\\{F \\to (. E), E \\to . T\\}$', 'compilation',
-    'S donne A point S B', 'F donne parenthèse ouvrante point E parenthèse fermante, E donne point T');
+    'grand S donne A point grand S B', 'grand F donne parenthèse ouvrante point grand E parenthèse fermante, grand E donne point grand T');
   says("$M[E', )] = E' \\to \\varepsilon$ et M[T', *] = T' → * F T'", 'compilation',
     'M de E prime et parenthèse fermante égale E prime donne epsilon', 'M de T prime et étoile égale T prime donne étoile F T prime');
   says("$[S' \\to \\bullet S, \\$]$", 'compilation', "l'item S prime donne point S, avec dollar");
   says("A → Aα | β devient A → βA', A' → αA' | ε.", 'compilation', 'A donne A alpha ou bêta', 'A donne bêta A prime', 'A prime donne alpha A prime ou epsilon');
-  says('On réduit par T → F (4) dans la table SLR(1). Si A → a il y a conflit', 'compilation', 'T donne F (4) dans la table', 'grand A donne A il y a conflit');
+  says('On réduit par T → F (4) dans la table SLR(1). Si A → a il y a conflit', 'compilation', 'grand T donne grand F (4) dans la table', 'grand A donne A il y a conflit');
   says('| État | a | $ |\n|---|---|---|\n| 1 | d2 | acc |\n| 2 | $ | r1 |', 'compilation', 'accepter', '2, dollar');
+});
+
+test('the terminal id is one word everywhere in a compilers answer: rule, stack, input, action, sentence', () => {
+  says("`$ L' E = id` puis `id=id+id;id=id$`", 'compilation', 'dollar L prime E égal id', 'id égal id plus id point-virgule id égal id dollar');
+  says('$w = id + id * id$ et $(\\text{id} + \\text{num}) * \\text{id}$', 'compilation', 'W égale id plus id étoile id', 'parenthèse ouvrante id plus num parenthèse fermante étoile id');
+  says('$E.\\text{val} = \\text{nb.val}$, $ajouterType(id.entree, L.type)$', 'compilation', 'E point val égale N B point val', 'ajouterType de id point entree, L point type');
+  // a bracket of the sentence stays the sentence's
+  says('Grammaire ambiguë (le mot id + id * id a deux arbres).', 'compilation', '(le mot id plus id étoile id a deux arbres).');
+  says('Deux cas (le mot id + id).', 'compilation', '(le mot id plus id).');
+  says('On lit (id + id) * id.', 'compilation', 'parenthèse ouvrante id plus id parenthèse fermante étoile id');
+});
+
+test('empty brackets are said: they are written, and no formula is lost over them', () => {
+  for (const course of ['compilation', '']) {
+    says('$t = \\text{newtemp}()$', course, 'T égale newtemp parenthèses vides');
+    says('$f()$ et $g(x)$', course, 'F parenthèses vides et G de X');
+  }
+  says('$t_1 = newtemp()$', 'compilation', 'T indice 1 égale newtemp parenthèses vides');
+  const dictated = SnapSpeech.speakPieces('$t_1 = newtemp()$ et $x = ()$', 'fr', true, 'mixed', false, undefined, 'compilation').map((p) => p.text).join(' ');
+  assert.match(dictated, /T indice 1 égale newtemp parenthèses vides/);
+  assert.doesNotMatch(dictated, /[=()_]/, 'nothing is left as it was typed');
+});
+
+test('an IPv6 address is spelled in a formula too', () => {
+  says('Le réseau $2001:660:3301::/48$ et $fe80::1$', 'reseau', '2 0 0 1 deux-points 6 6 0 deux-points 3 3 0 1 double deux-points slash 48', 'F E 8 0 double deux-points 1');
+  says('$f : A \\to B$', 'reseau', 'A vers B');
 });
 
 test('ranges, minus signs and long divisions of a network answer', () => {
   says('Ports : 0 – 1023, 49152–65535. N - 1 = 7 et N – 1. 2^8 - 2 = 254', 'reseau',
-    '0 à 1023', '49 mille 152 à 65 mille 535', 'N moins 1 égale 7', 'moins 2 égale 254');
+    '0 à mille 23', '49 mille 152 à 65 mille 535', 'N moins 1 égale 7', 'moins 2 égale 254');
   says('La fenêtre est de `N-1` trames, `A/B`, `A:1`, `N(S)-1`, `SYN-ACK`.', 'reseau',
     'N moins 1 trames', 'A slash B', 'A deux-points 1', 'N de S moins 1', 'SYN-ACK');
   says('$\\lim_{\\rho \\to 1} T = +\\infty$ et $f : \\mathbb{R} \\to \\mathbb{R}$', 'reseau', 'tend vers 1', 'de R dans R');

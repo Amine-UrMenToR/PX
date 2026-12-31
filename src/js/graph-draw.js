@@ -3,7 +3,7 @@
 // the step that says it (graphSteps), so that the picture follows the voice.
 
 import { mark, byLevel, lineEnds, columns, named } from './graph.js';
-import { number, plainMaths } from './graph-maths.js';
+import { near, number, plainMaths } from './graph-maths.js';
 import { esc, r1, wrap, rect, segment, shape, element, ending, bounds, framed, measuring, widthOf } from './uml-draw.js';
 
 /* ───────────────────────── a name or a formula, as SVG text ───────────────────────── */
@@ -84,7 +84,9 @@ function maths(source, out, style = PLAIN) {
     else if (/[-+−*×·]/.test(c)) {
       const s = c === '-' ? '−' : c === '*' ? '×' : c;
       if (/[\p{L}\d)\]}|′!%∞]/u.test(last())) link(s); else put(s);
-    } else if (c === ';') put(' ; ');
+    } else if (c === ':' && src[i] === '=') { i++; link(':='); }
+    else if (c === ':') put(`${/\s/.test(src[i - 2] || '') ? ' ' : ''}:${/\s/.test(src[i] || '') ? ' ' : ''}`);
+    else if (c === ';') put(' ; ');
     else if (c === ',') put(', ');
     else if (c === "'") put('′');
     else if (c !== '&' && c !== '~') put(c);
@@ -634,7 +636,6 @@ const DRAW = {
   circuit(s, m) { drawCircuit(s, m); },
 };
 DRAW.line = DRAW.bars;
-const near = (v) => Math.abs(v - Number(v.toFixed(4))) < 1e-9;
 
 /** The part of a·x + b·y = c that is in the window; null when there is none. */
 function clipLine({ a, b, c }, m) {

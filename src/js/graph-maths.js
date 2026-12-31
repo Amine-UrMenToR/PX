@@ -149,11 +149,14 @@ export function product(list, lang) {
   return { v, md: number(v, lang) };
 }
 
-/** A calculated number, rounded as it is written by hand, with the comma or the point of the language. */
-export function number(v, lang = 'fr', digits = 4) {
+/** Nothing after the fourth decimal: written "=", and not "≈". */
+export const near = (v) => Math.abs(v - Number(v.toFixed(4))) < 1e-9 * Math.max(1, Math.abs(v));
+
+/** A calculated number, rounded as it is written by hand (28736,84 ; 0,0417), with the comma or the point of the language. */
+export function number(v, lang = 'fr', digits = 0) {
   let r = tidy(v);
   if (!Number.isFinite(r)) return r > 0 ? '$+\\infty$' : '$-\\infty$';
-  r = Math.abs(r) >= 0.01 || r === 0 ? Number(r.toFixed(digits)) : Number(r.toPrecision(2));
+  r = Math.abs(r) >= 0.01 || r === 0 ? Number(r.toFixed(digits || (Math.abs(r) >= 100 && !near(r) ? 2 : 4))) : Number(r.toPrecision(2));
   let s = String(Math.abs(r));
   if (s.includes('e')) s = Math.abs(r) < 1 ? Math.abs(r).toFixed(10).replace(/0+$/, '') : String(Math.round(Math.abs(r)));
   if (lang === 'fr') s = s.replace('.', ',');
@@ -166,7 +169,7 @@ export function number(v, lang = 'fr', digits = 4) {
  */
 export function exact(v, lang = 'fr') {
   const r = tidy(v), bare = (s) => s.replace(/^\$|\$$/g, '').replace(/^(\d+),(\d)/, '$1{,}$2');
-  const short = Math.abs(r - Number(r.toFixed(4))) < 1e-9 * Math.max(1, Math.abs(r));
+  const short = near(r);
   if (!short) for (let d = 3; d <= 200; d++) {
     const n = Math.round(r * d);
     if (n && Math.abs(n) < 10000 && Math.abs(r - n / d) < 1e-9 * Math.max(1, Math.abs(r))) { const md = fraction(n, d); return { md, tex: bare(md), sign: '=' }; }
