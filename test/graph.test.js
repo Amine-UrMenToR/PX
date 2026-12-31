@@ -80,6 +80,31 @@ test('classes of different widths: the height is the density', () => {
   assert.match(steps('type: cumulative\nx: Durée (min)\ny: N_i\nmedian: yes\n[0 ; 10[ : 8\n[10 ; 20[ : 14\n[20 ; 40[ : 10').join('\n'), /En 20, un point à la hauteur 22\.[\s\S]*La médiane : à la hauteur 16/);
 });
 
+test('what is added up carries the name of the sum on its axis', () => {
+  const axes = (kind, x, y, data) => { const m = parseGraph(`type: ${kind}\n${x ? `x: ${x}\n` : ''}${y ? `y: ${y}\n` : ''}${data}`, 'fr'); return `${m.x.label} | ${m.y.label}`.replace(/\$/g, ''); };
+  const law = '0 : 1/8\n1 : 3/8\n2 : 3/8\n3 : 1/8', classes = '[0 ; 10[ : 8\n[10 ; 20[ : 14\n[20 ; 30[ : 10';
+  // a staircase is F, never the probability of one value
+  for (const y of ['P(X = k)', 'P(X=x)', '$P(X = x_i)$', '\\mathbb{P}(X = k)']) assert.equal(axes('cdf', 'k', y, law), 'x | F_X(x)', y);
+  for (const y of ['', 'p_i', 'p(x)', 'Probabilité']) assert.equal(axes('cdf', 'x_i', y, law), 'x | F(x)', y);
+  assert.equal(axes('cdf', 'k', 'F_X(x)', law), 'x | F_X(x)');
+  assert.equal(axes('cdf', '', 'P(Y = y)', law), 'x | F_Y(x)');
+  // right as it is given
+  assert.equal(axes('cdf', 'x', 'F_X(x)', law), 'x | F_X(x)');
+  assert.equal(axes('cdf', 't', 'F(t)', law), 't | F(t)');
+  assert.match(axes('cdf', 'k', 'P(X ≤ k)', law), /^k \| P\(X (?:≤|\\leq?) ?k\)$/);
+  assert.equal(axes('cdf', 'Nombre de piles', 'P(X = k)', law), 'Nombre de piles | F_X(x)');
+  // the law itself keeps its own name
+  assert.equal(axes('bars', 'k', 'P(X = k)', law), 'k | P(X = k)');
+  // cumulative counts
+  assert.equal(axes('cumulative', 't', 'n_i', classes), 't | N_i');
+  assert.equal(axes('cumulative', 't', 'f_i', classes), 't | F_i');
+  assert.equal(axes('cumulative', 't', 'N_i', classes), 't | N_i');
+  assert.equal(axes('cumulative', 't', 'Effectifs', classes), 't | Effectifs cumulés');
+  assert.equal(axes('cumulative', 't', 'Fréquence (%)', classes), 't | Fréquence cumulée (`%`)');
+  assert.equal(axes('cumulative', 't', 'Effectifs cumulés', classes), 't | Effectifs cumulés');
+  assert.equal(axes('histogram', 't', 'n_i', classes), 't | n_i');
+});
+
 test('a probability tree: the branches, then the product at the end of each path', () => {
   const t = 'type: tree\nA : 0,3\n  B : 0,9\n  \\overline{B} : 0,1\n\\overline{A} : 0,7\n  B : 0,2\n  \\overline{B} : 0,8\nproducts: yes';
   const list = steps(t);

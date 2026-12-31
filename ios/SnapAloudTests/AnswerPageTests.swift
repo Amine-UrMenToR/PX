@@ -118,6 +118,64 @@ final class AnswerPageTests: XCTestCase {
         XCTAssertEqual(enlarged?.source.contains("class Livre"), true)
     }
 
+    func testAGraphIsDrawnUnderItsStepsAndFollowsTheVoice() async throws {
+        let bridge = try XCTUnwrap(SpeechBridge())
+        let text = """
+        ### Question 1
+
+        ```graph
+        type: bars
+        x: k
+        y: P(X = k)
+        0 : 1/4
+        1 : 1/2
+        2 : 1/4
+        ```
+
+        Fin de la question.
+        """
+        let parts = bridge.pieces(of: text, lang: "fr")
+        // the heading, what the drawing is, its 5 steps (two axes, three bars), the last sentence
+        XCTAssertEqual(parts.count, 8, "\(parts.map(\.text))")
+        let passages = parts.enumerated().map { AnswerContent.Passage(id: $0.offset + 1, markdown: $0.element.markdown) }
+
+        let controller = AnswerPageController()
+        let view = controller.makeWebView()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.rootViewController?.view.addSubview(view)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var steps: [Int] = []
+        controller.onStep = { _, step in steps.append(step) }
+        func value(_ script: String) async throws -> Int? {
+            try await view.callAsyncJavaScript("return " + script, arguments: [:], in: nil, contentWorld: .page) as? Int
+        }
+        func content(_ current: Int) -> AnswerContent {
+            AnswerContent(markdown: text, pieces: passages, lang: "fr", arriving: false, current: current)
+        }
+        let shown = XCTestExpectation(description: "drawn")
+        var done = false
+        controller.onHeight = { if $0 > 200 && !done { done = true; shown.fulfill() } }
+        controller.show(content(1))
+        await fulfillment(of: [shown], timeout: 60)
+        let written = try await value("document.querySelectorAll('.graph-card .uml-steps li').length")
+        XCTAssertEqual(written, 5)
+        let bars = try await value("new Set([...document.querySelectorAll('.graph-card svg [data-k^=\"b:\"]')].map(e => e.dataset.k)).size")
+        XCTAssertEqual(bars, 3)
+        let under = try await value("""
+        document.querySelector('.graph-card svg').getBoundingClientRect().top
+            >= document.querySelector('.graph-card .uml-steps').getBoundingClientRect().bottom ? 1 : 0
+        """)
+        XCTAssertEqual(under, 1, "the drawing is under the text")
+        for id in [2, 3, 7, 8] {
+            controller.show(content(id))
+            try await Task.sleep(nanoseconds: 400_000_000)
+        }
+        XCTAssertEqual(steps, [0, 4, -1], "each step with the voice, then the whole drawing")
+    }
+
     func testTheNameOfAQuestionIsAHeadingAndCodeIsNot() throws {
         let bridge = try XCTUnwrap(SpeechBridge())
         let parts = bridge.pieces(of: "### Exercice 2, question 1 a)\n\nOn a `\\frac{1}{2}`.\n\n```c\n#include <stdio.h>\n```", lang: "fr")

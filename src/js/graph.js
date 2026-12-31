@@ -262,9 +262,29 @@ function readHistogram(m, lines, lang) {
   Object.assign(m.y, m.divided ? graduate(0, Math.max(...m.rows.map((r) => r.height))) : heights(m.rows.map((r) => r.value)));
 }
 
+/**
+ * What is added up is no longer what each value has: a staircase labelled "P(X = k)", or a cumulative
+ * curve labelled "n_i", would be copied with the wrong name on its axis.
+ */
+function nameOfF(m) {
+  const plain = (s) => s.replace(/\$/g, '').replace(/\\(?:left|right)(?![A-Za-z])/g, '').trim(), y = plain(m.y.label);
+  const own = /^(?:\\math\w+\{\s*P\s*\}|[Pp])\s*\(\s*(\p{L})\s*=[^<>≤≥]*\)$/u.exec(y);
+  if (!y || own || /^(?:p(?:_\{?\w+\}?)?|p\s*\(\s*\p{Ll}(?:_\{?\w+\}?)?\s*\)|probabilit(?:[ée]s?|y|ies))$/iu.test(y)) m.y.label = own && /\p{Lu}/u.test(own[1]) ? `$F_${own[1]}(x)$` : '$F(x)$';
+  // (its variable is the one of the horizontal axis: F(x) over x, not over k)
+  const of = /(?:\(|≤|<=|\\leq?(?:slant)?(?![A-Za-z]))\s*(\p{Ll})\s*\)$/u.exec(plain(m.y.label));
+  if (of && /^(?:\p{L}(?:_\{?\w+\}?)?)?$/u.test(plain(m.x.label))) m.x.label = `$${of[1]}$`;
+}
+function nameOfTotal(m) {
+  const y = m.y.label, letter = /^\$?([nf])(_\{?\w+\}?)?\$?$/.exec(y), word = /^((?:effectif|fr[ée]quence)(s?))(?=$| \()/i.exec(y), en = /^(count|frequenc(?:y|ies)|number)(?=s?(?:$| \())/i.exec(y);
+  if (letter) m.y.label = `$${letter[1].toUpperCase()}${letter[2] || '_i'}$`;
+  else if (word) m.y.label = `${word[1]} cumulé${/^f/i.test(word[1]) ? 'e' : ''}${word[2]}${y.slice(word[1].length)}`;
+  else if (en) m.y.label = `Cumulative ${y.charAt(0).toLowerCase()}${y.slice(1)}`;
+}
+
 /* cumulative: the same data, added up by the app. */
 function readCumulative(m, lines, lang) {
   if (!readClasses(m, lines, lang)) return false;
+  nameOfTotal(m);
   const values = m.rows.map((r) => r.value.v), unit = m.rows.every((r) => r.value.percent) ? 1 : m.shares ? m.total : 0;
   // (given already added up: they rise to 1, or to 100 %)
   const rising = values.length > 2 && values.every((v, k) => !k || v >= values[k - 1]) && (Math.abs(values[values.length - 1] - 1) < 0.005 || (Math.abs(values[values.length - 1] - 100) < 0.05 && /%/.test(m.y.label)));
@@ -287,6 +307,7 @@ function readCumulative(m, lines, lang) {
 /* distribution function of a discrete variable: "0 : 0,1" (the probabilities, or the values of F). */
 function readSteps(m, lines, lang) {
   if (readBars(m, lines, lang) === false || !m.numeric) return false;
+  nameOfF(m);
   const values = m.rows.map((r) => r.value), sum = values.reduce((s, x) => s + x.v, 0), last = values[values.length - 1].v;
   const isF = values.length > 1 && Math.abs(last - 1) < 0.005 && sum > 1.02 && values.every((x, k) => !k || x.v >= values[k - 1].v);
   m.warnings = [];

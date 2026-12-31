@@ -138,6 +138,65 @@ final class ScreensTests: XCTestCase {
         }
     }
 
+    /// The drawings that are not UML: what to draw is written step by step, the drawing is under it.
+    func testAnswersWithGraphs() async throws {
+        let law = """
+        0 : 1/8
+        1 : 3/8
+        2 : 3/8
+        3 : 1/8
+        ```
+        """
+        let proba = "### Exercice 1, question 1\n\nLa loi de $X$ : $P(X = k) = \\binom{3}{k} \\left(\\frac{1}{2}\\right)^3$.\n\n"
+            + "```graph\ntype: bars\nx: k\ny: P(X = k)\n\(law)\n\n### Exercice 1, question 2\n\n```graph\ntype: cdf\nx: x\ny: F_X(x)\n\(law)"
+        let programme = """
+        ### Exercice 2, question 1
+
+        ```graph
+        type: lp
+        max: Z = 3x_1 + 5x_2
+        x_1 <= 4
+        2x_2 <= 12
+        3x_1 + 2x_2 <= 18
+        x_1 >= 0
+        x_2 >= 0
+        corners: O(0 ; 0), A(4 ; 0), B(4 ; 3), C(2 ; 6), D(0 ; 6)
+        ```
+        """
+        let automaton = """
+        ```graph
+        type: automaton
+        initial: 0
+        final: 2
+        0 -> 0 : b
+        0 -> 1 : a
+        1 -> 1 : a
+        1 -> 2 : b
+        2 -> 1 : a
+        2 -> 0 : b
+        ```
+        """
+        try await withSettings {
+            model.settings.lang = .fr
+            model.settings.optionsOpen = false
+            model.settings.voiceTipHidden = true
+            model.photo = UIImage(systemName: "doc.text.image")
+            model.settings.course = "proba"
+            model.answerCourse = model.course
+            model.answerMarkdown = proba
+            try await shoot("home-fr-graph-proba", height: 2300, wait: 5, ContentView())
+            model.settings.course = "ro"
+            model.answerCourse = model.course
+            model.answerMarkdown = programme
+            try await shoot("home-fr-graph-ro", height: 1800, wait: 5, ContentView())
+            model.settings.course = "compilation"
+            model.answerCourse = model.course
+            model.answerMarkdown = "### Exercice 3, question 1\n\n\(automaton)"
+            try await shoot("home-fr-graph-automaton-dark", dark: true, height: 1300, wait: 5, ContentView())
+            try await shoot("graph-full", wait: 4, DrawingSheet(drawing: Drawing(id: 0, source: automaton, lang: "fr", step: 2)))
+        }
+    }
+
     func testTheSettings() async throws {
         try await withSettings {
             model.settings.lang = .fr

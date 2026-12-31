@@ -6330,8 +6330,22 @@
     if (m.divided && !told) m.y.label = m.shares ? "$\\frac{f_i}{a_i}$" : "$d_i = \\frac{n_i}{a_i}$";
     Object.assign(m.y, m.divided ? graduate(0, Math.max(...m.rows.map((r) => r.height))) : heights(m.rows.map((r) => r.value)));
   }
+  function nameOfF(m) {
+    const plain = (s) => s.replace(/\$/g, "").replace(/\\(?:left|right)(?![A-Za-z])/g, "").trim(), y = plain(m.y.label);
+    const own = new RegExp("^(?:\\\\math\\w+\\{\\s*P\\s*\\}|[Pp])\\s*\\(\\s*(\\p{L})\\s*=[^<>≤≥]*\\)$", "u").exec(y);
+    if (!y || own || new RegExp("^(?:p(?:_\\{?\\w+\\}?)?|p\\s*\\(\\s*\\p{Ll}(?:_\\{?\\w+\\}?)?\\s*\\)|probabilit(?:[ée]s?|y|ies))$", "iu").test(y)) m.y.label = own && new RegExp("\\p{Lu}", "u").test(own[1]) ? `$F_${own[1]}(x)$` : "$F(x)$";
+    const of = new RegExp("(?:\\(|≤|<=|\\\\leq?(?:slant)?(?![A-Za-z]))\\s*(\\p{Ll})\\s*\\)$", "u").exec(plain(m.y.label));
+    if (of && new RegExp("^(?:\\p{L}(?:_\\{?\\w+\\}?)?)?$", "u").test(plain(m.x.label))) m.x.label = `$${of[1]}$`;
+  }
+  function nameOfTotal(m) {
+    const y = m.y.label, letter = /^\$?([nf])(_\{?\w+\}?)?\$?$/.exec(y), word = /^((?:effectif|fr[ée]quence)(s?))(?=$| \()/i.exec(y), en2 = /^(count|frequenc(?:y|ies)|number)(?=s?(?:$| \())/i.exec(y);
+    if (letter) m.y.label = `$${letter[1].toUpperCase()}${letter[2] || "_i"}$`;
+    else if (word) m.y.label = `${word[1]} cumulé${/^f/i.test(word[1]) ? "e" : ""}${word[2]}${y.slice(word[1].length)}`;
+    else if (en2) m.y.label = `Cumulative ${y.charAt(0).toLowerCase()}${y.slice(1)}`;
+  }
   function readCumulative(m, lines, lang) {
     if (!readClasses(m, lines, lang)) return false;
+    nameOfTotal(m);
     const values = m.rows.map((r) => r.value.v), unit = m.rows.every((r) => r.value.percent) ? 1 : m.shares ? m.total : 0;
     const rising = values.length > 2 && values.every((v, k) => !k || v >= values[k - 1]) && (Math.abs(values[values.length - 1] - 1) < 5e-3 || Math.abs(values[values.length - 1] - 100) < 0.05 && /%/.test(m.y.label));
     let sum = 0;
@@ -6351,6 +6365,7 @@
   }
   function readSteps(m, lines, lang) {
     if (readBars(m, lines, lang) === false || !m.numeric) return false;
+    nameOfF(m);
     const values = m.rows.map((r) => r.value), sum = values.reduce((s, x) => s + x.v, 0), last = values[values.length - 1].v;
     const isF = values.length > 1 && Math.abs(last - 1) < 5e-3 && sum > 1.02 && values.every((x, k) => !k || x.v >= values[k - 1].v);
     m.warnings = [];
