@@ -293,3 +293,8 @@ test('a value read on a table or a graph of the sheet says so, in every course; 
     assert.match(system, /Lecture du tableau : …[^\n]*Lecture graphique : …[^\n]*Once per question, and never for a table or a graph that you make/, course);
   }
 });
+
+test('from a class diagram to tables: keys, associations, the three ways for an inheritance', () => {
+  const { system } = buildPrompt({ mode: 'solve', lang: 'fr', course: 'gl' });
+  for (const word of ['id_salle(pk)', 'one table per class', 'one single table', 'an attribute type', 'each (pk, fk)']) assert.ok(system.includes(word), word);
+});

@@ -218,3 +218,12 @@ test('Java collections: generics, iterators, lambdas and method references are w
   assert.match(dict('livres.removeIf(l -> l.getPrix() < 5);', 'java'), /parenthèse ouvrante L tiret supérieur L point get Prix/);
   assert.match(dict('livres.sort(Comparator.comparing(Livre::getTitre));', 'java'), /majuscule Livre double deux-points get Titre/);
 });
+
+test('a name with an underscore typed in a sentence keeps it for someone who writes', () => {
+  const typed = [].concat(heard('Salle(id_salle(pk), nom, #id_zone) : id_zone est une clé, x_1 et u_max non, _ceci_ non plus.', { dictation: true })).join(' ');
+  assert.match(typed, /I D tiret bas salle/);
+  assert.match(typed, /dièse I D tiret bas zone/);
+  assert.equal(typed.match(/tiret bas/g).length, 3);
+  // in code, each bracket and each mark of a key
+  assert.match(inline('Salle(id_salle(pk), nom)'), /majuscule Salle parenthèse ouvrante I D tiret bas salle parenthèse ouvrante P K parenthèse fermante virgule nom parenthèse fermante/);
+});

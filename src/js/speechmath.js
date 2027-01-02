@@ -1036,7 +1036,7 @@ const TERMINAL = {
     '&&': 'double ampersand', '||': 'double vertical bar', '++': 'plus plus', '--': 'dash dash', '..': 'dot dot', '**': 'double star' },
 };
 // a^n b^n, 0^n 1^n, a^{2n} b^m: words written with powers (p^k q^{n-k} is a product)
-const POWER_WORDS = /(?:^|[^A-Za-z\\\d.,])[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})\s*[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
+const POWER_WORDS = /(?:^|[^A-Za-z\\\d.,])[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})(?:\s|\\[,;: ]|[a-d01](?!\s*\^))*[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
 
 // `$ E' T' id`, `a b $`: the stack or the input of a parser (`$ gcc x.c` is a command)
 const STACK = /^(?=.*[$']|\d+ .*[A-Za-z])(?:\$|[A-ZÀ-Ý][\wà-ÿ]*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2})(?:\s+(?:\$|[A-ZÀ-Ý][\wà-ÿ]*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2}))*$/;
@@ -1251,7 +1251,7 @@ function wordsOfTerminals(tex, say) {
 // \varepsilon\text{-fermeture}(T), \varepsilon-f(T), \text{ε-closure}(T), e\text{-fermeture}(T)
 const CLOSURE = (() => {
   const any = '(f|F|[Ff]erm(?:etures?)?|FERM(?:ETURES?)?|[Cc]losure|CLOSURE|[Cc]l[ôo]ture)', long = '([Ff]ermetures?|FERMETURES?|[Cc]losure|CLOSURE|[Cc]l[ôo]ture)';
-  const text = String.raw`\\(?:text|mathrm|operatorname|textit|mathit)\s*\{\s*`, dash = String.raw`\{?-\}?\s*`;
+  const text = String.raw`\\(?:text|mathrm|operatorname|textit|mathit)\s*\{\s*`, dash = String.raw`(?:\{?-\}?|\\text\s*\{\s*-\s*\})\s*`;
   const after = (word) => String.raw`\s*(?:${dash}${word}(?![A-Za-z])|(?:${dash})?${text}-?\s*${word}\s*\})`;
   return new RegExp(String.raw`(?:\\(?:var)?epsilon(?![A-Za-z])|[εϵ])${after(any)}|${text}(?:[εϵ]|epsilon)\s*-\s*${any}\s*\}|(^|[^A-Za-z\\}])(?:e${after(long)}|${text}e\s*-\s*${long}\s*\})`, 'g');
 })();
@@ -3701,6 +3701,8 @@ function stripMarkdownLine(line) {
   return s.replace(/\\([*_`#~\[\]()>|-])/g, '$1');
 }
 
+// id_salle, #id_salle (not x_1, nor u_max, nor a word between _ _)
+const TYPED_NAME = /(^|[^\p{L}\p{N}_#/\\.:@&=-])(#?\p{L}[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)*_\p{L}[\p{L}\p{N}]+)(?![\p{L}\p{N}_])/gu;
 // u_n, (u_n), x_1: a lone letter with a subscript (but not snake_case words)
 const STRONG = /\\[a-zA-Z]+|[A-Za-z0-9)\]}]\^|\^\{|_\{|(?:^|[^A-Za-z])[A-Za-z]_[A-Za-z0-9]|[)\]]_[A-Za-z0-9]/;
 const WEAK = /^[A-Za-z0-9+\-*/=<>()[\]{}.,:;|!%^_'\\]+$/;
@@ -4155,6 +4157,8 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
     if (L.code === 'fr' && !display && /(?:^|[^\p{L}])(?:de|à)\s*$/iu.test(before.slice(-40)) && /^(?:les?|vecteur|une?)\b/.test(said)) said = JOIN + said;
     return display ? `\n${keep(said, true)}\n` : ` ${keep(said, true)} `;
   });
+  // id_salle, #id_salle, typed in a sentence: someone who writes needs the underscore
+  if (dictation && !prose) text = text.replace(TYPED_NAME, (_, pre, name) => pre + keep(dictatedCode(name, lang, { voices, letters, noted }).replace(/ /g, GLUE).split(BREAK).join(' ')));
   // x := 5, x <> y, written without $ nor `
   text = text.replace(/(^|[^ \t])[ \t]*:=[ \t]*/g, (_, pre) => `${pre} ${SAID[L.code === 'fr' ? 'fr' : 'en'].assign} `)
     .replace(/(^|\s)<>(?=[\s.,;:)]|$)/gm, (_, pre) => pre + TERMINAL[L.code === 'fr' ? 'fr' : 'en']['<>']);

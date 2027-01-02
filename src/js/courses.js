@@ -594,6 +594,18 @@ export const COURSES = [
         'part in the constructor (`private final`); an association class is a normal class with its attributes and two ' +
         'references; states are an enum with one attribute and one method per event that tests it. Underlined is static, ' +
         'italic is abstract.',
+      'From a class diagram to the relational model (modèle relationnel, schéma relationnel, tables): one line per table, in ' +
+        'backticks, with the keys marked as the sheet marks them, otherwise `Salle(id_salle(pk), nom, id_batiment(fk))`. A class ' +
+        'is a table with its key and its attributes; a one-to-many association puts the key of the "1" side as fk in the ' +
+        'table of the "many" side; a one-to-one association puts one fk, on the optional side if there is one; a many-to-many ' +
+        'association, or an association class, is a table with both keys, each (pk, fk), and the attributes of the ' +
+        'association; a composition puts the key of the whole in the table of the part; an association of a class with ' +
+        'itself is an fk named after the role. Inheritance, in the way the sheet asks for, otherwise the three with their ' +
+        'name: one table per class (the mother with the common attributes, one table per subclass with the same key as (pk, ' +
+        'fk) and its own attributes); one single table (all the attributes of all the classes and an attribute type, the ' +
+        'attributes of the other types are NULL); the mother with an attribute type and one table for the attributes of the ' +
+        'specialised classes, with the key (pk, fk). Then the fk of the associations of the diagram, in each way. No ' +
+        'attribute the diagram does not have, except the keys and type.',
       'Génie logiciel: the life cycles (cascade, prototypage, V, spirale, incrémental) with, for the V, spécification facing ' +
         'tests d\'acceptation, conception architecturale facing tests d\'intégration, conception détaillée facing tests ' +
         'unitaires; the quality factors of the course (validité, fiabilité, robustesse, extensibilité, réutilisabilité, ' +

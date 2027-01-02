@@ -176,9 +176,10 @@ ${essentials()}
 <dt>Code</dt><dd>“Code en minuscules et sans accent, sauf si je le dis” holds for the whole block. Then only “majuscule” and “avec accent” are said.</dd>
 <dt>Spaces</dt><dd>In a command or in what a program prints, “espace” is a space. If nothing is said before or after a sign, there is no space.</dd>
 <dt>Names</dt><dd>“en un seul mot”: no space inside the name (dateNaissance). “avec S à la fin”: write the silent S (notes, Factures).</dd>
-<dt>Tables</dt><dd>First the columns: “Tableau de 3 colonnes: Tâche; Durée; Prédécesseurs”. Then each row starts with its name (“ligne A”, “Tâche B”) and its cells follow in the order of the columns; “vide” is an empty cell. When the cells are said with their column (“colonne b: …”), the columns that are not said stay empty.</dd>
-<dt>Drawings</dt><dd>For a graph, an automaton, a tree or a curve, the app says how to draw it, step by step. The finished drawing is under the text on the screen.</dd>
-<dt>Big numbers</dt><dd>Said in parts: “mille 23” is 1023, “18 mille 500” is 18500, “2 millions, 300 mille” is 2300000.</dd>
+<dt>Tables</dt><dd>First its size: “Tableau à écrire: 3 colonnes, les titres et 4 lignes. Titres: Tâche; Durée; Prédécesseurs”, so you can draw the empty table. At the end: “Fin du tableau”. Each row starts with its name (“ligne A”, “Tâche B”) and its cells follow in the order of the columns; “vide” is an empty cell. When the cells are said with their column (“colonne b: …”), the columns that are not said stay empty.</dd>
+<dt>Drawings</dt><dd>“Dessin à faire” starts a graph, an automaton, a tree or a curve: the app says how to draw it, step by step, until “Fin du dessin”. The finished drawing is under the text on the screen.</dd>
+<dt>Read on the sheet</dt><dd>“Lecture du tableau” or “Lecture graphique” comes before values taken from a table or a graph of the exercise.</dd>
+<dt>Big numbers</dt><dd>Said in parts, with a silence between them: “mille 23” is 1023, “18 mille 500” is 18500, “2 millions, 300 mille” is 2300000.</dd>
 <dt>Paragraphs</dt><dd>In French and English language answers, “Nouveau paragraphe” and “À la ligne” are said, and the word asked for is spelled after its sentence.</dd>
 </dl>
 ${lookAlikes()}

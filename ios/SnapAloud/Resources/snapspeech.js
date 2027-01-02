@@ -3631,7 +3631,7 @@
         let k = i + 1;
         while (k < n && /\s/.test(line[k])) k++;
         if (typed && (i > 0 || ctx.str)) {
-          const said2 = saySpaces(line, i, k, L3, ctx);
+          const said2 = ctx.regex ? k - i === 1 ? L3.gap : L3.spaces.replace("{n}", String(k - i)) : saySpaces(line, i, k, L3, ctx);
           if (said2) out.push({ s: said2, lang: null });
           else if (out.length > first && !(ctx.str && line[i - 2] === "%" && new RegExp("^[cdjlmnst]['’]\\p{L}{2}", "iu").test(line.slice(k, k + 4)))) gaps.push(out.length);
         }
@@ -3986,7 +3986,7 @@
       }
       const op = OP_LIST.find((o) => rest.startsWith(o));
       if (op) {
-        say(ctx.dictation && ((ctx.str || ctx.text || ctx.sheet) && /^[<>]=$/.test(op) ? `${L3.sym[op[0]]} ${L3.sym["="]}` : L3.lit[op]) || L3.ops[op]);
+        say(ctx.dictation && ((ctx.str || ctx.text || ctx.sheet || ctx.regex) && /^[<>]=$/.test(op) ? `${L3.sym[op[0]]} ${L3.sym["="]}` : L3.lit[op]) || L3.ops[op]);
         i += op.length;
         continue;
       }
@@ -4302,6 +4302,7 @@
     if (inline) {
       ctx.text = false;
       ctx.lone = !language;
+      if (!language && /\(\?(?:[:=!]|<[=!])/.test(String(code))) ctx.regex = true;
       ctx.phrase = new RegExp("^\\p{L}+(?:[ ,]+\\p{L}+)+[.!?]?$", "u").test(String(code).trim());
       const only = String(code || "").trim();
       if (!only && code) return render([{ s: code.length === 1 ? L3.gap : L3.spaces.replace("{n}", String(code.length)), lang: null }], ctx);
@@ -10625,7 +10626,7 @@
       "**": "double star"
     }
   };
-  var POWER_WORDS = /(?:^|[^A-Za-z\\\d.,])[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})\s*[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
+  var POWER_WORDS = /(?:^|[^A-Za-z\\\d.,])[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})(?:\s|\\[,;: ]|[a-d01](?!\s*\^))*[a-d01]\s*\^\s*(?:[a-z]|\{\s*\d*[a-z][^{}]*\})/;
   var STACK = /^(?=.*[$']|\d+ .*[A-Za-z])(?:\$|[A-ZÀ-Ý][\wà-ÿ]*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2})(?:\s+(?:\$|[A-ZÀ-Ý][\wà-ÿ]*'*|[a-z]|id|num|nb|nombre|\d+|[^\w\s$'"]{1,2}))*$/;
   var RULE_CODE = /^(?:\(?\d+[).:]?\s+|M\[[^\]]+\]\]?\s*=\s*)?[A-Z]\w*'*\s*(?:→|->|::=)/;
   var MORE_CODE = /^\|(?:\s+(?:[A-Z]\w*'*|[a-z]|id|num|nb|nombre|ε|\d+|[^\w\s'"≤≥≠]{1,2}|'[^'\s]{1,12}'|"[^"\s]{1,12}"))+$/;
@@ -10792,7 +10793,7 @@
   }
   var CLOSURE = (() => {
     const any = "(f|F|[Ff]erm(?:etures?)?|FERM(?:ETURES?)?|[Cc]losure|CLOSURE|[Cc]l[ôo]ture)", long = "([Ff]ermetures?|FERMETURES?|[Cc]losure|CLOSURE|[Cc]l[ôo]ture)";
-    const text = String.raw`\\(?:text|mathrm|operatorname|textit|mathit)\s*\{\s*`, dash = String.raw`\{?-\}?\s*`;
+    const text = String.raw`\\(?:text|mathrm|operatorname|textit|mathit)\s*\{\s*`, dash = String.raw`(?:\{?-\}?|\\text\s*\{\s*-\s*\})\s*`;
     const after = (word) => String.raw`\s*(?:${dash}${word}(?![A-Za-z])|(?:${dash})?${text}-?\s*${word}\s*\})`;
     return new RegExp(String.raw`(?:\\(?:var)?epsilon(?![A-Za-z])|[εϵ])${after(any)}|${text}(?:[εϵ]|epsilon)\s*-\s*${any}\s*\}|(^|[^A-Za-z\\}])(?:e${after(long)}|${text}e\s*-\s*${long}\s*\})`, "g");
   })();
@@ -12881,6 +12882,7 @@
     }
     return s.replace(/\\([*_`#~\[\]()>|-])/g, "$1");
   }
+  var TYPED_NAME = new RegExp("(^|[^\\p{L}\\p{N}_#/\\\\.:@&=-])(#?\\p{L}[\\p{L}\\p{N}]+(?:_[\\p{L}\\p{N}]+)*_\\p{L}[\\p{L}\\p{N}]+)(?![\\p{L}\\p{N}_])", "gu");
   var STRONG = /\\[a-zA-Z]+|[A-Za-z0-9)\]}]\^|\^\{|_\{|(?:^|[^A-Za-z])[A-Za-z]_[A-Za-z0-9]|[)\]]_[A-Za-z0-9]/;
   var WEAK = /^[A-Za-z0-9+\-*/=<>()[\]{}.,:;|!%^_'\\]+$/;
   var PLAIN_WORD = /^(?:[A-Za-z]{2,}|(?:[cdjlmnst]|qu)['’][a-z]{2,})[.,;:!?]?$/i;
@@ -13278,6 +13280,7 @@ ${keep(said2)}
 ${keep(said2, true)}
 ` : ` ${keep(said2, true)} `;
     });
+    if (dictation && !prose) text = text.replace(TYPED_NAME, (_, pre, name) => pre + keep(dictatedCode(name, lang, { voices, letters, noted }).replace(/ /g, GLUE).split(BREAK).join(" ")));
     text = text.replace(/(^|[^ \t])[ \t]*:=[ \t]*/g, (_, pre) => `${pre} ${SAID[L3.code === "fr" ? "fr" : "en"].assign} `).replace(/(^|\s)<>(?=[\s.,;:)]|$)/gm, (_, pre) => pre + TERMINAL[L3.code === "fr" ? "fr" : "en"]["<>"]);
     if (!prose) {
       if (!proba && !shapes) text = drawnArrows(text, L3, { dictation, vertices, program });
@@ -14240,6 +14243,7 @@ ${keep(said2, true)}
         "The answer to a diagram question is the diagram; after it, one short sentence for a choice the text leaves open, and one to three sentences only if the sheet asks to justify.",
         `Description textuelle of a use case, with these titles in this order: Objectif, Acteurs, Préconditions, Postconditions, Scénario nominal (numbered steps), Scénarios alternatifs (A1… with the point where each starts and where the nominal one goes on), Scénarios d'exception (E1… "se termine en échec").`,
         "From UML to Java: inheritance is extends, an interface implements with @Override; 0..1 or 1 is a private reference; 0..* is `private List<B> lesB = new ArrayList<B>();`; a fixed number is an array; {ordered} a List; a qualified association a Map; both directions, one reference in each class, named after the role; a composition creates its part in the constructor (`private final`); an association class is a normal class with its attributes and two references; states are an enum with one attribute and one method per event that tests it. Underlined is static, italic is abstract.",
+        'From a class diagram to the relational model (modèle relationnel, schéma relationnel, tables): one line per table, in backticks, with the keys marked as the sheet marks them, otherwise `Salle(id_salle(pk), nom, id_batiment(fk))`. A class is a table with its key and its attributes; a one-to-many association puts the key of the "1" side as fk in the table of the "many" side; a one-to-one association puts one fk, on the optional side if there is one; a many-to-many association, or an association class, is a table with both keys, each (pk, fk), and the attributes of the association; a composition puts the key of the whole in the table of the part; an association of a class with itself is an fk named after the role. Inheritance, in the way the sheet asks for, otherwise the three with their name: one table per class (the mother with the common attributes, one table per subclass with the same key as (pk, fk) and its own attributes); one single table (all the attributes of all the classes and an attribute type, the attributes of the other types are NULL); the mother with an attribute type and one table for the attributes of the specialised classes, with the key (pk, fk). Then the fk of the associations of the diagram, in each way. No attribute the diagram does not have, except the keys and type.',
         "Génie logiciel: the life cycles (cascade, prototypage, V, spirale, incrémental) with, for the V, spécification facing tests d'acceptation, conception architecturale facing tests d'intégration, conception détaillée facing tests unitaires; the quality factors of the course (validité, fiabilité, robustesse, extensibilité, réutilisabilité, compatibilité, efficacité, portabilité, vérifiabilité, traçabilité, intégrité, facilité d'emploi); functional and non-functional needs; Scrum (Product Owner, Scrum Master, Developers; Sprint of 1 to 4 weeks, Planning, Daily of 15 minutes, Review, Retrospective; Product Backlog, Sprint Backlog, incrément).",
         'An automaton of the method: the states E1…, the events, then a table of the transitions (départ, événement, arrivée). A DFD: the entities, the processes P1…, the stores D1…, then the flows F1… with their direction ("F1 : de Adhérent vers P1, demande"), level by level; an entity never reaches a store without a process.'
       ]

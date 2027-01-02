@@ -188,3 +188,18 @@ test('numbered rules, the rules of a set and the blocks of a partition are said 
   assert.equal(one('$\\Pi_0 = \\{A, B\\} \\mid \\{C\\}$').replace(/^.*?égale /, ''), "l'ensemble A, B, barre, l'ensemble C.");
   assert.equal(one('$\\Pi_0 = \\{A, B\\} \\mid \\{C\\}$', { lang: 'en' }).replace(/^.*?equals /, ''), 'the set A, B, bar, the set C.');
 });
+
+test('symbols set side by side between two powers are one word, never a product', () => {
+  for (const md of ['$\\{1^n 0 1 0^m \\mid n, m \\geq 0\\}$', '$\\{a^n b c^m\\}$', '$\\{1^n\\,01\\,0^m\\}$']) assert.doesNotMatch(written(md), /fois|exposant/, md);
+  assert.match(written('$\\{1^n 0 1 0^m \\mid n, m \\geq 0\\}$'), /1 puissance N, 0 1, 0 puissance M tels que/);
+  // the dash of ε-f, alone in its \text{}
+  assert.equal(written('$\\varepsilon\\text{-}f(\\{1, 2\\})$'), written('$\\varepsilon\\text{-}\\text{f}(\\{1, 2\\})$'));
+  assert.match(written('$\\varepsilon\\text{-}f(\\{1, 2\\})$'), /^epsilon tiret F de/);
+});
+
+test('a regular expression that looks around: its two signs and its spaces are said', () => {
+  const regex = (code, lang) => written(`\`${code}\``, { lang });
+  assert.match(regex('(?<=\\$)\\d+'), /^parenthèse ouvrante point d'interrogation inférieur égal antislash dollar parenthèse fermante antislash D plus/);
+  assert.match(regex('(?<!Non )Valide'), /point d'interrogation inférieur point d'exclamation majuscule Non espace parenthèse fermante majuscule Valide/);
+  assert.match(regex('(?<!No )Entry', 'en'), /capital No space close/);
+});

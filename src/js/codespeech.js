@@ -842,7 +842,7 @@ function speakLine(line, L, ctx, out = []) {
       let k = i + 1;
       while (k < n && /\s/.test(line[k])) k++;
       if (typed && (i > 0 || ctx.str)) {
-        const said = saySpaces(line, i, k, L, ctx);
+        const said = ctx.regex ? (k - i === 1 ? L.gap : L.spaces.replace('{n}', String(k - i))) : saySpaces(line, i, k, L, ctx);
         if (said) out.push({ s: said, lang: null });
         // ("%d n'est": the word is known)
         else if (out.length > first && !(ctx.str && line[i - 2] === '%' && /^[cdjlmnst]['’]\p{L}{2}/iu.test(line.slice(k, k + 4)))) gaps.push(out.length);
@@ -1149,7 +1149,7 @@ function speakLine(line, L, ctx, out = []) {
     }
     if (rest.startsWith('//')) { say(L.slash2); i += 2; continue; }
     const op = OP_LIST.find((o) => rest.startsWith(o));
-    if (op) { say((ctx.dictation && ((ctx.str || ctx.text || ctx.sheet) && /^[<>]=$/.test(op) ? `${L.sym[op[0]]} ${L.sym['=']}` : L.lit[op])) || L.ops[op]); i += op.length; continue; }
+    if (op) { say((ctx.dictation && ((ctx.str || ctx.text || ctx.sheet || ctx.regex) && /^[<>]=$/.test(op) ? `${L.sym[op[0]]} ${L.sym['=']}` : L.lit[op])) || L.ops[op]); i += op.length; continue; }
     // a comparison in a program: i < 10 → "I inférieur à 10"
     if ((c === '<' || c === '>') && ctx.program && before && spaceAfter(i + 1) && operand) { say(L.cmp[c]); i++; continue; }
     // the same in a sentence (`n < 1`, `i > n`), where no language says whether it is a program:
@@ -1447,6 +1447,8 @@ export function codeToSpeech(code, lang = 'en', { language = '', inline = false,
   if (inline) {
     ctx.text = false;
     ctx.lone = !language;
+    // (?<=\$)\d+ : a regular expression, whose spaces and signs are all written
+    if (!language && /\(\?(?:[:=!]|<[=!])/.test(String(code))) ctx.regex = true;
     ctx.phrase = /^\p{L}+(?:[ ,]+\p{L}+)+[.!?]?$/u.test(String(code).trim());
     // one sign (`\`, `-`) or a space: its name
     const only = String(code || '').trim();
