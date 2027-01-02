@@ -467,7 +467,14 @@ export function readCheck(reply) {
   const text = String(reply || '');
   const found = [...text.matchAll(/^[ \t>*`#]*CHECK[ \t]*:[ \t*]*(OK|DIFFERENT)[ \t*`.]*$/gim)];
   const m = found.find((x) => /^different$/i.test(x[1])) || found[0];
-  if (!m) return { verdict: '', remarks: '' };
+  if (!m) {
+    // "CHECK: DIFFERENT - Question 1…" at the very start: the list goes on in the same line
+    const e = /^[\s>*`#]*CHECK[ \t]*:[ \t*]*(OK|DIFFERENT)[ \t*`]*(?:[-–—:.,;(][ \t*`]*|(?=\n))([\s\S]*)$/i.exec(text);
+    if (!e) return { verdict: '', remarks: '' };
+    // ("CHECK: OK, except question 2" says neither)
+    if (/^ok$/i.test(e[1])) return { verdict: /\d|\b(?:but|except|however|although|only|wait|mais|sauf|cependant|pourtant|attention)\b/i.test(e[2]) ? '' : 'ok', remarks: '' };
+    return e[2].trim() ? { verdict: 'different', remarks: e[2].trim() } : { verdict: '', remarks: '' };
+  }
   const remarks = text.slice(m.index + m[0].length).trim();
   if (/^ok$/i.test(m[1])) return { verdict: 'ok', remarks: '' };
   return remarks ? { verdict: 'different', remarks } : { verdict: '', remarks: '' };

@@ -75,19 +75,31 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
     /// One utterance as it was first queued, kept so it can be said again from any word.
     private struct Line {
-        let pieceId: Int
+        let piece: SpokenPiece
         let text: String
-        let voice: AVSpeechSynthesisVoice?
-        let rate: Float
-        /// Silence before it (a new question) and after it.
+        let lang: String
+        /// The last one of its piece: the writing pause comes after it.
+        let last: Bool
+        /// Silence before it (a new question).
         let lead: TimeInterval
-        let delay: TimeInterval
+        /// How it is said, with the settings of now (see `settingsChanged`).
+        var manner: Manner
+        var pieceId: Int { piece.id }
         /// A dictation group: after a pause it is said again whole, to be written down.
-        let slow: Bool
-        /// The words nobody writes, how fast they are said, and whether once is enough.
-        let asides: [String]
-        let asideRate: Float
-        let asidesOnce: Bool
+        var slow: Bool { piece.slow }
+        /// The words nobody writes.
+        var asides: [String] { piece.asides }
+    }
+
+    /// What the settings decide for a line.
+    private struct Manner {
+        var voice: AVSpeechSynthesisVoice?
+        var rate: Float
+        /// Silence after the line.
+        var delay: TimeInterval
+        /// How fast the words nobody writes are said, and whether once is enough.
+        var asideRate: Float
+        var asidesOnce: Bool
     }
 
     private let synthesizer = AVSpeechSynthesizer()
@@ -117,13 +129,6 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         // Code said by two voices: one utterance per segment, back to back; the writing pause
         // (dictation) comes after the last one only. They all carry the piece's id.
         let parts = piece.segments.isEmpty ? [VoiceSegment(text: piece.text, lang: piece.lang)] : piece.segments
-        let base = Double(AVSpeechUtteranceDefaultSpeechRate)
-        // Dictation: 60 % of the chosen speed, then the time to write the group down.
-        let speed = rate * (piece.slow ? 0.6 : 1)
-        let within = { (r: Double) in min(max(r, Double(AVSpeechUtteranceMinimumSpeechRate)), Double(AVSpeechUtteranceMaximumSpeechRate)) }
-        let rateValue = within(base * speed)
-        let asideRate = asidePace.factor.map { max(rateValue, within(base * rate * $0)) } ?? rateValue
-        let onlyAside = piece.asides.contains(piece.text)
         let starting = !isSpeaking
         var free = true
         if starting {
@@ -135,27 +140,53 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         if starting && !free { hold(); heldByInterruption = true }   // (a call: read once it is over)
         var chosen: [String: AVSpeechSynthesisVoice] = [:]           // one voice lookup per language
         for (k, part) in parts.enumerated() {
-            let partVoice = chosen[part.lang] ?? voice(for: part.lang, alongside: piece.lang)
-            chosen[part.lang] = partVoice
             let last = k == parts.count - 1
-            var delay: TimeInterval = 0
-            if last { delay = piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor, atLeast: onlyAside ? 0.3 : 0.9) : piece.isHeading ? 0.45 : 0.08 }
             let lead: TimeInterval = k == 0 && piece.isHeading && !script.isEmpty ? 0.6 : 0
-            script.append(Line(pieceId: piece.id, text: part.text, voice: partVoice, rate: Float(rateValue), lead: lead, delay: delay,
-                               slow: piece.slow, asides: piece.asides, asideRate: Float(asideRate), asidesOnce: asidePace == .once))
+            script.append(Line(piece: piece, text: part.text, lang: part.lang, last: last, lead: lead,
+                               manner: manner(of: piece, lang: part.lang, last: last, voices: &chosen)))
             // (paused, or about to start again after a jump: every line from the position is
             // queued when the reading goes on, this one included)
             if !restartScheduled && !held { enqueue(line: script.count - 1, from: 0) }
         }
     }
 
+    /// How a line of `piece` is said, with the settings of now. `voices`: the ones already looked up.
+    private func manner(of piece: SpokenPiece, lang: String, last: Bool, voices: inout [String: AVSpeechSynthesisVoice]) -> Manner {
+        let base = Double(AVSpeechUtteranceDefaultSpeechRate)
+        // Dictation: 60 % of the chosen speed, then the time to write the group down.
+        let speed = rate * (piece.slow ? 0.6 : 1)
+        let within = { (r: Double) in min(max(r, Double(AVSpeechUtteranceMinimumSpeechRate)), Double(AVSpeechUtteranceMaximumSpeechRate)) }
+        let rateValue = within(base * speed)
+        let asideRate = asidePace.factor.map { max(rateValue, within(base * rate * $0)) } ?? rateValue
+        let onlyAside = piece.asides.contains(piece.text)
+        var delay: TimeInterval = 0
+        if last { delay = piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor, atLeast: onlyAside ? 0.3 : 0.9) : piece.isHeading ? 0.45 : 0.08 }
+        let key = lang + "/" + piece.lang
+        let chosen = voices[key] ?? voice(for: lang, alongside: piece.lang)
+        voices[key] = chosen
+        return Manner(voice: chosen, rate: Float(rateValue), delay: delay, asideRate: Float(asideRate), asidesOnce: asidePace == .once)
+    }
+
+    /// The speed, the time to write or a voice was changed in the middle of a reading: the rest of it goes on
+    /// with the new choice, from the word being said (a dictation group from its start); a paused one later.
+    func settingsChanged() {
+        guard !script.isEmpty else { return }
+        var voices: [String: AVSpeechSynthesisVoice] = [:]
+        for index in script.indices {
+            let line = script[index]
+            script[index].manner = manner(of: line.piece, lang: line.lang, last: line.last, voices: &voices)
+        }
+        if isSpeaking && !isPaused { restart(at: groupStart(of: position)) }
+    }
+
     /// Queues line `index` from UTF-16 `offset` (the start of a word): in one go, or word by word
     /// when there is a pause between words.
     private func enqueue(line index: Int, from offset: Int) {
         let line = script[index]
-        let french = line.voice?.language.lowercased().hasPrefix("fr") ?? false
+        let manner = line.manner
+        let french = manner.voice?.language.lowercased().hasPrefix("fr") ?? false
         var chunks = Self.chunks(of: line.text, from: offset, wordByWord: wordPause > 0, french: french, asides: line.asides)
-        if line.asidesOnce {
+        if manner.asidesOnce {
             let needed = chunks.filter { chunk in chunk.aside.map { !wasSaid($0, before: chunk.offset, line: index) } ?? true }
             if !needed.isEmpty { chunks = needed }
         }
@@ -163,12 +194,12 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             let utterance = NumberedUtterance(string: Self.sayable(chunk.text, french: french))
             lastNumber += 1
             utterance.number = lastNumber
-            utterance.voice = line.voice
-            utterance.rate = chunk.aside != nil ? line.asideRate : chunk.number ? max(line.rate * 0.85, AVSpeechUtteranceMinimumSpeechRate) : line.rate
+            utterance.voice = manner.voice
+            utterance.rate = chunk.aside != nil ? manner.asideRate : chunk.number ? max(manner.rate * 0.85, AVSpeechUtteranceMinimumSpeechRate) : manner.rate
             if k == 0 && chunk.offset == 0 { utterance.preUtteranceDelay = line.lead }
             // (the time to write a dictation group is never cut short)
             let gap = chunk.number && wordPause == 0 && k < chunks.count - 1 ? (line.slow ? 0.55 : 0.35) : Self.gap(after: chunk.text, pause: wordPause)
-            utterance.postUtteranceDelay = k == chunks.count - 1 ? max(line.delay, gap) : gap
+            utterance.postUtteranceDelay = k == chunks.count - 1 ? max(manner.delay, gap) : gap
             queued[lastNumber] = (line.pieceId, Position(line: index, offset: chunk.offset))
             pending += 1
             synthesizer.speak(utterance)
@@ -390,12 +421,29 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     /// start, to be written down again. `back`: a few words earlier, when the last ones may not have been heard.
     func resume(back words: Int = 0) {
         guard isPaused else { return }
-        var from = position
-        if words > 0, from.line < script.count, let earlier = Self.step([script[from.line].text], from: Position(line: 0, offset: from.offset), words: -words) {
-            from.offset = earlier.offset         // (never before the start of its sentence)
+        var from = groupStart(of: position)
+        if words > 0, from.line < script.count, !script[from.line].slow {
+            // (never before the start of its sentence, which is several lines when two voices say it)
+            let first = Self.firstLine(of: script.map(\.pieceId), at: from.line)
+            let sentence = script[first...from.line].map(\.text)
+            if let earlier = Self.step(sentence, from: Position(line: from.line - first, offset: from.offset), words: -words) {
+                from = Position(line: first + earlier.line, offset: earlier.offset)
+            }
         }
-        if from.line < script.count && script[from.line].slow { from.offset = 0 }
         restart(at: from)
+    }
+
+    /// The start of the dictation group `from` is in (all of it is written down again); any other place as it is.
+    private func groupStart(of from: Position) -> Position {
+        guard from.line < script.count, script[from.line].slow else { return from }
+        return Position(line: Self.firstLine(of: script.map(\.pieceId), at: from.line), offset: 0)
+    }
+
+    /// The first of the lines that say the same piece as line `line` (code said by two voices is several lines).
+    nonisolated static func firstLine(of pieceIds: [Int], at line: Int) -> Int {
+        var first = line
+        while first > 0 && pieceIds[first - 1] == pieceIds[line] { first -= 1 }
+        return first
     }
 
     /// Pauses by emptying the synthesizer: nothing keeps the audio open, so earbuds see the sound

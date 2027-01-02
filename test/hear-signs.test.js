@@ -361,3 +361,29 @@ test('a rare sign is said, typed or in a formula, and never skipped', () => {
   check([['On a K ⊄ L et 3 ≢ 4.', "On a K n'est pas inclus dans L et 3 n'est pas équivalent à 4."], ['⌈x⌉ = 3', 'la partie entière supérieure de x égale 3.']], { course: 'proba' });
   check([['$K \\subseteq L$', 'capital K is a subset of or equal to capital L.'], ['$K ⊄ L$', 'capital K is not a subset of capital L.'], ['$K ⊋ L$', 'capital K strictly contains capital L.']], { course: 'proba', lang: 'en', dictation: true });
 });
+
+test('points typed without dollars, a member of a set, powers of ten, bars inside bars', async () => {
+  await import('../src/js/native-bridge.js');
+  const said = (t, course = '') => globalThis.SnapSpeech.speakPieces(t, 'fr', true, 'mixed', false, '', course).map((p) => p.text).join(' ');
+  assert.equal(said('A(4,3) est le point (4,3).', 'ro'), 'grand A de coordonnées 4, 3 est le point (4, 3).');
+  assert.equal(said('Sommets : (0,0), (4,0) et (2,6)', 'ro'), 'Sommets: (0, 0), (4, 0) et (2, 6).');
+  assert.equal(said('$(1,2) \\in \\Omega$', 'proba'), 'le couple 1, 2, appartient à oméga majuscule.');
+  // decimals stay decimals, and C(5,2) counts something
+  assert.equal(said('Une moyenne de (3,5)', 'proba'), 'Une moyenne de (3,5).');
+  assert.equal(said('E(0,5) et F(1,96)', 'proba'), 'grand E de 0,5 et grand F de 1,96.');
+  assert.equal(said('C(5,2) = 10'), 'C(5,2) égale 10.');
+  assert.equal(said('$1,5.10^{3}$'), '1,5 fois 10 au cube.');
+  assert.equal(said('$| |x| - |y| |$'), 'la valeur absolue de la valeur absolue de X, moins la valeur absolue de Y, fin de la valeur absolue.');
+  assert.match(said('$P(A | |X| > 2)$', 'proba'), /P de A sachant la valeur absolue de X supérieur à 2\.$/);
+  assert.match(said('$\\#\\Omega = 36$', 'proba'), /cardinal .*oméga majuscule égale 36\.$/);
+});
+
+test('hexadecimal digits keep their capitals, money stays money, a block in a list loses the indentation of the list', async () => {
+  await import('../src/js/native-bridge.js');
+  const said = (t, course = '') => globalThis.SnapSpeech.speakPieces(t, 'fr', true, 'mixed', false, '', course).map((p) => p.text).join(' ');
+  assert.equal(said('`0x3F`, `0xaB`, `0xff`', 'c'), '0 X puis 3 majuscule F, 0 X puis A majuscule B, 0 X F F.');
+  assert.equal(said('On gagne 1500 $, atteint pour $x = 3$.', 'ro'), 'On gagne mille 500 $, atteint pour X égale 3.');
+  assert.equal(said('Il coûte 5 $ ou 6 $.', 'ro'), 'Il coûte 5 $ ou 6 $.');
+  assert.doesNotMatch(said('- a\n  ```c\n  int x = 1;\n  ```\n- b', 'c'), /indentation/);
+  assert.match(said('- a\n  ```c\n  if (x) {\n    y = 1;\n  }\n  ```\n- b', 'c'), /indentation de 2 espaces/);
+});

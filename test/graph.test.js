@@ -309,3 +309,18 @@ test('classes of different widths: the marks of the axis; a point as the sign of
   assert.ok(steps('type: automaton\ninitial: 0\nfinal: 2\n0 -> 1 : [0-9]\n1 -> 2 : .\n2 -> 2 : [0-9]').includes('Flèche de 1 vers 2 : le caractère point.'));
   assert.match(steps('type: lp\nmax: 40x + 30y\nx + y <= 12\n2x + y <= 16\nx >= 0\ny >= 0').join('\n'), /En pointillés, la droite \$Z = 40x \+ 30y = 400\$, par le point \$x = 0\$, \$y = \\frac\{40\}\{3\}\$, environ 13,33 et le point \$x = 10\$, \$y = 0\$\./);
 });
+
+test('named lines of a linear program, the sign ; on an arrow, a curve beside an axis it never touches', () => {
+  const lp = steps('type: lp\nmax: x + 2y\n(D_1): -x + y <= 2\n(D_2): x + y <= 8').join('\n');
+  assert.match(lp, /D_1.*-x \+ y/);
+  assert.match(lp, /D_2.*x \+ y/);
+  assert.match(lp, /3 et 5/);
+  assert.match(steps('type: automaton\ninitial: q0\nfinal: q1\nq0 -> q1 : ;').join('\n'), /Flèche de .*q0.* vers .*q1.* : .*;/);
+  const ln = steps('type: curve\nf(x) = \\ln(x) : 0 < x < 4').join('\n');
+  assert.match(ln, /Contre l'axe vertical, elle descend sans fin, sans toucher/);
+  assert.doesNotMatch(ln, /^En \$?0\$?, /m);
+  assert.match(steps('type: curve\nf(x) = 1/x : x > 0').join('\n'), /elle monte sans fin, sans toucher/);
+  const root = steps('type: curve\nf(x) = \\sqrt{x} : 0 < x < 4').join('\n');
+  assert.match(root, /^En \$?0\$?, un point à la hauteur \$?0\$?\.$/m);
+  assert.doesNotMatch(root, /sans fin/);
+});

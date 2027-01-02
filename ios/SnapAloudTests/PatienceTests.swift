@@ -62,6 +62,13 @@ final class PatienceTests: XCTestCase {
         XCTAssertEqual(StubGemini.models.count, 4)
     }
 
+    func testAModelThatThinksAgainInTheMiddleIsNotSilent() async throws {
+        let client = GeminiClient(session: StubGemini.session([(status: 3, body: half.body + thinking.body + thinking.body + answer.body)]))
+        let (result, others) = try await ask(client, canRestart: false)          // (1.8 s between two words, `pause` is 1)
+        XCTAssertEqual(result.text, "La moiRéponse")
+        XCTAssertEqual(others, [])
+    }
+
     func testAnAnswerThatStopsGrowing() async throws {
         // nothing read aloud yet: another model writes the whole of it
         let restart = GeminiClient(session: StubGemini.session([half, answer]))

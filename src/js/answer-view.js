@@ -3,7 +3,7 @@
 // Swift calls SnapAnswer.show(…) as the answer arrives and SnapAnswer.mark(id) as it is read.
 
 import 'katex/contrib/mhchem';                                       // \ce{H2O}
-import { renderMarkdown, PIECE_MARK } from './markdown.js';
+import { renderMarkdown, PIECE_MARK, isTableRow, CODE_IN_ITEM, EMPTY_QUOTE } from './markdown.js';
 import { rawPieces } from './chunker.js';
 import { fixMath } from './mathfix.js';
 import { wireCards, showStep, fullCard, stepForPiece } from './uml-view.js';
@@ -88,12 +88,17 @@ const INDENTED_CODE = new RegExp(`^[ \\t]+\`\`\`(?![ \\t]*(?:${DRAWN_NAMES})(?![
  * piece of Markdown it was made from (several can come from the same one).
  */
 export function matchPassages(markdown, pieces) {
-  const raw = rawPieces(markdown);
+  return placePieces(markdown, pieces, false).found;
+}
+
+/** A language course is cut differently ("M. Dupont" stays whole): the cut that finds more of the pieces is the one used. */
+function placePieces(markdown, pieces, prose) {
+  const raw = rawPieces(markdown, { prose });
   const list = raw.map((s) => s.trim());
   // the number a passage gets on the page: table rows after the first, rules and blanks have no mark
   let count = -1;
   const numbers = list.map((s, k) => {
-    const unmarked = !s || /^(?:[-*_]\s*){3,}$/.test(s) || (s.startsWith('|') && k > 0 && list[k - 1].startsWith('|'))
+    const unmarked = !s || /^(?:[-*_]\s*){3,}$/.test(s) || (isTableRow(s) && k > 0 && isTableRow(list[k - 1])) || EMPTY_QUOTE.test(s) || startsCode(raw[k])
       || INDENTED_CODE.test(fixMath(raw[k]));                         // (under an item of a list)
     if (!unmarked) count++;
     return Math.max(count, 0);
@@ -107,16 +112,20 @@ export function matchPassages(markdown, pieces) {
     at = k;
     found.set(id, numbers[k]);
   }
-  return found;
+  return { found, prose, missing: pieces.length - found.size };
 }
+const startsCode = (raw) => { const m = CODE_IN_ITEM.test(raw) && raw.slice(raw.indexOf('```')); return !!m && !DRAWN_START.test(m); };
+const DRAWN_START = new RegExp(`^\`\`\`[ \\t]*(?:${DRAWN_NAMES})(?![\\p{L}\\p{N}_-])`, 'iu');
 
 function show(markdown, pieces, lang, arriving, now) {
   document.documentElement.lang = lang === 'fr' ? 'fr' : 'en';
   if (!markdown.startsWith(last.slice(0, 60)) || !markdown) { steps.clear(); followed = -1; }     // another answer
   last = markdown;
-  root.innerHTML = renderMarkdown(markdown, { lang, arriving, marks: true });
+  let cut = placePieces(markdown, pieces || [], false);
+  if (cut.missing) { const other = placePieces(markdown, pieces || [], true); if (other.missing < cut.missing) cut = other; }
+  root.innerHTML = renderMarkdown(markdown, { lang, arriving, marks: true, prose: cut.prose });
   numberPassages();
-  passages = matchPassages(markdown, pieces || []);
+  passages = cut.found;
   drawings = new Map();
   for (const card of cards()) {
     const n = Number(card.dataset.n);

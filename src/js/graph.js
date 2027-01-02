@@ -388,7 +388,13 @@ function readCurve(m, lines, lang) {
   for (const p of pieces) describe(p, m.x, lang);
   // a level that a curve gets closer to
   for (const p of pieces) for (const v of p.levels) if (v && !m.lines.some((s) => s.y !== undefined && Math.abs(s.y - v) < 1e-9)) m.lines.push({ md: `$y = ${tex(v, lang)}$`, y: v, slope: 0 });
-  const seen = [...pieces.flatMap((p) => p.line.map((q) => q.y)), ...m.points.map((p) => p[1].v), ...straight.filter((s) => s.y !== undefined).map((s) => s.y)].filter(Number.isFinite).sort((a, b) => a - b);
+  // (a curve without limit at one end: the height of its points, and a bit more)
+  const heights = (p) => {
+    if (!p.marks || !(p.opens || p.ends)) return p.line.map((q) => q.y);
+    const ys = p.marks.map((q) => q.y), low = Math.min(...ys), high = Math.max(...ys), more = (high - low || Math.abs(high) || 1) * 0.6;
+    return p.line.map((q) => Math.max(low - (p.opens < 0 || p.ends < 0 ? more : 0), Math.min(high + (p.opens > 0 || p.ends > 0 ? more : 0), q.y)));
+  };
+  const seen = [...pieces.flatMap(heights), ...m.points.map((p) => p[1].v), ...straight.filter((s) => s.y !== undefined).map((s) => s.y)].filter(Number.isFinite).sort((a, b) => a - b);
   // (a curve that shoots up is cut where it leaves the rest)
   const q = (share) => seen[Math.floor((seen.length - 1) * share)], span = q(0.95) - q(0.05) || 1;
   Object.assign(m.y, graduate(Math.max(seen[0], q(0.05) - 2 * span), Math.min(seen[seen.length - 1], q(0.95) + 2 * span), { parts: 6 }));
@@ -415,7 +421,7 @@ function readCurve(m, lines, lang) {
     fn.pieces.sort((a, b) => a.a - b.a);
     const area = fn.pieces.reduce((s, p) => s + p.line.slice(1).reduce((t, q, k) => t + (q.x - p.line[k].x) * (q.y + p.line[k].y) / 2, 0), 0);
     const density = Math.abs(area - 1) < 0.05 && fn.pieces.every((p) => p.line.every((q) => q.y >= 0)), top = Math.max(...fn.pieces.flatMap((p) => p.line.map((q) => Math.abs(q.y))));
-    const jump = (x, y1, y2) => { if (Math.abs(x) > 1e-9 && Math.abs(y1 - y2) > top * 0.1) m.drops.push({ x, y1: Math.min(y1, y2), y2: Math.max(y1, y2) }); };
+    const jump = (x, y1, y2) => { if (fn.pieces.some((p) => (p.opens && p.a === x) || (p.ends && p.b === x))) return; if (Math.abs(x) > 1e-9 && Math.abs(y1 - y2) > top * 0.1) m.drops.push({ x, y1: Math.min(y1, y2), y2: Math.max(y1, y2) }); };
     fn.pieces.forEach((p, k) => {
       const before = fn.pieces[k - 1], after = fn.pieces[k + 1];
       if (before && Math.abs(before.b - p.a) < 1e-9) jump(p.a, before.last.y, p.first.y); else if (density && Number.isFinite(p.a)) jump(p.a, 0, p.first.y);
@@ -461,11 +467,12 @@ function domain(text, letter, given) {
 }
 /** How far beyond `from` a piece without an end is worth drawing. */
 function reach(p, way, low, high, size) {
-  const from = way > 0 ? high : low, seen = [...Array.from({ length: 21 }, (_, k) => low + (high - low) * k / 20), ...[0.001, 0.01, 0.1, 0.3, 1].map((k) => from + way * size * k)].filter((x) => x >= p.a && x <= p.b).map(p.f).filter(Number.isFinite);
+  // (1/x from 0 on: what is right against 0 says nothing of the size)
+  const from = way > 0 ? high : low, seen = [...Array.from({ length: 21 }, (_, k) => low + (high - low) * k / 20), ...(Number.isFinite(p.f(from)) ? [0.001, 0.01, 0.1, 0.3, 1] : [0.3, 1, 3]).map((k) => from + way * size * k)].filter((x) => x >= p.a && x <= p.b).map(p.f).filter(Number.isFinite);
   const end = limit(p, way), span = Math.max(...seen.map((y) => Math.abs(y - (end ?? 0))));
   if (Math.max(...seen) - Math.min(...seen) < 1e-9) return size * 0.25;
   if (end !== null) for (let d = size * 0.25; d < size * 1e6; d *= 1.2) if (Math.abs(p.f(from + way * d) - end) < span * 0.03) return d;
-  return size;
+  return low === high ? size * 4 : size;
 }
 /** What a piece gets closer and closer to, far away; null when it goes on for ever. */
 function limit(p, way) {
@@ -475,8 +482,17 @@ function limit(p, way) {
 /** What a piece looks like between the ends of the axis: its points, flat, straight, rising… */
 function describe(p, axis, lang) {
   const a = Math.max(p.a, axis.from), b = Math.min(p.b, axis.to), n = 160, eps = (b - a) * 1e-9;
-  const at = (x) => ({ x, y: p.f(Math.min(b - (Number.isFinite(p.b) ? eps : 0), Math.max(a + (Number.isFinite(p.a) ? eps : 0), x))) });
-  p.line = Array.from({ length: n + 1 }, (_, k) => at(a + (b - a) * k / n)).map((q) => ({ x: q.x, y: Math.abs(q.y) < 1e-6 ? 0 : q.y }));
+  // (sin x / x in 0: its value right beside)
+  const at = (x) => ({ x, y: Number.isFinite(p.f(x)) ? p.f(x) : p.f(Math.min(b - (Number.isFinite(p.b) ? eps : 0), Math.max(a + (Number.isFinite(p.a) ? eps : 0), x))) });
+  // an end where the height has no limit (ln x and 1/x in 0): 1 up, -1 down, 0 elsewhere
+  const open = (x, way) => {
+    if (Number.isFinite(p.f(x))) return 0;
+    const y = p.f(x + way * eps), z = p.f(x + way * eps * 1000);
+    return Number.isFinite(y) && Number.isFinite(z) && Math.abs(y - z) < 1e-2 * (1 + Math.abs(z)) ? 0 : y > z ? 1 : -1;
+  };
+  p.opens = Number.isFinite(p.a) && a === p.a ? open(a, 1) : 0; p.ends = Number.isFinite(p.b) && b === p.b ? open(b, -1) : 0;
+  const close = (k) => (k === 0 && p.opens ? a + (b - a) * 1e-3 : k === n && p.ends ? b - (b - a) * 1e-3 : a + (b - a) * k / n);
+  p.line = Array.from({ length: n + 1 }, (_, k) => at(close(k))).map((q) => ({ x: q.x, y: Math.abs(q.y) < 1e-6 ? 0 : q.y }));
   const ys = p.line.map((q) => q.y), good = ys.filter(Number.isFinite), high = Math.max(...good), low = Math.min(...good), scale = Math.max(Math.abs(high), Math.abs(low)) || 1;
   p.first = { x: a, y: clear(p.line[0].y) }; p.last = { x: b, y: clear(p.line[n].y) };
   p.flat = high - low < 1e-7 * scale || high === low;
@@ -487,14 +503,16 @@ function describe(p, axis, lang) {
   // how its height is written: as in the formula when it is a number there
   const told = readNumber(p.body, lang);
   p.md = told ? told.md : p.flat && /\p{L}/u.test(plainMaths(p.body)) ? `$${p.body.replace(/\$/g, '')}$` : number(p.first.y, lang);
-  p.near = p.flat || p.straight ? null : p.b === Infinity ? limit(p, 1) : p.way === 'down' && low >= 0 && low < high * 0.04 ? 0 : null;
+  p.near = p.flat || p.straight ? null : p.b === Infinity ? limit(p, 1) : p.way === 'down' && !p.opens && low >= 0 && low < high * 0.04 ? 0 : null;
   p.start = p.flat || p.straight || p.a !== -Infinity ? null : limit(p, -1);
   p.levels = [p.near, p.start].filter((v) => v !== null);
   if (p.flat || p.straight) return;
   // the points to place: on graduations, and the top or the bottom of the curve
   const inside = axis.ticks.filter((t) => t > a + eps * 10 && t < b - eps * 10), marks = [a, ...inside, b];
   const every = Math.max(1, Math.ceil(marks.length / 6));
-  p.marks = marks.filter((_, k) => k % every === 0 || k === marks.length - 1);
+  // (beside an end without limit, a point close to it shows where the curve goes)
+  const beside = [p.opens && a + axis.step / 2, p.ends && b - axis.step / 2].filter((x) => x !== 0 && x > a && x < b);
+  p.marks = [...new Set([...marks.filter((_, k) => k % every === 0 || k === marks.length - 1), ...beside].map(tidy))].sort((c, d) => c - d);
   if (!p.way) {
     const k = ys.indexOf(high), l = ys.indexOf(low), turn = k > 0 && k < n ? k : l > 0 && l < n ? l : -1;
     if (turn > 0) {
@@ -506,7 +524,7 @@ function describe(p, axis, lang) {
       p.marks = [...p.marks.filter((t) => Math.abs(t - x) > axis.step * 0.3), x].sort((c, d) => c - d);
     }
   }
-  p.marks = p.marks.map((x) => ({ x: tidy(x), y: clear(at(x).y) })).filter((q) => Number.isFinite(q.y));
+  p.marks = p.marks.map((x) => ({ x: tidy(x), y: clear(at(x).y) })).filter((q) => Number.isFinite(q.y) && !(p.opens && q.x <= a + eps) && !(p.ends && q.x >= b - eps));
 }
 const clear = (y) => (Math.abs(y) < 1e-6 ? 0 : tidy(Number(y.toPrecision(7))));
 
@@ -740,13 +758,13 @@ function setTest(source, find) {
 /* lp: "max: 3x + 5y", then the constraints, with or without a name ("Bois : x + 2y <= 14"); "corners: O(0 ; 0), P(4 ; 0)" the
    names the answer gives to the vertices, "points: A(0 ; 7), B(14 ; 0)" the ones that give the lines, "level: 12" a first
    line z = 12, "path: O -> P -> Q" the vertices the simplex goes through. */
-const LABEL = /^\s*\$?\s*(?:(\(\s*\p{L}[\p{L}\p{N}_{}'’]{0,9}\s*\))\s*\$?\s*[:.]?(?!\s*[-+−*/<>=≤≥\\])|(\p{L}[\p{L}\p{N}_{} '’.-]{0,34}?)\s*\$?\s*[:)])\s*/u;
+const LABEL = /^\s*\$?\s*(?:(\(\s*\p{L}[\p{L}\p{N}_{}'’]{0,9}\s*\))\s*\$?\s*(?:[:.]|(?!\s*[-+−*/<>=≤≥\\]))|(\(\s*\d{1,2}\s*\))\s*\$?\s*:|(\p{L}[\p{L}\p{N}_{} '’.-]{0,34}?)\s*\$?\s*[:)])\s*/u;
 const BEHIND = /\s+[([]\s*([^()[\]<>=≤≥]*(?:\p{L}{3}|\p{Lu}_?\{?\d)[^()[\]<>=≤≥]*)[)\]]\s*\$?\s*$/u;
 /** The name of a constraint and the constraint: "(D_1) : x + y <= 4", "x + y <= 4 (bois)". */
 function labelled(line) {
-  const front = LABEL.exec(line), back = front ? null : BEHIND.exec(line), name = front ? front[1] || front[2] : back ? back[1] : '';
+  const front = LABEL.exec(line), back = front ? null : BEHIND.exec(line), name = front ? front[1] || front[2] || front[3] : back ? back[1] : '';
   const rest = front ? line.slice(front[0].length) : back ? line.slice(0, back.index) : line, letter = /^\(?\s*(\p{L})_?\{?(\d+)\}?\s*\)?$/u.exec(name.trim());
-  return { rest: rest.trim(), name: letter ? `$(${letter[1]}_${letter[2].length > 1 ? `{${letter[2]}}` : letter[2]})$` : named(name.replace(/^\(\s*|\s*\)$/g, '').trim()) };
+  return { rest: rest.trim(), name: front && front[2] ? name.replace(/\s/g, '') : letter ? `$(${letter[1]}_${letter[2].length > 1 ? `{${letter[2]}}` : letter[2]})$` : named(name.replace(/^\(\s*|\s*\)$/g, '').trim()) };
 }
 const CORNER = /\$?(\p{Lu}(?:_?\{?\d+\}?)?['′’]?)\$?\s*[:=]?\s*\(([^()<>=≤≥]*)\)/u;
 function readProgram(m, lines, lang) {
@@ -970,7 +988,8 @@ function readNetwork(m, lines, lang) {
     }
   }
   for (const l of lines) {
-    const t = arrowLine(l.trim().replace(/;$/, '')), start = auto && /^(?:\[\*\]|(?:start|d[ée]but|d[ée]part|init)(?!\w))?\s*(?:-{1,2}>|→|\\to(?![A-Za-z]))\s*([^:]+)$/i.exec(t), stop = auto && /^(.+?)\s*(?:-{1,2}>|→)\s*\[\*\]/.exec(t);
+    // (the ";" of "q0 -> q1 : ;" is the sign that is read)
+    const t = arrowLine(auto && /[:,]\s*;$/.test(l.trim()) ? l.trim() : l.trim().replace(/;$/, '')), start = auto && /^(?:\[\*\]|(?:start|d[ée]but|d[ée]part|init)(?!\w))?\s*(?:-{1,2}>|→|\\to(?![A-Za-z]))\s*([^:]+)$/i.exec(t), stop = auto && /^(.+?)\s*(?:-{1,2}>|→)\s*\[\*\]/.exec(t);
     if (start) { for (const s of cutNames(start[1])) add(m.initial, node(s)); continue; }
     if (stop) { add(m.finals, node(stop[1])); continue; }
     const e = ARROW.exec(t);
@@ -1246,12 +1265,15 @@ export function graphSteps(m, lang = 'fr') {
           if (p.straight) return step(id, `De ${X(a)} à ${X(b)}, un segment : il part de la hauteur ${Y(p.first.y)} et arrive à la hauteur ${Y(p.last.y)}.`, `From ${X(a)} to ${X(b)}, a straight line: it starts at height ${Y(p.first.y)} and ends at height ${Y(p.last.y)}.`);
           const way = p.way === 'up' ? (fr ? 'qui monte' : 'that rises') : p.way === 'down' ? (fr ? 'qui descend' : 'that falls') : p.turn ? (p.turn.top ? (fr ? 'qui monte puis descend' : 'that rises, then falls') : fr ? 'qui descend puis remonte' : 'that falls, then rises') : '';
           const close = p.near === null ? '' : p.near === 0 ? (fr ? " et se rapproche de l'axe sans le toucher" : ' and gets closer to the axis without touching it') : fr ? ` et se rapproche de la hauteur ${Y(p.near)} sans l'atteindre` : ` and gets closer to height ${Y(p.near)} without reaching it`;
+          const wall = (v) => (Math.abs(v) < 1e-9 ? (fr ? "l'axe vertical" : 'the vertical axis') : fr ? `la verticale en ${X(v)}` : `the vertical line at ${X(v)}`);
+          const walls = [[p.opens, a], [p.ends, b]].filter((w) => w[0]).map(([s, v]) => (fr ? ` Contre ${wall(v)}, elle ${s > 0 ? 'monte' : 'descend'} sans fin, sans toucher.` : ` Against ${wall(v)}, it goes ${s > 0 ? 'up' : 'down'} for ever, without touching.`)).join('');
+          if (m.letters && walls) return step(id, `${from}, une courbe ${way}${close}.${walls}`, `${from}, a curve ${way}${close}.${walls}`);
           if (m.letters) return step(id, `${from}, une courbe ${way} : elle part de la hauteur ${Y(p.first.y)}${close || ` et arrive à la hauteur ${Y(p.last.y)}`}.`, `${from}, a curve ${way}: it starts at height ${Y(p.first.y)}${close || ` and ends at height ${Y(p.last.y)}`}.`);
           p.marks.forEach((q, j) => {
             const top = p.turn && Math.abs(q.x - p.turn.x) < 1e-9;
             step(`q:${i}:${k}:${j}`, `En ${n(q.x)}, un point à la hauteur ${n(q.y)}${top ? (p.turn.top ? " : c'est le sommet" : " : c'est le point le plus bas") : ''}.`, `At ${n(q.x)}, a point at height ${n(q.y)}${top ? (p.turn.top ? ': it is the top' : ': it is the lowest point') : ''}.`);
           });
-          return step(id, `Reliez ces points par une courbe ${way}${close}.`, `Join these points with a curve ${way}${close}.`);
+          return step(id, `Reliez ces points par une courbe ${way}${close}.${walls}`, `Join these points with a curve ${way}${close}.${walls}`);
         });
       });
       const X = (v) => (m.letters ? mark(m.x, v, lang) : n(v)), floor = m.drops.filter((d) => !d.y1 || !d.y2);

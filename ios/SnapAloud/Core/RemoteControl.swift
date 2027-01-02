@@ -23,6 +23,11 @@ final class RemoteControl {
     /// False: each press is handed over at once on its own (one press set to "go back": pressing
     /// again goes back further, it doesn't count as 2). "Next" still counts 2 and "previous" 3.
     var countsPresses = true
+    /// Of 2 ("next") and 3 ("previous"), those set to skip ahead or go back: such a command is handed over at
+    /// once, so that sending it again skips further.
+    var atOnce: Set<Int> = []
+    /// "Next" or "previous" is among the presses being counted.
+    private var counted = false
     private let window: TimeInterval
     private var count = 0
     private var timer: Task<Void, Never>?
@@ -64,6 +69,7 @@ final class RemoteControl {
             timer?.cancel()
             timer = nil
             count = 0
+            counted = false
             absorbing = false
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         }
@@ -105,6 +111,13 @@ final class RemoteControl {
             onPresses?(min(weight, 3), kind)
             return
         }
+        if weight > 1 && atOnce.contains(weight) {
+            timer?.cancel()
+            absorbing = false
+            fire()                               // (a press still being counted came first)
+            onPresses?(weight, kind)
+            return
+        }
         timer?.cancel()
         if absorbing {
             // more presses right after a full count of 3: part of the same gesture, ignored
@@ -112,7 +125,9 @@ final class RemoteControl {
             return
         }
         lastKind = kind
-        count = min(3, count + weight)
+        // (they are whole gestures already: "next" sent twice isn't 3 presses)
+        if weight > 1 { counted = true }
+        count = counted ? max(count, min(3, weight)) : min(3, count + weight)
         if count >= 3 {
             fire()
             absorbing = true
@@ -143,6 +158,7 @@ final class RemoteControl {
     private func fire() {
         let total = count
         count = 0
+        counted = false
         timer = nil
         if total > 0 { onPresses?(total, lastKind) }
     }

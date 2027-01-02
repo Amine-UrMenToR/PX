@@ -49,7 +49,7 @@ const SYM_CS = {
   Rightarrow: 'implies', implies: 'implies', Longrightarrow: 'implies',
   Leftarrow: 'impliedby', impliedby: 'impliedby', Longleftarrow: 'impliedby',
   Leftrightarrow: 'iff', iff: 'iff', Longleftrightarrow: 'iff', mapsto: 'mapsto', longmapsto: 'mapsto',
-  uparrow: 'up', nearrow: 'up', downarrow: 'down', searrow: 'down',
+  uparrow: 'arrowUp', nearrow: 'up', downarrow: 'arrowDown', searrow: 'down',
   in: 'in', notin: 'notin', ni: 'ni', subset: 'subset', subseteq: 'subseteq', subsetneq: 'subsetneq', varsubsetneq: 'subsetneq',
   supset: 'supset', supseteq: 'supseteq', supsetneq: 'supsetneq', varsupsetneq: 'supsetneq', cup: 'cup', cap: 'cap',
   setminus: 'setminus', smallsetminus: 'setminus', emptyset: 'emptyset', varnothing: 'emptyset',
@@ -76,7 +76,7 @@ const SYM_CH = {
   '≤': 'le', '≥': 'ge', '⩽': 'le', '⩾': 'ge', '≠': 'ne', '≈': 'approx', '≃': 'approx', '≡': 'equiv', '∼': 'sim', '≅': 'cong',
   '∝': 'propto', '≪': 'll', '≫': 'gg',
   '→': 'to', '⟶': 'to', '⇝': 'leadsto', '↝': 'leadsto', '←': 'gets', '⟵': 'gets', '↔': 'leftrightarrow', '⇒': 'implies', '⟹': 'implies', '⇌': 'equilibrium',
-  '⇐': 'impliedby', '⇔': 'iff', '⟺': 'iff', '↦': 'mapsto', '↑': 'up', '↓': 'down',
+  '⇐': 'impliedby', '⇔': 'iff', '⟺': 'iff', '↦': 'mapsto', '↑': 'arrowUp', '↓': 'arrowDown',
   '∈': 'in', '∉': 'notin', '∋': 'ni', '⊂': 'subset', '⊆': 'subseteq', '⊃': 'supset', '⊇': 'supseteq',
   '∪': 'cup', '∩': 'cap', '∖': 'setminus', '∅': 'emptyset', '∀': 'forall', '∃': 'exists', '∄': 'nexists',
   '¬': 'not', '∧': 'wedge', '∨': 'vee', '⊕': 'oplus', '⊗': 'otimes',
@@ -351,7 +351,7 @@ function readNumber(rest, decimalComma) {
     m = /^\d+\{,\}\d+/.exec(rest);                                              // 3{,}14
     if (m) return [m[0].length, m[0].replace('{,}', '.')];
   } else {
-    m = /^\d+(?:\{,\}\d+|,\d+(?![\d,]))/.exec(rest);                            // 3{,}14 or 3,14
+    m = /^\d+(?:\{,\}\d+|,\d+(?![\d,]|\{,\}|\.(?!10\s*\^)\d))/.exec(rest);                            // 3{,}14 or 3,14
     if (m) return [m[0].length, m[0].replace('{,}', ',')];
   }
   m = /^\d*\.\d+|^\d+/.exec(rest);
@@ -1853,8 +1853,14 @@ class Speaker {
     return group.body.some(random);
   }
 
+  /** (f ∘ g)(x), (f ∘ g)'(x): a function between brackets, never a factor. */
+  isComposed(n) {
+    const g = n.t === 'script' && !(n.sub && n.sub.length) && !(n.sup && n.sup.length && !isNegOne(n.sup)) ? n.base : n;
+    return !!g && g.t === 'group' && g.open === '(' && g.body.length > 2 && g.body.slice(1, -1).some((x) => x.t === 'sym' && x.k === 'circ');
+  }
+
   isCall(n, group) {
-    if (this.isGrowth(n, group) || this.isMoment(n, group)) return true;
+    if (this.isGrowth(n, group) || this.isMoment(n, group) || this.isComposed(n)) return true;
     if (this.proba && n.t === 'script' && !(n.sub && n.sub.length) && isNum(n.sup || [], '2') && (/^[EV]$/.test(this.bareLetter(n.base) || '') || (n.base && n.base.t === 'greek' && n.base.k === 'sigma'))) return true;   // E²(X), σ²(X)
     // p(1 − p), f(1 − f): a product
     if (this.proba && n.t === 'id' && /^[a-z]$/.test(n.v) && group.body.length === 3 && isNum([group.body[0]], '1') && group.body[1].t === 'sym' && group.body[1].k === 'minus' && group.body[2].t === 'id' && group.body[2].v === n.v) return false;
@@ -2549,6 +2555,11 @@ class Speaker {
     if (k === 'towards') return this.writing ? this.say('arrowTo') : this.L.grammar.towards;
     if (k === 'endSet') return `, ${this.say(k)},`;
     if (k === 'givesBit') return this.L.grammar.to;
+    if (k === 'up' || k === 'down' || k === 'arrowUp' || k === 'arrowDown') {
+      // A ↑ B, A ↓ B: NAND and NOR; to write, the arrow itself
+      if (this.writing || this.shapes) return this.w(k === 'up' ? 'rising' : k === 'down' ? 'falling' : k);
+      return this.logic && k.startsWith('arrow') ? this.w(k === 'arrowUp' ? 'nand' : 'nor') : this.w(k === 'arrowUp' ? 'up' : k === 'arrowDown' ? 'down' : k);
+    }
     if (this.logic && LOGIC_SYMS[k] && !this.below) return (this.shapes && this.L.shapes.w[`logic_${k}`]) || this.sw(LOGIC_SYMS[k]);
     if (k === 'in' && ctx.inSetHead) return this.sw(ctx.inSetHead === 'let' ? 'letIn' : 'inSetHead');
     if (k === 'notin' && ctx.inSetHead) return this.sw('notInSetHead');
@@ -2889,6 +2900,7 @@ class Speaker {
       if (!DERIVED_LETTERS.has(named.letter)) return this.tpl('supInBrackets', { b, k });
       return this.tpl(this.writing ? 'nthDerivWritten' : 'nthDeriv', { f: b, k });
     }
+    if (order && base && base.t !== 'num' && !(base.t === 'id' && base.v === 'e') && (order.length === 1 || base.t === 'greek' || base.t === 'accent')) return this.tpl('supInBrackets', { b, k: this.arg(order) });
     // Aᶜ, 𝒞ᶜ, (A ∪ B)ᶜ: the complement of a set
     const setBase = !!base && ((base.t === 'id' && /^[A-Z]$/.test(base.v)) || this.isScriptLetter(base) || base.t === 'group');
     if (one && setBase && ((one.t === 'id' && one.v === 'c') || (one.t === 'sym' && one.k === 'complement'))) {
@@ -3385,16 +3397,56 @@ function readBits(tex, L, writing) {
 }
 const BINARY_WORDS = /binaire|mantisse|IEEE ?-?754|virgule flottante|base (?:2|deux|two)\b|compl[ée]ment à (?:1|2|un|deux)|\bbinary\b|mantissa|floating[- ]point|(?:one|two)['’]s complement/i;
 
+const POINT_LINE = /(?:^|[^\p{L}])(?:points?|sommets?|couples?|coordonn[ée]es|vecteurs?|solutions?|origine|optimum|optimale?s?|vertices|vertex)(?![\p{L}])/iu;
+const MEASURE_LINE = /moyenne|probabilit|[ée]cart|fr[ée]quence|[ée]gale? [àa] \(/iu;
+/** A(4,3) and "le point (4,3)" typed without dollars: two whole numbers, not the decimal 4,3. */
+function typedPoints(text, { proba, vertices }) {
+  if (!/\(-?\d+\s*,\s*-?\d/.test(text)) return text;
+  return text.split('\n').map((line) => {
+    const points = POINT_LINE.test(line) && !MEASURE_LINE.test(line);
+    return line.replace(/`[^`]*`|\$[^$]+\$|(^|[^\p{L}\p{N}_$\\'’.])([A-Z](?:_?\d|')?)?\((-?\d+(?:,-?\d+)+)\)(?![\p{L}\p{N}^_])/gu, (all, pre, name, list, at) => {
+      if (list === undefined) return all;
+      // C(5,2) = 10 counts something
+      if (name && !vertices && (/^\s*[=*/+×·]/.test(line.slice(at + all.length)) || /[=*/+×·]\s*$/.test(line.slice(0, at + pre.length)))) return all;
+      const two = list.split(',').length === 2;
+      if (name) return two && (vertices || (!proba && !/^[BEFGNPU]/.test(name))) ? `${pre}$${name}(${list.replace(/,/g, ', ')})$` : all;
+      return points ? `${pre}(${list.replace(/,/g, ', ')})` : all;
+    });
+  }).join('\n');
+}
+
+/**
+ * (4,3) alone, x^* = (2,6,2,0,0), A(4,0), \max(3,5,7), \sum m(1,3,5): whole numbers, one after the other.
+ * 3 \times (2,5), (0,5)^3, P(2,5), \mathcal{E}(0,5), F(1,96) keep their decimals, and so does B(0,3) (a law).
+ */
+function separatePoints(s, proba) {
+  return s.replace(/\(\s*(-?\d+(?:\s*,\s*-?\d+)+)\s*(?=\\right|\))/g, (all, list, at, whole) => {
+    const items = list.split(/\s*,\s*/), before = whole.slice(0, at).replace(/\\left\s*$/, '').replace(/(?:\\[,;: ]|\s)+$/, ''), after = whole.slice(at + all.length).replace(/^(?:\\right\s*)?\)(?:\\[,;: ]|\s)*/, '');
+    const law = /(?:^|[^A-Za-z\\])(?:\\(?:mathcal|mathscr|mathrm|mathbb)\s*)?\{?\s*[BNPEGU]\s*\}?$|\\(?:mathcal|mathscr)\s*(?:\{\s*[BNPEGU]\s*\}|[BNPEGU])$/.test(before);
+    let several;
+    if (items.length > 2) several = !law && !(items.length % 2 === 0 && items.every((x, k) => (k % 2 ? !/^(?:0|-.*)$/.test(x) : x === '0')));
+    else {
+      const name = /(?:^|[^A-Za-z\\{])([A-Z])(?:_\s*(?:\{[^{}]*\}|\w)|'+)?$/.exec(before);
+      several = /\\(?:sum|prod|Sigma|Pi)\s*[mMdD]$/.test(before) || (name ? !proba && !/[EFP]/.test(name[1]) && !(name[1] === 'B' && items[0] === '0')
+        : (!before || /(?:[=,;(]|\\\{|\\(?:to|in|rightarrow|longrightarrow))$/.test(before)) && (!after || /^(?:[,;)]|\\(?:to|rightarrow|longrightarrow|quad|qquad|text|in|notin|\}))/.test(after)));
+    }
+    return several ? `(${items.join(', ')}` : all;
+  });
+}
+
 /**
  * \{0,1\} and [0,1] list two numbers, not the decimal 0,1; \{0,5 ; 1,2\} and \{0,25, 0,5\} hold decimals.
  * S = \{2,5\} is one solution, \{0,75\} one number; M[2,3] is a cell. `words`: about grammars or networks, where numbers are whole.
  * 10^{20}/10 is not 10^{20/10}: the bar after a power is said "divisé par", after a pause.
  */
-function separateItems(tex, L, words) {
+function separateItems(tex, L, words, proba = false) {
   let s = tex.replace(/(\^\s*(?:\{(?!\s*(?:[23*+]|-\s*1|\\\w+)\s*\})[^{}]*\}|[a-zA-Z14-9]))\s*\/(?!\/)/g, (_, up) => `${up} \\text{, ${L.code === 'fr' ? 'divisé par' : 'divided by'} } `);
   if (!L.decimalComma) return s;
-  // the normal law N(0,1) has two parameters
-  s = s.replace(/((?:\\mathcal\s*(?:\{\s*N\s*\}|N)|\\sim\s*N)\s*(?:\\left\s*)?\(\s*0)\s*,\s*(?=1\s*(?:\\right\s*)?\))/g, '$1 ; ');
+  // 1,5.10^3: the point is a multiplication, decimals have a comma
+  s = s.replace(/(\d)\s*\.\s*(?=10\s*\^)/g, '$1 \\cdot ');
+  // the normal law N(0,1), the uniform one U(2,6): two parameters
+  s = s.replace(/((?:\\mathcal\s*(?:\{\s*[NU]\s*\}|[NU])|\\(?:sim|hookrightarrow)\s*[NU])\s*(?:\\left\s*)?\(\s*-?\d+)\s*,\s*(?=-?\d+\s*(?:\^\s*(?:2|\{\s*2\s*\})\s*)?(?:\\right\s*)?\))/g, '$1 ; ');
+  if (!words) s = separatePoints(s, proba);
   const oneNumber = (set, before) => {
     const m = /^\s*(-?)\s*(\d+),(\d+)\s*$/.exec(set);
     if (!m || words || (!m[1] && m[2] === '0' && m[3] === '1')) return false;
@@ -3415,8 +3467,28 @@ function lawLead(before) {
   if (/(?:^|[^\p{L}])(?:suit|suivent|suive|suivant|suivre|follows?|following)$/iu.test(s)) return 'verb';
   return /(?:^|[^\p{L}])(?:est|is)$/iu.test(s) ? 'is' : '';
 }
+/** ||u|| typed with bars: a norm; ||x| - |y||: absolute values inside another one. */
+function typedNorms(typed) {
+  // | |x| - |y| |, with spaces between the bars
+  const s = typed.replace(/(^|[=(+<>-]\s*)\|\s+\|([^|]*)\|([^|]*[-+][^|]*)\|([^|]*)\|\s+\|/g, '$1||$2|$3|$4||');
+  let out = '', i = 0;
+  while (i < s.length) {
+    const at = s.indexOf('||', i);
+    if (at === -1) break;
+    const before = out + s.slice(i, at), last = before.replace(/(?:\\[,;:! ]|\s)+$/, ''), end = s.indexOf('||', at + 2), inner = end === -1 ? '' : s.slice(at + 2, end);
+    const bars = (before.replace(/\\\||\\left\s*\||\\right\s*\|/g, '').match(/\|/g) || []).length;
+    const opens = bars % 2 === 0 && (!last || /(?:[-+=<>,;:(\[{}*/^]|\\[A-Za-z]+)$/.test(last) || (/\d$/.test(before) && /[A-Za-z]/.test(inner)));
+    const inside = (inner.match(/\|/g) || []).length;
+    if (!opens || !inner.trim() || inside % 2) { out = s.slice(0, at) === before ? before + '||' : `${before}||`; i = at + 2; continue; }
+    // ||x| - |y||: absolute values inside another one
+    const nested = inside === 2 && /^[^|]*[^|\s][^|]*\|[^|]*[-+][^|]*\|[^|]*[^|\s][^|]*$/.test(inner);
+    if (nested) { const [a, b, c] = inner.split('|'); out = `${before}\\left|\\left|${a}\\right|${b}\\left|${c}\\right|\\right|`; } else out = `${before}\\|${inner}\\|`;
+    i = end + 2;
+  }
+  return out + s.slice(i);
+}
 /** The same signs typed in other ways: [\![0, n]\!], \complement A, \#A, and B(10 ; 0,2) after "la loi". */
-function setSigns(tex, L, { proba = false, law = '' } = {}) {
+function setSigns(tex, L, { proba = false, law = '', grammar = false, network = false } = {}) {
   let s = tex.replace(/∁/g, '\\complement ').replace(/℃/g, '°C').replace(/\\(?:text|textrm|mathrm|mathit)\s*\{\s*log\s*\}(?=\s*_)/g, () => '\\log')
     .replace(/(?:\\left\s*)?\[\s*(?:\\!\s*)+(?:\\left\s*)?\[/g, '⟦').replace(/(?:\\right\s*)?\]\s*(?:\\!\s*)+(?:\\right\s*)?\]/g, '⟧')
     .replace(/(\^\s*\{?\s*)?\\complement(?![A-Za-z])\s*(?:_\s*(?:\{[^{}]*\}|\\[A-Za-z]+|\w))?\s*(?:\^\s*)?(\{[^{}]*\}|\([^()]*\)|\\(?:overline|bar)\s*\{[^{}]*\}|[A-Z](?![A-Za-z])(?:_\s*(?:\{[^{}]*\}|\w))?)/g,
@@ -3426,9 +3498,15 @@ function setSigns(tex, L, { proba = false, law = '' } = {}) {
       .replace(/\\(?:mathbb|mathbf|mathrm|mathsf|mathit|Bbb|bm|boldsymbol|operatorname)\s*\{\s*([PEV])\s*\}/g, '$1')        // 𝔼(X), ℙ(A): written E(X), P(A)
       .replace(/(^|[^A-Za-z\\])P\s*\^\s*(\{\s*(?:[A-W]|\\(?:overline|bar)\s*\{?[A-W]\}?)\s*\}|[A-W])(?=\s*(?:\\left\s*)?\()/g, '$1P_$2')        // P^A(B): P_A(B)
       .replace(/(?:\\(?:mathbb|mathbf|mathds|mathbbm|Bbb|bm|boldsymbol)\s*(?:\{\s*1\s*\}|1)|𝟙)\s*_\s*(\{(?:[^{}]|\{[^{}]*\})*\}|\w)(?:\s*(?:\\left\s*)?\(([^()]*?)(?:\\right\s*)?\))?/g,
-        (_, set, x, at, whole) => `${/[\w)}\]]\s*(?:\\[,;: ]\s*)*$/.test(whole.slice(0, at)) && !/\\(?:times|cdot)\s*$/.test(whole.slice(0, at)) ? '\\times ' : ''}\\text{${L.t.indicator} }${set.replace(/^\{|\}$/g, '')}${x ? `\\text{ ${L.t.indicatorAt} }${x}` : ''}`)
-      .replace(/\\#\s*(?=\\Omega|[A-Z(]|\\\{)/g, () => `\\operatorname{${SAID[L.code === 'fr' ? 'fr' : 'en'].cardinal}}`);
+        (_, set, x, at, whole) => `${/[\w)}\]]\s*(?:\\[,;: ]\s*)*$/.test(whole.slice(0, at)) && !/\\(?:times|cdot)\s*$/.test(whole.slice(0, at)) ? '\\times ' : ''}\\text{${L.t.indicator} }${set.replace(/^\{|\}$/g, '')}${x ? `\\text{ ${L.t.indicatorAt} }${x}` : ''}`);
   }
+  if (/#/.test(s)) {
+    if (!grammar && !network) s = s.replace(/\\#\s*(?=\\Omega|[A-Z(]|\\\{)/g, () => `\\operatorname{${SAID[L.code === 'fr' ? 'fr' : 'en'].cardinal}}`);
+    // any other # is a sign to write: [S' \to S \bullet, \#], \text{C#}
+    s = s.replace(/(\\(?:text|textbf|textit|texttt|mathrm|mathtt)\s*\{[^{}]*)\}/g, (all) => all.replace(/\\?#/g, ` ${L.w.hash} `)).replace(/\\?#/g, () => `\\text{ ${L.w.hash} }`);
+  }
+  // ||u||: a norm typed with four bars. |x||y| is a product, P(A||B) has no norm
+  if (!grammar && !network && /\|\s*\|/.test(s)) s = typedNorms(s);
   if (law && law !== 'is') s = s.replace(/^\s*(?:\\mathrm\s*\{\s*([BPGEUHN])\s*\}|([BPGEUHN]))(?=\s*(?:\\left\s*)?\((?![^()]*[A-Z=])[^()]*\))/, (_, a, b) => `\\mathcal{${a || b}}`);
   return s;
 }
@@ -3442,7 +3520,7 @@ export function latexToSpeech(tex, lang = 'en', opts = {}) {
   const L = getLocale(lang);
   tex = setSigns(fixTex(String(tex ?? '')), L, opts);
   // 10\,000 and 3{,}141\,592: a thin space between digit groups is a thousands separator
-  const grouped = separateItems(opts.bits ? readBits(String(tex ?? ''), L, !!opts.literal) : String(tex ?? ''), L, !!(opts.grammar || opts.network)).replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, '$1')
+  const grouped = separateItems(opts.bits ? readBits(String(tex ?? ''), L, !!opts.literal) : String(tex ?? ''), L, !!(opts.grammar || opts.network), !!opts.proba).replace(/(\d)(?:\\[,;: ]|\\thinspace|\{\\,\}|~)(?=\d{3}(?!\d))/g, '$1')
     // A △ B between two sets is their symmetric difference; △ABC before a name stays a triangle
     .replace(/([A-Za-z)}\]])\s*\\(?:triangle|bigtriangleup|vartriangle)(?![a-zA-Z])\s*/g, '$1 \\symdiff ')
     // A \backslash B between two sets: A without B
@@ -3831,7 +3909,7 @@ export function mapBareMath(line, lang, fn, strongest = STRONG) {
     }
     const run = toks.slice(i, lastMathy + 1).join('');
     if (strong) {
-      const m = /^(.*?)([.,;:!?]*)$/s.exec(run);
+      const m = /^(.*?)(\s*[.,;:!?]*)$/s.exec(run);
       out += fn(m[1], m[2]);
     } else out += run;
     i = lastMathy + 1;
@@ -4197,6 +4275,9 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
   // code in the sentence. ```bash names the language; ```ls -la``` on one line is code itself.
   text = text.replace(/```([^\n`]*)\n?([\s\S]*?)(?:```|$)/g, (_, info, body) => {
     let language = info.trim();
+    // (a block inside a list item: the indentation of its marks isn't part of the code)
+    const inItem = /\n( +)$/.exec(body);
+    if (inItem) body = body.replace(new RegExp(`^ {1,${inItem[1].length}}`, 'gm'), '');
     if (!body.trim() || /\s/.test(language)) { body = language + (body ? `\n${body}` : ''); language = ''; }
     const said = (net && /^(?:text|txt|plaintext)?$/i.test(language) && networkBlock(body, lang, L.code === 'fr' ? 'retour à la ligne' : 'new line'))
       || codeToSpeech(body, lang, { language, dictation, voices, breaks });
@@ -4210,6 +4291,7 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
   if (!prose) text = boldSigns(text, letters);
   if (!letters) text = wrappedSigns(text, replaceMath, false, program);
   if (!proba && !prose) text = typedBars(text, letters);
+  if (L.decimalComma && !prose && !letters && !net) text = typedPoints(text, { proba, vertices });
   if (letters) text = wrappedSigns(grammarProse(typedRules(text), L), replaceMath, true);
   // M[T', *] = T' → * F T', typed: "M de T prime et étoile, égale …", as in a formula
   if (letters && !dictation) text = text.replace(/\$M\[(?:\\.|[^$\\\n])*\]\$(?=\s*=\s)/g, (cell) => `${cell},`);
@@ -4373,6 +4455,7 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
     line = convertBareLatex(line, lang, { caseSet, decimals, bits, literal: dictation, logic: logical, shapes, plain, glue: dictation, proba });
     line = replacePlainSymbols(line, sp, lang);
     // nothing a voice would spell out ("underscore", "caret") survives
+    line = line.replace(/#(?=[\p{L}\p{N}_])/gu, () => ` ${L.w.hash} `).replace(/([\p{L}\p{N}])#(?=[\s.,;:!?)»"”]|$)/gu, (_, c) => `${c} ${L.w.hash}`);
     line = line.replace(EMOJI_RE, ' ').replace(/[*#`~|\\^_]/g, ' ').replace(/[{}]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!line) continue;
     if (!END_PUNCT.test(line)) line += '.';

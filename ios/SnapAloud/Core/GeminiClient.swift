@@ -529,7 +529,11 @@ final class GeminiClient {
                 race.now += min(max(date.timeIntervalSince(clock), 0), max(1, patience.tick * 4))
                 clock = date
                 if let id = race.winner {
-                    guard race.now - race.lastText > patience.pause, let lane = race.lanes.removeValue(forKey: id) else { continue }
+                    guard let lane = race.lanes[id] else { continue }
+                    // (it may think again between two sentences: that isn't silence, up to a limit)
+                    let silence = race.now - max(race.lastText, lane.life)
+                    guard silence > patience.pause || race.now - race.lastText > patience.limit else { continue }
+                    race.lanes[id] = nil
                     lane.task.cancel()
                     rest(lane.step)
                     try gaveUp(id, GeminiError(kind: .overloaded, message: "paused", partial: race.text, stalled: true))

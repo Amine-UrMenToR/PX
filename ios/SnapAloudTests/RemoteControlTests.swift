@@ -56,6 +56,28 @@ final class RemoteControlTests: XCTestCase {
         XCTAssertEqual(previous, [3], "AirPods triple squeeze")
     }
 
+    func testNextSentTwiceIsNotThreePresses() async {
+        let twice = await presses([2, 2])
+        XCTAssertEqual(twice, [2])
+        let mixed = await presses([1, 2])
+        XCTAssertEqual(mixed, [2], "some earbuds send play/pause before \"next\"")
+    }
+
+    func testNextSetToSkipAheadSkipsEachTime() async {
+        let remote = RemoteControl(window: 0.1)
+        remote.atOnce = [2]
+        var received: [Int] = []
+        remote.onPresses = { count, _ in received.append(count) }
+        remote.press(2)
+        remote.press(2)
+        XCTAssertEqual(received, [2, 2])
+        remote.press(1)
+        remote.press(1)
+        XCTAssertEqual(received, [2, 2], "presses of play/pause are still counted")
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        XCTAssertEqual(received, [2, 2, 2])
+    }
+
     func testASinglePressSaysWhetherItWasPlayPauseOrToggle() async {
         let remote = RemoteControl(window: 0.05)
         var kinds: [RemoteControl.Kind] = []

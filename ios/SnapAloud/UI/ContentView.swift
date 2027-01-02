@@ -533,6 +533,12 @@ private struct HistoryList: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            if !entry.warning.isEmpty {
+                                Label(entry.warning, systemImage: "exclamationmark.triangle")
+                                    .font(.caption)
+                                    .foregroundStyle(.orange)
+                                    .lineLimit(2)
+                            }
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "play.circle").foregroundStyle(.tint)

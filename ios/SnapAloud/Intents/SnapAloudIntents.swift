@@ -9,7 +9,7 @@ struct AnswerLatestPhotoIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await AppModel.shared.answerLatestPhoto()
+        await AppModel.shared.answerLatestPhotos(1, handsFree: true)
         return .result()
     }
 }
@@ -22,7 +22,7 @@ struct AnswerLastTwoPhotosIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await AppModel.shared.answerLatestPhotos(2)
+        await AppModel.shared.answerLatestPhotos(2, handsFree: true)
         return .result()
     }
 }
@@ -34,7 +34,7 @@ struct AnswerLastThreePhotosIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await AppModel.shared.answerLatestPhotos(3)
+        await AppModel.shared.answerLatestPhotos(3, handsFree: true)
         return .result()
     }
 }
@@ -83,7 +83,7 @@ struct PauseResumeIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        AppModel.shared.togglePause()
+        AppModel.shared.pauseOrResumeAsked()
         return .result()
     }
 }

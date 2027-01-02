@@ -32,7 +32,7 @@ const cdnGlobals = {
   setup(b) {
     const shims = {
       katex: 'export default window.katex;',
-      marked: 'const m = window.marked; export const marked = (m && m.marked) || m;',
+      marked: 'const m = window.marked; export const marked = (m && m.marked) || m; export const Marked = m && m.Marked;',
       dompurify: 'export default window.DOMPurify;',
     };
     b.onResolve({ filter: /^(katex|marked|dompurify)$/ }, (args) => ({ path: args.path, namespace: 'cdn-global' }));

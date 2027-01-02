@@ -18,6 +18,10 @@ struct HeadphoneWatch {
     private(set) var lost = false
     private var lostAt: Date?
     private var pause: (at: Date, window: TimeInterval)?
+    /// A play/pause press acted on this soon after the reading went on by itself was meant to start it. (Presses
+    /// are counted for 0.7 second before they are acted on.)
+    static let pressAfterReturn: TimeInterval = 1.2
+    private var wentOnAt: Date?
 
     /// May an answer be heard where the sound goes now?
     func mayPlay(isPrivate: Bool, speakerAllowed: Bool) -> Bool {
@@ -47,6 +51,15 @@ struct HeadphoneWatch {
     func pauseWasTheLoss(at now: Date = Date()) -> Bool {
         guard let pause else { return false }
         return (0...pause.window).contains(now.timeIntervalSince(pause.at))
+    }
+
+    /// The reading went on by itself.
+    mutating func wentOn(at now: Date = Date()) { wentOnAt = now }
+
+    /// Was a press that is acted on now meant to start the reading that just went on by itself?
+    func pressWasToGoOn(at now: Date = Date()) -> Bool {
+        guard let wentOnAt else { return false }
+        return (0..<Self.pressAfterReturn).contains(now.timeIntervalSince(wentOnAt))
     }
 
     /// Is a press that arrives now the last touch of earbuds that just went away?

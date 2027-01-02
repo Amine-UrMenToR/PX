@@ -484,7 +484,7 @@ const list = (items, L) => (items.length < 2 ? items.join('') : `${items.slice(0
 // A French word written without its accents, from its spelling alone: an "e" that opens the word or a syllable (echanger,
 // menage, crepes, depiler), or an ending that has one (quantite, annee, zoe). A few common words really are written so.
 const BARE_ACCENT = /(?:^|[^aeiouyq])e(?:[bcdfgjklmnpqrstvz]|[bcdfgptv][lr]|[cpt]h|qu)[aeiouy]|(?:i[etr]|ti|ri|li|ni|ai)te$|(?:oe|ee|iere)$/;
-const NO_BARE_ACCENT = /^(?:premier|recette|mesure|petite?|demand|semaine|menu|second|jeton|devis|devoir|devenir|devant|retour|retard|retir|recherch|recharg|remise|remarqu|relation|relev|relat|regard|revenu|revenir|revoir|repos|redimension|mercredi|venir|tenir|cela|celui|cheval|chemin|chemise|besoin|genou|leçon|lecon|melon|niveau|autre|suite|limite|visite|site|traite|droite|ecrite|cette|vite|unite$|w?here|there|tee$|t?h?ree$|free|see$|employee)/;
+const NO_BARE_ACCENT = /^(?:premier|recette|mesure|petite?|demand|semaine|menu|second|jeton|devis|devoir|devenir|devant|retour|retard|retir|recherch|recharg|remise|remarqu|remorqu|relation|relev|relat|regard|revenu|revenir|revoir|repos|redimension|mercredi|venir|tenir|cela|celui|cheval|chemin|chemise|besoin|genou|leçon|lecon|melon|niveau|autre|suite|limite|visite|site|traite|droite|ecrite|cette|vite|unite$|w?here|there|tee$|t?h?ree$|free|see$|employee)/;
 
 const ACCENT = /[À-ÖØ-öø-ÿŒœ]/;
 
@@ -601,7 +601,15 @@ function fraction(digits, L, typed) {
   return typed && digits.length > 6 ? digits.match(/.{1,3}/g).map(spell).join(', ') : digits;
 }
 
+/** The digits of 0x3F or #FF0000. Someone who writes hears which letters are capitals. */
+function hexDigits(digits, L, typed) {
+  const letters = digits.match(/[a-f]/gi) || [], capitals = letters.filter((c) => c < 'a').length;
+  if (!typed || !capitals) return spell(digits);
+  return capitals === letters.length && capitals > 1 ? `${spell(digits)} ${L.allCaps}` : spellCase(digits, L, true);
+}
+
 function number(text, L, typed = false) {
+  if (/^0x[0-9a-f]+$/i.test(text)) return `0 ${text[1].toUpperCase()} ${/[A-F]/.test(text.slice(2)) && typed ? `${L.then} ` : ''}${hexDigits(text.slice(2), L, typed)}`;
   if (/^0[xbo][0-9a-f]+$/i.test(text)) return `0 ${spell(text.slice(1))}`;     // 0x1F → "0 X 1 F", 0b1011 → "0 B 1 0 1 1"
   if (typed && /^(?:0\d{3,}|\d{10,})$/.test(text)) return text.match(/.{1,3}/g).map(spell).join(', ');
   const parts = text.split('.');
@@ -1014,7 +1022,7 @@ function speakLine(line, L, ctx, out = []) {
     }
     // CSS colours: #ff0000 → "dièse F F 0 0 0 0"
     if (c === '#' && (m = /^#([0-9a-f]{3,8})(?![\w-])/i.exec(rest)) && [3, 4, 6, 8].includes(m[1].length)) {
-      say(`${L.sym['#']} ${spell(m[1])}`, 'word');
+      say(`${L.sym['#']} ${hexDigits(m[1], L, !!ctx.dictation)}`, 'word');
       i += m[0].length;
       continue;
     }

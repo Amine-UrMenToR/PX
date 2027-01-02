@@ -48,6 +48,23 @@ final class HeadphoneWatchTests: XCTestCase {
         watch.cameBack()
         XCTAssertFalse(watch.pressIsTheLoss(at: after(1)))
     }
+
+    func testAPressToGoOnDoesNotPauseTheReadingThatJustWentOnByItself() {
+        var watch = HeadphoneWatch()
+        XCTAssertFalse(watch.pressWasToGoOn(at: start))
+        watch.wentOn(at: start)
+        XCTAssertTrue(watch.pressWasToGoOn(at: after(0.8)))
+        XCTAssertFalse(watch.pressWasToGoOn(at: after(3)), "later, it is a pause")
+    }
+
+    func testADictatedGroupStartsAgainFromItsFirstSegment() {
+        // piece 7 is code said by two voices: three lines
+        let pieces = [5, 7, 7, 7, 8]
+        XCTAssertEqual(Speaker.firstLine(of: pieces, at: 3), 1)
+        XCTAssertEqual(Speaker.firstLine(of: pieces, at: 1), 1)
+        XCTAssertEqual(Speaker.firstLine(of: pieces, at: 4), 4)
+        XCTAssertEqual(Speaker.firstLine(of: pieces, at: 0), 0)
+    }
 }
 
 /// The words that nobody writes: what a sign looks like, the help of a dictation.

@@ -377,7 +377,9 @@ export function endMarkers(markdown, table = {}) {
       }
       // 5 $, $20: money, nothing changes; alone on its line: a formula set over several lines
       const before = seen.slice(from, p), after = seen.slice(p + 1, to);
-      if (cell || !(/\d\s?$/.test(before) || /^\d/.test(after) || !(before + after).trim())) signs.add(p);
+      // (with a formula further on the line, "1500 $, atteint pour $x = 3$", the sign must not open anything)
+      const formula = here.slice(k + 1).some((q) => !/\d\s?$/.test(seen.slice(from, q)) && !/^\d[\d.,]*(?:\s|[;:!?)]|$)/.test(seen.slice(q + 1, to)));
+      if (cell || formula || !(/\d\s?$/.test(before) || /^\d/.test(after) || !(before + after).trim())) signs.add(p);
     }
     for (const p of here) done.add(p);
   }

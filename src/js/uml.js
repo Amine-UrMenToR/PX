@@ -169,9 +169,12 @@ function parseGraph(lines, type) {
   const open = [];                       // what the next "}" closes
   const group = () => { for (let k = open.length - 1; k >= 0; k--) if (open[k].group !== undefined) return open[k].group; return -1; };
   const add = (name, { id = '', kind, stereo = '', inner = false } = {}) => {
-    const label = clean(unquote(name));
-    const known = byKey.get(same(id || label));
+    const label = clean(unquote(name)), key = same(id || label);
+    // class Pile<T>, linked as Pile further on: one box
+    const short = type === 'class' ? key.replace(/\s*<.*>$/, '') || key : key, other = byKey.get(short);
+    const known = byKey.get(key) || (other && (!kind || other.implied || same(other.label) === short) ? other : undefined);
     if (known) {
+      if (short !== key && !known.label.includes('<') && !id) known.label = label;
       if (inner && known.implied && known.group < 0) known.group = group();
       if (kind && known.implied) { known.kind = kind; known.implied = false; known.group = group(); }
       if (stereo) known.stereo = stereo;
@@ -179,7 +182,8 @@ function parseGraph(lines, type) {
     }
     const node = { id: `${nodes.length}`, label, kind: kind || type, stereo, group: group(), fields: [], methods: [], implied: !kind };
     nodes.push(node);
-    byKey.set(same(id || label), node);
+    byKey.set(key, node);
+    if (!byKey.has(short)) byKey.set(short, node);
     if (!byKey.has(same(label))) byKey.set(same(label), node);
     return node;
   };

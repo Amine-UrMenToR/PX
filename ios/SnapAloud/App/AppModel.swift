@@ -13,6 +13,8 @@ struct HistoryEntry: Identifiable {
     let model: String
     /// The name of the course it was answered for ("" without one).
     var course: String = ""
+    /// Why it shouldn't be trusted as it is: doubtful, not checked, cut ("" when there is nothing to say).
+    var warning: String = ""
 }
 
 /// A photo that can be answered: a library photo (its bytes loaded when needed), or bytes that
@@ -110,6 +112,8 @@ final class AppModel: ObservableObject {
     private var repeatTask: Task<Void, Never>?
     /// What the lock screen shows, to update it only when it changes.
     private var nowPlayingShown = ""
+    /// A speed or a voice was just changed.
+    private var voiceChange: Task<Void, Never>?
 
     private init() {
         apiKey = Keychain.get("gemini") ?? ""
@@ -212,12 +216,19 @@ final class AppModel: ObservableObject {
 
     func setGlassesMode(_ on: Bool) async {
         settings.glassesMode = on
-        if on { audio.startKeepAlive() } else if !settings.listening { audio.stopKeepAlive() }
+        if on { audio.startKeepAlive() } else { stopKeepAliveIfUnused() }
         await glasses.setEnabled(on)
         if on && !glasses.enabled {          // it switched itself off (camera permission refused)
             settings.glassesMode = false
-            if !settings.listening { audio.stopKeepAlive() }
+            stopKeepAliveIfUnused()
         }
+    }
+
+    /// The silent loop that keeps the app running in the background stops when nothing needs it: no Listening,
+    /// no Glasses mode, no answer being written, nothing waiting for headphones.
+    private func stopKeepAliveIfUnused() {
+        guard !settings.listening, !settings.glassesMode, !busy, job == nil, holdTimer == nil else { return }
+        audio.stopKeepAlive()
     }
 
     private func handleGlassesPhoto(_ data: Data) {
@@ -233,6 +244,13 @@ final class AppModel: ObservableObject {
         speaker.writingFactor = settings.writingPace.factor
         speaker.asidePace = settings.asidePace
         speaker.preferredVoices = ["fr": settings.voiceFr, "en": settings.voiceEn]
+        // the answer being read goes on with them, a moment after the last change (a slider changes many times)
+        voiceChange?.cancel()
+        voiceChange = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.speaker.settingsChanged()
+        }
     }
 
     private func applyWordPause() {
@@ -258,6 +276,7 @@ final class AppModel: ObservableObject {
     /// when they do something.
     private func applyButtonActions() {
         remote.countsPresses = !settings.pressesActAtOnce
+        remote.atOnce = Set([2, 3].filter { [.back, .forward].contains(settings.pressAction($0)) })
         volumeButtons.setEnabled(settings.volumeButtonsUsed)
     }
 
@@ -303,8 +322,8 @@ final class AppModel: ObservableObject {
             settings.listening = true
         } else {
             watcher.stop()
-            if !settings.glassesMode { audio.stopKeepAlive() }
             settings.listening = false
+            stopKeepAliveIfUnused()
         }
     }
 
@@ -442,6 +461,7 @@ final class AppModel: ObservableObject {
             guard let self, self.jobID == id else { return }
             self.job = nil
             self.startNextQueued()
+            self.stopKeepAliveIfUnused()     // (an answer kept the app running until its end)
             self.quietWhilePaused()          // (paused while the answer was still being written)
         }
     }
@@ -453,10 +473,12 @@ final class AppModel: ObservableObject {
 
     /// Answers the `count` newest photos together, oldest first (in-app menu, Siri, the buttons).
     /// After a button press, photos that were just answered are read again rather than sent again.
-    func answerLatestPhotos(_ count: Int, fromButton: Bool = false) async {
+    /// `handsFree`: asked with Siri, the Action Button or Back Tap, so what goes wrong is said aloud.
+    func answerLatestPhotos(_ count: Int, fromButton: Bool = false, handsFree: Bool = false) async {
         let photos = await latestPhotos(count)
         guard !photos.isEmpty else {
             if !photosDenied { status = L10n.t("noPhotos") }
+            if fromButton || handsFree { sayCue(L10n.t(photosDenied ? "needPhotos" : "noPhotos")) }
             return
         }
         if fromButton && photos.map(\.key) == answeredKeys && !pieces.isEmpty && !busy {
@@ -466,7 +488,7 @@ final class AppModel: ObservableObject {
         let cue: String? = fromButton
             ? (photos.count == 1 ? L10n.t("cueOne") : L10n.t("cueMany", ["n": "\(photos.count)"]))
             : nil
-        run { [weak self] in await self?.answer(photos: photos, automatic: false, cue: cue) }
+        run { [weak self] in await self?.answer(photos: photos, automatic: handsFree, cue: cue) }
         await job?.value
     }
 
@@ -565,11 +587,10 @@ final class AppModel: ObservableObject {
         repeatList = nil
         // Started by Siri or a shortcut with Listening off, or left for another app: iOS would
         // suspend the app before a long answer is there. It keeps running just until then.
-        let awake = !settings.listening && !settings.glassesMode
-        if awake { audio.startKeepAlive() }
+        // (`run` lets it go at the end.)
+        if !settings.listening && !settings.glassesMode { audio.startKeepAlive() }
         defer {
-            busy = false
-            if awake && !settings.listening && !settings.glassesMode && holdTimer == nil { audio.stopKeepAlive() }
+            if number == answerNumber { busy = false }       // (otherwise another answer took its place)
             // the reading caught up with the answer and finished while it was still being written
             if !Task.isCancelled && !speaker.isSpeaking && !speaker.isPaused { speakerFinished() }
         }
@@ -593,6 +614,8 @@ final class AppModel: ObservableObject {
         var firstText = true
         var draft = ""
         var checked = false                          // a second model had its say
+        var whole: GeminiResult?                     // all of a first answer that is being checked
+        let thumbnail = photo
         let images = prepared.map { $0.jpeg.base64EncodedString() }
         do {
             let result = try await gemini.ask(apiKey: apiKey, route: settings.tier == .smart ? GeminiTier.smart : GeminiTier.fast,
@@ -616,6 +639,7 @@ final class AppModel: ObservableObject {
             ticker.cancel()
             if checking {
                 draft = result.text
+                if result.isWhole { whole = result }
                 let check = AnswerCheck(client: gemini, bridge: bridge, apiKey: apiKey, request: request, images: images)
                 let (text, outcome) = try await check.run(on: result) { [weak self] stage in
                     guard let self else { return }
@@ -636,9 +660,12 @@ final class AppModel: ObservableObject {
                 warning = L10n.t("weakAnswer", ["model": Self.prettyModel(result.model)])
             } else if result.fellBack { notes.append(L10n.t("fellBackTo", ["model": Self.prettyModel(result.model)])) }
             // (a whole second answer may have taken the place of the draft that was cut)
-            if !result.isWhole, answerMarkdown == result.text {
+            let cut = !result.isWhole && answerMarkdown == result.text
+            if cut {
                 notes.append(L10n.t(result.finishReason == "MAX_TOKENS" ? "truncated" : "interrupted"))
-                sayCue(L10n.t("cueCut"))         // (heard too: half an answer must not pass for a whole one)
+                sayAfterAnswer(L10n.t("cueCut")) // (heard too: half an answer must not pass for a whole one)
+                answeredKeys = []                // a press on the buttons asks again instead of re-reading
+                repeatsLeft = 0
             }
             note = notes.joined(separator: " ")
             let seconds = Date().timeIntervalSince(started)
@@ -647,13 +674,21 @@ final class AppModel: ObservableObject {
                 "s": seconds.formatted(.number.precision(.fractionLength(1)).locale(locale)),
                 "model": Self.prettyModel(result.model),
             ])
-            history.insert(HistoryEntry(date: Date(), thumbnail: photo, photoCount: prepared.count, markdown: answerMarkdown,
-                                        pieces: pieces, model: result.model, course: course?.name ?? ""), at: 0)
-            if history.count > 20 { history.removeLast() }
+            file(HistoryEntry(date: Date(), thumbnail: thumbnail, photoCount: prepared.count, markdown: answerMarkdown,
+                              pieces: pieces, model: result.model, course: course?.name ?? "", warning: cut ? note : warning))
         } catch is CancellationError {
             // Replaced or stopped: whoever did it has set the status. Stopped during the second look:
             // the answer on the screen can still be read.
             keep(draft, of: number, in: stream)
+            if let whole {
+                // asked about another photo meanwhile: this answer is complete, it stays in the history
+                let parts = number == answerNumber ? pieces
+                    : (stream.push(whole.text) + stream.finish()).map { spoken($0, lang: stream.language) }
+                file(HistoryEntry(date: Date(), thumbnail: thumbnail, photoCount: prepared.count, markdown: whole.text,
+                                  pieces: parts, model: whole.model, course: course?.name ?? "", warning: L10n.t("checkNone")))
+            } else if number == answerNumber {
+                answeredKeys = []                // stopped in the middle: a press asks again, half of it isn't the answer
+            }
             if !Task.isCancelled { ticker.cancel(); fail(L10n.t("errNetwork"), aloud: automatic || cue != nil) }
         } catch {
             ticker.cancel()
@@ -663,7 +698,7 @@ final class AppModel: ObservableObject {
             for piece in stream.finish() { say(piece, lang: stream.language, aloud: draft.isEmpty) }
             let reading = !pieces.isEmpty && draft.isEmpty
             repeatsLeft = 0                  // half an answer isn't read again by itself
-            if reading { sayCue(L10n.t("cueCut")) }
+            if reading { sayAfterAnswer(L10n.t("cueCut")) }
             fail(message(for: error), aloud: !reading && (automatic || cue != nil))
         }
     }
@@ -698,12 +733,27 @@ final class AppModel: ObservableObject {
         for piece in stream.push(draft) + stream.finish() { say(piece, lang: stream.language, aloud: false) }
     }
 
-    private func say(_ piece: SpeechPart, lang: String, aloud: Bool = true) {
+    private func file(_ entry: HistoryEntry) {
+        history.insert(entry, at: 0)
+        if history.count > 20 { history.removeLast() }
+    }
+
+    private func spoken(_ piece: SpeechPart, lang: String) -> SpokenPiece {
         nextPieceID += 1
-        let spoken = SpokenPiece(id: nextPieceID, markdown: piece.markdown, text: piece.text, lang: lang, slow: piece.slow,
-                                 pause: piece.pause, segments: piece.segments, asides: piece.asides)
-        pieces.append(spoken)
-        if aloud { speak([spoken]) }
+        return SpokenPiece(id: nextPieceID, markdown: piece.markdown, text: piece.text, lang: lang, slow: piece.slow,
+                           pause: piece.pause, segments: piece.segments, asides: piece.asides)
+    }
+
+    private func say(_ piece: SpeechPart, lang: String, aloud: Bool = true) {
+        let item = spoken(piece, lang: lang)
+        pieces.append(item)
+        if aloud { speak([item]) }
+    }
+
+    /// Something to know about the answer, heard after it, even when the answer still waits for headphones.
+    private func sayAfterAnswer(_ text: String) {
+        nextPieceID += 1
+        speak([SpokenPiece(id: nextPieceID, markdown: "", text: text, lang: L10n.language)])
     }
 
     /// A word to confirm a button press ("Last 2 photos") while the answer is on its way.
@@ -748,6 +798,11 @@ final class AppModel: ObservableObject {
         if count <= 1 {
             switch kind {
             case .pause:
+                if speaker.heldByInterruption {  // (a call has the sound: it won't go on by itself afterwards)
+                    speaker.stayPaused()
+                    headphones.paused(sentAlone: true)
+                    return
+                }
                 // (already paused because they went away: that stays so, and it goes on when they're back)
                 if speaker.isSpeaking && !speaker.isPaused {
                     togglePause()
@@ -760,6 +815,8 @@ final class AppModel: ObservableObject {
                 if speaker.isPaused { togglePause(); return }
                 if speaker.isSpeaking { return }
             case .toggle:
+                // (pressed to go on, and the headphones were faster)
+                if speaker.isSpeaking && !speaker.isPaused && headphones.pressWasToGoOn() { return }
                 if speaker.isSpeaking || speaker.isPaused {
                     togglePause()
                     if speaker.isPaused { headphones.paused(sentAlone: false) }
@@ -826,7 +883,8 @@ final class AppModel: ObservableObject {
             for piece in list { speaker.speak(piece) }
             return
         }
-        if canSpeak {
+        // (headphones that just connected can't be heard yet: a new reading starts in a moment, with its first words)
+        if canSpeak && (returning == nil || speaker.isSpeaking) {
             // Pieces still waiting (if recent) go first: a sentence arriving just as headphones
             // connect must not jump ahead of them.
             let fresh = pendingIsFresh
@@ -892,7 +950,9 @@ final class AppModel: ObservableObject {
     /// Headphones or glasses are back: the reading they interrupted goes on from a few words before
     /// the place where it stopped, then what came in meanwhile (if it's recent).
     private func headphonesAreBack() {
-        if pausedByDisconnect && settings.resumeOnReconnect && speaker.isPaused && !speaker.heldByInterruption {
+        // (also when they went away during a call; if the call isn't over, the reading goes on after it)
+        if pausedByDisconnect && settings.resumeOnReconnect && speaker.isPaused {
+            headphones.wentOn()
             speaker.resume(back: HeadphoneWatch.wordsBack)
         }
         pausedByDisconnect = false
@@ -901,7 +961,10 @@ final class AppModel: ObservableObject {
         pendingSpeech = []
         pendingSince = nil
         headphoneNote = ""
-        if fresh && !waiting.isEmpty { speak(waiting) } else { releaseHold() }
+        if fresh && !waiting.isEmpty {
+            headphones.wentOn()
+            speak(waiting)
+        } else { releaseHold() }
     }
 
     /// Why nothing is heard, and how to hear it on the iPhone when its speaker is allowed.
@@ -951,7 +1014,7 @@ final class AppModel: ObservableObject {
         guard let timer = holdTimer else { return }
         timer.cancel()
         holdTimer = nil
-        if !settings.listening && !settings.glassesMode && !busy { audio.stopKeepAlive() }
+        stopKeepAliveIfUnused()
         // A reading paused by a press stays quiet: earbuds that just came back (or never left)
         // must not find the silent loop playing again.
         quietWhilePaused()
@@ -971,6 +1034,15 @@ final class AppModel: ObservableObject {
         pausedByDisconnect = false
         headphoneNote = ""
         speaker.togglePause()
+        quietWhilePaused()
+    }
+
+    /// "Pause or resume", asked with Siri or a shortcut. Siri takes the sound to listen, which pauses the
+    /// reading: it was being read, so it is a pause that is asked.
+    func pauseOrResumeAsked() {
+        guard speaker.heldByInterruption else { togglePause(); return }
+        speaker.stayPaused()
+        pausedByDisconnect = false
         quietWhilePaused()
     }
 

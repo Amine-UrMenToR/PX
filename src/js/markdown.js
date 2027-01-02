@@ -2,7 +2,7 @@
 // Maths is cut out before Markdown runs (so "\(" and "_" survive), the Markdown HTML is
 // sanitized, then KaTeX output (built from text with `trust: false`) is put back.
 
-import { marked } from 'marked';
+import { Marked } from 'marked';
 import { escapeSigns } from './html-tags.js';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
@@ -103,7 +103,26 @@ function delimitBare(line, lang) {
 /** Marks, while Markdown runs, where each piece read aloud starts (answer-view.js turns them into elements). */
 export const PIECE_MARK = '\u2E3F';
 const BLOCK_PREFIX = /^(\s*(?:(?:>|#{1,6}|[-*+]|\d{1,9}[.)])[ \t]+)*)([\s\S]*)$/;
-const isTableRow = (s) => /^\s*\|/.test(s);
+export const isTableRow = (s) => /^\s*(?:>[ \t]*)*\|/.test(s);
+/** A list item or a quote that starts with a block of code: a mark between them would undo the block. Nor does a lone ">" get one. */
+export const CODE_IN_ITEM = /^\s*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]+)+```/;
+export const EMPTY_QUOTE = /^\s*(?:>[ \t]*)+$/;
+
+/** The list keeps the numbers of its items when some are missing (1, 3, 4). */
+const marked = typeof Marked === 'function' ? new Marked({
+  renderer: {
+    list(token) {
+      let next = Number(token.start) || 1;
+      const items = token.items.map((item) => {
+        const html = this.listitem(item), n = token.ordered ? Number((/^\s*(\d{1,9})[.)]/.exec(item.raw) || [])[1]) : NaN, jumps = n > next;
+        next = (jumps ? n : next) + 1;
+        return jumps ? html.replace(/^<li/, `<li value="${n}"`) : html;
+      }).join('');
+      const tag = token.ordered ? 'ol' : 'ul';
+      return `<${tag}${token.ordered && token.start !== 1 ? ` start="${token.start}"` : ''}>\n${items}</${tag}>\n`;
+    },
+  },
+}) : null;
 
 const LIST_ITEM = /^([ \t]*)((?:[-*+]|\d{1,9}[.)])[ \t]+)(?=\S|$)/;
 const widthOf = (s) => s.replace(/\t/g, '    ').length;
@@ -148,12 +167,13 @@ function keepIndentedCode(text, keep) {
   return out.join('\n');
 }
 
-function markPiece(text, previous) {
-  if (!text.trim()) return text;
+function markPiece(text, previous, code) {
+  if (!text.trim() || EMPTY_QUOTE.test(text)) return text;
   if (isTableRow(text)) return isTableRow(previous) ? text : `${PIECE_MARK}\n\n${text}`;     // a table: one mark, before it
   if (/^\s*@@K(?:CODE|UMLN)\d+@@\s*$/.test(text)) return /^[ \t]/.test(text) ? text : `${PIECE_MARK}\n\n${text}`;
   if (/^\s*(?:[-*_]\s*){3,}$/.test(text)) return text;                                        // a rule
-  const [, prefix, rest] = BLOCK_PREFIX.exec(text);
+  const [, prefix, rest] = BLOCK_PREFIX.exec(text), block = /^@@KCODE(\d+)@@/.exec(rest);
+  if (prefix.trim() && block && code[Number(block[1])].startsWith('```')) return text;
   return `${prefix}${PIECE_MARK}${rest}`;
 }
 
@@ -162,7 +182,7 @@ function markPiece(text, previous) {
  * `lang`: the language of the answer. `arriving`: the answer isn't finished, so a formula still
  * being written waits instead of showing its code. `marks`: PIECE_MARK before each piece read aloud.
  */
-export function renderMarkdown(md, { lang = 'en', arriving = false, marks = false } = {}) {
+export function renderMarkdown(md, { lang = 'en', arriving = false, marks = false, prose = false } = {}) {
   wordsLang = lang === 'fr' ? 'fr' : 'en';
   let text = String(md || '');
   if (arriving) {
@@ -212,8 +232,8 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
   let src;
   if (marks) {
     let previous = '';
-    src = rawPieces(text).map((raw) => {
-      const marked_ = markPiece(cutOut(raw), previous);
+    src = rawPieces(text, { prose }).map((raw) => {
+      const marked_ = markPiece(cutOut(raw), previous, code);
       previous = raw;
       earlier += raw;
       return marked_;
@@ -242,7 +262,7 @@ export function renderMarkdown(md, { lang = 'en', arriving = false, marks = fals
   html = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'b', 'i', 'del', 's', 'code', 'pre', 'ul', 'ol', 'li', 'blockquote', 'hr',
       'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'sup', 'sub', 'span', 'a'],
-    ALLOWED_ATTR: ['href', 'title', 'start', 'align', 'colspan', 'rowspan'],
+    ALLOWED_ATTR: ['href', 'title', 'start', 'value', 'align', 'colspan', 'rowspan'],
     ALLOW_DATA_ATTR: false,
   });
   // the diagrams, drawn by uml-draw.js (every text in them escaped)

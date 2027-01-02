@@ -72,6 +72,25 @@ final class VoiceAndPauseTests: XCTestCase {
         XCTAssertFalse(speaker.isSpeaking || speaker.isPaused)
     }
 
+    func testASpeedChangedInTheMiddleIsUsedForTheRestAndDoesNotWakeAPausedReading() {
+        let speaker = Speaker()
+        let ended = expectation(description: "the reading ended")
+        ended.isInverted = true
+        speaker.onFinished = { ended.fulfill() }
+        speaker.settingsChanged()                // nothing being read: nothing happens
+        XCTAssertFalse(speaker.isSpeaking)
+        speaker.speak(SpokenPiece(id: 1, markdown: "", text: "Un deux trois quatre cinq six sept huit neuf dix.", lang: "fr", slow: true, pause: 5))
+        speaker.rate = 0.8
+        speaker.settingsChanged()
+        XCTAssertTrue(speaker.isSpeaking && !speaker.isPaused, "it goes on")
+        speaker.togglePause()
+        speaker.rate = 1.2
+        speaker.settingsChanged()
+        XCTAssertTrue(speaker.isSpeaking && speaker.isPaused, "still paused")
+        wait(for: [ended], timeout: 1)
+        speaker.stop()
+    }
+
     func testACallHoldsTheReadingAndTheEndOfTheCallGivesItBack() {
         let speaker = Speaker()
         speaker.interrupt()

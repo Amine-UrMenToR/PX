@@ -37,7 +37,7 @@ export const CASES = [
   ['$\\text{Follow}(S) = \\{ $ \\}$ and $\\text{Follow}(A) = \\{ $, a \\}$', '$\\text{Follow}(S) = \\{ \\$ \\}$ and $\\text{Follow}(A) = \\{ \\$, a \\}$'],
   // formulas and money: nothing to change
   '$\\text{Suivant}(E) = \\{\\$, )\\}$ et $x$', '$x \\in [0, 1[$, puis $]0 ; 1[$ et $[0, 1[$, $]1,5 ; 2,5[$.', '$P(A|B)$ = 0,3 et $P(B|A)$', '$E \\to ( E$ et $)$, $+, *, ($ et $)$',
-  '| $id$ | $+$ | $\\$$ |', '| Loi | Valeur |\n|---|---|\n| $P(A|B)$ | $0{,}3$ |\n| $P(A|B)$ |', 'Il coûte 5 $ ou 6 $.', '5 $ + 3 $ = 8 $', 'de 5$ à 10$', '$5 et $10', '$x$ = 5$ et $y$ = 3',
+  '| $id$ | $+$ | $\\$$ |', '| Loi | Valeur |\n|---|---|\n| $P(A|B)$ | $0{,}3$ |\n| $P(A|B)$ |', 'Il coûte 5 $ ou 6 $.', '5 $ + 3 $ = 8 $', 'de 5$ à 10$', '$5 et $10', ['$x$ = 5$ et $y$ = 3', '$x$ = 5\\$ et $y$ = 3'],
   '$\\left\\{ \\begin{array}{l} x + y = 1 \\\\ x - y = 0 \\end{array} \\right.$ et $x$', '$a\n+ b$ et $c$', '$P(A et B)$ = $P(A)$', 'Le premier tirage : $P(R1 et R2)$ et $P(R1)$', 'en $ x^2 $, en $ 0 $ et $x $',
   '$\\text{si $x > 0$}$ et $y$', '$$\\begin{cases} x \\\\ y \\end{cases}$$ et $z$', '$\\{x \\mid x > 0\\}$ et $\\{$ ou $\\}$', '`{$, )}` et `id$`', '```\n$E | id$\n$\n```', '$E$ et $E\'$ : $E \\to T E\'$',
   '| Pile | Entrée |\n|---|---|\n| $\\$ E$ | $id + id \\$$ |', '| $x$ | $f(x)$ |\n|---|---|\n| $0$ | $1$ |', '$|x|$ et $|y| < 1$', '$n!$, $k$ et $n$', '$$x = 1$$\n\n$y$ et $z$', '$X = 1 ou X = 2$', '$20$ et $30$', '- $x = 1$\n- $y = 2$',

@@ -225,6 +225,25 @@ try {
   got = await rendered('a*b*, 2*3*4, (a|b)*c*d, 2*x + 3*y, *mot* et *deux mots*');
   assert.deepEqual(got.em, ['mot', 'deux mots']);
   assert.ok(got.text.startsWith('a*b*, 2*3*4, (a|b)*c*d, 2*x + 3*y,'), got.text);
+  // question numbers that jump stay as they were written
+  assert.deepEqual(await page.evaluate(() => {
+    window.SnapAnswer.show('1. a\n3. b\n4. c', [], 'fr', false, -1);
+    let n = 0;
+    return [...document.querySelectorAll('ol li')].map((li) => { n = li.value && li.hasAttribute('value') ? li.value : n + 1; return n; });
+  }), [1, 3, 4]);
+  // code in a list item, a table and a list in a quote: still what they are, and every piece is marked
+  for (const [md, course] of [['- a\n  ```c\n  int x = 1;\n  ```\n- b', 'c'], ['> | a | b |\n> |---|---|\n> | 1 | 2 |\n>\n> - un\n> - deux', ''], ['Hello,\n\nI am writing to you.\nBest regards,\nSam', 'anglais']]) {
+    const spoken = globalThis.SnapSpeech.speakPieces(md, 'fr', true, 'mixed', false, '', course).map((x, k) => ({ id: k + 1, md: x.md }));
+    const r = await page.evaluate(([m, p]) => {
+      window.SnapAnswer.show(m, p, 'fr', false, -1);
+      return { pre: document.querySelectorAll('pre').length, rows: document.querySelectorAll('tr').length, items: document.querySelectorAll('li').length, text: document.body.innerText,
+        marks: p.filter(({ id }) => { window.SnapAnswer.mark(id); return document.querySelectorAll('.now').length; }).length };
+    }, [md, spoken]);
+    assert.doesNotMatch(r.text, /```|[\uE000-\uF8FF]/, md);
+    if (course === 'c') assert.deepEqual([r.pre, r.items], [1, 2]);
+    if (!course) assert.deepEqual([r.rows, r.items], [2, 2]);
+    assert.ok(r.marks >= Math.min(spoken.length, 2), `${r.marks} of ${spoken.length} pieces marked: ${md}`);
+  }
   // the end marker $ of a parser is not the start of a formula
   got = await rendered('Suivant(E) = {$, )} et Suivant(F) = {*, +, $, )} avec $x^2$.');
   assert.equal(got.text, 'Suivant(E) = {$, )} et Suivant(F) = {*, +, $, )} avec [x^2].');

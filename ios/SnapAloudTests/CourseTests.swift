@@ -103,7 +103,8 @@ final class StubGemini: URLProtocol {
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    override func stopLoading() { stopped = true }
+    private var stopped = false
 
     override func startLoading() {
         var data = request.httpBody ?? Data()
@@ -124,9 +125,20 @@ final class StubGemini: URLProtocol {
         if reply.status == 0 { return }
         if reply.status == 2 { client?.urlProtocol(self, didFailWithError: URLError(.cancelled)); return }
         guard let url = request.url,
-              let response = HTTPURLResponse(url: url, statusCode: reply.status == 1 ? 200 : reply.status, httpVersion: "HTTP/1.1",
+              let response = HTTPURLResponse(url: url, statusCode: [1, 3].contains(reply.status) ? 200 : reply.status, httpVersion: "HTTP/1.1",
                                              headerFields: ["Content-Type": "text/event-stream"]) else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if reply.status == 3 {                   // one event every 0.6 second
+            let events = reply.body.components(separatedBy: "\n\n").filter { !$0.isEmpty }
+            for (k, event) in events.enumerated() {
+                DispatchQueue.global().asyncAfter(deadline: .now() + 0.6 * Double(k)) { [self] in
+                    guard !stopped else { return }
+                    client?.urlProtocol(self, didLoad: Data((event + "\n\n").utf8))
+                    if k == events.count - 1 { client?.urlProtocolDidFinishLoading(self) }
+                }
+            }
+            return
+        }
         client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
         if reply.status != 1 { client?.urlProtocolDidFinishLoading(self) }
     }

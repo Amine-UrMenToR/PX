@@ -116,6 +116,13 @@ test('other ways to write the same thing are read, and a line that is not is nev
   assert.match(umlCard(fence('class A\nclass B\nA -- B\nA <=weird=> <b>x'), 'en'), /something is missing[\s\S]*<code>A &lt;=weird=&gt; &lt;b&gt;x<\/code>/);
 });
 
+test('a class and its parameters are one box', () => {
+  for (const s of ['class Pile<T> {\n + empiler(x : T)\n}\nclass Main\nMain --> Pile', 'Main --> Pile\nclass Pile<T> {\n + empiler(x : T)\n}']) {
+    const m = parseUml(fence(s).replace(/^```plantuml\n|\n```$/g, ''));
+    assert.deepEqual(m.nodes.map((n) => /^Pile/.test(n.label)).sort(), [false, true], s);
+  }
+});
+
 test('text of a photo never becomes HTML, and a broken block never breaks the page', () => {
   const card = umlCard(fence('class "<img src=x onerror=alert(1)>" as A {\n  - x : List<b>\n}\nA --> "<script>1</script>" B : "><b>'), 'fr');
   assert.match(card, /class="uml-card"/);
