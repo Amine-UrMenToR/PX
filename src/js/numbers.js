@@ -64,6 +64,23 @@ function whole(digits, w, alone) {
 }
 
 /**
+ * A long number stuck to something else is set apart, or the voice says it in one breath: 1250000DH, 12345678L,
+ * 1.250.000, B1000000, AB123456, 1.234567e-12, 0x7FFF12AB. An IP address (four numbers up to 255) stays whole.
+ */
+function setApart(text, w) {
+  const minus = w === WORDS.fr ? 'moins' : 'minus';
+  return text
+    .replace(/(^|[^\p{L}\p{N}])0x([0-9a-f]{3,})(?![\p{L}\p{N}])/giu, (_, pre, h) => `${pre}0 x ${(h.length % 2 ? [h[0]] : []).concat(h.slice(h.length % 2).match(/../g)).map((b) => b.toUpperCase().split('').join(' ')).join(', ')}`)
+    .replace(/(^|[^\p{L}\p{N}.,])(\d+(?:[.,]\d+)?)e([+\-−]?)(\d{1,3})(?![\p{L}\p{N}]|[.,]\d)/giu, (_, pre, n, sign, k) => `${pre}${n} E ${sign && sign !== '+' ? `${minus} ` : sign ? 'plus ' : ''}${k}`)
+    .replace(/(^|[^\p{L}\p{N}.,])([1-9]\d{0,2}(?:\.\d{3}){2,})(?![\p{L}\p{N}]|[.,]\d)/gu, (all, pre, n) => {
+      const g = n.split('.');
+      return g.length === 4 && g.every((x) => Number(x) < 256 && String(Number(x)) === x) ? all : pre + g.join('');
+    })
+    .replace(/(^|[^\p{L}\p{N}.,])(\d{5,}|\d+[.,]\d{4,})(?=\p{L})/gu, '$1$2 ')
+    .replace(/(^|[^\p{L}\p{N}])(\p{L}{1,3})(\d{6,})(?![\p{L}\p{N}]|[.,]\d)/gu, (_, pre, l, n) => `${pre}${l} ${/000$/.test(n) ? n : `${START}${oneByOne(n)}${END}`}`);
+}
+
+/**
  * `text` as it is said by the voice of `lang` (the VOICE marks change it), its long numbers in parts.
  * `glue` joins the words of a number that is written in one go (dictation).
  */
@@ -73,7 +90,8 @@ export function sayLongNumbers(text, lang, glue = ' ') {
   const join = (said) => START + (glue === ' ' ? said : (said.match(/(?:^| )\d(?=[ ,]|$)/g) || []).length > 7 ? said.replace(/([^,]) /g, `$1${glue}`) : said.replace(/ /g, glue)) + END;
   return String(text || '').split(new RegExp(`([${VOICE.en}${VOICE.fr}])`)).map((part) => {
     if (part === VOICE.en || part === VOICE.fr) { w = WORDS[part === VOICE.fr ? 'fr' : 'en']; return part; }
-    if (!/\d{4}|\d[,\s\u00a0\u202f]\d{3}/.test(part)) return part;
+    if (!/\d{4}|\d[,\s\u00a0\u202f]\d{3}|0x[\da-f]{3}|\d\.\d{3}\.\d|\de[+\-−]?\d/i.test(part)) return part;
+    part = setApart(part, w);
     // 1,048,576 (English; in French two groups are needed, 12,500 is a decimal)
     const commas = new RegExp(`(^|[^\\p{L}\\p{N}.,])([1-9]\\d{0,2}(?:,\\d{3}){${w === WORDS.fr ? 2 : 1},})(?![\\p{L}\\p{N}]|,\\d)`, 'gu');
     return part.replace(commas, (_, pre, n) => pre + n.replace(/,/g, ''))

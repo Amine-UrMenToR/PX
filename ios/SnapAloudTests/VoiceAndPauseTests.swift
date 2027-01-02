@@ -151,6 +151,21 @@ final class VoiceAndPauseTests: XCTestCase {
         XCTAssertEqual(words("il est"), ["il", "est"])
     }
 
+    func testALongNumberIsSaidInPartsWithASilenceBetweenThem() {
+        let parts = { (text: String, offset: Int) in Speaker.chunks(of: text, from: offset, wordByWord: false, french: true) }
+        XCTAssertEqual(parts("Z égale 123 millions, 456 mille, 789.", 0),
+                       [.init(offset: 0, text: "Z égale 123 millions,", number: true), .init(offset: 22, text: "456 mille,", number: true), .init(offset: 33, text: "789.", number: true)])
+        XCTAssertEqual(parts("Z égale 123 millions, 456 mille, 789.", 22).map(\.text), ["456 mille,", "789."])
+        XCTAssertEqual(parts("0 virgule 2 0 1, 3\u{00A0}2\u{00A0}6, 5 9 2", 0).map(\.text), ["0 virgule 2 0 1,", "3\u{00A0}2\u{00A0}6,", "5 9 2"])
+        // (a list of numbers is not a long number)
+        for text in ["1, 2, 3, 12.", "12 mille 500.", "X égale 4, 5 fois", "mille, puis 3"] {
+            XCTAssertEqual(parts(text, 0), [.init(offset: 0, text: text)])
+        }
+        // with a pause between words, each word of it is on its own
+        XCTAssertEqual(words("123 millions, 456 mille, 789."), ["123", "millions,", "456", "mille,", "789."])
+        XCTAssertEqual(words("1 8, 4 4 6, 7 4 4"), ["1", "8,", "4", "4", "6,", "7", "4", "4"])
+    }
+
     func testALetterOnItsOwnIsNeverDescribedByTheVoice() {
         XCTAssertEqual(["à", "À", "à,", "où", "« là »", "dû", "sûr.", "a\u{0300}"].map { Speaker.sayable($0, french: true) }, ["a", "a", "a,", "ou", "« la »", "du", "sur.", "a"])
         XCTAssertEqual(["A", "X,", "égal à", "inférieur ou égal à,"].map { Speaker.sayable($0, french: true) }, ["a", "x,", "égal a", "inférieur ou égal a,"])

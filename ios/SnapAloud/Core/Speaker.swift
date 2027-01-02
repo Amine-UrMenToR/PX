@@ -151,10 +151,10 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             lastNumber += 1
             utterance.number = lastNumber
             utterance.voice = line.voice
-            utterance.rate = line.rate
+            utterance.rate = chunk.number ? max(line.rate * 0.85, AVSpeechUtteranceMinimumSpeechRate) : line.rate
             if k == 0 && chunk.offset == 0 { utterance.preUtteranceDelay = line.lead }
             // (the time to write a dictation group is never cut short)
-            let gap = Self.gap(after: chunk.text, pause: wordPause)
+            let gap = chunk.number && wordPause == 0 && k < chunks.count - 1 ? (line.slow ? 0.55 : 0.35) : Self.gap(after: chunk.text, pause: wordPause)
             utterance.postUtteranceDelay = k == chunks.count - 1 ? max(line.delay, gap) : gap
             queued[lastNumber] = (line.pieceId, Position(line: index, offset: chunk.offset))
             pending += 1
@@ -199,6 +199,8 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     struct Chunk: Equatable {
         var offset: Int
         var text: String
+        /// A part of a long number ("123 millions, 456 mille, 789"): said slower, with a silence after it.
+        var number = false
     }
 
     /// What to say of `text` from `offset`: the rest of it, or its words one by one. Always at least
@@ -209,7 +211,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         let units = Array(text.utf16)
         let start = min(max(0, offset), units.count)
         let rest = Chunk(offset: start, text: String(decoding: units[start...], as: UTF16.self))
-        guard wordByWord else { return [rest] }
+        guard wordByWord else { return numberParts(of: units, from: start) ?? [rest] }
         var ranges: [Range<Int>] = []
         var previous = ""                                           // the last token
         var onlyPunctuation = true                                  // so far
@@ -235,6 +237,35 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         return ranges.map { Chunk(offset: $0.lowerBound, text: String(decoding: units[$0], as: UTF16.self)) }
     }
 
+    private static let scales: Set<String> = ["mille", "million", "millions", "milliard", "milliards", "thousand", "billion", "billions", "trillion", "trillions"]
+
+    /// The rest of a line with a long number in it, cut at the commas of the number: a voice hurries over those,
+    /// and "123 millions, 456 mille, 789" can't be written. Nil when there is none.
+    nonisolated static func numberParts(of units: [UInt16], from start: Int) -> [Chunk]? {
+        var cuts: [Int] = []                                        // where a new part starts
+        var before = "", previous = ""                              // the last two tokens
+        var i = start
+        while i < units.count {
+            if isSpace(units[i]) { i += 1; continue }
+            let begin = i
+            while i < units.count && !isSpace(units[i]) { i += 1 }
+            let token = String(decoding: units[begin..<i], as: UTF16.self)
+            if previous.hasSuffix(","), let first = token.unicodeScalars.first, ("0"..."9").contains(first) {
+                let word = String(previous.dropLast())
+                let digits = [word, before].allSatisfy { $0.count == 1 && ("0"..."9").contains($0) }
+                if scales.contains(word.lowercased()) || digits { cuts.append(begin) }
+            }
+            before = previous
+            previous = token
+        }
+        guard !cuts.isEmpty else { return nil }
+        let edges = [start] + cuts + [units.count]
+        return zip(edges, edges.dropFirst()).map { from, to in
+            let end = to == units.count ? to : (units[..<to].lastIndex { !isSpace($0) } ?? to - 1) + 1
+            return Chunk(offset: from, text: String(decoding: units[from..<end], as: UTF16.self), number: true)
+        }
+    }
+
     /// "500" after "12", "000," after "1": the next three digits of a number written in groups.
     nonisolated private static func continuesNumber(_ token: String, after previous: String) -> Bool {
         let isDigit = { (c: Character) -> Bool in c >= "0" && c <= "9" }
@@ -243,7 +274,7 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     nonisolated private static func isSpace(_ unit: UInt16) -> Bool {
-        unit == 32 || unit == 9 || unit == 10 || unit == 13 || unit == 160
+        unit == 32 || unit == 9 || unit == 10 || unit == 13 || unit == 160 || unit == 0x202F || unit == 0x2009
     }
 
     /// The voice for `lang` in a piece whose own language is `main`. The chosen voice when there is

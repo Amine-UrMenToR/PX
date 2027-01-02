@@ -59,3 +59,12 @@ test('a linking word is never dictated on its own', () => {
   assert.deepEqual(dictationGroups(`égale ${long.split(' ').join('\uE0D0')}`, 'fr'), [`égale ${long}`]);
   for (const group of read('$e^{-2} \\approx 0{,}135335283$ et $\\frac{1048576}{13983816} \\approx 0{,}074985$', 'fr', true, 'proba')) assert.match(group, /\s/, group);
 });
+
+test('a long number stuck to a unit, a letter or other signs is said in parts too', () => {
+  for (const [text, said] of [
+    ['Total 1250000DH', 'Total 1 million, 250 mille DH'], ['12345678L', '12 millions, 345 mille, 678 L'], ['1.250.000 DH', '1 million, 250 mille DH'],
+    ['CIN AB123456', 'CIN AB 1 2 3, 4 5 6'], ['1.234567e-12', '1 point 2 3 4, 5 6 7 E moins 12'], ['0x7FFF12AB', '0 x 7 F, F F, 1 2, A B'],
+    ['B2:B1000000', 'B2:B 1 million'],
+  ]) assert.equal(sayLongNumbers(text, 'fr'), said, text);
+  for (const text of ['192.168.100.200', '10.0.0.1', 'A12345', 'x86', 'v1.10.2', '2e', '3e année', '1e']) assert.equal(sayLongNumbers(text, 'fr'), text, text);
+});
