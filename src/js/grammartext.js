@@ -757,6 +757,8 @@ export function regexOf(text, tex = false) {
       if (!after() || --depth < 0) return null;
       put('close', c, i + 1);
     } else if ((m = at(CLASS, s, i))) {
+      // [(1 + 2) \times 3]: brackets of a calculation
+      if (tex && /\\(?:times|cdot|div|pm|cup|cap|in|to|leq?|geq?|neq?|frac|sqrt|wedge|vee|land|lor)(?![A-Za-z])/.test(m[0])) return null;
       if (RANGED.test(m[0])) real = true;
       put('set', tex ? m[0].replace(/\\([_$%&#])/g, '$1').replace(/\s+/g, '') : m[0], i + m[0].length);
     } else if (/[-−+*/=<>.]/.test(c) && (/[-−]/.test(c) || !after()) && /^\s*(?:$|[|)?]|\\(?:mid|vert|right)(?![A-Za-z]))/.test(s.slice(i + 1))) {

@@ -257,9 +257,9 @@
       innerProductWritten: "the inner product, in angle brackets, of {a} and {b}",
       inAngles: "{x}, in angle brackets"
     },
-    /** "is a subset of" → "is not a subset of", "contains (a backwards C)" → "does not contain (a backwards C, crossed out)" */
+    /** "is a subset of" → "is not a subset of", "contains (a backwards C)" → "does not contain (a backwards C crossed out)" */
     negate(s) {
-      return s.replace(/^is /, "is not ").replace(/^contains or equals/, "neither contains nor equals").replace(/^precedes/, "does not precede").replace(/^comes/, "does not come").replace(/^satisfies/, "does not satisfy").replace(/^strictly contains/, "does not strictly contain").replace(/^contains/, "does not contain").replace(/^implies/, "does not imply").replace(/^(goes|tends) to/, "does not go to").replace(/^if and only if/, "is not equivalent to").replace(/\)$/, ", crossed out)");
+      return s.replace(/^is /, "is not ").replace(/^contains or equals/, "neither contains nor equals").replace(/^precedes/, "does not precede").replace(/^comes/, "does not come").replace(/^satisfies/, "does not satisfy").replace(/^strictly contains/, "does not strictly contain").replace(/^contains/, "does not contain").replace(/^implies/, "does not imply").replace(/^(goes|tends) to/, "does not go to").replace(/^if and only if/, "is not equivalent to").replace(/\)$/, " crossed out)");
     },
     // symbol: [after a number, after "per", feminine in French]
     units: {
@@ -409,7 +409,7 @@
         forall: "for all (an upside-down A)",
         exists: "there exists (a backwards E)",
         nexists: "there is no (a backwards E crossed out)",
-        existsOne: "there exists a unique (a backwards E, then an exclamation mark)",
+        existsOne: "there exists a unique (a backwards E followed by an exclamation mark)",
         not: "not (a dash with a small hook down)",
         xor: "exclusive or (a plus in a circle)",
         oplus: "direct sum (a plus in a circle)",
@@ -748,9 +748,9 @@
       // only French: "la somme pour k allant de 0 à n de"
       opVarFromTo: "{op} pour {v} allant de {a} à {b} de"
     },
-    /** "est inclus dans" → "n'est pas inclus dans", "contient (signe C à l'envers)" → "ne contient pas (signe C à l'envers, barré)" */
+    /** "est inclus dans" → "n'est pas inclus dans", "contient (signe C à l'envers)" → "ne contient pas (signe C à l'envers barré)" */
     negate(s) {
-      return s.replace(/^est /, "n'est pas ").replace(/^contient ou égale/, "ne contient ni n'égale").replace(/^précède/, "ne précède pas").replace(/^succède/, "ne succède pas").replace(/^satisfait/, "ne satisfait pas").replace(/^contient/, "ne contient pas").replace(/^implique/, "n'implique pas").replace(/^tend vers/, "ne tend pas vers").replace(/^si et seulement si/, "n'est pas équivalent à").replace(/\)$/, ", barré)");
+      return s.replace(/^est /, "n'est pas ").replace(/^contient ou égale/, "ne contient ni n'égale").replace(/^précède/, "ne précède pas").replace(/^succède/, "ne succède pas").replace(/^satisfait/, "ne satisfait pas").replace(/^contient/, "ne contient pas").replace(/^implique/, "n'implique pas").replace(/^tend vers/, "ne tend pas vers").replace(/^si et seulement si/, "n'est pas équivalent à").replace(/\)$/, " barré)");
     },
     units: {
       m: ["mètres", "mètre"],
@@ -909,7 +909,7 @@
         forall: "pour tout (signe A à l'envers)",
         exists: "il existe (signe E à l'envers)",
         nexists: "il n'existe pas (signe E à l'envers barré)",
-        existsOne: "il existe un unique (signe E à l'envers, puis un point d'exclamation)",
+        existsOne: "il existe un unique (signe E à l'envers suivi d'un point d'exclamation)",
         not: "non (un trait avec un petit crochet vers le bas)",
         xor: "ou exclusif (signe plus dans un cercle)",
         oplus: "somme directe (signe plus dans un cercle)",
@@ -945,7 +945,7 @@
         symdiff: "différence symétrique (un petit triangle)",
         parallel: "est parallèle à (deux traits verticaux)",
         perp: "est perpendiculaire à (un T à l'envers)",
-        vdash: "passe à (un T couché, la barre à gauche)",
+        vdash: "passe à (un T couché avec la barre à gauche)",
         mid: "tel que (un trait vertical)",
         given: "sachant (un trait vertical)",
         divides: "divise (un trait vertical)",
@@ -1790,8 +1790,10 @@
   var PRIMED = /(^|[\s(«"“,;:])([A-Z])['’′](?=$|[\s.,;:!?)»"”])/gm;
   var usual = (tex2) => tex2.replace(/\\(?:text|mathrm|mathbf|mathsf|operatorname)\s*\{\s*([PEV])\s*\}(?=\s*(?:\\left\s*)?[([_])/g, "$1").replace(/\\Pr(?![A-Za-z])/g, "P").replace(/(^|[^\w^{\\])(\d+|n) ?C ?(\d+|k)(?!\w)/g, "$1C_{$2}^{$3}");
   var TYPED = new RegExp("[$`(=∩∪<>≤≥≈~√Σ∑∫|{[\\]^_×+²³¹⁰-₎ₐ-ₜᵢᵏᵗˣⱼℕ]|\\d *\\/ *\\d|\\p{LC} *\\/ *\\p{LC}|\\d!|(?:^|[^\\p{LC}])[\\dnpkxt] *[-−] *[\\dnpkxt](?![\\p{LC}\\d])|[A-Z]['’′](?![A-Za-zÀ-ÿ])", "u");
-  function probaMaths(text) {
-    const s = fixMath(text);
+  var UNCLOSED = /(?:\\?\$){1,2}(?=\\[A-Za-z]{2}|[A-Za-z][_^])/g;
+  var LEFT_OUT = /\\[A-Za-z]{2}|[_^]\{|\\\{/;
+  function probaMaths(text, delimit = null) {
+    const s = fixMath(text).replace(/(?:\\\$){1,2}(?=\\[A-Za-z]{2}|[A-Za-z][_^])/g, "");
     if (!TYPED.test(s)) return s;
     const held = [], kept = [];
     const hold = (tex2) => `${held.push(tex2) - 1}`, keep = (m) => `${kept.push(m) - 1}`;
@@ -1803,7 +1805,12 @@
       }
       if (m === "\\$") return keep(m);
       return /^\$[^$]/.test(m) ? hold(plainWords(usual(m.slice(1, -1)))) : keep(m.slice(0, 2) + plainWords(usual(m.slice(2, -2))) + m.slice(-2));
-    }).replace(PRIMED, (_, before, letter) => `${before}${hold(`${letter}'`)}`).replace(LAW_CALL, (_, before, law, args) => `${before}${hold(`\\mathcal{${law}}${args}`)}`).split("\n").map((line) => convert(line, held)).join("\n").replace(/\uE0F2(\d+)\uE0F3/g, (_, n) => `$${held[n]}$`).replace(/\uE0F6(\d+)\uE0F7/g, (_, n) => kept[n]);
+    }).replace(PRIMED, (_, before, letter) => `${before}${hold(`${letter}'`)}`).replace(LAW_CALL, (_, before, law, args) => `${before}${hold(`\\mathcal{${law}}${args}`)}`).split("\n").map((typed) => {
+      const line = typed.replace(UNCLOSED, "").replace(/\$/g, () => keep("\\$")), read = convert(line, held);
+      if (!delimit || !LEFT_OUT.test(line) || !LEFT_OUT.test(read.replace(/\$[^$]+\$/g, " "))) return read;
+      const whole2 = delimit(line).replace(/\$([^$]+)\$/g, (_, tex2) => hold(plainWords(usual(tex2.replace(/\uE0F2(\d+)\uE0F3/g, (__, n) => ` ${held[n]} `)))));
+      return convert(whole2, held);
+    }).join("\n").replace(/\uE0F2(\d+)\uE0F3/g, (_, n) => `$${held[n]}$`).replace(/\uE0F6(\d+)\uE0F7/g, (_, n) => kept[n]);
   }
 
   // src/js/html-tags.js
@@ -8981,6 +8988,7 @@
         if (!after() || --depth < 0) return null;
         put("close", c, i + 1);
       } else if (m = at(CLASS, s, i)) {
+        if (tex2 && /\\(?:times|cdot|div|pm|cup|cap|in|to|leq?|geq?|neq?|frac|sqrt|wedge|vee|land|lor)(?![A-Za-z])/.test(m[0])) return null;
         if (RANGED.test(m[0])) real = true;
         put("set", tex2 ? m[0].replace(/\\([_$%&#])/g, "$1").replace(/\s+/g, "") : m[0], i + m[0].length);
       } else if (/[-−+*/=<>.]/.test(c) && (/[-−]/.test(c) || !after()) && /^\s*(?:$|[|)?]|\\(?:mid|vert|right)(?![A-Za-z]))/.test(s.slice(i + 1))) {
@@ -9989,8 +9997,8 @@
   var LENGTH_UNIT = /^(?:da|[khdcmµn])?m$/;
   var DERIVED_LETTERS = /* @__PURE__ */ new Set([...FUNC_LETTERS, "u", "v", "w", "y", "z"]);
   var SAID = {
-    fr: { bothWays: "flèche dans les deux sens", chevrons: "entre chevrons", when: "quand", withIt: "avec", over: "au-dessus", under: "en dessous", edge: "arête", allOf: "le tout", leSign: "inférieur ou égal", geSign: "supérieur ou égal", neSign: "différent", endSet: "fin de l'ensemble", openAngle: "chevron ouvrant", closeAngle: "chevron fermant", emptyCall: "parenthèses vides", cardinal: "le cardinal", size: "le nombre d'éléments de", topBottom: "la fraction, en haut {n}, en bas {d}", upTo: "jusqu'à", sequence: "la suite", setOf: "l'ensemble", arrow: "flèche", arrowTo: "flèche vers", arrowTyped: "tiret supérieur", rangeTo: "à", cutOut: "points de suspension entre crochets", paragraph: "Nouveau paragraphe.", newLine: "À la ligne.", allCapsNote: "Lettres en majuscules.", row: "ligne {x}", none: "vide", restNone: "le reste vide", columns: "Tableau de {n} colonnes", table: "Tableau de {n} colonnes et {r}", tableToWrite: "Tableau à écrire : {n} colonnes, les titres et {r}. Titres", rows: ["une ligne", "{n} lignes"], endTable: "Fin du tableau.", toDraw: "Dessin à faire", endDrawing: "Fin du dessin.", cross: "croix", tick: "coche", column: "colonne {x}", dashes: "{n} tirets", empties: "{n} cases vides", charDot: "le caractère point", endMin: "fin du {f}", inBrackets: "entre parenthèses", ofParen: ", entre parenthèses,", leftArrow: "flèche vers la gauche", sameCell: "et aussi", logical: "{x} logique", runOf: "{n} fois le chiffre {x}", barTwice: "double barre sur {x}, fin de la barre,", squareOf: "le carré de {x}", cubeOf: "le cube de {x}", inParens: "{x} entre parenthèses", overUnder: "la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,", endSum: "fin de la somme", endProd: "fin du produit", allCaps: "en majuscules", small: "petit", comma2: "virgule", dash: "tiret", bar: "barre sur {x}, fin de la barre,", barAll: "{x}, le tout barre,", rowsCols: "lignes {a}, colonnes {b}", perSecond: "par seconde", fill: "à compléter", openQuote: "ouvrez les guillemets", closeQuote: "fermez les guillemets", supPlus: "exposant plus", supMinus: "exposant moins", zeros: "{n} zéros", ones: "{n} fois 1", then: "puis", comma: "virgule", assign: "deux-points égal", approxFollows: "suit à peu près", approxIs: "est à peu près", tendsTo: "tend vers" },
-    en: { bothWays: "an arrow both ways", chevrons: "between angle brackets", when: "as", withIt: "with", over: "above", under: "below", edge: "edge", allOf: "all", leSign: "less than or equal", geSign: "greater than or equal", neSign: "not equal", endSet: "end of set", openAngle: "open angle bracket", closeAngle: "close angle bracket", emptyCall: "empty parentheses", cardinal: "the number of elements", size: "the number of elements in", topBottom: "the fraction, on top {n}, below {d}", upTo: "up to", sequence: "the sequence", setOf: "the set", arrow: "arrow", arrowTo: "arrow to", arrowTyped: "dash greater than", rangeTo: "to", cutOut: "an ellipsis in square brackets", paragraph: "New paragraph.", newLine: "New line.", allCapsNote: "Letters in capitals.", row: "row {x}", none: "empty", restNone: "the rest empty", columns: "Table with {n} columns", table: "Table with {n} columns and {r}", tableToWrite: "Table to write: {n} columns, the headings and {r}. Headings", rows: ["one row", "{n} rows"], endTable: "End of the table.", toDraw: "Drawing to make", endDrawing: "End of the drawing.", cross: "cross", tick: "check mark", column: "column {x}", dashes: "{n} dashes", empties: "{n} empty cells", charDot: "the character dot", endMin: "end of the {f}", inBrackets: "in parentheses", ofParen: ", in parentheses,", leftArrow: "an arrow to the left", sameCell: "and also", logical: "logical {x}", runOf: "{n} times the digit {x}", barTwice: "double bar over {x}, end of bar,", squareOf: "the square of {x}", cubeOf: "the cube of {x}", inParens: "{x} in parentheses", overUnder: "the fraction, numerator {n}, denominator {d}, end of fraction,", endSum: "end of the sum", endProd: "end of the product", allCaps: "in capitals", small: "small", comma2: "comma", dash: "dash", bar: "bar over {x}, end of bar,", barAll: "{x}, all under a bar,", rowsCols: "rows {a}, columns {b}", perSecond: "per second", fill: "to fill in", openQuote: "open quote", closeQuote: "close quote", supPlus: "superscript plus", supMinus: "superscript minus", zeros: "{n} zeros", ones: "{n} ones", then: "then", comma: "point", assign: "colon equals", approxFollows: "approximately follows", approxIs: "is approximately", tendsTo: "tends to" }
+    fr: { bothWays: "flèche dans les deux sens", chevrons: "entre chevrons", when: "quand", withIt: "avec", over: "au-dessus", under: "en dessous", edge: "arête", allOf: "le tout", leSign: "inférieur ou égal", geSign: "supérieur ou égal", neSign: "différent", endSet: "fin de l'ensemble", openAngle: "chevron ouvrant", closeAngle: "chevron fermant", emptyCall: "parenthèses vides", cardinal: "le cardinal", size: "le nombre d'éléments de", topBottom: "la fraction, en haut {n}, en bas {d}", upTo: "jusqu'à", sequence: "la suite", setOf: "l'ensemble", arrow: "flèche", arrowTo: "flèche vers", arrowTyped: "tiret supérieur", rangeTo: "à", cutOut: "points de suspension entre crochets", paragraph: "Nouveau paragraphe.", newLine: "À la ligne.", allCapsNote: "Lettres en majuscules.", row: "ligne {x}", none: "vide", restNone: "le reste vide", columns: "Tableau de {n} colonnes", table: "Tableau de {n} colonnes et {r}", tableToWrite: "Tableau à écrire : {n} colonnes, les titres et {r}. Titres", rows: ["une ligne", "{n} lignes"], endTable: "Fin du tableau.", toDraw: "Dessin à faire", endDrawing: "Fin du dessin.", cross: "croix", tick: "coche", column: "colonne {x}", dashes: "{n} tirets", empties: "{n} cases vides", charDot: "le caractère point", endMin: "fin du {f}", inBrackets: "entre parenthèses", ofParen: ", entre parenthèses,", leftArrow: "flèche vers la gauche", sameCell: "et aussi", logical: "{x} logique", runOf: "{n} fois le chiffre {x}", barTwice: "double barre sur {x}, fin de la barre,", squareOf: "le carré de {x}", cubeOf: "le cube de {x}", inParens: "{x} entre parenthèses", overUnder: "la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,", endSum: "fin de la somme", endProd: "fin du produit", allCaps: "en majuscules", small: "petit", comma2: "virgule", dash: "tiret", bar: "barre sur {x}, fin de la barre,", barAll: "{x}, le tout barre,", hatAll: "chapeau sur {x}, fin du chapeau,", tildeAll: "tilde sur {x}, fin du tilde,", vecAll: "grande flèche sur {x}, fin de la flèche,", chooseAll: "le binôme, {n} en haut, {k} en bas, fin du binôme,", rowsCols: "lignes {a}, colonnes {b}", perSecond: "par seconde", fill: "à compléter", openQuote: "ouvrez les guillemets", closeQuote: "fermez les guillemets", supPlus: "exposant plus", supMinus: "exposant moins", zeros: "{n} zéros", ones: "{n} fois 1", then: "puis", comma: "virgule", assign: "deux-points égal", approxFollows: "suit à peu près", approxIs: "est à peu près", tendsTo: "tend vers" },
+    en: { bothWays: "an arrow both ways", chevrons: "between angle brackets", when: "as", withIt: "with", over: "above", under: "below", edge: "edge", allOf: "all", leSign: "less than or equal", geSign: "greater than or equal", neSign: "not equal", endSet: "end of set", openAngle: "open angle bracket", closeAngle: "close angle bracket", emptyCall: "empty parentheses", cardinal: "the number of elements", size: "the number of elements in", topBottom: "the fraction, on top {n}, below {d}", upTo: "up to", sequence: "the sequence", setOf: "the set", arrow: "arrow", arrowTo: "arrow to", arrowTyped: "dash greater than", rangeTo: "to", cutOut: "an ellipsis in square brackets", paragraph: "New paragraph.", newLine: "New line.", allCapsNote: "Letters in capitals.", row: "row {x}", none: "empty", restNone: "the rest empty", columns: "Table with {n} columns", table: "Table with {n} columns and {r}", tableToWrite: "Table to write: {n} columns, the headings and {r}. Headings", rows: ["one row", "{n} rows"], endTable: "End of the table.", toDraw: "Drawing to make", endDrawing: "End of the drawing.", cross: "cross", tick: "check mark", column: "column {x}", dashes: "{n} dashes", empties: "{n} empty cells", charDot: "the character dot", endMin: "end of the {f}", inBrackets: "in parentheses", ofParen: ", in parentheses,", leftArrow: "an arrow to the left", sameCell: "and also", logical: "logical {x}", runOf: "{n} times the digit {x}", barTwice: "double bar over {x}, end of bar,", squareOf: "the square of {x}", cubeOf: "the cube of {x}", inParens: "{x} in parentheses", overUnder: "the fraction, numerator {n}, denominator {d}, end of fraction,", endSum: "end of the sum", endProd: "end of the product", allCaps: "in capitals", small: "small", comma2: "comma", dash: "dash", bar: "bar over {x}, end of bar,", barAll: "{x}, all under a bar,", hatAll: "hat over {x}, end of hat,", tildeAll: "tilde over {x}, end of tilde,", vecAll: "long arrow over {x}, end of arrow,", chooseAll: "the binomial, {n} on top, {k} below, end of the binomial,", rowsCols: "rows {a}, columns {b}", perSecond: "per second", fill: "to fill in", openQuote: "open quote", closeQuote: "close quote", supPlus: "superscript plus", supMinus: "superscript minus", zeros: "{n} zeros", ones: "{n} ones", then: "then", comma: "point", assign: "colon equals", approxFollows: "approximately follows", approxIs: "is approximately", tendsTo: "tends to" }
   };
   function endsNumber(x) {
     return !!x && (x.t === "num" || x.t === "script" && !!x.base && x.base.t === "num" && !(x.sub && x.sub.length));
@@ -11953,8 +11961,11 @@
           return this.seq(n.body, ctx.upright ? { upright: true } : {});
         case "frac":
           return this.frac(n, ctx);
-        case "binom":
-          return this.tpl("binom", { n: this.seq(n.n), k: this.seq(n.k) });
+        case "binom": {
+          const [up, low] = [n.n, n.k].map((x) => this.seq(x)), last = this.L.code === "fr" ? n.n : n.k;
+          if ((this.writing || this.shapes) && last.length > 1) return this.say("chooseAll").replace("{n}", () => up).replace("{k}", () => low);
+          return this.tpl("binom", { n: up, k: low });
+        }
         case "sqrt":
           return this.sqrt(n);
         case "script":
@@ -11976,8 +11987,12 @@
           }
           const letters = n.body.length >= 2 && n.body.every((x) => x.t === "id" && x.v >= "A" && x.v <= "Z");
           if (n.k === "bar" && letters) return this.tpl("segment", { x: this.seq(n.body) });
-          if (n.k === "widehat") return letters ? this.tpl("angleOf", { x: this.seq(n.body) }) : this.tpl("hat", { x: this.seq(n.body) });
-          if (n.k === "bar" && !this.shapes && n.body.length > 2 && n.body.some((x) => x.t === "sym")) return this.say(this.writing ? "bar" : "barAll").replace("{x}", () => this.seq(n.body));
+          const wide = n.body.length > 1, sign2 = n.body.some((x) => x.t === "sym"), exact2 = this.writing || this.shapes;
+          if (n.k === "widehat" && letters) return this.tpl("angleOf", { x: this.seq(n.body) });
+          const all = exact2 && { hat: wide && "hatAll", widehat: wide && "hatAll", tilde: wide && "tildeAll", vec: sign2 && "vecAll" }[n.k];
+          if (all) return this.say(all).replace("{x}", () => this.seq(n.body));
+          if (n.k === "widehat") return this.tpl("hat", { x: this.seq(n.body) });
+          if (n.k === "bar" && wide) return this.say(exact2 ? "bar" : "barAll").replace("{x}", () => this.seq(n.body));
           return this.tpl(n.k, { x: this.seq(n.body) });
         }
         case "font":
@@ -12995,7 +13010,7 @@
         if (two === "\\[" || two === "\\(") {
           const j = text.indexOf(two === "\\[" ? "\\]" : "\\)", i + 2);
           if (j !== -1) {
-            out += fn(text.slice(i + 2, j), two === "\\[", out);
+            out += fn(text.slice(i + 2, j), two === "\\[", out, text.slice(i, j + 2));
             i = j + 2;
             continue;
           }
@@ -13025,7 +13040,7 @@
         if (text[i + 1] === "$") {
           const j2 = text.indexOf("$$", i + 2);
           if (j2 !== -1) {
-            out += fn(text.slice(i + 2, j2), true, out);
+            out += fn(text.slice(i + 2, j2), true, out, text.slice(i, j2 + 2));
             i = j2 + 2;
             continue;
           }
@@ -13034,7 +13049,7 @@
         }
         const j = findInlineClose(text, i);
         if (j !== -1) {
-          out += fn(text.slice(i + 1, j), false, out);
+          out += fn(text.slice(i + 1, j), false, out, text.slice(i, j + 1));
           i = j + 1;
           continue;
         }
@@ -13081,8 +13096,8 @@
     return mapBareMath(line, lang, (tex2, punct) => " " + latexToSpeech(tex2, lang, opts) + punct);
   }
   var OPERATOR_NEXT = /^(?:[-+*/=<>^_,;:|!)\]]|\\(?:times|cdot|div|pm|mp|in|notin|ni|neq?|leq?|geq?|l[te]qslant|geqslant|equiv|approx|sim|simeq|cong|to|mapsto|implies|iff|mid|mod|bmod|wedge|vee|land|lor|cup|cap|setminus|circ|oplus|otimes|(?:long)?(?:left|right|leftright)arrow|(?:Long)?(?:Left|Right|Leftright)arrow|q?quad|ll|gg|subset(?:eq)?|supset(?:eq)?|propto|parallel|perp)(?![A-Za-z]))/;
-  function mapBareMath(line, lang, fn) {
-    if (!/\\[a-zA-Z]+|[\^_]/.test(line)) return line;
+  function mapBareMath(line, lang, fn, strongest = STRONG) {
+    if (!/\\[a-zA-Z]+|[\^_]/.test(line) && !strongest.test(line)) return line;
     const L3 = getLocale(lang);
     line = line.replace(/(\d)\s*[xX]\s*(?=10\s*\^)/g, "$1 × ").replace(/([\^_])\(([^()\n]{1,60})\)/g, (all, mark2, inner) => /\s/.test(inner) && !new RegExp("\\p{L}{3}", "u").test(inner) ? `${mark2}(${inner.replace(/\s+/g, "")})` : all);
     const toks = [];
@@ -13098,7 +13113,7 @@
     }
     if (cur) toks.push(cur);
     const isSpace = (t) => /^\s$/.test(t);
-    const mathy = (t) => !t.includes(PH_OPEN) && (STRONG.test(t) || WEAK.test(t) && !PLAIN_WORD.test(t));
+    const mathy = (t) => !t.includes(PH_OPEN) && (strongest.test(t) || WEAK.test(t) && !PLAIN_WORD.test(t));
     const unitAfterNumber = (k) => {
       const before = toks[k - 1] && isSpace(toks[k - 1]) ? toks[k - 2] : toks[k - 1];
       return !!before && /\d\)?$/.test(before) && isPlainUnit(toks[k], L3);
@@ -13122,7 +13137,7 @@
         if (!isSpace(toks[j])) {
           if (j > i && unitAfterNumber(j)) break;
           lastMathy = j;
-          if (STRONG.test(toks[j])) strong = true;
+          if (strongest.test(toks[j])) strong = true;
         }
         j++;
       }
@@ -13134,6 +13149,39 @@
       i = lastMathy + 1;
     }
     return out;
+  }
+  var KNOWN_CS = new Set([SYM_CS, BIGOP_CS, FN_ALIASES, GREEK_VARIANTS, ACCENT_CS, LONG_ARROWS].map(Object.keys).concat(
+    [...FN_CS],
+    [...FONT_CS],
+    [...TRANSPARENT_CS],
+    [...GREEK3],
+    [...GREEK3].map((g) => g[0].toUpperCase() + g.slice(1)),
+    ["frac", "dfrac", "tfrac", "cfrac", "binom", "dbinom", "tbinom", "sqrt", "left", "right", "not", "overset", "underset", "stackrel", "operatorname", "exists"]
+  ).reduce((all, list3) => all.concat(list3), []).filter((name) => name.length > 1));
+  var BRACED_SET = /(?:^|[^\w\])}.*])\\\{[^{}\\]*[^{}]*\\\}/;
+  var STRONG_OR_SET = new RegExp(`${STRONG.source}|${BRACED_SET.source}`);
+  var SURE_BARE = /\\[a-zA-Z]{2}|[_^]\{|\\\{/;
+  var LINE_START = /^(?:[ \t]*(?:>|#{1,6}|[-*+]|\d{1,9}[.)])[ \t]+)*/;
+  function delimitLatex(text, lang) {
+    if (!SURE_BARE.test(text)) return text;
+    const kept = [];
+    const hidden = replaceMath(text, (tex2, display, before, raw = tex2) => `${kept.push(raw) - 1}`, "\\$");
+    const delimit = (piece3) => mapBareMath(piece3, lang, (run, punct) => {
+      const names = (run.match(/\\[a-zA-Z]+/g) || []).map((name) => name.slice(1));
+      const sure = names.length ? names.some((name) => KNOWN_CS.has(name)) : /[_^]\{/.test(run) || BRACED_SET.test(run);
+      if (!sure || /[\uE0F4`~]|.\$|__|[A-Za-z]:\\|[A-Za-z]{2,}_(?!\{)/.test(run)) return run + punct;
+      const lead = /^(?:a\s+)?[:;,.!?]+(?=\s)\s*/.exec(run);
+      let tex2 = run.slice(lead ? lead[0].length : 0).replace(/^\$/, "");
+      if ((tex2.match(/\\\|/g) || []).length === 1) tex2 = tex2.replace("\\|", "|");
+      return `${lead ? lead[0] : ""}${tex2}${punct}`;
+    }, STRONG_OR_SET);
+    return hidden.split("\n").map((typed) => {
+      if (!SURE_BARE.test(typed)) return typed;
+      const line = typed.replace(UNCLOSED, "");
+      const start = LINE_START.exec(line)[0];
+      const read = start + line.slice(start.length).split(/^[ \t]*\|/.test(line) ? /(\*\*|\|)/ : /(\*\*)/).map(delimit).join("");
+      return read.includes("") ? read.replace(/(^|[^\\])\$/g, "$1\\$$").replace(/\uE0F8/g, "$$") : line;
+    }).join("\n").replace(/\uE0F4(\d+)\uE0F5/g, (all, i) => kept[i]);
   }
   var SCRIPTS = `[${UP2}${DOWN2}]*`;
   var NUMBER_TYPED = String.raw`\d+(?:[.,]\d+)?`;
@@ -13190,7 +13238,10 @@
   var TYPED_CLASS = /(^|[^\p{L}\p{N}\])])([[\]])[ \u00a0]?(\d+(?:[.,]\d+)?)[ \u00a0]?([-–;])[ \u00a0]?(\d+(?:[.,]\d+)?)[ \u00a0]?([[\]])(?![\p{L}\p{N}(])/gu;
   var CLASS_RANGE = /((?:^|[^\p{L}])(?:classes?|tranches?)[ \u00a0]+)(\d+(?:[.,]\d+)?)[ \u00a0]?[-–][ \u00a0]?(\d+(?:[.,]\d+)?)(?![.,]?\d)/giu;
   var asNumber = (s) => Number(s.replace(",", "."));
-  var readyMaths = (text, proba, prose) => (proba ? probaMaths : fixMath)(prose ? text : labelsAndClasses(String(text), proba));
+  var readyMaths = (text, proba, prose) => {
+    const s = prose ? text : labelsAndClasses(String(text), proba);
+    return proba ? probaMaths(s, (line) => delimitLatex(line, "fr")) : fixMath(s);
+  };
   function labelsAndClasses(text, proba) {
     if (proba && /[-–—]>|→/.test(text)) text = text.split(MATHS_OR_CODE).map((part, k) => k % 2 ? part : part.replace(/([ \t])[-–—]{2,}>(?=[ \t])/g, "$1→").replace(/(^|[^\p{L}\p{N}_$])(P[ ]?\([^()$\n]{1,40}\))[ \t]*→[ \t]*([+−-]?[ ]?(?:∞|\d+(?:[.,]\d+)?))(?![\p{L}\p{N}%/(]|[ \t]*[→/+*×])/gu, (_, pre, left, right) => `${pre}$${left} \\to ${right}$`)).join("");
     if (/[-–]/.test(text)) {
@@ -13430,6 +13481,7 @@ ${keep(said2)}
     if (letters && !dictation) text = text.replace(/\$M\[(?:\\.|[^$\\\n])*\]\$(?=\s*=\s)/g, (cell) => `${cell},`);
     const noted = /* @__PURE__ */ new Set();
     const told = /* @__PURE__ */ new Set();
+    if (!prose) text = text.replace(/\$[^$\n]+\$|`[^`\n]+`|(^|[\s(«"“'’])(\\[ntr0])(?![\p{L}\p{N}{\\(\]])/gu, (all, pre, esc) => esc ? `${pre}\`${esc}\`` : all);
     text = text.replace(/``(?!`)((?:[^`\n]|`(?!`))+)``(?!`)|`([^`\n]+)`/g, (all, wide, one, at2, whole2) => {
       const code = one || wide.replace(/^ (.*\S.*) $/, "$1"), after = whole2.slice(at2 + all.length, at2 + all.length + 20);
       const sure = net && (networkCode(code, lang, { dictation, after }) || "").replace(/ /g, dictation && /^[01 ]{1,24}$/.test(code) ? GLUE : " ") || letters && grammarCode(code, lang, { dictation, shapes, caps, told }), maths2 = !sure && !/⊕/.test(code) && mathsOfCode(code, letters);
@@ -13438,6 +13490,7 @@ ${keep(said2)}
     });
     if (vertices) text = edgeNames(text);
     if (!proba && !prose) text = typedPrimes(typedSums(typedSets(text, vertices), vertices));
+    if (!prose) text = delimitLatex(text, lang);
     const fragments = [];
     replaceMath(text, (tex2) => {
       fragments.push(tex2);
@@ -13670,6 +13723,7 @@ ${keep(said2, true)}
     "signe"
   ]);
   var TOGETHER = [
+    [/(la) (lettre) (grecque) (?=\S)|(the) (Greek) (letter) (?=\S)/g, (x) => x.replace(/ /g, GLUE)],
     [/ flèche vers la (gauche|droite)/g, ` flèche${GLUE}vers${GLUE}la${GLUE}$1`],
     [/ (en|in) (base \d+|code Gray|Gray code)(?![\w,.]\w)/g, (_, a, b) => ` ${a}${GLUE}${b.replace(" ", GLUE)}`],
     [/ point (d'exclamation|d'interrogation)/g, ` point${GLUE}$1`],

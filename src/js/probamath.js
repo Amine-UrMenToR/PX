@@ -287,9 +287,15 @@ const PRIMED = /(^|[\s(«"“,;:])([A-Z])['’′](?=$|[\s.,;:!?)»"”])/gm;
 const usual = (tex) => tex.replace(/\\(?:text|mathrm|mathbf|mathsf|operatorname)\s*\{\s*([PEV])\s*\}(?=\s*(?:\\left\s*)?[([_])/g, '$1').replace(/\\Pr(?![A-Za-z])/g, 'P')
   .replace(/(^|[^\w^{\\])(\d+|n) ?C ?(\d+|k)(?!\w)/g, '$1C_{$2}^{$3}');
 const TYPED = /[$`(=∩∪<>≤≥≈~√Σ∑∫|{[\]^_×+²³¹⁰-₎ₐ-ₜᵢᵏᵗˣⱼℕ]|\d *\/ *\d|\p{LC} *\/ *\p{LC}|\d!|(?:^|[^\p{LC}])[\dnpkxt] *[-−] *[\dnpkxt](?![\p{LC}\d])|[A-Z]['’′](?![A-Za-zÀ-ÿ])/u;
-/** The answer with all its maths between dollars. Same as fixMath() for a text that has none outside. */
-export function probaMaths(text) {
-  const s = fixMath(text);
+/** $\bar A, $$\frac{1}{2}: a dollar that nothing closes. */
+export const UNCLOSED = /(?:\\?\$){1,2}(?=\\[A-Za-z]{2}|[A-Za-z][_^])/g;
+const LEFT_OUT = /\\[A-Za-z]{2}|[_^]\{|\\\{/;
+/**
+ * The answer with all its maths between dollars. Same as fixMath() for a text that has none outside.
+ * `delimit`: puts LaTeX written without dollars between dollars, for the lines this pass can't read whole.
+ */
+export function probaMaths(text, delimit = null) {
+  const s = fixMath(text).replace(/(?:\\\$){1,2}(?=\\[A-Za-z]{2}|[A-Za-z][_^])/g, '');
   if (!TYPED.test(s)) return s;
   const held = [], kept = [];
   const hold = (tex) => `\uE0F2${held.push(tex) - 1}\uE0F3`, keep = (m) => `\uE0F6${kept.push(m) - 1}\uE0F7`;
@@ -302,6 +308,13 @@ export function probaMaths(text) {
     if (m === '\\$') return keep(m);
     return /^\$[^$]/.test(m) ? hold(plainWords(usual(m.slice(1, -1)))) : keep(m.slice(0, 2) + plainWords(usual(m.slice(2, -2))) + m.slice(-2));
   }).replace(PRIMED, (_, before, letter) => `${before}${hold(`${letter}'`)}`).replace(LAW_CALL, (_, before, law, args) => `${before}${hold(`\\mathcal{${law}}${args}`)}`)
-    .split('\n').map((line) => convert(line, held)).join('\n')
+    .split('\n').map((typed) => {
+      // ("5 $": money, it opens no formula)
+      const line = typed.replace(UNCLOSED, '').replace(/\$/g, () => keep('\\$')), read = convert(line, held);
+      // \sum_{$k=1$}^{n}, \boxed{$A = 3$}: a command was cut in pieces
+      if (!delimit || !LEFT_OUT.test(line) || !LEFT_OUT.test(read.replace(/\$[^$]+\$/g, ' '))) return read;
+      const whole = delimit(line).replace(/\$([^$]+)\$/g, (_, tex) => hold(plainWords(usual(tex.replace(/\uE0F2(\d+)\uE0F3/g, (__, n) => ` ${held[n]} `)))));
+      return convert(whole, held);
+    }).join('\n')
     .replace(/\uE0F2(\d+)\uE0F3/g, (_, n) => `$${held[n]}$`).replace(/\uE0F6(\d+)\uE0F7/g, (_, n) => kept[n]);
 }

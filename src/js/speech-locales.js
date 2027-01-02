@@ -104,11 +104,11 @@ const en = {
     innerProduct: 'the inner product of {a} and {b}', innerProductWritten: 'the inner product, in angle brackets, of {a} and {b}',
     inAngles: '{x}, in angle brackets',
   },
-  /** "is a subset of" → "is not a subset of", "contains (a backwards C)" → "does not contain (a backwards C, crossed out)" */
+  /** "is a subset of" → "is not a subset of", "contains (a backwards C)" → "does not contain (a backwards C crossed out)" */
   negate(s) {
     return s.replace(/^is /, 'is not ').replace(/^contains or equals/, 'neither contains nor equals').replace(/^precedes/, 'does not precede').replace(/^comes/, 'does not come')
       .replace(/^satisfies/, 'does not satisfy').replace(/^strictly contains/, 'does not strictly contain').replace(/^contains/, 'does not contain').replace(/^implies/, 'does not imply')
-      .replace(/^(goes|tends) to/, 'does not go to').replace(/^if and only if/, 'is not equivalent to').replace(/\)$/, ', crossed out)');
+      .replace(/^(goes|tends) to/, 'does not go to').replace(/^if and only if/, 'is not equivalent to').replace(/\)$/, ' crossed out)');
   },
   // symbol: [after a number, after "per", feminine in French]
   units: {
@@ -166,7 +166,7 @@ const en = {
       cup: 'union (a U sign)', cap: 'intersection (an upside-down U)', setminus: 'minus (a backslash)',
       emptyset: 'the empty set (a zero with a slash)', forall: 'for all (an upside-down A)',
       exists: 'there exists (a backwards E)', nexists: 'there is no (a backwards E crossed out)',
-      existsOne: 'there exists a unique (a backwards E, then an exclamation mark)',
+      existsOne: 'there exists a unique (a backwards E followed by an exclamation mark)',
       not: 'not (a dash with a small hook down)',
       xor: 'exclusive or (a plus in a circle)', oplus: 'direct sum (a plus in a circle)',
       otimes: 'tensor product (a cross in a circle)', implies: 'implies (a double arrow to the right)',
@@ -320,11 +320,11 @@ const fr = {
     // only French: "la somme pour k allant de 0 à n de"
     opVarFromTo: '{op} pour {v} allant de {a} à {b} de',
   },
-  /** "est inclus dans" → "n'est pas inclus dans", "contient (signe C à l'envers)" → "ne contient pas (signe C à l'envers, barré)" */
+  /** "est inclus dans" → "n'est pas inclus dans", "contient (signe C à l'envers)" → "ne contient pas (signe C à l'envers barré)" */
   negate(s) {
     return s.replace(/^est /, "n'est pas ").replace(/^contient ou égale/, "ne contient ni n'égale").replace(/^précède/, 'ne précède pas').replace(/^succède/, 'ne succède pas')
       .replace(/^satisfait/, 'ne satisfait pas').replace(/^contient/, 'ne contient pas').replace(/^implique/, "n'implique pas")
-      .replace(/^tend vers/, 'ne tend pas vers').replace(/^si et seulement si/, "n'est pas équivalent à").replace(/\)$/, ', barré)');
+      .replace(/^tend vers/, 'ne tend pas vers').replace(/^si et seulement si/, "n'est pas équivalent à").replace(/\)$/, ' barré)');
   },
   units: {
     m: ['mètres', 'mètre'], km: ['kilomètres', 'kilomètre'], cm: ['centimètres', 'centimètre'],
@@ -386,7 +386,7 @@ const fr = {
       cap: "inter (signe U à l'envers)", setminus: 'privé de (une barre oblique inversée)',
       emptyset: "l'ensemble vide (un zéro barré)", forall: "pour tout (signe A à l'envers)",
       exists: "il existe (signe E à l'envers)", nexists: "il n'existe pas (signe E à l'envers barré)",
-      existsOne: "il existe un unique (signe E à l'envers, puis un point d'exclamation)",
+      existsOne: "il existe un unique (signe E à l'envers suivi d'un point d'exclamation)",
       not: 'non (un trait avec un petit crochet vers le bas)',
       xor: 'ou exclusif (signe plus dans un cercle)', oplus: 'somme directe (signe plus dans un cercle)',
       otimes: 'produit tensoriel (signe croix dans un cercle)',
@@ -405,7 +405,7 @@ const fr = {
       partial: 'd rond (un d arrondi vers la gauche)', nabla: 'nabla (un triangle la pointe en bas)',
       therefore: 'donc (trois points en triangle)', because: 'car (trois points en triangle la pointe en bas)',
       triangle: 'triangle (un petit triangle)', symdiff: 'différence symétrique (un petit triangle)',
-      parallel: 'est parallèle à (deux traits verticaux)', perp: "est perpendiculaire à (un T à l'envers)", vdash: 'passe à (un T couché, la barre à gauche)',
+      parallel: 'est parallèle à (deux traits verticaux)', perp: "est perpendiculaire à (un T à l'envers)", vdash: 'passe à (un T couché avec la barre à gauche)',
       mid: 'tel que (un trait vertical)', given: 'sachant (un trait vertical)', divides: 'divise (un trait vertical)',
       ndivides: 'ne divise pas (un trait vertical barré)', factorial: "factorielle (un point d'exclamation)",
       circ: 'rond (un petit rond)', hook: "s'injecte dans (flèche avec un crochet)",

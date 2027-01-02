@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toSpeakable } from '../src/js/speechmath.js';
+import { LOCALES } from '../src/js/speech-locales.js';
 
 const fr = (tex, options) => toSpeakable(`$${tex}$`, 'fr', options);
 const en = (tex, options) => toSpeakable(`$${tex}$`, 'en', options);
@@ -63,7 +64,7 @@ test('a crossed-out relation is said as a negation', () => {
   assert.equal(fr('A \\not\\supset B'), 'A ne contient pas B.');
   assert.equal(fr('p \\not\\Rightarrow q'), "P n'implique pas Q.");
   assert.equal(fr('a \\not\\equiv b \\pmod{n}'), "A n'est pas congru à B modulo N.");
-  assert.equal(fr('A \\not\\subset B', { shapes: true }), "A n'est pas inclus dans (signe en forme de C, barré) B.");
+  assert.equal(fr('A \\not\\subset B', { shapes: true }), "A n'est pas inclus dans (signe en forme de C barré) B.");
   assert.equal(en('A \\not\\subset B'), 'A is not a subset of B.');
   assert.equal(en('p \\not\\Rightarrow q'), 'P does not imply Q.');
   assert.equal(fr('x \\not= y'), 'X est différent de Y.');
@@ -98,4 +99,58 @@ test('a capital Greek letter is said when someone writes, or when the small one 
   assert.equal(toSpeakable('On pose $\\Phi = 2$ et $\\varphi = 1$.', 'fr'), 'On pose phi majuscule égale 2 et phi égale 1.');
   assert.equal(en('\\omega', { dictation: true }), 'omega.');
   assert.equal(en('220\\,\\Omega', { dictation: true }), '220 ohms.');
+});
+
+test('what a bar, a hat, an arrow or a binomial covers is heard, with and without the simple symbols', async () => {
+  await import('../src/js/native-bridge.js');
+  const said = (t, lang, shapes, course) => globalThis.SnapSpeech.speakPieces(`$${t}$`, lang, true, 'mixed', shapes, '', course).map((p) => p.text).join(' ');
+  const words = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const pairs = [['\\overline{A+B}', 'A+\\overline{B}'], ['\\overline{A\\cdot\\overline{C}}', 'A\\cdot\\overline{\\overline{C}}'], ['\\overline{A\\cap B}', 'A\\cap\\overline{B}'],
+    ['P(\\overline{A\\cup B})', 'P(A\\cup\\overline{B})'], ['\\overline{xy}', 'x\\overline{y}'], ['\\overline{A\\oplus B}', 'A\\oplus\\overline{B}'], ['\\widehat{xy}', 'x\\hat{y}'],
+    ['\\widetilde{xy}', 'x\\tilde{y}'], ['\\vec{u+v}', '\\vec{u}+v'], ['\\binom{n+1}{k}', '\\binom{n}{k}+1'], ['\\binom{n}{k+1}', '\\binom{n}{k}+1']];
+  for (const lang of ['fr', 'en']) for (const shapes of [false, true]) for (const course of ['', 'proba', 'architecture', 'ro', 'compilation']) {
+    for (const [a, b] of pairs) {
+      const [x, y] = [a, b].map((t) => words(said(t, lang, shapes, course)));
+      assert.notEqual(x, y, `${a} / ${b} (${lang}, ${course}): ${x}`);
+    }
+  }
+  assert.match(said('S=\\overline{A\\cdot\\overline{C}}', 'fr', true, ''), /barre sur .*C barre, fin de la barre/);
+});
+
+test('what a sign looks like is one piece: no comma inside its brackets', () => {
+  for (const L of Object.values(LOCALES)) {
+    const all = Object.entries(L.shapes.w).flatMap(([, s]) => [s, L.negate(s)]);
+    for (const s of all) assert.doesNotMatch(s, /\([^)]*,/, s);
+  }
+});
+
+test('LaTeX written without $ is read like the same between $', async () => {
+  await import('../src/js/native-bridge.js');
+  const said = (t, lang, dictation, course) => globalThis.SnapSpeech.speakPieces(t, lang, dictation, 'mixed', false, '', course).map((p) => p.text).join(' ');
+  const samples = ['\\overline{A}', '\\bar A', '\\hat{A}', '\\vec{A}', '\\sqrt{A}', '\\frac{A}{B}', 'A^{T}', 'A_{B}', '\\mathbb{R}', '\\mathcal{L}', 'A \\times B', 'A \\cup B', '\\{A, B\\}', 'x_{I}',
+    '\\underline{A}', '\\boxed{A = 3}', '\\dot{A}', '\\binom{N}{K}', '\\log_{A} B', '\\Delta A', '2^{N}', 'A \\to B', 'A \\in \\mathbb{N}'];
+  for (const lang of ['fr', 'en']) for (const dictation of [true, false]) for (const course of ['', 'ro', 'proba', 'java']) {
+    for (const t of samples) {
+      const [before, after] = lang === 'fr' ? ['Ainsi ', ' est donné.'] : ['So ', ' is given.'];
+      assert.equal(said(`${before}${t}${after}`, lang, dictation, course), said(`${before}$${t}$${after}`, lang, dictation, course), `${t} (${lang}, ${course})`);
+    }
+    for (const t of ['\\sum_{I=1}^{N} X_I', '\\boxed{P(A) = 1}', '- \\frac{A}{B} = 2', '**\\bar A = 3** et **\\frac{A}{B}**', '| a | b |\n|---|---|\n| \\bar A | \\frac{A}{2} |']) {
+      assert.doesNotMatch(said(t, lang, dictation, course), /G R A N D|C A P|grand grand|boxed|(?:^|[^e] )sum |frac/, `${t} (${lang}, ${course})`);
+    }
+  }
+  // what isn't a formula stays text
+  assert.match(said('Le fichier C:\\Users\\moi\\times\\bar.txt existe.', 'fr', false, ''), /antislash Users antislash moi antislash times antislash bar/);
+  assert.match(said('Le caractère \\n finit la ligne.', 'fr', true, 'c'), /caractère antislash.*finit la ligne/i);
+  assert.match(said('On a : \\bar A', 'fr', true, ''), /On a: grand A barre/);
+});
+
+test('a dollar that nothing closes, or the price of something, spoils no formula', async () => {
+  await import('../src/js/native-bridge.js');
+  const said = (t, course) => globalThis.SnapSpeech.speakPieces(t, 'fr', true, 'mixed', false, '', course).map((p) => p.text).join(' ');
+  for (const course of ['', 'proba', 'ro']) {
+    assert.equal(said('Donc $$\\frac{A}{2} = 1', course), 'Donc grand A sur 2 égale 1.');
+    assert.equal(said('Donc $\\frac{A}{2} = 1', course), 'Donc grand A sur 2 égale 1.');
+    assert.equal(said('Il paie 5 $ pour \\frac{A}{2} litres', course), 'Il paie 5 $ pour grand A sur 2 litres.');
+  }
+  assert.match(said('$[(1 + 2) \\times 3]^2$', 'compilation'), /1 plus 2 .* fois 3 /);
 });
