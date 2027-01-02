@@ -128,16 +128,18 @@ none : 3`,
   ],
   lp: [
     'The graphical method for a linear programme with two variables: the objective (`max:` or `min:`), then every constraint, ' +
-      'the signs too. The app finds the lines, the region, its vertices and the optimum. `corners:` the vertices of the region ' +
-      'with the names they have in the answer:',
+      'with its name in the answer, the signs too. The app finds the lines, the region, its vertices and the optimum. With the names ' +
+      'of the answer: `points:` the points that give the lines, `corners:` the vertices of the region. Only when the answer has ' +
+      'them: `level:` the value of a first level line, `path: O -> P -> Q` the vertices the simplex goes through:',
     `type: lp
-max: Z = 3x_1 + 5x_2
-x_1 <= 4
-2x_2 <= 12
-3x_1 + 2x_2 <= 18
-x_1 >= 0
-x_2 >= 0
-corners: O(0 ; 0), A(4 ; 0), B(4 ; 3), C(2 ; 6), D(0 ; 6)`,
+max: z = 2x + 3y
+(D_1) : x + y <= 7
+(D_2) : x + 2y <= 10
+(D_3) : x <= 6
+x, y >= 0
+points: A(0 ; 7), B(7 ; 0), C(0 ; 5), D(10 ; 0), E(6 ; 0)
+corners: O(0 ; 0), P(6 ; 0), Q(6 ; 1), R(4 ; 3), S(0 ; 5)
+level: 6`,
   ],
   network: [
     'A graph: `->` an arrow, `--` an edge, then its length, cost, capacity or flow over capacity (`A -> B : 3/5`). `path:` is ' +

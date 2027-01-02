@@ -71,6 +71,8 @@ const STYLE = [
   '- A Markdown table only where the answer is a table (a truth table, a frequency table, a probability law, a table the ' +
     'sheet asks for): a header row, short cells, one value per cell (unless the rules of the course put two in one), totals in the last row. (A <table> in HTML code is ' +
     'code, not a table.)',
+  '- Values read on a table or a graph of the sheet: one line says so before they are used, "Lecture du tableau : …" or ' +
+    '"Lecture graphique : …" ("From the table: …", "From the graph: …"), with the values read. Once per question, and never for a table or a graph that you make.',
   '- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer under its number. A gap to fill or a word ' +
     'to underline: the whole sentence with the word in it. Give an opinion only when the question asks for one.',
   '- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. ' +

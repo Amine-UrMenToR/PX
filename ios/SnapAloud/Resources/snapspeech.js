@@ -3207,7 +3207,7 @@
       // t1 = a + b, goto L2: instructions, not a print-out
       steps: !lang && /^[ \t]*(?:\w+[ \t]*:[ \t]*)?(?:if[ \t].{1,60}[ \t])?goto[ \t]+\w+[ \t]*$/m.test(String(code || "")),
       // =SI(B2>=10;"Admis";"Refusé"): a formula of Excel
-      sheet: /^(?:excel|xlsx?|calc)$/.test(lang) || !lang && /^\s*=\s*[-+(]*[A-Z$\d"]/.test(firstLine),
+      sheet: /^(?:excel|xlsx?|calc)$/.test(lang) || !lang && /^\s*=\s*[-+(]*(?:[A-Z$\d"]|\[@)/.test(firstLine),
       markup: MARKUP_LANGS.has(lang) || !lang && /^\s*<\/?[a-z!][^>]*>/i.test(firstLine),
       sql: DASH_COMMENTS.has(lang) && !["lua", "haskell", "hs", "elm"].includes(lang),
       hash: HASH_COMMENTS.has(lang) || !lang && shell,
@@ -3349,6 +3349,8 @@
     SI: "si",
     ET: "et",
     OU: "ou",
+    MAJUSCULE: "majuscule",
+    MINUSCULE: "minuscule",
     NON: "non",
     SIERREUR: "si erreur",
     ENS: "E N S",
@@ -3486,7 +3488,7 @@
     if (/^\s.*\s$/.test(body) || /^\[|[^\\]\[/.test(body)) return null;
     if (ctx.program && (isWordChar(before) || before === ")")) return null;
     if (/(?:^|\D)0-9(?!\d)|(?:^|[^a-z])a-z(?![a-z])|(?:^|[^A-Z])A-Z(?![A-Z])/.test(body)) return m[0];
-    if (ctx.program || isWordChar(before) || before === ")") return null;
+    if (ctx.program || ctx.sheet || isWordChar(before) || before === ")") return null;
     if (/(?:^|[^\p{L}\p{N}])(?:[a-z]-[a-z]|[A-Z]-[A-Z]|\d-\d)(?![\p{L}\p{N}])/u.test(body)) return m[0];
     if (/\\[tnrswd]/.test(body)) return m[0];
     for (const ch of body) if (/[a-z]/.test(ch) && body.includes(ch.toUpperCase()) && body.length <= 4) return m[0];
@@ -3860,6 +3862,11 @@
         i += m[0].length;
         continue;
       }
+      if (ctx.sheet && !isWordChar(line[i - 1]) && (m = /^(\d+),(\d+)(?![\d,])/.exec(rest))) {
+        say(`${m[1]} ${L3.sym[","]} ${m[2]}`, "num");
+        i += m[0].length;
+        continue;
+      }
       if ((m = /^(?:0x[0-9a-f]+|0b[01]+|0o[0-7]+|\d+(?:\.\d+)*)/i.exec(rest)) && !isWordChar(line[i - 1])) {
         const modes = ctx.shell && /^[0-7]{3,4}$/.test(m[0]) && (prevWord === "chmod" || prevWord === "umask");
         if (!ctx.dictation && prev === "num" && spaced2 && /\.\d+\./.test(m[0])) say(",");
@@ -3906,7 +3913,7 @@
             i += m[0].length;
             continue;
           }
-          if (ctx.dictation && /^(?:ET|OU|AND|OR)$/.test(m[0])) {
+          if (ctx.dictation ? /^(?:ET|OU|AND|OR|M[AI][JN]USCULE)$/.test(m[0]) : /USCULE$/.test(m[0])) {
             say(`${L3.fn} ${said2}`, "word");
             i += m[0].length;
             continue;
@@ -4956,7 +4963,7 @@
     const top = () => stack[stack.length - 1];
     const push = (b) => top().list.push(b);
     let label = "";
-    const labelled2 = (b) => {
+    const labelled3 = (b) => {
       if (label) {
         b.label = label;
         label = "";
@@ -4981,15 +4988,15 @@
         continue;
       }
       if (/^start$/i.test(line)) {
-        push(labelled2({ t: "start", s: shape("start") }));
+        push(labelled3({ t: "start", s: shape("start") }));
         continue;
       }
       if (m = /^(stop|end|kill|detach)$/i.exec(line)) {
-        push(labelled2({ t: "stop", s: shape(/^(?:kill|detach)$/i.test(m[1]) ? "flowend" : "stop") }));
+        push(labelled3({ t: "stop", s: shape(/^(?:kill|detach)$/i.test(m[1]) ? "flowend" : "stop") }));
         continue;
       }
       if ((m = /^:([\s\S]*?)[;|<>/\]}]?$/.exec(line)) && line.startsWith(":")) {
-        push(labelled2({ t: "action", s: shape("action", m[1]) }));
+        push(labelled3({ t: "action", s: shape("action", m[1]) }));
         continue;
       }
       if (m = /^->\s*(.*?);?$/.exec(line)) {
@@ -4997,7 +5004,7 @@
         continue;
       }
       if (m = /^if\s*\((.*?)\)\s*(?:then|is|equals)?\s*(\(.*\))?\s*(?:then)?$/i.exec(line)) {
-        const b = labelled2({ t: "if", s: shape("decision", m[1]), branches: [{ guard: par(m[2]), list: [] }] });
+        const b = labelled3({ t: "if", s: shape("decision", m[1]), branches: [{ guard: par(m[2]), list: [] }] });
         push(b);
         stack.push({ block: b, list: b.branches[0].list, lane });
         continue;
@@ -5030,7 +5037,7 @@
         continue;
       }
       if (m = /^switch\s*\((.*?)\)$/i.exec(line)) {
-        const b = labelled2({ t: "if", s: shape("decision", m[1]), branches: [] });
+        const b = labelled3({ t: "if", s: shape("decision", m[1]), branches: [] });
         push(b);
         stack.push({ block: b, list: [], lane });
         continue;
@@ -5046,7 +5053,7 @@
         continue;
       }
       if (m = /^while\s*\((.*?)\)\s*(?:is|equals)?\s*(\(.*\))?$/i.exec(line)) {
-        const b = labelled2({ t: "while", s: shape("decision", m[1]), guard: par(m[2]), out: "", list: [] });
+        const b = labelled3({ t: "while", s: shape("decision", m[1]), guard: par(m[2]), out: "", list: [] });
         push(b);
         stack.push({ block: b, list: b.list });
         continue;
@@ -5059,7 +5066,7 @@
         continue;
       }
       if (/^repeat$/i.test(line) || (m = /^repeat\s*:(.*);$/i.exec(line))) {
-        const b = labelled2({ t: "repeat", first: shape("merge"), list: [], s: null, guard: "", out: "" });
+        const b = labelled3({ t: "repeat", first: shape("merge"), list: [], s: null, guard: "", out: "" });
         push(b);
         stack.push({ block: b, list: b.list });
         if (m && m[1]) push({ t: "action", s: shape("action", m[1]) });
@@ -5076,7 +5083,7 @@
         continue;
       }
       if (/^(?:fork|split)$/i.test(line)) {
-        const b = labelled2({ t: "fork", s: shape("fork"), branches: [{ list: [] }], join: null });
+        const b = labelled3({ t: "fork", s: shape("fork"), branches: [{ list: [] }], join: null });
         push(b);
         stack.push({ block: b, list: b.branches[0].list });
         continue;
@@ -6079,7 +6086,8 @@
     given: /^(?:given|params?|parameters?|parametres?|avec|with)$/,
     products: /^(?:products?|produits?)$/,
     sets: /^(?:sets?|ensembles?)$/,
-    path: /^(?:path|chemin|bold|gras|critical path|chemin critique)$/,
+    level: /^(?:level(?: line)?|(?:droite de )?niveau)$/,
+    path: /^(?:(?:simplex )?path|chemin(?: du simplexe)?|bold|gras|critical path|chemin critique)$/,
     critical: /^(?:critical|critiques?|critical tasks|taches critiques)$/,
     one: /^(?:(?:one|single)(?: (?:row|line|bar))?|une (?:seule )?ligne|rows?|lignes?)$/,
     initial: /^(?:initial(?: states?)?|start(?: states?)?|etats? initia(?:l|ux)|initiale?|depart|debut)$/,
@@ -6105,7 +6113,7 @@
     pie: [],
     box: ["x"],
     venn: ["sets", "shade"],
-    lp: ["x", "y", "max", "min", "corners"],
+    lp: ["x", "y", "max", "min", "corners", "point", "level", "path"],
     network: ["path", "marks"],
     automaton: ["initial", "final", "path"],
     gantt: ["x", "critical", "one"],
@@ -6883,19 +6891,28 @@
       return null;
     }
   }
+  var LABEL2 = new RegExp("^\\s*\\$?\\s*(?:(\\(\\s*\\p{L}[\\p{L}\\p{N}_{}'’]{0,9}\\s*\\))\\s*\\$?\\s*[:.]?(?!\\s*[-+−*/<>=≤≥\\\\])|(\\p{L}[\\p{L}\\p{N}_{} '’.-]{0,34}?)\\s*\\$?\\s*[:)])\\s*", "u");
+  var BEHIND = new RegExp("\\s+[([]\\s*([^()[\\]<>=≤≥]*(?:\\p{L}{3}|\\p{Lu}_?\\{?\\d)[^()[\\]<>=≤≥]*)[)\\]]\\s*\\$?\\s*$", "u");
+  function labelled(line) {
+    const front = LABEL2.exec(line), back = front ? null : BEHIND.exec(line), name = front ? front[1] || front[2] : back ? back[1] : "";
+    const rest = front ? line.slice(front[0].length) : back ? line.slice(0, back.index) : line, letter = new RegExp("^\\(?\\s*(\\p{L})_?\\{?(\\d+)\\}?\\s*\\)?$", "u").exec(name.trim());
+    return { rest: rest.trim(), name: letter ? `$(${letter[1]}_${letter[2].length > 1 ? `{${letter[2]}}` : letter[2]})$` : named(name.replace(/^\(\s*|\s*\)$/g, "").trim()) };
+  }
   var CORNER = new RegExp("\\$?(\\p{Lu}(?:_?\\{?\\d+\\}?)?['′’]?)\\$?\\s*[:=]?\\s*\\(([^()<>=≤≥]*)\\)", "u");
   function readProgram(m, lines, lang) {
-    const all = [...(m.options.max || []).map((t) => ["max", t]), ...(m.options.min || []).map((t) => ["min", t])], constraints = [];
+    const all = [...(m.options.max || []).map((t) => ["max", t]), ...(m.options.min || []).map((t) => ["min", t])], constraints = [], labels = [];
     const fr2 = lang === "fr";
     m.corners = [];
-    const corners = (text) => {
+    m.points = [];
+    const corners = (text, into = m.corners) => {
       for (const [, name, at2] of text.matchAll(new RegExp(CORNER.source, "gu"))) {
         const p2 = numbersOf(at2, lang) || [], q2 = p2.length === 2 ? p2 : numbersOf(at2.replace(/^([^,]*),([^,]*)$/, "$1 ; $2"), lang);
-        if (q2 && q2.length === 2) m.corners.push({ name: name.replace(/_(\d{2,})$/, "_{$1}"), x: q2[0].v, y: q2[1].v });
+        if (q2 && q2.length === 2) into.push({ name: name.replace(/_(\d{2,})$/, "_{$1}"), x: q2[0].v, y: q2[1].v });
         else m.skipped.push(`${name}(${at2})`);
       }
     };
-    (m.options.corners || []).forEach(corners);
+    (m.options.corners || []).forEach((t) => corners(t));
+    (m.options.point || []).forEach((t) => corners(t, m.points));
     const alone = new RegExp(`^\\s*(?:(?:[Ss]ommet|[Pp]oint|[Vv]ertex|[Cc]orner)\\s+)?${CORNER.source}\\s*[;.]?\\s*$`, "u");
     for (const l of lines) {
       if (alone.test(l)) {
@@ -6904,10 +6921,14 @@
       }
       const goal = /^\s*(?:(max|min)[\p{L}]*\.?)\s*[:=]?\s*(.+)$/iu.exec(l.replace(/\$/g, ""));
       if (goal && !/[<>≤≥]|\\[lg]eq?/.test(l)) all.push([goal[1].toLowerCase(), goal[2]]);
-      else constraints.push(l.trim());
+      else {
+        const c = labelled(l);
+        constraints.push(c.rest);
+        labels.push(c.name);
+      }
     }
     const underscored = (t) => plainMaths(t.replace(/\$/g, "")).replace(new RegExp("(\\p{L})(\\d+)(?!\\w)", "gu"), "$1_$2");
-    const texts = [...all.map((a) => a[1].replace(/^\s*\w+\s*(?:\([^()]*\))?\s*=\s*/, "")), ...constraints.map((c) => c.replace(/^\s*\(?[A-Z]\w*\)?\s*[:)]\s*/, ""))].map(underscored);
+    const texts = [...all.map((a) => a[1].replace(/^\s*\w+\s*(?:\([^()]*\))?\s*=\s*/, "")), ...constraints].map(underscored);
     const names = [...new Set(texts.flatMap((t) => t.match(new RegExp("\\p{L}(?:_\\w+)?", "gu")) || []))].sort();
     if (names.length < 1 || names.length > 2) return false;
     if (names.length === 1) names.push(names[0] === "x" ? "y" : names[0] === "y" ? "x" : names[0].replace(/1$/, "2"));
@@ -6929,10 +6950,10 @@
       }
       try {
         const l = linear(s[1]), r = linear(s[3]), sign2 = s[2] === "<" ? "≤" : s[2] === ">" ? "≥" : s[2];
-        let a = tidy(l.a - r.a), b = tidy(l.b - r.b), c = tidy(r.c - l.c), way = sign2 === "≤" ? 1 : sign2 === "≥" ? -1 : 0;
+        let a = tidy(l.a - r.a), b = tidy(l.b - r.b), c = tidy(r.c - l.c), way2 = sign2 === "≤" ? 1 : sign2 === "≥" ? -1 : 0;
         if (!a && !b) return;
-        if (c === 0 && way && (a && !b && a * way < 0 || b && !a && b * way < 0)) return;
-        m.limits.push({ md: `$${constraints[k].replace(/^\s*\(?[A-Z]\w*\)?\s*[:)]\s*/, "").replace(/\$/g, "").replace(/(\d),(?=\d)/g, "$1{,}").replace(/<=|≤/g, "\\leq ").replace(/>=|≥/g, "\\geq ").replace(/([a-z])(\d+)(?!\w)/g, "$1_$2").replace(/\s*\*\s*/g, "")}$`, a, b, c, way });
+        if (c === 0 && way2 && (a && !b && a * way2 < 0 || b && !a && b * way2 < 0)) return;
+        m.limits.push({ name: labels[k], md: `$${constraints[k].replace(/\$/g, "").replace(/(\d),(?=\d)/g, "$1{,}").replace(/<=|≤/g, "\\leq ").replace(/>=|≥/g, "\\geq ").replace(/([a-z])(\d+)(?!\w)/g, "$1_$2").replace(/\s*\*\s*/g, "")}$`, a, b, c, way: way2 });
       } catch {
         m.skipped.push(constraints[k]);
       }
@@ -6946,15 +6967,27 @@
         m.skipped.push(all[0].join(": "));
       }
     }
+    const first = m.options.level && numbersOf(m.options.level[0].replace(/\$/g, "").replace(/^[^=]*=/, "").trim(), lang);
+    m.level = first && first.length === 1 ? { z: first[0].v } : null;
     solve(m);
+    if (m.options.level && !m.level) m.skipped.push(`level: ${m.options.level[0]}`);
+    const way = (m.options.path || []).flatMap((t) => t.replace(/\$/g, "").split(/\s*(?:-+>|→|\\to(?![A-Za-z])|--?|–|[,;])\s*/)).map((t) => t.trim()).filter(Boolean).map((t) => m.vertices.findIndex((v) => v.name === t));
+    const edge = (a, b) => {
+      const d = Math.abs(a - b);
+      return d === 1 || d === m.vertices.length - 1;
+    };
+    m.path = way.length > 1 && way.every((v, k) => v >= 0 && (!k || edge(way[k - 1], v))) ? way : null;
+    if (way.length && !m.path) m.skipped.push(`path: ${m.options.path.join(", ")}`);
     const place = (v) => `${fr2 ? "de coordonnées" : "with coordinates"} ${exact(v.x, lang).md} ${fr2 ? "et" : "and"} ${exact(v.y, lang).md}`;
     for (const c of m.lost) m.warnings.push(fr2 ? `Le point $${c.name}$, ${place(c)}, n'est pas un sommet de la région.` : `The point $${c.name}$, ${place(c)}, is not a vertex of the region.`);
     for (const v of m.missing) m.warnings.push(fr2 ? `Il manque le sommet $${v.name}$, ${place(v)}, dans la liste des sommets.` : `The vertex $${v.name}$, ${place(v)}, is missing from the list of vertices.`);
+    for (const p2 of m.points) if (!p2.on) m.warnings.push(fr2 ? `Le point $${p2.name}$, ${place(p2)}, n'est sur aucune droite.` : `The point $${p2.name}$, ${place(p2)}, is on none of the lines.`);
     if (!m.x.label) m.x.label = `$${m.names[0]}$`;
     if (!m.y.label) m.y.label = `$${m.names[1]}$`;
   }
   function solve(m) {
     const lines = [...m.limits, { a: 1, b: 0, c: 0, way: -1, axis: true }, { a: 0, b: 1, c: 0, way: -1, axis: true }];
+    const on = (l, p) => Math.abs(l.a * p.x + l.b * p.y - l.c) <= (Math.abs(l.a) + Math.abs(l.b)) * (6e-3 + 1e-3 * Math.max(Math.abs(p.x), Math.abs(p.y)));
     const ok = (x, y) => lines.every((l) => {
       const d = l.a * x + l.b * y - l.c, e = 1e-7 * (1 + Math.abs(l.c));
       return l.way ? d * l.way <= e : Math.abs(d) <= e;
@@ -6970,7 +7003,7 @@
     found.sort((u, v) => Math.atan2(u.y - cy, u.x - cx) - Math.atan2(v.y - cy, v.x - cx));
     const first = found.reduce((best2, v, k) => v.x + v.y < found[best2].x + found[best2].y - 1e-9 ? k : best2, 0);
     m.vertices = [...found.slice(first), ...found.slice(0, first)];
-    const given = [...m.corners], letters = [..."ABCDEFGHIJKLMN"].filter((c) => !given.some((g) => g.name === c)), off = (a, b) => Math.abs(a - b) / (6e-3 + 1e-3 * Math.abs(b));
+    const given = [...m.corners], letters = [..."PQRSTUVWXYZABCDEFGHIJ"].filter((c) => !given.some((g) => g.name === c) && !m.points.some((g) => g.name === c)), off = (a, b) => Math.abs(a - b) / (6e-3 + 1e-3 * Math.abs(b));
     m.missing = [];
     for (const v of m.vertices) {
       const far2 = (c2) => Math.max(off(c2.x, v.x), off(c2.y, v.y)), [c] = given.filter((g) => far2(g) <= 1).sort((a, b) => far2(a) - far2(b));
@@ -6989,15 +7022,29 @@
       const far2 = Math.max(0, ...m.vertices.map((v) => v[axis])), cuts = cut(side), near2 = cuts.filter((v) => !far2 || v <= far2 * 2.6);
       return Math.max(far2 * 1.12, ...near2, near2.length ? 0 : Math.min(...cuts.length ? cuts : [1]), far2 ? 0 : 1);
     };
-    const w = size("a", "x"), h = size("b", "y");
+    let w = size("a", "x"), h = size("b", "y");
+    for (const p of m.points) p.on = m.limits.some((l) => on(l, p));
+    for (const p of m.points) if (p.on && p.x <= w * 2.6 && p.y <= h * 2.6) {
+      w = Math.max(w, p.x * 1.02);
+      h = Math.max(h, p.y * 1.02);
+    }
     const far = 1e4 * Math.max(w, h);
     m.endless = !m.empty && Array.from({ length: 91 }, (_, k) => k * Math.PI / 180).some((t) => m.vertices.some((v) => ok(v.x + far * Math.cos(t), v.y + far * Math.sin(t))));
     Object.assign(m.x, graduate(0, w * (m.endless ? 1.25 : 1), { parts: 8 }));
     Object.assign(m.y, graduate(0, h * (m.endless ? 1.25 : 1), { parts: 8 }));
+    for (const p of m.points) p.seen = p.on && p.x >= 0 && p.y >= 0 && p.x <= m.x.to * (1 + 1e-9) && p.y <= m.y.to * (1 + 1e-9);
     for (const l of m.limits) {
       l.points = twoPoints(l, m);
+      l.own = m.points.map((p, k) => k).filter((k) => m.points[k].seen && on(l, m.points[k]));
     }
-    if (!m.goal || m.empty) return;
+    if (!m.goal || m.empty) {
+      m.level = null;
+      return;
+    }
+    if (m.level) {
+      m.level.points = twoPoints({ a: m.goal.a, b: m.goal.b, c: tidy(m.level.z - m.goal.c) }, m);
+      if (m.level.points.length < 2) m.level = null;
+    }
     const z = (v) => tidy(m.goal.a * v.x + m.goal.b * v.y + m.goal.c), values = m.vertices.map(z), best = m.goal.way > 0 ? Math.max(...values) : Math.min(...values);
     const runs = m.endless && Array.from({ length: 91 }, (_, k) => k * Math.PI / 180).some((t) => m.vertices.some((v) => ok(v.x + far * Math.cos(t), v.y + far * Math.sin(t)) && (z({ x: v.x + far * Math.cos(t), y: v.y + far * Math.sin(t) }) - best) * m.goal.way > 1e-6 * far));
     if (runs) {
@@ -7557,17 +7604,37 @@
           const line = !l.b ? fr2 ? `une droite verticale en ${e(l.c / l.a).md}${about(l.c / l.a)}` : `a vertical line at ${e(l.c / l.a).md}${about(l.c / l.a)}` : !l.a ? fr2 ? `une droite horizontale à la hauteur ${e(l.c / l.b).md}${about(l.c / l.b)}` : `a horizontal line at height ${e(l.c / l.b).md}${about(l.c / l.b)}` : fr2 ? `la droite par le point ${on(p)} et le point ${on(q)}` : `the line through the point ${on(p)} and the point ${on(q)}`;
           const under = l.b ? l.b * l.way > 0 : l.a * l.way > 0;
           const side = !l.way ? fr2 ? "gardez la droite elle-même" : "keep the line itself" : !l.b ? fr2 ? `gardez la ${under ? "gauche" : "droite"}` : `keep the ${under ? "left" : "right"}` : !l.a || zero ? fr2 ? `gardez le ${under ? "dessous" : "dessus"}` : `keep the side ${under ? "below" : "above"}` : l.c * l.way > 0 ? fr2 ? "gardez le côté de l'origine" : "keep the side of the origin" : fr2 ? "gardez l'autre côté que l'origine" : "keep the side away from the origin";
-          step(`l:${k}`, `${l.md} : ${line} ; ${side}.`, `${l.md}: ${line}; ${side}.`);
+          const own = l.own.slice(0, 2).map((i) => m.points[i]), by = own.map((o, i) => `$${o.name}$${i ? "," : fr2 ? ", de coordonnées" : ", with coordinates"} ${e(o.x).md} ${fr2 ? "et" : "and"} ${e(o.y).md}`);
+          const put = own.length > 1 ? fr2 ? `placez ${by.join(", et ")}, puis tracez la droite` : `place ${by.join(", and ")}, then draw the line` : own.length && (!l.a || !l.b) ? fr2 ? `placez ${by[0]}, puis ${line}` : `place ${by[0]}, then ${line}` : line;
+          const head = l.name ? `${l.name}${fr2 ? " " : ""}: ${l.md}` : l.md;
+          step([`l:${k}`, ...l.own.map((i) => `a:${i}`)], `${head}${l.name ? "," : " :"} ${put} ; ${side}.`, `${head}${l.name ? "," : ":"} ${put}; ${side}.`);
         });
         if (m.empty) {
-          step([], "Aucun point ne vérifie toutes les contraintes : il n'y a pas de région réalisable.", "No point meets all the constraints: there is no feasible region.");
+          step([], "Aucun point ne vérifie toutes les contraintes : le domaine admissible est vide.", "No point meets all the constraints: there is no feasible region.");
           return;
         }
         step(
           ["zone", ...m.vertices.map((_, k) => `v:${k}`)],
-          `Hachurez la région réalisable${m.endless ? " (elle n'est pas bornée)" : ""}. ${m.vertices.length > 1 ? "Ses sommets" : "Son sommet"} : ${m.vertices.map((v, k) => `$${v.name}$${k ? "" : ", de coordonnées"}${k ? "," : ""} ${e(v.x).md} et ${e(v.y).md}`).join(" ; ")}.`,
+          `Hachurez le domaine admissible${m.endless ? " (il n'est pas borné)" : ""}. ${m.vertices.length > 1 ? "Ses sommets" : "Son sommet"} : ${m.vertices.map((v, k) => `$${v.name}$${k ? "" : ", de coordonnées"}${k ? "," : ""} ${e(v.x).md} et ${e(v.y).md}`).join(" ; ")}.`,
           `Shade the feasible region${m.endless ? " (it has no end)" : ""}. Its ${m.vertices.length > 1 ? "vertices" : "vertex"}: ${m.vertices.map((v, k) => `$${v.name}$${k ? "," : ", with coordinates"} ${e(v.x).md} and ${e(v.y).md}`).join("; ")}.`
         );
+        if (m.level) {
+          const [p, q] = m.level.points, dx = m.goal.a * m.goal.way, dy = m.goal.b * m.goal.way, up = m.goal.way > 0;
+          const to = [dx && (dx > 0 ? fr2 ? "la droite" : "the right" : fr2 ? "la gauche" : "the left"), dy && (dy > 0 ? fr2 ? "le haut" : "the top" : fr2 ? "le bas" : "the bottom")].filter(Boolean).join(fr2 ? " et vers " : " and towards ");
+          step(
+            "level",
+            `En petits points, la droite de niveau ${is(m.goal.name, m.level.z)}, par le point ${on(p)} et le point ${on(q)} ; une flèche vers ${to} : $${m.goal.name}$ ${up ? "augmente" : "diminue"} de ce côté.`,
+            `Dotted, the level line ${is(m.goal.name, m.level.z)}, through the point ${on(p)} and the point ${on(q)}; an arrow towards ${to}: $${m.goal.name}$ ${up ? "grows" : "falls"} on that side.`
+          );
+        }
+        if (m.path) {
+          const z = (v) => m.goal && e(tidy(m.goal.a * v.x + m.goal.b * v.y + m.goal.c)).md, legs = m.path.slice(1).map((v, k) => [m.vertices[m.path[k]], m.vertices[v]]);
+          step(
+            "path",
+            `Le chemin du simplexe, en gras, avec une flèche sur chaque côté : ${legs.map(([a, b]) => `de $${a.name}$ à $${b.name}$`).join(", puis ")}.${m.goal ? ` $${m.goal.name}$ vaut ${m.path.map((v) => z(m.vertices[v])).join(", puis ")}.` : ""}`,
+            `The path of the simplex, bold, with an arrow on each side: ${legs.map(([a, b]) => `from $${a.name}$ to $${b.name}$`).join(", then ")}.${m.goal ? ` $${m.goal.name}$ is ${m.path.map((v) => z(m.vertices[v])).join(", then ")}.` : ""}`
+          );
+        }
         if (m.runs) step([], `$${m.goal.name}$ peut ${m.goal.way > 0 ? "augmenter" : "diminuer"} sans fin : il n'y a pas d'optimum.`, `$${m.goal.name}$ can ${m.goal.way > 0 ? "grow" : "fall"} without end: there is no optimum.`);
         if (m.best) {
           const { at: tops, z, points } = m.best, best = is(m.goal.name, z), value = `$${m.goal.name} = ${m.goal.md} ${e(z).sign} ${e(z).tex}$`;
@@ -7575,7 +7642,7 @@
           const v = tops[0];
           step(
             "best",
-            tops.length > 1 ? `Elle touche la région sur tout le segment $${tops.map((t) => t.name).join("")}$ : tous ses points sont optimaux, ${best}.` : `L'optimum est le sommet $${v.name}$ : ${at2(v)}, ${best}.`,
+            tops.length > 1 ? `Elle touche le domaine sur tout le segment $${tops.map((t) => t.name).join("")}$ : tous ses points sont optimaux, ${best}.` : `L'optimum est le sommet $${v.name}$ : ${at2(v)}, ${best}.`,
             tops.length > 1 ? `It touches the region along the whole segment $${tops.map((t) => t.name).join("")}$: all its points are optimal, ${best}.` : `The optimum is the vertex $${v.name}$: ${at2(v)}, ${best}.`
           );
         }
@@ -7845,6 +7912,13 @@
     if (digits.length > 15) return digitsOf(digits, w, digits.length % 3 || 3);
     return quantity(digits, w);
   }
+  function setApart(text, w) {
+    const minus = w === WORDS3.fr ? "moins" : "minus";
+    return text.replace(/(^|[^\p{L}\p{N}])0x([0-9a-f]{3,})(?![\p{L}\p{N}])/giu, (_, pre, h) => `${pre}0 x ${(h.length % 2 ? [h[0]] : []).concat(h.slice(h.length % 2).match(/../g)).map((b) => b.toUpperCase().split("").join(" ")).join(", ")}`).replace(/(^|[^\p{L}\p{N}.,])(\d+(?:[.,]\d+)?)e([+\-−]?)(\d{1,3})(?![\p{L}\p{N}]|[.,]\d)/giu, (_, pre, n, sign2, k) => `${pre}${n} E ${sign2 && sign2 !== "+" ? `${minus} ` : sign2 ? "plus " : ""}${k}`).replace(/(^|[^\p{L}\p{N}.,])([1-9]\d{0,2}(?:\.\d{3}){2,})(?![\p{L}\p{N}]|[.,]\d)/gu, (all, pre, n) => {
+      const g = n.split(".");
+      return g.length === 4 && g.every((x) => Number(x) < 256 && String(Number(x)) === x) ? all : pre + g.join("");
+    }).replace(new RegExp("(^|[^\\p{L}\\p{N}.,])(\\d{5,}|\\d+[.,]\\d{4,})(?=\\p{L})", "gu"), "$1$2 ").replace(new RegExp("(^|[^\\p{L}\\p{N}])(\\p{L}{1,3})(\\d{6,})(?![\\p{L}\\p{N}]|[.,]\\d)", "gu"), (_, pre, l, n) => `${pre}${l} ${/000$/.test(n) ? n : `${START}${oneByOne(n)}${END}`}`);
+  }
   function sayLongNumbers(text, lang, glue = " ") {
     let w = WORDS3[lang === "fr" ? "fr" : "en"];
     const join = (said2) => START + (glue === " " ? said2 : (said2.match(/(?:^| )\d(?=[ ,]|$)/g) || []).length > 7 ? said2.replace(/([^,]) /g, `$1${glue}`) : said2.replace(/ /g, glue)) + END;
@@ -7853,7 +7927,8 @@
         w = WORDS3[part === VOICE.fr ? "fr" : "en"];
         return part;
       }
-      if (!/\d{4}|\d[,\s\u00a0\u202f]\d{3}/.test(part)) return part;
+      if (!/\d{4}|\d[,\s\u00a0\u202f]\d{3}|0x[\da-f]{3}|\d\.\d{3}\.\d|\de[+\-−]?\d/i.test(part)) return part;
+      part = setApart(part, w);
       const commas = new RegExp(`(^|[^\\p{L}\\p{N}.,])([1-9]\\d{0,2}(?:,\\d{3}){${w === WORDS3.fr ? 2 : 1},})(?![\\p{L}\\p{N}]|,\\d)`, "gu");
       return part.replace(commas, (_, pre, n) => pre + n.replace(/,/g, "")).replace(/(^|[^\p{L}\p{N}.,])([1-9]\d{0,2}(?:[ \u00a0\u202f]\d{3})+)(?![\p{L}\p{N}]|[ \u00a0\u202f]\d)/gu, (_, pre, n) => pre + n.replace(/\D/g, "")).replace(/(^|[^\p{L}\p{N}.,])(\d+)(?:([.,])(\d+))?(?![\p{L}\p{N}]|[.,]\d)/gu, (all, pre, int, sep, frac = "", at2, whole_) => {
         if (int.length < 4 && frac.length < 4) return all;
@@ -7978,7 +8053,7 @@
   var ONE = "[\\uF700-\\uF71F]";
   var CALL3 = /^(?:premiers?|suivants?|prem|suiv|first|follow|actions?|goto|transiter|transition|fermeture|closure|successeurs?|r[èe]gles?|table|erreur|error|axiome|start|accept(?:er)?|si|sinon|alors|donc|et|ou|avec|car|où|or|and|with|where|if|then|else)$/i;
   var SIGN_WORD = /^(?:PLUS|MOINS|MINUS|FOIS|TIMES|MULT\w*|DIV\w*|[EÉ]GALE?|EQUALS?|POINT\w*|DOT|VIRGULE|COMMA|STAR|[EÉ]TOILE|BARRE|SLASH|DOLLAR|EPSILON)$/;
-  var LABEL2 = /^(?:[ée]tapes?|entr[ée]es?|sorties?|r[ée]sultats?|conclusions?|valeurs?|r[èe]gles?|donc|exemples?|remarques?|notes?|attention|r[ée]ponses?|solutions?|cas|oui|non|vrai|faux|puis|ensuite|enfin|step|input|output|results?|value|rules?|so|examples?|answer|yes|no|true|false|next|phase|figure|tableau|graphe?|arbre|automate|grammaire|langage|compilateur|analyse(?:ur)?|afn|afd|nfa|dfa)$/i;
+  var LABEL3 = /^(?:[ée]tapes?|entr[ée]es?|sorties?|r[ée]sultats?|conclusions?|valeurs?|r[èe]gles?|donc|exemples?|remarques?|notes?|attention|r[ée]ponses?|solutions?|cas|oui|non|vrai|faux|puis|ensuite|enfin|step|input|output|results?|value|rules?|so|examples?|answer|yes|no|true|false|next|phase|figure|tableau|graphe?|arbre|automate|grammaire|langage|compilateur|analyse(?:ur)?|afn|afd|nfa|dfa)$/i;
   var isWord2 = (w) => w.length > 1 && new RegExp("^\\p{Lu}", "u").test(w) && new RegExp("\\p{Ll}", "u").test(w) && !CALL3.test(w);
   var isLong = (w) => isWord2(w) && new RegExp("^\\p{Lu}+\\p{Ll}{2}", "u").test(w) && !new RegExp("^\\p{Lu}(?:[a-d]+|[v-z]+|id|num|nb)$", "u").test(w);
   var isCapitals = (w) => new RegExp("^\\p{Lu}[\\p{Lu}\\d_]{3,}$", "u").test(w) && !SIGN_WORD.test(w) && !new RegExp("(?:^| )\\p{L} \\p{L}(?: |$)", "u").test(codeToSpeech(w, "fr", { inline: true, letters: true }));
@@ -8099,7 +8174,7 @@
   function namedEnd(line, m, row) {
     const [all, lead, name, , arrow] = m, begin = m.index + all.length;
     const caps = isCapitals(name), small2 = isSmall(name) && name.length > 2, letter = new RegExp("^\\p{Lu}$", "u").test(name);
-    if (LABEL2.test(name) || !(letter || caps || small2 || isWord2(name) && name.length > 2)) return 0;
+    if (LABEL3.test(name) || !(letter || caps || small2 || isWord2(name) && name.length > 2)) return 0;
     if (small2 && !/^$|^\s*$|[|:;,(\d.)]\s*$|^\s*[-*+]\s+$/.test(lead)) return 0;
     if (/(?:→|⟶|->|⇒|⟹|=>)[*∗+]?\s*$/.test(line.slice(Math.max(0, m.index - 4), m.index + lead.length)) || PARSER.test(line.slice(begin, begin + 12))) return 0;
     const step = /[⇒⟹]|=>/.test(arrow);
@@ -9749,8 +9824,8 @@
   var LENGTH_UNIT = /^(?:da|[khdcmµn])?m$/;
   var DERIVED_LETTERS = /* @__PURE__ */ new Set([...FUNC_LETTERS, "u", "v", "w", "y", "z"]);
   var SAID = {
-    fr: { bothWays: "flèche dans les deux sens", chevrons: "entre chevrons", when: "quand", withIt: "avec", over: "au-dessus", under: "en dessous", edge: "arête", allOf: "le tout", leSign: "inférieur ou égal", geSign: "supérieur ou égal", neSign: "différent", endSet: "fin de l'ensemble", openAngle: "chevron ouvrant", closeAngle: "chevron fermant", emptyCall: "parenthèses vides", cardinal: "le cardinal", size: "le nombre d'éléments de", topBottom: "la fraction, en haut {n}, en bas {d}", upTo: "jusqu'à", sequence: "la suite", setOf: "l'ensemble", arrow: "flèche", arrowTo: "flèche vers", arrowTyped: "tiret supérieur", rangeTo: "à", cutOut: "points de suspension entre crochets", paragraph: "Nouveau paragraphe.", newLine: "À la ligne.", allCapsNote: "Lettres en majuscules.", row: "ligne {x}", none: "vide", restNone: "le reste vide", columns: "Tableau de {n} colonnes", column: "colonne {x}", dashes: "{n} tirets", empties: "{n} cases vides", charDot: "le caractère point", endMin: "fin du {f}", inBrackets: "entre parenthèses", ofParen: ", entre parenthèses,", leftArrow: "flèche vers la gauche", sameCell: "et aussi", logical: "{x} logique", runOf: "{n} fois le chiffre {x}", barTwice: "double barre sur {x}, fin de la barre,", squareOf: "le carré de {x}", cubeOf: "le cube de {x}", inParens: "{x} entre parenthèses", overUnder: "la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,", endSum: "fin de la somme", endProd: "fin du produit", allCaps: "en majuscules", small: "petit", comma2: "virgule", dash: "tiret", bar: "barre sur {x}, fin de la barre,", barAll: "{x}, le tout barre,", rowsCols: "lignes {a}, colonnes {b}", perSecond: "par seconde", fill: "à compléter", openQuote: "ouvrez les guillemets", closeQuote: "fermez les guillemets", supPlus: "exposant plus", supMinus: "exposant moins", zeros: "{n} zéros", ones: "{n} fois 1", then: "puis", comma: "virgule", assign: "deux-points égal", approxFollows: "suit à peu près", approxIs: "est à peu près", tendsTo: "tend vers" },
-    en: { bothWays: "an arrow both ways", chevrons: "between angle brackets", when: "as", withIt: "with", over: "above", under: "below", edge: "edge", allOf: "all", leSign: "less than or equal", geSign: "greater than or equal", neSign: "not equal", endSet: "end of set", openAngle: "open angle bracket", closeAngle: "close angle bracket", emptyCall: "empty parentheses", cardinal: "the number of elements", size: "the number of elements in", topBottom: "the fraction, on top {n}, below {d}", upTo: "up to", sequence: "the sequence", setOf: "the set", arrow: "arrow", arrowTo: "arrow to", arrowTyped: "dash greater than", rangeTo: "to", cutOut: "an ellipsis in square brackets", paragraph: "New paragraph.", newLine: "New line.", allCapsNote: "Letters in capitals.", row: "row {x}", none: "empty", restNone: "the rest empty", columns: "Table with {n} columns", column: "column {x}", dashes: "{n} dashes", empties: "{n} empty cells", charDot: "the character dot", endMin: "end of the {f}", inBrackets: "in parentheses", ofParen: ", in parentheses,", leftArrow: "an arrow to the left", sameCell: "and also", logical: "logical {x}", runOf: "{n} times the digit {x}", barTwice: "double bar over {x}, end of bar,", squareOf: "the square of {x}", cubeOf: "the cube of {x}", inParens: "{x} in parentheses", overUnder: "the fraction, numerator {n}, denominator {d}, end of fraction,", endSum: "end of the sum", endProd: "end of the product", allCaps: "in capitals", small: "small", comma2: "comma", dash: "dash", bar: "bar over {x}, end of bar,", barAll: "{x}, all under a bar,", rowsCols: "rows {a}, columns {b}", perSecond: "per second", fill: "to fill in", openQuote: "open quote", closeQuote: "close quote", supPlus: "superscript plus", supMinus: "superscript minus", zeros: "{n} zeros", ones: "{n} ones", then: "then", comma: "point", assign: "colon equals", approxFollows: "approximately follows", approxIs: "is approximately", tendsTo: "tends to" }
+    fr: { bothWays: "flèche dans les deux sens", chevrons: "entre chevrons", when: "quand", withIt: "avec", over: "au-dessus", under: "en dessous", edge: "arête", allOf: "le tout", leSign: "inférieur ou égal", geSign: "supérieur ou égal", neSign: "différent", endSet: "fin de l'ensemble", openAngle: "chevron ouvrant", closeAngle: "chevron fermant", emptyCall: "parenthèses vides", cardinal: "le cardinal", size: "le nombre d'éléments de", topBottom: "la fraction, en haut {n}, en bas {d}", upTo: "jusqu'à", sequence: "la suite", setOf: "l'ensemble", arrow: "flèche", arrowTo: "flèche vers", arrowTyped: "tiret supérieur", rangeTo: "à", cutOut: "points de suspension entre crochets", paragraph: "Nouveau paragraphe.", newLine: "À la ligne.", allCapsNote: "Lettres en majuscules.", row: "ligne {x}", none: "vide", restNone: "le reste vide", columns: "Tableau de {n} colonnes", table: "Tableau de {n} colonnes et {r}", tableToWrite: "Tableau à écrire : {n} colonnes, les titres et {r}. Titres", rows: ["une ligne", "{n} lignes"], endTable: "Fin du tableau.", toDraw: "Dessin à faire", endDrawing: "Fin du dessin.", cross: "croix", tick: "coche", column: "colonne {x}", dashes: "{n} tirets", empties: "{n} cases vides", charDot: "le caractère point", endMin: "fin du {f}", inBrackets: "entre parenthèses", ofParen: ", entre parenthèses,", leftArrow: "flèche vers la gauche", sameCell: "et aussi", logical: "{x} logique", runOf: "{n} fois le chiffre {x}", barTwice: "double barre sur {x}, fin de la barre,", squareOf: "le carré de {x}", cubeOf: "le cube de {x}", inParens: "{x} entre parenthèses", overUnder: "la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,", endSum: "fin de la somme", endProd: "fin du produit", allCaps: "en majuscules", small: "petit", comma2: "virgule", dash: "tiret", bar: "barre sur {x}, fin de la barre,", barAll: "{x}, le tout barre,", rowsCols: "lignes {a}, colonnes {b}", perSecond: "par seconde", fill: "à compléter", openQuote: "ouvrez les guillemets", closeQuote: "fermez les guillemets", supPlus: "exposant plus", supMinus: "exposant moins", zeros: "{n} zéros", ones: "{n} fois 1", then: "puis", comma: "virgule", assign: "deux-points égal", approxFollows: "suit à peu près", approxIs: "est à peu près", tendsTo: "tend vers" },
+    en: { bothWays: "an arrow both ways", chevrons: "between angle brackets", when: "as", withIt: "with", over: "above", under: "below", edge: "edge", allOf: "all", leSign: "less than or equal", geSign: "greater than or equal", neSign: "not equal", endSet: "end of set", openAngle: "open angle bracket", closeAngle: "close angle bracket", emptyCall: "empty parentheses", cardinal: "the number of elements", size: "the number of elements in", topBottom: "the fraction, on top {n}, below {d}", upTo: "up to", sequence: "the sequence", setOf: "the set", arrow: "arrow", arrowTo: "arrow to", arrowTyped: "dash greater than", rangeTo: "to", cutOut: "an ellipsis in square brackets", paragraph: "New paragraph.", newLine: "New line.", allCapsNote: "Letters in capitals.", row: "row {x}", none: "empty", restNone: "the rest empty", columns: "Table with {n} columns", table: "Table with {n} columns and {r}", tableToWrite: "Table to write: {n} columns, the headings and {r}. Headings", rows: ["one row", "{n} rows"], endTable: "End of the table.", toDraw: "Drawing to make", endDrawing: "End of the drawing.", cross: "cross", tick: "check mark", column: "column {x}", dashes: "{n} dashes", empties: "{n} empty cells", charDot: "the character dot", endMin: "end of the {f}", inBrackets: "in parentheses", ofParen: ", in parentheses,", leftArrow: "an arrow to the left", sameCell: "and also", logical: "logical {x}", runOf: "{n} times the digit {x}", barTwice: "double bar over {x}, end of bar,", squareOf: "the square of {x}", cubeOf: "the cube of {x}", inParens: "{x} in parentheses", overUnder: "the fraction, numerator {n}, denominator {d}, end of fraction,", endSum: "end of the sum", endProd: "end of the product", allCaps: "in capitals", small: "small", comma2: "comma", dash: "dash", bar: "bar over {x}, end of bar,", barAll: "{x}, all under a bar,", rowsCols: "rows {a}, columns {b}", perSecond: "per second", fill: "to fill in", openQuote: "open quote", closeQuote: "close quote", supPlus: "superscript plus", supMinus: "superscript minus", zeros: "{n} zeros", ones: "{n} ones", then: "then", comma: "point", assign: "colon equals", approxFollows: "approximately follows", approxIs: "is approximately", tendsTo: "tends to" }
   };
   function endsNumber(x) {
     return !!x && (x.t === "num" || x.t === "script" && !!x.base && x.base.t === "num" && !(x.sub && x.sub.length));
@@ -9824,7 +9899,7 @@
   var isCh = (tok, v) => !!tok && tok.t === "ch" && tok.v === v;
   var isCs = (tok, v) => !!tok && tok.t === "cs" && tok.v === v;
   var LONG_ARROWS = { xrightarrow: "to", xleftarrow: "gets", xRightarrow: "implies", xLeftarrow: "impliedby", xleftrightarrow: "leftrightarrow", xLeftrightarrow: "iff", xmapsto: "mapsto", xhookrightarrow: "to" };
-  function labelled(main, over, under) {
+  function labelled2(main, over, under) {
     const one = main.length === 1 ? main[0] : null;
     if (!over.length && !under.length) return one || { t: "brace", body: main };
     const accent = over.length === 1 && over[0].t === "sym" && !(one && one.t === "sym") && { to: "vec", minus: "bar", neg: "bar", sim: "tilde" }[over[0].k];
@@ -10278,12 +10353,12 @@
       }
       if (name === "stackrel" || name === "overset") {
         const over = this.parseLabel();
-        return labelled(this.parseArg(), over, []);
+        return labelled2(this.parseArg(), over, []);
       }
       if (name === "underset") {
         const under = this.parseArg(), main = this.parseArg();
         if (main.length === 1 && (main[0].t === "fn" || main[0].t === "bigop")) return { t: "script", base: main[0], sub: under, sup: null, primes: 0 };
-        return labelled(main, [], under);
+        return labelled2(main, [], under);
       }
       if (LONG_ARROWS[name]) {
         let under = [];
@@ -10292,7 +10367,7 @@
           under = this.parseSeq({ bracket: true });
           if (isCh(this.toks[this.i], "]")) this.i++;
         }
-        return labelled([sym(LONG_ARROWS[name])], this.parseLabel(), under);
+        return labelled2([sym(LONG_ARROWS[name])], this.parseLabel(), under);
       }
       if (name === "pmod") return { t: "brace", body: [sym("mod"), ...this.parseArg()] };
       if (name === "not") {
@@ -13042,6 +13117,7 @@
     return s;
   }
   var TERM_THEN_WORD = new RegExp("([*_])([A-Za-z]{4,40})\\1(\\s{0,3}\\([*_]?)(\\p{L}{4,40})(?=[*_]?\\s{0,3}[),;])", "gu");
+  var MENU_PATH = new RegExp("(?:^|[\\s(:*«])(?:Fichier|Accueil|Insertion|Mise en page|Formules|Données|Révision|Affichage|Développeur|File|Home|Insert|Page Layout|Formulas|Data|Review|View|Developer)(?:\\*{0,2} > \\*{0,2}\\p{Lu}[^>\\n.;(]{1,60}?(?=$|[\\n.;(]|\\*{0,2} > ))+", "gmu");
   var WORD_THEN_TERM = new RegExp("(^|[^\\p{L}])(\\p{L}{4,40})([*_]?\\s{0,3}\\()([*_])([A-Za-z]{4,40})\\4(?=\\s{0,3}[),;])", "gu");
   var bare3 = (w) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   function sameSound(term, word) {
@@ -13222,6 +13298,7 @@ ${keep(said2, true)}
     if (dictation && L3.code === "fr") {
       text = text.replace(TERM_THEN_WORD, (all, mark2, term, open, word) => `${mark2}${term}${mark2}${sameSound(term, word)}${open}${word}`).replace(WORD_THEN_TERM, (all, pre, word, open, mark2, term) => `${pre}${word}${open}${mark2}${term}${mark2}${sameSound(term, word)}`);
     }
+    text = text.replace(MENU_PATH, (all) => all.replace(/ > /g, " › "));
     text = text.replace(/(\S)[ \u00a0]*›[ \u00a0]*(?=\S)/g, (_, pre) => `${pre}, ${L3.code === "fr" ? "puis" : "then"} `);
     const termsInEnglish = termVoice ? termVoice === "english" : voices === "mixed" || voices === "english";
     if (termsInEnglish && L3.code === "fr") {
@@ -13674,7 +13751,7 @@ ${keep(said2, true)}
   function readRows() {
     let head = null, body = false;
     let bitColumns = [false, false], letters = /* @__PURE__ */ new Set(), naming = false, corner = null;
-    return (md, lang, { grammar = false, caps, plain = false, dictation = false, vertices } = {}) => {
+    return (md, lang, { grammar = false, caps, plain = false, dictation = false, vertices, size = 0 } = {}) => {
       const say = SAID[String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en"];
       if (dictation) caps = new Set(plain ? "" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
       if (caps && caps.size && /^\s*\|/.test(md)) md = md.replace(/(\|\s*(?:(?:→|->|\*)\s*)*)([A-Z])(?=\s*\|)/g, (all, pre, c) => caps.has(c) ? `${pre}$${c}$` : all);
@@ -13725,7 +13802,8 @@ ${keep(said2, true)}
         if (cells.length < 2 || cells.every((c) => !c) || !/^\s*\|\s/.test(md) && cells.some((c) => /^[-+−–×·*/=<>≤≥≠∪∩,.]/.test(c))) return md;
         corner = cornerOf(cells);
         const names = corner ? [say.rowsCols.replace("{a}", () => corner[0]).replace("{b}", () => corner[1]), ...cells.slice(1)] : cells;
-        return `${say.columns.replace("{n}", cells.length)} : ${names.map((c) => IS_DOT.test(c) ? say.charDot : signCell(c, grammar) || say.none).join(" ; ")}`;
+        const count2 = size && say.rows[size > 1 ? 1 : 0].replace("{n}", size);
+        return `${(!size ? say.columns : dictation ? say.tableToWrite : say.table).replace("{n}", cells.length).replace("{r}", count2)} : ${names.map((c) => IS_DOT.test(c) ? say.charDot : signCell(c, grammar) || say.none).join(" ; ")}`;
       }
       if (!body) return md;
       const signs = !grammar && (cells.some((c) => /^(?:\$?\+\$?|\$-\$)$/.test(c)) || /signe|\bsign\b|[A-Za-z]['’′]?\([xtn]\)/i.test(cells[0]) && cells.some((c) => c === "-"));
@@ -13808,6 +13886,7 @@ ${keep(said2, true)}
         return one;
       });
     }
+    if (/[✗✘✕✖✓✔]/.test(md)) md = md.replace(/`[^`]*`|\$[^$]*\$|[✗✘✕✖✓✔]/g, (c) => c.length > 1 ? c : SAID[String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en"][/[✓✔]/.test(c) ? "tick" : "cross"]);
     md = readyMaths(md, proba, prose);
     const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en";
     const said2 = sayLongNumbers(speakable(md, lang, { dictation, proba, logic: logic2, grammar, network, vertices, caps, plain, decimals, bits, prose, program, codeVoice, shapes, termVoice, breaks: dictation }), base, dictation ? GLUE : " ");
@@ -13830,9 +13909,42 @@ ${keep(said2, true)}
     const voiced = voiceSegments(parts2.map((p) => p.text), base);
     return parts2.map((p, k) => voiced[k].segments ? { ...p, text: voiced[k].text, segments: voiced[k].segments } : { ...p, text: voiced[k].text });
   }
+  var isRow = (md) => /^\s*\|/.test(md || "") && !!rowCells(md);
+  function answerReader() {
+    const row = tableReader();
+    let table = [];
+    const read = (md, lang, options, size) => ({ md, parts: spokenParts(row(md, lang, { ...options, size }), lang, options) });
+    const close = (lang, options) => {
+      const rows = table;
+      table = [];
+      const size = TABLE_RULE2.test(rows[1] || "") ? rows.slice(2).filter((r) => rowCells(r).some((c) => c)).length : 0;
+      const out = rows.map((md) => read(md, lang, options, size));
+      const last = out.filter((p) => p.parts.length).pop();
+      if (size && last && rowCells(rows[0]).length > 1) {
+        const text = SAID[String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en"].endTable;
+        last.parts = [...last.parts, { text, slow: !!options.dictation, pause: options.dictation ? 1 : 0 }];
+      }
+      return out;
+    };
+    return (pieces, lang, options = {}, final = true) => {
+      const out = [];
+      for (const md of pieces) {
+        if (isRow(md)) {
+          table.push(md);
+          continue;
+        }
+        out.push(...close(lang, options), read(md, lang, options));
+      }
+      return final ? [...out, ...close(lang, options)] : out;
+    };
+  }
   function graphSpeech(data, lang) {
     const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en", model = parseGraph2(data, base);
-    return model && [graphIntro(model, base), ...graphSteps2(model, base).map((s) => s.text)];
+    return model && announced([graphIntro(model, base), ...graphSteps2(model, base).map((s) => s.text)], base);
+  }
+  function announced(steps, base) {
+    const say = SAID[base], last = steps.length - 1;
+    return steps.map((text, k) => `${k ? "" : `${say.toDraw}${base === "fr" ? " : " : ": "}`}${text}${k && k === last ? ` ${say.endDrawing}` : ""}`);
   }
   function umlSpeech(md, lang, how) {
     const source = umlSource(md);
@@ -13841,7 +13953,7 @@ ${keep(said2, true)}
     const base = String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en";
     const signs = (t) => t.replace(/`(\w+|\*)\.\.(\w+|\*)`/g, (_, a, b) => `${a} ${base === "fr" ? "point point" : "dot dot"} ${b === "*" ? star : b}`).replace(/`\*`/g, star);
     const star = base === "fr" ? "étoile" : "star";
-    return [umlIntro(model, base), ...umlSteps(model, base, { ...how, spoken: true }).map((s) => signs(s.text))];
+    return announced([umlIntro(model, base), ...umlSteps(model, base, { ...how, spoken: true }).map((s) => signs(s.text))], base);
   }
 
   // src/js/courses.js
@@ -14006,12 +14118,18 @@ ${keep(said2, true)}
       en: "Excel",
       blocks: [],
       compute: true,
-      material: false,
+      material: true,
       rules: [
         'A formula is given as it is typed, in backticks, with the cell it goes in: "`C2` : `=SI(B2>=10;"Admis";"Ajourné")`, recopier jusqu\'à `C20`". With several formulas in the same question: a table with the cell and the formula. Always say in which cell a formula goes.',
         "French Excel when the sheet is in French: French function names (SI, SOMME, MOYENNE, NB.SI, SOMME.SI, RECHERCHEV, RECHERCHEX, INDEX, EQUIV, SIERREUR, ARRONDI, AUJOURDHUI) and ; between the arguments. English names and commas when the sheet is in English.",
         "Use the cells, columns and sheet names the photo shows. Put $ where the formula is copied (`$E$2`, `B$1`), an exact match in RECHERCHEV (`FAUX`), and SIERREUR only when the sheet asks to hide errors. Check each formula on one line of the table and give the value it shows if the sheet asks for it.",
-        'A manipulation (pivot table, chart, filter, conditional format, data validation): the exact path, "Insertion › Tableau croisé dynamique", then which field goes where (Lignes, Colonnes, Valeurs, Filtres). A macro (when it copies cells, it keeps their number format: times, dates): the complete VBA procedure in a ```vba block.'
+        'The order of the arguments: `SOMME.SI(plage du critère;critère;plage à additionner)` but `SOMME.SI.ENS(plage à additionner;plage 1;critère 1;plage 2;critère 2)`, and the same for MOYENNE.SI and MOYENNE.SI.ENS; `NB.SI(plage;critère)`, `NB.SI.ENS(plage 1;critère 1;plage 2;critère 2)`. A criterion with a sign is in quotes, joined to a cell with &: `">=10"`, `">="&$F$1`. NB counts numbers, NBVAL the cells that are not empty, NB.VIDE the empty ones.',
+        'Conditions: text in quotes, SI inside SI from the highest threshold down, `=SI(ET(B2>=10;C2>=10);"Validé";"Non validé")`, OU, NON. An empty or wrong cell to be told apart: `ESTNUM(B2)` first. A percentage or a price the sheet gives in a cell is that cell with $, never its value typed in the formula.',
+        "A search: `RECHERCHEV(valeur;table;n° de colonne;FAUX)` with the searched column first in the table and $ on the table; otherwise `INDEX(plage à renvoyer;EQUIV(valeur;plage cherchée;0))`, or `RECHERCHEX(valeur;plage cherchée;plage à renvoyer)`. RECHERCHEH for a table in rows.",
+        'Dates: `AUJOURDHUI()`, `MAINTENANT()`, `ANNEE`, `MOIS`, `JOUR`, `DATE(année;mois;jour)`, `JOURSEM(date;2)` (1 = lundi), an age `DATEDIF(naissance;AUJOURDHUI();"y")` ("m" months, "d" days, "ym" months left after the years). Text: GAUCHE, DROITE, `STXT(texte;début;nombre)`, CONCATENER or &, NOMPROPRE, MAJUSCULE, SUPPRESPACE, `SUBSTITUE(texte;ancien;nouveau)`, CNUM for a number stored as text.',
+        "A table made with Insertion › Tableau: the names the sheet gives, `=MOYENNE(T_Essais[Masse])`, `[@Masse]` for the cell of the same line. Decimals with a comma in French formulas (`0,05`).",
+        "Statistics on measurements: MOYENNE, MEDIANE, ECARTYPE.STANDARD and VAR.S for a sample; coefficient of variation = écart-type / moyenne; standard error `=ECARTYPE.STANDARD(B2:B9)/RACINE(NB(B2:B9))`; 95 % interval: mean ± t × standard error with `LOI.STUDENT.INVERSE.BILATERALE(0,05;n-1)` (it takes α; `LOI.STUDENT.INVERSE.N` takes 1 − α/2, 0,975). QUARTILE.INCLURE(plage;1) and (plage;3), outliers outside Q1 − 1,5 × (Q3 − Q1) and Q3 + 1,5 × (Q3 − Q1). A line: y first, then x: `PENTE(y;x)`, `ORDONNEE.ORIGINE(y;x)`, `COEFFICIENT.DETERMINATION(y;x)`; an unknown read on a calibration line: x = (y − b)/a. `TEST.STUDENT(plage1;plage2;2;type)`: type 1 paired, 2 equal variances, 3 unequal; the p-value below 0,05: a significant difference, otherwise none is shown.",
+        'A manipulation (sort, filter, pivot table, chart, conditional format, data validation, solver): the exact path, "Insertion › Tableau croisé dynamique", "Données › Trier", "Données › Filtrer", "Accueil › Mise en forme conditionnelle › Nouvelle règle", "Données › Validation des données", "Données › Solveur", then what goes where: the fields in Lignes, Colonnes, Valeurs (Somme, Nombre or Moyenne), Filtres; the rule and its colour; the objective, the variable cells and the constraints. A macro (when it copies cells, it keeps their number format: times, dates): the complete VBA procedure in a ```vba block, where it goes (Développeur › Visual Basic, Insertion › Module), the file saved as .xlsm.'
       ]
     },
     {
@@ -14024,7 +14142,15 @@ ${keep(said2, true)}
       material: true,
       rules: [
         "A question about a notion of object-oriented programming: one or two sentences, with two or three lines of Java only if they are needed.",
-        "Only the imports the file needs; a window that also uses `List` needs `import java.util.List;` by name. When the sheet shows decimals with a point, `String.format(Locale.US, …)`: without it a French computer prints a comma."
+        "Only the imports the file needs; a window that also uses `List` needs `import java.util.List;` by name. When the sheet shows decimals with a point, `String.format(Locale.US, …)`: without it a French computer prints a comma.",
+        "Collections: the type the sheet names is the type of the attribute. Otherwise the interface on the left: `List<Livre> livres = new ArrayList<>();`, `Set<String> noms = new HashSet<>();`, `Deque<Livre> file = new LinkedList<>();`. A variable of type `List` has no `poll()`, `peek()`, `offer()` or `push()`: declare `LinkedList` or `Deque` to use them. Generic types always in backticks or in a block, never bare. The usual exercise: an object class (private attributes, constructor, getters, `toString()`), a management class with the collection as a private attribute, a class with `main` that does the calls of the sheet in order and prints exactly the lines of its example.",
+        '`LinkedList`: a doubly linked list, each node tied to the one before and the one after; it is a `List` and a `Deque`. Both ends in O(1), `get(i)` in O(n); `ArrayList` is the contrary: `get(i)` in O(1), inserting or removing in the middle in O(n). `addFirst(x)`, `addLast(x)`, `add(i, x)`. A queue (FIFO): `offerLast(x)` or `add(x)` at the end, `peekFirst()` looks, `pollFirst()` takes out. A stack (LIFO): `push(x)`, `peek()`, `pop()`. On an empty list `peekFirst`, `peekLast`, `pollFirst`, `pollLast`, `peek`, `poll` give null; `getFirst`, `getLast`, `removeFirst`, `removeLast`, `remove()`, `element`, `pop` throw `NoSuchElementException`. "Renvoie null si la file est vide": the first group, with no if.',
+        "`remove` on a list of `Integer`: `remove(2)` takes out the element at index 2, `remove(Integer.valueOf(2))` the value 2. `set(i, x)` replaces and gives back the old one, `add(i, x)` inserts. To remove while going through: `removeIf(…)`, or an `Iterator` with `it.remove()`; `liste.remove(x)` inside a for-each throws `ConcurrentModificationException`. `List.of(…)` cannot be changed: `new ArrayList<>(List.of(…))`.",
+        '`HashSet`: a hash table, no duplicates, no index (no `get`), `add`, `remove` and `contains` in O(1) on average; `add(x)` gives false when x is already there, and that result is used instead of a search before. Its order is not guaranteed: never promise the order it prints, say "ordre non garanti" beside a run. Objects of our own class need BOTH `equals(Object o)` and `hashCode()` on the same attributes, those the sheet says make two objects the same (`Objects.hash(code)`); without them two equal objects both go in. Union `addAll`, intersection `retainAll`, difference `removeAll` change the set they are called on: on a copy, `Set<String> union = new HashSet<>(a); union.addAll(b);`. Inclusion: `a.containsAll(b)`.',
+        "The other sets: `LinkedHashSet` keeps the order of insertion; `TreeSet` is sorted, in O(log n), and two elements are duplicates when `compareTo` (or the comparator) gives 0, not by `equals`. `first()`, `last()`, `headSet(x)` (without x), `tailSet(x)` (with x), `floor`, `ceiling`, `lower`, `higher`, `descendingSet()`. Natural order: the class `implements Comparable<Livre>`, `return Integer.compare(this.numero, autre.numero);`, and `compareTo` for strings. Another order: a class `ComparateurParPrix implements Comparator<Livre>`, `Double.compare`, given to `new TreeSet<>(…)`, `liste.sort(…)` or `Collections.sort(liste, …)`.",
+        "`Map`: `put` replaces the old value, `get` gives null when the key is absent, `getOrDefault(k, 0)`, `containsKey`, `putIfAbsent`, `remove`. To go through: `for (Map.Entry<String, Integer> e : map.entrySet())` with `getKey()` and `getValue()`; counting: `map.put(mot, map.getOrDefault(mot, 0) + 1);`. `HashMap` no order, `LinkedHashMap` insertion, `TreeMap` sorted keys.",
+        "Which collection to choose: the need, the interface, the class, in one line: duplicates and positions, `List`, `ArrayList`; first come first served, `Deque`, `LinkedList`; no duplicates, `Set`, `HashSet`; no duplicates and sorted, `TreeSet`; a key for each value, `Map`, `HashMap`. What a given program prints: every line, in order, worked out call by call.",
+        "Exceptions: an exception of our own `extends Exception`, with `super(message)`; `throws` in the header of the constructor or method that throws it, `try`/`catch` in `main`, the most precise `catch` first."
       ]
     },
     {
@@ -14052,17 +14178,21 @@ ${keep(said2, true)}
       blocks: ["maths"],
       graphs: ["lp", "network", "dates", "gantt", "bounds"],
       compute: true,
-      material: false,
+      material: true,
       rules: [
-        "In a French answer these names are written in French: programme linéaire, variable d’écart, variable artificielle, variable entrante, variable sortante, pivot, région réalisable, sommet, dual, chemin critique, au plus tôt, au plus tard, marge totale, marge libre, flot maximum, coupe minimale, arbre couvrant.",
+        "In a French answer these names are written in French: programme linéaire, variable d’écart, variable d’excès, variable artificielle, variable entrante, variable sortante, pivot, domaine admissible, sommet, droite de niveau, ressource saturée, dual, chemin critique, au plus tôt, au plus tard, marge totale, marge libre, flot maximum, coupe minimale, arbre couvrant.",
         "Exact numbers: a fraction stays a fraction ($\\frac{7}{3}$) in every tableau, vertex and solution, with a decimal only beside a final result. With the Python tool, run the whole method in exact fractions (`fractions.Fraction`), copy every tableau and step from its output, and find the optimum again another way (all the vertices, `scipy.optimize.linprog`, all the paths).",
-        'A linear programme from a text: the decision variables with their meaning and unit ("$x_1$ : nombre de tables produites par jour"), then $\\max Z = \\ldots$ or $\\min Z = \\ldots$, then "Sous les contraintes :" and one constraint per line, the variables on the left, the number on the right, what it stands for in brackets, then the signs. "Au plus", "disponible": $\\leq$; "au moins": $\\geq$. A proportion becomes a linear constraint, and all the quantities have the same units. $x_j \\in \\mathbb{N}$ only when the sheet asks for whole numbers. Read the text again, sentence by sentence: no condition is missing and none is invented.',
-        "Graphical method: for each constraint the equation of its line, two points of it and the side to keep; the vertices of the region, each with the two lines that give it and its calculation, named $O$ (the origin), $A$, $B$, $C$… and never like a line; the drawing (`type: lp`) with these names in `corners:`; a table Sommet | $x_1$ | $x_2$ | $Z$; then the optimum. Empty region: no solution. Region open in the direction that improves $Z$: no finite optimum. The same best $Z$ at two vertices: every point of the segment between them.",
-        "Standard form: a negative second member is first multiplied by −1; then $\\leq$ gives $+ e_i$, $\\geq$ gives $- e_i + a_i$, $=$ gives $+ a_i$, all of them $\\geq 0$. A free variable is $x = x' - x''$.",
-        'Simplex: the standard form, then each tableau as a table Base | one column per variable | $b$ | Ratio, its last row $\\Delta_j$, with "$Z = 36$" in the column $b$; under it one line "Variable entrante : $x_2$, variable sortante : $e_2$, pivot : $2$". Unless the sheet shows another layout or other signs: $\\Delta_j = c_j - z_j$; the entering variable has the largest $\\Delta_j > 0$ in a max, the most negative in a min; the leaving one has the smallest ratio $\\frac{b_i}{a_{ij}}$, only where $a_{ij} > 0$; the pivot row is divided by the pivot, then its column becomes 0 in all the other rows. Stop when no $\\Delta_j$ is positive (max) or negative (min). Then the solution: every variable with its value, the slack variables too, and $Z$.',
-        "Special cases, named when they happen: no $a_{ij} > 0$ in the entering column: no finite optimum; an artificial variable not 0 at the end: no solution; $\\Delta_j = 0$ outside the base: several optimal solutions; a base variable at 0: degenerate. Big M: the artificial variables cost $-M$ in a max and $+M$ in a min, $M$ stays a letter in the row $\\Delta_j$. Two phases: phase 1 brings $\\min W = \\sum a_i$ to 0; phase 2 starts from its last tableau without the $a_i$, the row $\\Delta_j$ calculated again from $Z$.",
-        "Duality: one dual variable per constraint, one dual constraint per variable, costs and second members exchanged, the matrix transposed. A max with $\\leq$ and $x \\geq 0$ gives a min with $\\geq$ and $y \\geq 0$, and the reverse; $=$ gives a free variable, a free variable gives $=$; a constraint written the other way gives a variable $\\leq 0$. The dual solution: in the last tableau ($y_i = -\\Delta_{e_i}$ for a max with $\\leq$ and the signs above), or by complementary slackness (a constraint that is not tight gives $y_i = 0$; $x_j > 0$ makes the dual constraint j an equality). Check $Z = W$. $y_i$ is what one more unit of resource i adds to $Z$.",
-        "Sensitivity: the interval of a cost that keeps the sign of every $\\Delta_j$; the interval of a second member that keeps $B^{-1}b \\geq 0$ ($B^{-1}$ is under the slack variables of the last tableau).",
+        "Names, signs and layout: the ones of the sheet when it shows them; otherwise the ones below.",
+        'A linear programme from a text: "Soit : $x$ = nombre de tables produites par jour", one line per variable with its unit; then $\\max z = \\ldots$ or $\\min z = \\ldots$, then one constraint per line, the variables on the left, the number on the right, its name in brackets ("$2x + y \\leq 14$ (bois)"), then the signs "$x, y \\geq 0$". "Au plus", "disponible": $\\leq$; "au moins": $\\geq$. A proportion becomes a linear constraint, and all the quantities have the same units. $x \\in \\mathbb{N}$ only when the sheet asks for whole numbers. Read the text again, sentence by sentence: no condition is missing and none is invented. "Sans le résoudre": stop there.',
+        'Graphical method, in this order. 1. For each constraint its line, two points of it named $A$, $B$, $C$, $D$… in the order they come, and the side kept, tested with the origin: "$(D_1)$ : $x + 2y = 14$, $A(0 ; 7)$ et $B(14 ; 0)$ ; $0 \\leq 14$ : côté de l’origine". 2. The vertices of the domaine admissible, $O$, $P$, $Q$, $R$, $S$…, each with its two equations and its calculation. 3. The drawing (`type: lp`) with the same names, and a first droite de niveau when the sheet speaks of it. 4. A table Sommet | $z = \\ldots$ with the calculation, (maximum) or (minimum) beside the best one. 5. "Solution optimale : $x = 6$, $y = 4$, $z = 34$." Empty domain: no solution. Domain open in the direction that improves $z$: no finite optimum. Unique when one vertex only has the best $z$; the same best $z$ at two vertices: every point of the segment, $\\lambda Q + (1 - \\lambda)R$ with $0 \\leq \\lambda \\leq 1$.',
+        'Resources at the optimum: a table Ressource | Utilisée | Disponible | Reste | État; "saturée" when nothing is left (its slack variable is 0), "non saturée" otherwise.',
+        "Standard form: a negative second member is first multiplied by −1 (the sign of the constraint turns); then $\\leq$ gives $+ s_i$ (écart), $\\geq$ gives $- s_i + a_i$ (excès, artificielle), $=$ gives $+ a_i$, all of them $\\geq 0$. A min becomes a max: $z' = -z$. A free variable is $x = x' - x''$.",
+        `Simplex: the standard form, then each tableau as a table: an empty header, one column per variable, $b$, $b/x_i$; one row per base variable, then the row $Z$: at first the coefficients of $z$, 0 for the base and 0 in $b$. Before each tableau its sentence: "Tableau 1. Le plus grand coefficient positif de $Z$ est 5 : $y$ entre. Le plus petit rapport $b/y$ est 6 : $s_2$ sort. Pivot : 2." The ratios only where the coefficient of the column is $> 0$, ✗ in the other rows. After it the row operations with their results: first the pivot row, "$L_2 \\leftarrow \\frac{1}{2}L_2 = (0 ; 1 ; 0 ; \\frac{1}{2} ; 0 ; 6)$", then the others and $Z$ with this NEW row, "$L_4 \\leftarrow L_4 - 5L_2 = \\ldots$", or "$L_1$ ne change pas". The cell $b$ of the row $Z$ is always $-z$ (so $-z'$, which is $z$, for a min). Stop when no coefficient of $Z$ is positive, and say it. Then every variable with its value, $s_i$ too (0 outside the base), and $z$ with its real sign, checked in the objective of the sheet.`,
+        "With artificial variables: two phases. Phase 1: $\\max w = -\\sum a_i$, last row $Z^*$, its coefficients made 0 under the $a_i$ of the base before the first tableau; at the end $w = 0$, or there is no solution. Phase 2: the columns of the $a_i$ are crossed out, the row $Z$ is written again with 0 under the base, and the simplex goes on. Big M when the sheet asks for it: cost $-M$ for each $a_i$ in a max, $M$ stays a letter in the row $Z$.",
+        "Special cases, named when they happen: no positive coefficient in the entering column: no finite optimum; an artificial variable not 0 at the end: no solution; a coefficient 0 in $Z$ outside the base at the end: several optimal solutions, the second one by one more pivot, then the segment; a base variable at 0: degenerate; equal ratios: the smallest index (Bland).",
+        "Basic solutions: for each choice of m columns with a determinant not 0, a table Base | Hors base (= 0) | Solution | Admissible | $z$; a negative value: not admissible, so not a vertex. A convex set: two points $u$, $v$ of it and $\\lambda \\in [0 ; 1]$, then $\\lambda u + (1 - \\lambda)v$ meets each condition; not convex: two points whose middle is outside.",
+        "Duality: one dual variable per constraint, one dual constraint per variable, costs and second members exchanged, the matrix transposed. A max with $\\leq$ and $x \\geq 0$ gives a min with $\\geq$ and $y \\geq 0$, and the reverse; $=$ gives a free variable, a free variable gives $=$; a constraint written the other way gives a variable $\\leq 0$. The dual solution: in the last tableau ($y_i$ is the opposite of the coefficient of $s_i$ in $Z$, for a max with $\\leq$), or by complementary slackness (a constraint that is not tight gives $y_i = 0$; $x_j > 0$ makes the dual constraint j an equality). Check $Z = W$. $y_i$ is what one more unit of resource i adds to $Z$. Dual simplex (no positive coefficient in $Z$, a negative $b$): the most negative $b$ leaves, the smallest quotient $|Z_j / a_{ij}|$ with $a_{ij} < 0$ enters.",
+        "Sensitivity: the interval of a cost that keeps every coefficient of $Z$ $\\leq 0$; the interval of a second member that keeps $B^{-1}b \\geq 0$ ($B^{-1}$ is under the slack variables of the last tableau).",
         "Whole numbers: the optimum without this condition first, then branch and bound: for each node the constraint added ($x_1 \\leq 2$ or $x_1 \\geq 3$), its solution, its $Z$ and what ends it (entière, pas de solution, borne moins bonne), then its drawing (`type: tree`). Gomory cut: from the row with the largest fractional part, $\\sum_j f_{ij} x_j \\geq f_i$, then the dual simplex. Knapsack: the objects by decreasing value ÷ weight; by dynamic programming: the recurrence, a table with a row per object and a column per capacity, then the choice read back.",
         "Transport: total supply = total demand, otherwise a fictive origin or destination at cost 0. The starting solution by the method of the sheet (coin nord-ouest, moindre coût, Balas-Hammer with the differences of each step) as a table of the quantities, – in an empty cell, the supplies in the last column and the demands in the last row, then its cost. $m + n - 1$ cells are filled; if there are fewer, a 0 is put in one more. Then $u_i + v_j = c_{ij}$ on the filled cells with $u_1 = 0$, $\\delta_{ij} = c_{ij} - (u_i + v_j)$ on the empty ones; the most negative enters, its cycle with + and −, the quantity moved (the smallest one on a −), the new table and its cost, until every $\\delta_{ij} \\geq 0$.",
         "Assignment (Hungarian method): the matrix after the rows, then after the columns are reduced; the zeros covered by the fewest lines; if there are fewer than n, the smallest number not covered is taken from the ones not covered and added where two lines cross, again until n; then the pairs and the total on the first matrix. A max: first the largest value minus each cell.",
@@ -14220,15 +14350,16 @@ A \\cap \\overline{B} : 12
 none : 3`
     ],
     lp: [
-      "The graphical method for a linear programme with two variables: the objective (`max:` or `min:`), then every constraint, the signs too. The app finds the lines, the region, its vertices and the optimum. `corners:` the vertices of the region with the names they have in the answer:",
+      "The graphical method for a linear programme with two variables: the objective (`max:` or `min:`), then every constraint, with its name in the answer, the signs too. The app finds the lines, the region, its vertices and the optimum. With the names of the answer: `points:` the points that give the lines, `corners:` the vertices of the region. Only when the answer has them: `level:` the value of a first level line, `path: O -> P -> Q` the vertices the simplex goes through:",
       `type: lp
-max: Z = 3x_1 + 5x_2
-x_1 <= 4
-2x_2 <= 12
-3x_1 + 2x_2 <= 18
-x_1 >= 0
-x_2 >= 0
-corners: O(0 ; 0), A(4 ; 0), B(4 ; 3), C(2 ; 6), D(0 ; 6)`
+max: z = 2x + 3y
+(D_1) : x + y <= 7
+(D_2) : x + 2y <= 10
+(D_3) : x <= 6
+x, y >= 0
+points: A(0 ; 7), B(7 ; 0), C(0 ; 5), D(10 ; 0), E(6 ; 0)
+corners: O(0 ; 0), P(6 ; 0), Q(6 ; 1), R(4 ; 3), S(0 ; 5)
+level: 6`
     ],
     network: [
       "A graph: `->` an arrow, `--` an edge, then its length, cost, capacity or flow over capacity (`A -> B : 3/5`). `path:` is drawn in bold: a path (`A - C - B`), one `path:` line per path, or the edges of a tree (`A - C, C - D`):",
@@ -14366,6 +14497,7 @@ ${e}
     "- Short lines and short sentences. One step per line.",
     "- The only headings are the names of the exercises and questions (see below). No emoji, no decorative bold.",
     "- A Markdown table only where the answer is a table (a truth table, a frequency table, a probability law, a table the sheet asks for): a header row, short cells, one value per cell (unless the rules of the course put two in one), totals in the last row. (A <table> in HTML code is code, not a table.)",
+    '- Values read on a table or a graph of the sheet: one line says so before they are used, "Lecture du tableau : …" or "Lecture graphique : …" ("From the table: …", "From the graph: …"), with the values read. Once per question, and never for a table or a graph that you make.',
     "- Follow the numbering of the sheet (Exercice 2, II-1 a), each answer under its number. A gap to fill or a word to underline: the whole sentence with the word in it. Give an opinion only when the question asks for one.",
     "- Put every mathematical expression in LaTeX, even simple ones: $x^2$, $3 \\times 4$, $\\frac{1}{2}$. Use $...$ everywhere; keep $$...$$ for a formula too large for a line. Never use Unicode maths symbols (except those the rules of the course write as plain characters) or plain-text maths like x^2 or sqrt(2) outside LaTeX, and never put maths in backticks or code blocks (no ```latex): inside code, write the language's own arithmetic. Only standard LaTeX commands, no \\label, \\newcommand or packages. Write \\times between two numbers that are multiplied.",
     "- A rounded decimal has $\\approx$ before it and at most 4 digits after its comma or point, unless the sheet asks for more. An exact result (a power of 2, a number of combinations, $0{,}03125$) is written whole.",
@@ -14586,11 +14718,8 @@ For each remark, read that part of the sheet again and redo the question from th
     const chunker = new SpeechChunker({ tables: true, prose: topics.prose });
     const pieces = chunker.push(String(markdown || "")).concat(chunker.flush());
     const out = [];
-    const row = tableReader();
-    for (const md of pieces) {
-      for (const p of spokenParts(row(md, lang, { ...topics, dictation: !!dictation }), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
-        out.push(piece2(md, p));
-      }
+    for (const { md, parts: parts2 } of answerReader()(pieces, lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
+      for (const p of parts2) out.push(piece2(md, p));
     }
     return out;
   }
@@ -14603,15 +14732,13 @@ For each remark, read that part of the sheet again and redo the question from th
     let switched = false;
     let held = [];
     let seen = "";
-    const row = tableReader();
+    const read = answerReader();
     const fallback = fallbackLang === "fr" ? "fr" : "en";
-    const convert2 = (pieces) => {
+    const convert2 = (pieces, final) => {
       const out = [];
       const topics = topicsOf(seen, course);
-      for (const md of pieces) {
-        for (const p of spokenParts(row(md, lang, { ...topics, dictation: !!dictation }), lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms })) {
-          out.push(piece2(md, p));
-        }
+      for (const { md, parts: parts2 } of read(pieces, lang, { ...topics, dictation: !!dictation, codeVoice: voices, shapes: !!shapes, termVoice: terms }, final)) {
+        for (const p of parts2) out.push(piece2(md, p));
       }
       return out;
     };
@@ -14634,7 +14761,7 @@ For each remark, read that part of the sheet again and redo the question from th
           }
         }
       }
-      return convert2(pieces);
+      return convert2(pieces, final);
     };
     return {
       push(delta) {

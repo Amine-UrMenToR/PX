@@ -1,4 +1,5 @@
 // Maths heard without seeing it: what is written differently must be heard differently.
+import { cellsOnly } from './frames.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/js/native-bridge.js';
@@ -107,8 +108,8 @@ test('a name in capitals is said once as such, when a small letter could be mean
 });
 
 /** What the app is given to say, piece by piece, without the private marks. */
-const said = (md, { lang = 'fr', course = '', dictation = true } = {}) => globalThis.SnapSpeech.speakPieces(md, lang, dictation, 'mixed', false, undefined, course).map((p) => p.text.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim());
-const pieces = (md, course = '', lang = 'fr') => globalThis.SnapSpeech.speakPieces(md, lang, true, 'mixed', false, undefined, course).map((p) => (p.text ?? p).replace(/[\uE000-\uF8FF]/g, ''));
+const said = (md, { lang = 'fr', course = '', dictation = true } = {}) => cellsOnly(globalThis.SnapSpeech.speakPieces(md, lang, dictation, 'mixed', false, undefined, course).map((p) => p.text.replace(/[\uE000-\uF8FF]/g, '').replace(/\s+/g, ' ').trim()));
+const pieces = (md, course = '', lang = 'fr') => cellsOnly(globalThis.SnapSpeech.speakPieces(md, lang, true, 'mixed', false, undefined, course).map((p) => (p.text ?? p).replace(/[\uE000-\uF8FF]/g, '')));
 
 test('capitals: "grand" for each, or one notice when no small letter is a name', () => {
   assert.deepEqual(pieces('$A \\cdot B + C = D$.\n\nPuis $D = 1$.', 'architecture'), ['Lettres en majuscules.', 'A et B ou C égale D.', 'Puis D égale 1.']);

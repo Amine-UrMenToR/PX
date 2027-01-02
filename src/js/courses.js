@@ -302,7 +302,7 @@ export const COURSES = [
   {
     id: 'excel', semester: 'S5', icon: 'tablecells',
     fr: 'Excel', en: 'Excel',
-    blocks: [], compute: true, material: false,
+    blocks: [], compute: true, material: true,
     rules: [
       'A formula is given as it is typed, in backticks, with the cell it goes in: "`C2` : `=SI(B2>=10;"Admis";"Ajourné")`, ' +
         'recopier jusqu\'à `C20`". With several formulas in the same question: a table with the cell and ' +
@@ -313,9 +313,34 @@ export const COURSES = [
       'Use the cells, columns and sheet names the photo shows. Put $ where the formula is copied (`$E$2`, `B$1`), an exact ' +
         'match in RECHERCHEV (`FAUX`), and SIERREUR only when the sheet asks to hide errors. Check each formula on one ' +
         'line of the table and give the value it shows if the sheet asks for it.',
-      'A manipulation (pivot table, chart, filter, conditional format, data validation): the exact path, "Insertion › Tableau ' +
-        'croisé dynamique", then which field goes where (Lignes, Colonnes, Valeurs, Filtres). A macro (when it copies cells, it keeps their number format: times, dates): the complete VBA ' +
-        'procedure in a ```vba block.',
+      'The order of the arguments: `SOMME.SI(plage du critère;critère;plage à additionner)` but `SOMME.SI.ENS(plage à ' +
+        'additionner;plage 1;critère 1;plage 2;critère 2)`, and the same for MOYENNE.SI and MOYENNE.SI.ENS; ' +
+        '`NB.SI(plage;critère)`, `NB.SI.ENS(plage 1;critère 1;plage 2;critère 2)`. A criterion with a sign is in quotes, ' +
+        'joined to a cell with &: `">=10"`, `">="&$F$1`. NB counts numbers, NBVAL the cells that are not empty, NB.VIDE the ' +
+        'empty ones.',
+      'Conditions: text in quotes, SI inside SI from the highest threshold down, `=SI(ET(B2>=10;C2>=10);"Validé";"Non ' +
+        'validé")`, OU, NON. An empty or wrong cell to be told apart: `ESTNUM(B2)` first. A percentage or a price the sheet ' +
+        'gives in a cell is that cell with $, never its value typed in the formula.',
+      'A search: `RECHERCHEV(valeur;table;n° de colonne;FAUX)` with the searched column first in the table and $ on the ' +
+        'table; otherwise `INDEX(plage à renvoyer;EQUIV(valeur;plage cherchée;0))`, or `RECHERCHEX(valeur;plage cherchée;plage ' +
+        'à renvoyer)`. RECHERCHEH for a table in rows.',
+      'Dates: `AUJOURDHUI()`, `MAINTENANT()`, `ANNEE`, `MOIS`, `JOUR`, `DATE(année;mois;jour)`, `JOURSEM(date;2)` (1 = ' +
+        'lundi), an age `DATEDIF(naissance;AUJOURDHUI();"y")` ("m" months, "d" days, "ym" months left after the years). Text: ' +
+        'GAUCHE, DROITE, `STXT(texte;début;nombre)`, CONCATENER or &, NOMPROPRE, MAJUSCULE, SUPPRESPACE, ' +
+        '`SUBSTITUE(texte;ancien;nouveau)`, CNUM for a number stored as text.',
+      'A table made with Insertion › Tableau: the names the sheet gives, `=MOYENNE(T_Essais[Masse])`, `[@Masse]` for the ' +
+        'cell of the same line. Decimals with a comma in French formulas (`0,05`).',
+      'Statistics on measurements: MOYENNE, MEDIANE, ECARTYPE.STANDARD and VAR.S for a sample; coefficient of variation = ' +
+        'écart-type / moyenne; standard error `=ECARTYPE.STANDARD(B2:B9)/RACINE(NB(B2:B9))`; 95 % interval: mean ± t × ' +
+        'standard error with `LOI.STUDENT.INVERSE.BILATERALE(0,05;n-1)` (it takes α; `LOI.STUDENT.INVERSE.N` takes 1 − α/2, ' +
+        '0,975). QUARTILE.INCLURE(plage;1) and (plage;3), outliers outside Q1 − 1,5 × (Q3 − Q1) and Q3 + 1,5 × (Q3 − Q1). A ' +
+        'line: y first, then x: `PENTE(y;x)`, `ORDONNEE.ORIGINE(y;x)`, `COEFFICIENT.DETERMINATION(y;x)`; an unknown read on a ' +
+        'calibration line: x = (y − b)/a. `TEST.STUDENT(plage1;plage2;2;type)`: type 1 paired, 2 equal variances, 3 unequal; ' +
+        'the p-value below 0,05: a significant difference, otherwise none is shown.',
+      'A manipulation (sort, filter, pivot table, chart, conditional format, data validation, solver): the exact path, "Insertion › Tableau ' +
+        'croisé dynamique", "Données › Trier", "Données › Filtrer", "Accueil › Mise en forme conditionnelle › Nouvelle règle", "Données › Validation des données", "Données › Solveur", ' +
+        'then what goes where: the fields in Lignes, Colonnes, Valeurs (Somme, Nombre or Moyenne), Filtres; the rule and its colour; the objective, the variable cells and the constraints. A macro (when it copies cells, it keeps their number format: times, dates): the complete VBA ' +
+        'procedure in a ```vba block, where it goes (Développeur › Visual Basic, Insertion › Module), the file saved as .xlsm.',
     ],
   },
   {
@@ -326,6 +351,45 @@ export const COURSES = [
       'A question about a notion of object-oriented programming: one or two sentences, with two or three lines of Java only if they are needed.',
       'Only the imports the file needs; a window that also uses `List` needs `import java.util.List;` by name. When the sheet ' +
         'shows decimals with a point, `String.format(Locale.US, …)`: without it a French computer prints a comma.',
+      'Collections: the type the sheet names is the type of the attribute. Otherwise the interface on the left: `List<Livre> ' +
+        'livres = new ArrayList<>();`, `Set<String> noms = new HashSet<>();`, `Deque<Livre> file = new LinkedList<>();`. A ' +
+        'variable of type `List` has no `poll()`, `peek()`, `offer()` or `push()`: declare `LinkedList` or `Deque` to use ' +
+        'them. Generic types always in backticks or in a block, never bare. The usual exercise: an object class (private ' +
+        'attributes, constructor, getters, `toString()`), a management class with the collection as a private attribute, a ' +
+        'class with `main` that does the calls of the sheet in order and prints exactly the lines of its example.',
+      '`LinkedList`: a doubly linked list, each node tied to the one before and the one after; it is a `List` and a `Deque`. ' +
+        'Both ends in O(1), `get(i)` in O(n); `ArrayList` is the contrary: `get(i)` in O(1), inserting or removing in the ' +
+        'middle in O(n). `addFirst(x)`, `addLast(x)`, `add(i, x)`. A queue (FIFO): `offerLast(x)` or `add(x)` at the end, `peekFirst()` looks, `pollFirst()` takes out. ' +
+        'A stack (LIFO): `push(x)`, `peek()`, `pop()`. On an empty list `peekFirst`, `peekLast`, `pollFirst`, `pollLast`, ' +
+        '`peek`, `poll` give null; `getFirst`, `getLast`, `removeFirst`, `removeLast`, `remove()`, `element`, `pop` throw ' +
+        '`NoSuchElementException`. "Renvoie null si la file est vide": the first group, with no if.',
+      '`remove` on a list of `Integer`: `remove(2)` takes out the element at index 2, `remove(Integer.valueOf(2))` the value ' +
+        '2. `set(i, x)` replaces and gives back the old one, `add(i, x)` inserts. To remove while going through: ' +
+        '`removeIf(…)`, or an `Iterator` with `it.remove()`; `liste.remove(x)` inside a for-each throws ' +
+        '`ConcurrentModificationException`. `List.of(…)` cannot be changed: `new ArrayList<>(List.of(…))`.',
+      '`HashSet`: a hash table, no duplicates, no index (no `get`), `add`, `remove` and `contains` in O(1) on average; ' +
+        '`add(x)` gives false when x is already there, and that result is used instead of a search before. Its order is not ' +
+        'guaranteed: never promise the order it prints, say "ordre non garanti" beside a run. Objects of our own class need ' +
+        'BOTH `equals(Object o)` and `hashCode()` on the same attributes, those the sheet says make two objects the same ' +
+        '(`Objects.hash(code)`); without them two equal objects both go in. Union `addAll`, intersection `retainAll`, ' +
+        'difference `removeAll` change the set they are called on: on a copy, `Set<String> union = new HashSet<>(a); ' +
+        'union.addAll(b);`. Inclusion: `a.containsAll(b)`.',
+      'The other sets: `LinkedHashSet` keeps the order of insertion; `TreeSet` is sorted, in O(log n), and two elements are ' +
+        'duplicates when `compareTo` (or the comparator) gives 0, not by `equals`. `first()`, `last()`, `headSet(x)` (without ' +
+        'x), `tailSet(x)` (with x), `floor`, `ceiling`, `lower`, `higher`, `descendingSet()`. Natural order: the class ' +
+        '`implements Comparable<Livre>`, `return Integer.compare(this.numero, autre.numero);`, and `compareTo` for strings. ' +
+        'Another order: a class `ComparateurParPrix implements Comparator<Livre>`, `Double.compare`, given to `new ' +
+        'TreeSet<>(…)`, `liste.sort(…)` or `Collections.sort(liste, …)`.',
+      '`Map`: `put` replaces the old value, `get` gives null when the key is absent, `getOrDefault(k, 0)`, `containsKey`, ' +
+        '`putIfAbsent`, `remove`. To go through: `for (Map.Entry<String, Integer> e : map.entrySet())` with `getKey()` and ' +
+        '`getValue()`; counting: `map.put(mot, map.getOrDefault(mot, 0) + 1);`. `HashMap` no order, `LinkedHashMap` insertion, ' +
+        '`TreeMap` sorted keys.',
+      'Which collection to choose: the need, the interface, the class, in one line: duplicates and positions, `List`, ' +
+        '`ArrayList`; first come first served, `Deque`, `LinkedList`; no duplicates, `Set`, `HashSet`; no duplicates and ' +
+        'sorted, `TreeSet`; a key for each value, `Map`, `HashMap`. What a given program prints: every line, in order, worked ' +
+        'out call by call.',
+      'Exceptions: an exception of our own `extends Exception`, with `super(message)`; `throws` in the header of the ' +
+        'constructor or method that throws it, `try`/`catch` in `main`, the most precise `catch` first.',
     ],
   },
   {
@@ -347,47 +411,64 @@ export const COURSES = [
   {
     id: 'ro', semester: 'S5', icon: 'function',
     fr: 'Recherche opérationnelle', en: 'Operations research',
-    blocks: ['maths'], graphs: ['lp', 'network', 'dates', 'gantt', 'bounds'], compute: true, material: false,
+    blocks: ['maths'], graphs: ['lp', 'network', 'dates', 'gantt', 'bounds'], compute: true, material: true,
     rules: [
-      'In a French answer these names are written in French: programme linéaire, variable d’écart, variable artificielle, ' +
-        'variable entrante, variable sortante, pivot, région réalisable, sommet, dual, chemin critique, au plus tôt, au plus ' +
-        'tard, marge totale, marge libre, flot maximum, coupe minimale, arbre couvrant.',
+      'In a French answer these names are written in French: programme linéaire, variable d’écart, variable d’excès, ' +
+        'variable artificielle, variable entrante, variable sortante, pivot, domaine admissible, sommet, droite de niveau, ' +
+        'ressource saturée, dual, chemin critique, au plus tôt, au plus tard, marge totale, marge libre, flot maximum, coupe minimale, arbre couvrant.',
       'Exact numbers: a fraction stays a fraction ($\\frac{7}{3}$) in every tableau, vertex and solution, with a decimal only ' +
         'beside a final result. With the Python tool, run the whole method in exact fractions (`fractions.Fraction`), copy every ' +
         'tableau and step from its output, and find the optimum again another way (all the vertices, ' +
         '`scipy.optimize.linprog`, all the paths).',
-      'A linear programme from a text: the decision variables with their meaning and unit ("$x_1$ : nombre de tables ' +
-        'produites par jour"), then $\\max Z = \\ldots$ or $\\min Z = \\ldots$, then "Sous les contraintes :" and one constraint per ' +
-        'line, the variables on the left, the number on the right, what it stands for in brackets, then the signs. "Au plus", ' +
-        '"disponible": $\\leq$; "au moins": $\\geq$. A proportion becomes a linear constraint, and all the quantities have the ' +
-        'same units. $x_j \\in \\mathbb{N}$ only when the sheet asks for whole numbers. Read the text again, sentence by ' +
-        'sentence: no condition is missing and none is invented.',
-      'Graphical method: for each constraint the equation of its line, two points of it and the side to keep; the vertices of ' +
-        'the region, each with the two lines that give it and its calculation, named $O$ (the origin), $A$, $B$, $C$… and never ' +
-        'like a line; the drawing (`type: lp`) with these names in `corners:`; a table Sommet | $x_1$ | $x_2$ | $Z$; then the ' +
-        'optimum. Empty region: no solution. Region open in the direction that improves ' +
-        '$Z$: no finite optimum. The same best $Z$ at two vertices: every point of the segment between them.',
-      'Standard form: a negative second member is first multiplied by −1; then $\\leq$ gives $+ e_i$, $\\geq$ gives ' +
-        '$- e_i + a_i$, $=$ gives $+ a_i$, all of them $\\geq 0$. A free variable is $x = x\' - x\'\'$.',
-      'Simplex: the standard form, then each tableau as a table Base | one column per variable | $b$ | Ratio, its last row ' +
-        '$\\Delta_j$, with "$Z = 36$" in the column $b$; under it one line "Variable entrante : $x_2$, variable sortante : ' +
-        '$e_2$, pivot : $2$". Unless the sheet shows another layout or other signs: $\\Delta_j = c_j - z_j$; the entering variable ' +
-        'has the largest $\\Delta_j > 0$ in a max, the most negative in a min; the leaving one has the smallest ratio ' +
-        '$\\frac{b_i}{a_{ij}}$, only where $a_{ij} > 0$; the pivot row is divided by the pivot, then its column becomes 0 in all ' +
-        'the other rows. Stop when no $\\Delta_j$ is positive (max) or negative (min). Then the solution: every variable with its ' +
-        'value, the slack variables too, and $Z$.',
-      'Special cases, named when they happen: no $a_{ij} > 0$ in the entering column: no finite optimum; an artificial ' +
-        'variable not 0 at the end: no solution; $\\Delta_j = 0$ outside the base: several optimal solutions; a base variable at ' +
-        '0: degenerate. Big M: the artificial variables cost $-M$ in a max and $+M$ in a min, $M$ stays a letter in the row ' +
-        '$\\Delta_j$. Two phases: phase 1 brings $\\min W = \\sum a_i$ to 0; phase 2 starts from its last tableau without the ' +
-        '$a_i$, the row $\\Delta_j$ calculated again from $Z$.',
+      'Names, signs and layout: the ones of the sheet when it shows them; otherwise the ones below.',
+      'A linear programme from a text: "Soit : $x$ = nombre de tables produites par jour", one line per variable with its unit; ' +
+        'then $\\max z = \\ldots$ or $\\min z = \\ldots$, then one constraint per line, the variables on the left, the number on the ' +
+        'right, its name in brackets ("$2x + y \\leq 14$ (bois)"), then the signs "$x, y \\geq 0$". "Au plus", "disponible": ' +
+        '$\\leq$; "au moins": $\\geq$. A proportion becomes a linear constraint, and all the quantities have the same units. ' +
+        '$x \\in \\mathbb{N}$ only when the sheet asks for whole numbers. Read the text again, sentence by sentence: no condition ' +
+        'is missing and none is invented. "Sans le résoudre": stop there.',
+      'Graphical method, in this order. 1. For each constraint its line, two points of it named $A$, $B$, $C$, $D$… in the ' +
+        'order they come, and the side kept, tested with the origin: "$(D_1)$ : $x + 2y = 14$, $A(0 ; 7)$ et $B(14 ; 0)$ ; ' +
+        '$0 \\leq 14$ : côté de l’origine". 2. The vertices of the domaine admissible, $O$, $P$, $Q$, $R$, $S$…, each with its two ' +
+        'equations and its calculation. 3. The drawing (`type: lp`) with the same names, and a first droite de niveau when the ' +
+        'sheet speaks of it. 4. A table Sommet | $z = \\ldots$ with the calculation, (maximum) or (minimum) beside the best one. ' +
+        '5. "Solution optimale : $x = 6$, $y = 4$, $z = 34$." Empty domain: no solution. Domain open in the direction that ' +
+        'improves $z$: no finite optimum. Unique when one vertex only has the best $z$; the same best $z$ at two vertices: every ' +
+        'point of the segment, $\\lambda Q + (1 - \\lambda)R$ with $0 \\leq \\lambda \\leq 1$.',
+      'Resources at the optimum: a table Ressource | Utilisée | Disponible | Reste | État; "saturée" when nothing is left ' +
+        '(its slack variable is 0), "non saturée" otherwise.',
+      'Standard form: a negative second member is first multiplied by −1 (the sign of the constraint turns); then $\\leq$ gives ' +
+        '$+ s_i$ (écart), $\\geq$ gives $- s_i + a_i$ (excès, artificielle), $=$ gives $+ a_i$, all of them $\\geq 0$. A min becomes ' +
+        'a max: $z\' = -z$. A free variable is $x = x\' - x\'\'$.',
+      'Simplex: the standard form, then each tableau as a table: an empty header, one column per variable, $b$, $b/x_i$; one ' +
+        'row per base variable, then the row $Z$: at first the coefficients of $z$, 0 for the base and 0 in $b$. Before each ' +
+        'tableau its sentence: "Tableau 1. Le plus grand coefficient positif de $Z$ est 5 : $y$ entre. Le plus petit rapport ' +
+        '$b/y$ est 6 : $s_2$ sort. Pivot : 2." The ratios only where the coefficient of the column is $> 0$, ✗ in the other ' +
+        'rows. After it the row operations with their results: first the pivot row, "$L_2 \\leftarrow \\frac{1}{2}L_2 = (0 ; 1 ; ' +
+        '0 ; \\frac{1}{2} ; 0 ; 6)$", then the others and $Z$ with this NEW row, "$L_4 \\leftarrow L_4 - 5L_2 = \\ldots$", or ' +
+        '"$L_1$ ne change pas". The cell $b$ of the row $Z$ is always $-z$ (so $-z\'$, which is $z$, for a min). Stop when no ' +
+        'coefficient of $Z$ is positive, and say it. Then every variable with its value, $s_i$ too (0 outside the base), and ' +
+        '$z$ with its real sign, checked in the objective of the sheet.',
+      'With artificial variables: two phases. Phase 1: $\\max w = -\\sum a_i$, last row $Z^*$, its coefficients made 0 under the ' +
+        '$a_i$ of the base before the first tableau; at the end $w = 0$, or there is no solution. Phase 2: the columns of the ' +
+        '$a_i$ are crossed out, the row $Z$ is written again with 0 under the base, and the simplex goes on. Big M when the ' +
+        'sheet asks for it: cost $-M$ for each $a_i$ in a max, $M$ stays a letter in the row $Z$.',
+      'Special cases, named when they happen: no positive coefficient in the entering column: no finite optimum; an artificial ' +
+        'variable not 0 at the end: no solution; a coefficient 0 in $Z$ outside the base at the end: several optimal solutions, ' +
+        'the second one by one more pivot, then the segment; a base variable at 0: degenerate; equal ratios: the smallest index ' +
+        '(Bland).',
+      'Basic solutions: for each choice of m columns with a determinant not 0, a table Base | Hors base (= 0) | Solution | ' +
+        'Admissible | $z$; a negative value: not admissible, so not a vertex. A convex set: two points $u$, $v$ of it and ' +
+        '$\\lambda \\in [0 ; 1]$, then $\\lambda u + (1 - \\lambda)v$ meets each condition; not convex: two points whose middle is outside.',
       'Duality: one dual variable per constraint, one dual constraint per variable, costs and second members exchanged, the ' +
         'matrix transposed. A max with $\\leq$ and $x \\geq 0$ gives a min with $\\geq$ and $y \\geq 0$, and the reverse; $=$ gives a ' +
         'free variable, a free variable gives $=$; a constraint written the other way gives a variable $\\leq 0$. The dual ' +
-        'solution: in the last tableau ($y_i = -\\Delta_{e_i}$ for a max with $\\leq$ and the signs above), or by complementary ' +
+        'solution: in the last tableau ($y_i$ is the opposite of the coefficient of $s_i$ in $Z$, for a max with $\\leq$), or by complementary ' +
         'slackness (a constraint that is not tight gives $y_i = 0$; $x_j > 0$ makes the dual constraint j an equality). Check ' +
-        '$Z = W$. $y_i$ is what one more unit of resource i adds to $Z$.',
-      'Sensitivity: the interval of a cost that keeps the sign of every $\\Delta_j$; the interval of a second member that keeps ' +
+        '$Z = W$. $y_i$ is what one more unit of resource i adds to $Z$. Dual simplex ' +
+        '(no positive coefficient in $Z$, a negative $b$): the most negative $b$ leaves, the smallest quotient ' +
+        '$|Z_j / a_{ij}|$ with $a_{ij} < 0$ enters.',
+      'Sensitivity: the interval of a cost that keeps every coefficient of $Z$ $\\leq 0$; the interval of a second member that keeps ' +
         '$B^{-1}b \\geq 0$ ($B^{-1}$ is under the slack variables of the last tableau).',
       'Whole numbers: the optimum without this condition first, then branch and bound: for each node the constraint added ' +
         '($x_1 \\leq 2$ or $x_1 \\geq 3$), its solution, its $Z$ and what ends it (entière, pas de solution, borne moins bonne), then ' +

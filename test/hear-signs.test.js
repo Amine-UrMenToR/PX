@@ -1,6 +1,7 @@
 // Signs heard without seeing them. A bracket, a star, a dollar or a minus is said by its name whether it is
 // typed, in a piece of code, in quotes, in bold or in a formula; a dash or a bracket that is only
 // punctuation stays silent. Quote marks are kept in the text and make no sound: they are left out here.
+import { cellsOnly } from './frames.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/js/native-bridge.js';
@@ -8,7 +9,7 @@ import '../src/js/native-bridge.js';
 const tidy = (text) => text.replace(/[«»“”"]/g, ' ').replace(/\s+/g, ' ').replace(/ (?=[.,])/g, '').trim()
   .replace(/^Lettres en majuscules\. |^Letters in capitals\. /, '');
 const one = (md, { lang = 'fr', course = 'compilation', dictation = false } = {}) =>
-  tidy(SnapSpeech.speakPieces(md, lang, dictation, 'mixed', false, undefined, course).map((p) => p.text).join(' '));
+  tidy(cellsOnly(SnapSpeech.speakPieces(md, lang, dictation, 'mixed', false, undefined, course).map((p) => p.text.trim())).join(' '));
 /** Each case: what is written (one way, or several ways of writing the same thing), what is said. */
 const check = (cases, o) => {
   for (const [md, want] of cases) for (const way of [].concat(md)) assert.equal(one(way, o), want, way);

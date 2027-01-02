@@ -1,11 +1,12 @@
 // Operations research and automata heard without seeing them: arrows, edges, tableaux, names.
+import { cellsOnly } from './frames.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/js/native-bridge.js';
 import { COURSES } from '../src/js/courses.js';
 
 const said = (md, { lang = 'fr', course = 'ro', dictation = false } = {}) =>
-  SnapSpeech.speakPieces(md, lang, dictation, 'mixed', false, undefined, course).map((p) => p.text.replace(/\s+/g, ' ').trim());
+  cellsOnly(SnapSpeech.speakPieces(md, lang, dictation, 'mixed', false, undefined, course).map((p) => p.text.replace(/\s+/g, ' ').trim()));
 const one = (md, o) => said(md, o).join(' ').replace(/^Lettres en majuscules\. /, '');
 const written = (md, o = {}) => one(md, { ...o, dictation: true });
 
@@ -162,4 +163,17 @@ test('the signs inside \\text{} are said', () => {
     ['$\\text{coût} = \\text{3 × 5 = 15}$', 'coût égale 3 fois 5 égale 15.'],
     ['$\\text{A → B → C}$', 'A vers B vers C.'],
   ]);
+});
+
+test('the way the class writes the two methods: lines, points, row operations, the last column', () => {
+  const o = { dictation: true };
+  check([
+    ['$(D_1)$ : $x + 2y = 14$, $A(0 ; 7)$ et $B(14 ; 0)$', 'grand D indice 1: X plus 2 Y égale 14, grand A de coordonnées 0; 7 et grand B de coordonnées 14; 0.'],
+    ['$L_2 \\leftarrow L_2 - \\frac{1}{3}L_1$', 'grand L indice 2 flèche vers la gauche grand L indice 2 moins un tiers grand L indice 1.'],
+    ['$z^* = 34$ en $x^* = 6$', 'Z étoile égale 34 en X étoile égale 6.'],
+    ['$x + y - s_2 + a_1 = 5$', 'X plus Y moins S indice 2 plus A indice 1 égale 5.'],
+  ], o);
+  const rows = said('| Base | $x_1$ | $s_1$ | $b$ | $b/x_1$ |\n|---|---|---|---|---|\n| $s_1$ | 3 | 1 | 12 | 4 |\n| $s_2$ | 0 | 0 | 6 | ✗ |\n| $Z$ | 5 | 0 | $Z - 0$ | |', o);
+  assert.deepEqual(rows, ['Tableau de 5 colonnes: Base; X indice 1; S indice 1; B;', 'B sur X indice 1.',
+    'ligne S indice 1: 3; 1; 12; 4.', 'ligne S indice 2: 0; 0; 6; croix.', 'ligne grand Z: 5; 0; grand Z moins 0; vide.']);
 });

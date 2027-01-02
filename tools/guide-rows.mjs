@@ -134,7 +134,7 @@ export const SECTIONS = [
   {
     title: 'Operations research', fr: 'Recherche opérationnelle', course: 'ro',
     rows: [
-      '\\max Z = 3x_1 + 2x_2', '2x_1 + x_2 \\leq 8', 'x_1, x_2 \\geq 0', 'x_1 + e_1 = 4', '\\Delta_j = c_j - z_j', 'G = (S, A)', 'A \\xrightarrow{5} B', '\\lambda(B) = \\min(5, 3 + 1) = 4', '\\varphi(s, A) = 5',
+      '\\max Z = 3x_1 + 2x_2', '2x_1 + x_2 \\leq 8', 'x_1, x_2 \\geq 0', 'x + s_1 = 4', 'x + y - s_2 + a_1 = 5', 'L_2 \\leftarrow \\frac{1}{2}L_2 = (0 ; 1 ; 6)', 'G = (S, A)', 'A \\xrightarrow{5} B', '\\lambda(B) = \\min(5, 3 + 1) = 4', '\\varphi(s, A) = 5',
     ],
   },
   {

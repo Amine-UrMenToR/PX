@@ -197,3 +197,24 @@ test('a silent plural is said, a long word of the grammar is spelled', () => {
   assert.match(dict('Worksheets("Factures")', 'vba'), /Factures, avec S à la fin/);
   assert.doesNotMatch(dict('int res = 0;', 'c'), /avec S/);
 });
+
+test('Excel: a decimal in one go, a column in brackets, MAJUSCULE, the menus of a path', () => {
+  for (const dictation of [true, false]) {
+    const f = (code) => inline(code, 'fr', dictation);
+    assert.match(f('=LOI.STUDENT.INVERSE.BILATERALE(0,05;7)'), /parenthèse ouvrante 0 virgule 05 point-virgule 7 parenthèse fermante$/);
+    assert.match(f('=[@Masse]*$E$2'), /^égal crochet ouvrant arobase (?:majuscule )?Masse crochet fermant étoile dollar E dollar 2$/);
+    assert.match(f('=MAJUSCULE(A2)'), /^égal fonction majuscule parenthèse ouvrante A 2/);
+  }
+  // (between two arguments the voice still takes a breath, inside a decimal it never does)
+  const pieces = heard('`=LOI.STUDENT.INVERSE.BILATERALE(0,05;7)`', { dictation: true });
+  assert.ok([].concat(pieces).join('|').includes('0 virgule 05'));
+  for (const way of ['Données > Trier > Ordre', 'Données › Trier › Ordre', '**Données** > **Trier** > **Ordre**']) assert.match([].concat(heard(way)).join(' '), /^Données, puis Trier, puis Ordre/);
+  assert.match([].concat(heard('Données > 10')).join(' '), /supérieur à 10/);
+});
+
+test('Java collections: generics, iterators, lambdas and method references are written as they are', () => {
+  assert.equal(dict('Deque<Livre> file = new LinkedList<>();', 'java'), 'majuscule Deque inférieur majuscule Livre supérieur file égal new Linked List, en un seul mot, avec L et L en majuscules, inférieur supérieur parenthèse ouvrante parenthèse fermante point-virgule.');
+  assert.match(dict('for (Map.Entry<String, Integer> e : stock.entrySet()) {', 'java'), /majuscule Map point majuscule Entry inférieur majuscule String virgule majuscule Integer supérieur E deux-points stock point entry Set/);
+  assert.match(dict('livres.removeIf(l -> l.getPrix() < 5);', 'java'), /parenthèse ouvrante L tiret supérieur L point get Prix/);
+  assert.match(dict('livres.sort(Comparator.comparing(Livre::getTitre));', 'java'), /majuscule Livre double deux-points get Titre/);
+});

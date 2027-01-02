@@ -388,7 +388,7 @@ function context(language, code) {
     // t1 = a + b, goto L2: instructions, not a print-out
     steps: !lang && /^[ \t]*(?:\w+[ \t]*:[ \t]*)?(?:if[ \t].{1,60}[ \t])?goto[ \t]+\w+[ \t]*$/m.test(String(code || '')),
     // =SI(B2>=10;"Admis";"Refusé"): a formula of Excel
-    sheet: /^(?:excel|xlsx?|calc)$/.test(lang) || (!lang && /^\s*=\s*[-+(]*[A-Z$\d"]/.test(firstLine)),
+    sheet: /^(?:excel|xlsx?|calc)$/.test(lang) || (!lang && /^\s*=\s*[-+(]*(?:[A-Z$\d"]|\[@)/.test(firstLine)),
     markup: MARKUP_LANGS.has(lang) || (!lang && /^\s*<\/?[a-z!][^>]*>/i.test(firstLine)),
     sql: DASH_COMMENTS.has(lang) && !['lua', 'haskell', 'hs', 'elm'].includes(lang),
     hash: HASH_COMMENTS.has(lang) || (!lang && shell),
@@ -561,7 +561,7 @@ function nameTokens(word, L, ctx) {
 
 // Functions of a spreadsheet formula that are not read well letter by letter nor as one word
 const SHEET_WORDS = {
-  SI: 'si', ET: 'et', OU: 'ou', NON: 'non', SIERREUR: 'si erreur', ENS: 'E N S', RECHERCHEV: 'recherche V', RECHERCHEH: 'recherche H',
+  SI: 'si', ET: 'et', OU: 'ou', MAJUSCULE: 'majuscule', MINUSCULE: 'minuscule', NON: 'non', SIERREUR: 'si erreur', ENS: 'E N S', RECHERCHEV: 'recherche V', RECHERCHEH: 'recherche H',
   RECHERCHEX: 'recherche X', NBVAL: 'N B val', SOMMEPROD: 'somme prod', AUJOURDHUI: "aujourd'hui", STXT: 'S T X T', NBCAR: 'N B car',
   IF: 'if', AND: 'and', OR: 'or', NOT: 'not', IFERROR: 'if error', SUMIF: 'sum if', SUMIFS: 'sum ifs', COUNTIF: 'count if',
   COUNTIFS: 'count ifs', COUNTA: 'count A', AVERAGEIF: 'average if', AVERAGEIFS: 'average ifs', SUMPRODUCT: 'sum product',
@@ -701,7 +701,7 @@ function classAt(line, i, ctx) {
   if (/^\s.*\s$/.test(body) || /^\[|[^\\]\[/.test(body)) return null;
   if (ctx.program && (isWordChar(before) || before === ')')) return null;
   if (/(?:^|\D)0-9(?!\d)|(?:^|[^a-z])a-z(?![a-z])|(?:^|[^A-Z])A-Z(?![A-Z])/.test(body)) return m[0];
-  if (ctx.program || isWordChar(before) || before === ')') return null;
+  if (ctx.program || ctx.sheet || isWordChar(before) || before === ')') return null;      // (=[@Masse]*2: a column)
   if (/(?:^|[^\p{L}\p{N}])(?:[a-z]-[a-z]|[A-Z]-[A-Z]|\d-\d)(?![\p{L}\p{N}])/u.test(body)) return m[0];
   if (/\\[tnrswd]/.test(body)) return m[0];
   for (const ch of body) if (/[a-z]/.test(ch) && body.includes(ch.toUpperCase()) && body.length <= 4) return m[0];
@@ -1033,6 +1033,10 @@ function speakLine(line, L, ctx, out = []) {
       i += m[0].length;
       continue;
     }
+    // 0,05 in a formula is one number, not two arguments: nothing may come between its halves
+    if (ctx.sheet && !isWordChar(line[i - 1]) && (m = /^(\d+),(\d+)(?![\d,])/.exec(rest))) {
+      say(`${m[1]} ${L.sym[',']} ${m[2]}`, 'num'); i += m[0].length; continue;
+    }
     // numbers (not the digits inside a name like python3), with a unit stuck to them: 10px, 0.3s
     if ((m = /^(?:0x[0-9a-f]+|0b[01]+|0o[0-7]+|\d+(?:\.\d+)*)/i.exec(rest)) && !isWordChar(line[i - 1])) {
       // chmod 755, umask 022: digit by digit
@@ -1084,7 +1088,7 @@ function speakLine(line, L, ctx, out = []) {
       if (ctx.sheet && has(SHEET_WORDS, m[0])) {
         let said = SHEET_WORDS[m[0]];
         if (ctx.dictation && m[0] === 'AUJOURDHUI') { say(`aujourdhui, ${L.noApostrophe},`, 'word'); i += m[0].length; continue; }
-        if (ctx.dictation && /^(?:ET|OU|AND|OR)$/.test(m[0])) { say(`${L.fn} ${said}`, 'word'); i += m[0].length; continue; }
+        if (ctx.dictation ? /^(?:ET|OU|AND|OR|M[AI][JN]USCULE)$/.test(m[0]) : /USCULE$/.test(m[0])) { say(`${L.fn} ${said}`, 'word'); i += m[0].length; continue; }
         say(ctx.dictation && /\p{L}{2,}/u.test(said) && said.includes(' ') ? `${said}, ${L.oneWord},` : said, 'word');
         i += m[0].length;
         continue;

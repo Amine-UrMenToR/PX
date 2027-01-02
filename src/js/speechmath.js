@@ -297,8 +297,8 @@ const DERIVED_LETTERS = new Set([...FUNC_LETTERS, 'u', 'v', 'w', 'y', 'z']);
 
 // Words said here only (speech-locales.js holds the others)
 const SAID = {
-  fr: { bothWays: 'flèche dans les deux sens', chevrons: 'entre chevrons', when: 'quand', withIt: 'avec', over: 'au-dessus', under: 'en dessous', edge: 'arête', allOf: 'le tout', leSign: 'inférieur ou égal', geSign: 'supérieur ou égal', neSign: 'différent', endSet: "fin de l'ensemble", openAngle: 'chevron ouvrant', closeAngle: 'chevron fermant', emptyCall: 'parenthèses vides', cardinal: 'le cardinal', size: "le nombre d'éléments de", topBottom: 'la fraction, en haut {n}, en bas {d}', upTo: "jusqu'à", sequence: 'la suite', setOf: "l'ensemble", arrow: 'flèche', arrowTo: 'flèche vers', arrowTyped: 'tiret supérieur', rangeTo: 'à', cutOut: 'points de suspension entre crochets', paragraph: 'Nouveau paragraphe.', newLine: 'À la ligne.', allCapsNote: 'Lettres en majuscules.', row: 'ligne {x}', none: 'vide', restNone: 'le reste vide', columns: 'Tableau de {n} colonnes', column: 'colonne {x}', dashes: '{n} tirets', empties: '{n} cases vides', charDot: 'le caractère point', endMin: 'fin du {f}', inBrackets: 'entre parenthèses', ofParen: ', entre parenthèses,', leftArrow: 'flèche vers la gauche', sameCell: 'et aussi', logical: '{x} logique', runOf: '{n} fois le chiffre {x}', barTwice: 'double barre sur {x}, fin de la barre,', squareOf: 'le carré de {x}', cubeOf: 'le cube de {x}', inParens: '{x} entre parenthèses', overUnder: 'la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,', endSum: 'fin de la somme', endProd: 'fin du produit', allCaps: 'en majuscules', small: 'petit', comma2: 'virgule', dash: 'tiret', bar: 'barre sur {x}, fin de la barre,', barAll: '{x}, le tout barre,', rowsCols: 'lignes {a}, colonnes {b}', perSecond: 'par seconde', fill: 'à compléter', openQuote: 'ouvrez les guillemets', closeQuote: 'fermez les guillemets', supPlus: 'exposant plus', supMinus: 'exposant moins', zeros: '{n} zéros', ones: '{n} fois 1', then: 'puis', comma: 'virgule', assign: 'deux-points égal', approxFollows: 'suit à peu près', approxIs: 'est à peu près', tendsTo: 'tend vers' },
-  en: { bothWays: 'an arrow both ways', chevrons: 'between angle brackets', when: 'as', withIt: 'with', over: 'above', under: 'below', edge: 'edge', allOf: 'all', leSign: 'less than or equal', geSign: 'greater than or equal', neSign: 'not equal', endSet: 'end of set', openAngle: 'open angle bracket', closeAngle: 'close angle bracket', emptyCall: 'empty parentheses', cardinal: 'the number of elements', size: 'the number of elements in', topBottom: 'the fraction, on top {n}, below {d}', upTo: 'up to', sequence: 'the sequence', setOf: 'the set', arrow: 'arrow', arrowTo: 'arrow to', arrowTyped: 'dash greater than', rangeTo: 'to', cutOut: 'an ellipsis in square brackets', paragraph: 'New paragraph.', newLine: 'New line.', allCapsNote: 'Letters in capitals.', row: 'row {x}', none: 'empty', restNone: 'the rest empty', columns: 'Table with {n} columns', column: 'column {x}', dashes: '{n} dashes', empties: '{n} empty cells', charDot: 'the character dot', endMin: 'end of the {f}', inBrackets: 'in parentheses', ofParen: ', in parentheses,', leftArrow: 'an arrow to the left', sameCell: 'and also', logical: 'logical {x}', runOf: '{n} times the digit {x}', barTwice: 'double bar over {x}, end of bar,', squareOf: 'the square of {x}', cubeOf: 'the cube of {x}', inParens: '{x} in parentheses', overUnder: 'the fraction, numerator {n}, denominator {d}, end of fraction,', endSum: 'end of the sum', endProd: 'end of the product', allCaps: 'in capitals', small: 'small', comma2: 'comma', dash: 'dash', bar: 'bar over {x}, end of bar,', barAll: '{x}, all under a bar,', rowsCols: 'rows {a}, columns {b}', perSecond: 'per second', fill: 'to fill in', openQuote: 'open quote', closeQuote: 'close quote', supPlus: 'superscript plus', supMinus: 'superscript minus', zeros: '{n} zeros', ones: '{n} ones', then: 'then', comma: 'point', assign: 'colon equals', approxFollows: 'approximately follows', approxIs: 'is approximately', tendsTo: 'tends to' },
+  fr: { bothWays: 'flèche dans les deux sens', chevrons: 'entre chevrons', when: 'quand', withIt: 'avec', over: 'au-dessus', under: 'en dessous', edge: 'arête', allOf: 'le tout', leSign: 'inférieur ou égal', geSign: 'supérieur ou égal', neSign: 'différent', endSet: "fin de l'ensemble", openAngle: 'chevron ouvrant', closeAngle: 'chevron fermant', emptyCall: 'parenthèses vides', cardinal: 'le cardinal', size: "le nombre d'éléments de", topBottom: 'la fraction, en haut {n}, en bas {d}', upTo: "jusqu'à", sequence: 'la suite', setOf: "l'ensemble", arrow: 'flèche', arrowTo: 'flèche vers', arrowTyped: 'tiret supérieur', rangeTo: 'à', cutOut: 'points de suspension entre crochets', paragraph: 'Nouveau paragraphe.', newLine: 'À la ligne.', allCapsNote: 'Lettres en majuscules.', row: 'ligne {x}', none: 'vide', restNone: 'le reste vide', columns: 'Tableau de {n} colonnes', table: 'Tableau de {n} colonnes et {r}', tableToWrite: 'Tableau à écrire : {n} colonnes, les titres et {r}. Titres', rows: ['une ligne', '{n} lignes'], endTable: 'Fin du tableau.', toDraw: 'Dessin à faire', endDrawing: 'Fin du dessin.', cross: 'croix', tick: 'coche', column: 'colonne {x}', dashes: '{n} tirets', empties: '{n} cases vides', charDot: 'le caractère point', endMin: 'fin du {f}', inBrackets: 'entre parenthèses', ofParen: ', entre parenthèses,', leftArrow: 'flèche vers la gauche', sameCell: 'et aussi', logical: '{x} logique', runOf: '{n} fois le chiffre {x}', barTwice: 'double barre sur {x}, fin de la barre,', squareOf: 'le carré de {x}', cubeOf: 'le cube de {x}', inParens: '{x} entre parenthèses', overUnder: 'la fraction, numérateur {n}, dénominateur {d}, fin de la fraction,', endSum: 'fin de la somme', endProd: 'fin du produit', allCaps: 'en majuscules', small: 'petit', comma2: 'virgule', dash: 'tiret', bar: 'barre sur {x}, fin de la barre,', barAll: '{x}, le tout barre,', rowsCols: 'lignes {a}, colonnes {b}', perSecond: 'par seconde', fill: 'à compléter', openQuote: 'ouvrez les guillemets', closeQuote: 'fermez les guillemets', supPlus: 'exposant plus', supMinus: 'exposant moins', zeros: '{n} zéros', ones: '{n} fois 1', then: 'puis', comma: 'virgule', assign: 'deux-points égal', approxFollows: 'suit à peu près', approxIs: 'est à peu près', tendsTo: 'tend vers' },
+  en: { bothWays: 'an arrow both ways', chevrons: 'between angle brackets', when: 'as', withIt: 'with', over: 'above', under: 'below', edge: 'edge', allOf: 'all', leSign: 'less than or equal', geSign: 'greater than or equal', neSign: 'not equal', endSet: 'end of set', openAngle: 'open angle bracket', closeAngle: 'close angle bracket', emptyCall: 'empty parentheses', cardinal: 'the number of elements', size: 'the number of elements in', topBottom: 'the fraction, on top {n}, below {d}', upTo: 'up to', sequence: 'the sequence', setOf: 'the set', arrow: 'arrow', arrowTo: 'arrow to', arrowTyped: 'dash greater than', rangeTo: 'to', cutOut: 'an ellipsis in square brackets', paragraph: 'New paragraph.', newLine: 'New line.', allCapsNote: 'Letters in capitals.', row: 'row {x}', none: 'empty', restNone: 'the rest empty', columns: 'Table with {n} columns', table: 'Table with {n} columns and {r}', tableToWrite: 'Table to write: {n} columns, the headings and {r}. Headings', rows: ['one row', '{n} rows'], endTable: 'End of the table.', toDraw: 'Drawing to make', endDrawing: 'End of the drawing.', cross: 'cross', tick: 'check mark', column: 'column {x}', dashes: '{n} dashes', empties: '{n} empty cells', charDot: 'the character dot', endMin: 'end of the {f}', inBrackets: 'in parentheses', ofParen: ', in parentheses,', leftArrow: 'an arrow to the left', sameCell: 'and also', logical: 'logical {x}', runOf: '{n} times the digit {x}', barTwice: 'double bar over {x}, end of bar,', squareOf: 'the square of {x}', cubeOf: 'the cube of {x}', inParens: '{x} in parentheses', overUnder: 'the fraction, numerator {n}, denominator {d}, end of fraction,', endSum: 'end of the sum', endProd: 'end of the product', allCaps: 'in capitals', small: 'small', comma2: 'comma', dash: 'dash', bar: 'bar over {x}, end of bar,', barAll: '{x}, all under a bar,', rowsCols: 'rows {a}, columns {b}', perSecond: 'per second', fill: 'to fill in', openQuote: 'open quote', closeQuote: 'close quote', supPlus: 'superscript plus', supMinus: 'superscript minus', zeros: '{n} zeros', ones: '{n} ones', then: 'then', comma: 'point', assign: 'colon equals', approxFollows: 'approximately follows', approxIs: 'is approximately', tendsTo: 'tends to' },
 };
 
 /** 6 or 10⁻³: what a unit can follow ("10⁻³ mol" is still moles). */
@@ -3993,6 +3993,7 @@ function expandAbbreviations(line, code) {
 // *aggregation* (agrégation): to the ear, the same word twice. Someone who writes hears that the italic
 // one is English, and which letters it has twice.
 const TERM_THEN_WORD = /([*_])([A-Za-z]{4,40})\1(\s{0,3}\([*_]?)(\p{L}{4,40})(?=[*_]?\s{0,3}[),;])/gu;
+const MENU_PATH = /(?:^|[\s(:*«])(?:Fichier|Accueil|Insertion|Mise en page|Formules|Données|Révision|Affichage|Développeur|File|Home|Insert|Page Layout|Formulas|Data|Review|View|Developer)(?:\*{0,2} > \*{0,2}\p{Lu}[^>\n.;(]{1,60}?(?=$|[\n.;(]|\*{0,2} > ))+/gmu;
 const WORD_THEN_TERM = /(^|[^\p{L}])(\p{L}{4,40})([*_]?\s{0,3}\()([*_])([A-Za-z]{4,40})\4(?=\s{0,3}[),;])/gu;
 const bare = (w) => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function sameSound(term, word) {
@@ -4192,7 +4193,8 @@ function speakable(input, lang, { dictation = false, proba, logic, grammar, netw
     text = text.replace(TERM_THEN_WORD, (all, mark, term, open, word) => `${mark}${term}${mark}${sameSound(term, word)}${open}${word}`)
       .replace(WORD_THEN_TERM, (all, pre, word, open, mark, term) => `${pre}${word}${open}${mark}${term}${mark}${sameSound(term, word)}`);
   }
-  // Insertion › Tableau: the menus of a path, one after the other
+  // Insertion › Tableau: the menus of a path, one after the other (also typed with >, after the name of a tab)
+  text = text.replace(MENU_PATH, (all) => all.replace(/ > /g, ' › '));
   text = text.replace(/(\S)[ \u00a0]*›[ \u00a0]*(?=\S)/g, (_, pre) => `${pre}, ${L.code === 'fr' ? 'puis' : 'then'} `);
   const termsInEnglish = termVoice ? termVoice === 'english' : voices === 'mixed' || voices === 'english';
   if (termsInEnglish && L.code === 'fr') {
@@ -4638,7 +4640,7 @@ function readRows() {
   let head = null, body = false;
   // which columns hold bits (0 the names of the rows, then all the others), the letters said alone in this table
   let bitColumns = [false, false], letters = new Set(), naming = false, corner = null;
-  return (md, lang, { grammar = false, caps, plain = false, dictation = false, vertices } = {}) => {
+  return (md, lang, { grammar = false, caps, plain = false, dictation = false, vertices, size = 0 } = {}) => {
     const say = SAID[String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'];
     if (dictation) caps = new Set(plain ? '' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
     // (a column A next to a column a)
@@ -4676,7 +4678,8 @@ function readRows() {
       if (cells.length < 2 || cells.every((c) => !c) || (!/^\s*\|\s/.test(md) && cells.some((c) => /^[-+−–×·*/=<>≤≥≠∪∩,.]/.test(c)))) return md;
       corner = cornerOf(cells);
       const names = corner ? [say.rowsCols.replace('{a}', () => corner[0]).replace('{b}', () => corner[1]), ...cells.slice(1)] : cells;
-      return `${say.columns.replace('{n}', cells.length)} : ${names.map((c) => (IS_DOT.test(c) ? say.charDot : signCell(c, grammar) || say.none)).join(' ; ')}`;
+      const count = size && say.rows[size > 1 ? 1 : 0].replace('{n}', size);      // (known when the whole table is there)
+      return `${(!size ? say.columns : dictation ? say.tableToWrite : say.table).replace('{n}', cells.length).replace('{r}', count)} : ${names.map((c) => (IS_DOT.test(c) ? say.charDot : signCell(c, grammar) || say.none)).join(' ; ')}`;
     }
     if (!body) return md;
     // a dash is an empty cell, unless it is the minus of a sign table
@@ -4770,6 +4773,7 @@ function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, 
       return one;
     });
   }
+  if (/[✗✘✕✖✓✔]/.test(md)) md = md.replace(/`[^`]*`|\$[^$]*\$|[✗✘✕✖✓✔]/g, (c) => (c.length > 1 ? c : SAID[String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'][/[✓✔]/.test(c) ? 'tick' : 'cross']));
   md = readyMaths(md, proba, prose);                                                  // (a formula in a ```latex block isn't dictated as code)
   const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
   const said = sayLongNumbers(speakable(md, lang, { dictation, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose, program, codeVoice, shapes, termVoice, breaks: dictation }), base, dictation ? GLUE : ' ');
@@ -4795,10 +4799,47 @@ function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, 
     : { ...p, text: voiced[k].text }));
 }
 
+const isRow = (md) => /^\s*\|/.test(md || '') && !!rowCells(md);
+/**
+ * What is said for each piece of an answer: [{ md, parts }]. A table is held back until its last row is there, so that
+ * its size is said before it, and its end after it: someone who writes knows what to draw, and when it is finished.
+ */
+export function answerReader() {
+  const row = tableReader();
+  let table = [];
+  const read = (md, lang, options, size) => ({ md, parts: spokenParts(row(md, lang, { ...options, size }), lang, options) });
+  const close = (lang, options) => {
+    const rows = table;
+    table = [];
+    const size = TABLE_RULE.test(rows[1] || '') ? rows.slice(2).filter((r) => rowCells(r).some((c) => c)).length : 0;
+    const out = rows.map((md) => read(md, lang, options, size));
+    const last = out.filter((p) => p.parts.length).pop();
+    if (size && last && rowCells(rows[0]).length > 1) {
+      const text = SAID[String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'].endTable;
+      last.parts = [...last.parts, { text, slow: !!options.dictation, pause: options.dictation ? 1 : 0 }];
+    }
+    return out;
+  };
+  return (pieces, lang, options = {}, final = true) => {
+    const out = [];
+    for (const md of pieces) {
+      if (isRow(md)) { table.push(md); continue; }
+      out.push(...close(lang, options), read(md, lang, options));
+    }
+    return final ? [...out, ...close(lang, options)] : out;
+  };
+}
+
 /** What the data of a ```graph block is read as: what it is, then each step to draw it. Null when it can't be drawn. */
 function graphSpeech(data, lang) {
   const base = String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en', model = parseGraph(data, base);
-  return model && [graphIntro(model, base), ...graphSteps(model, base).map((s) => s.text)];
+  return model && announced([graphIntro(model, base), ...graphSteps(model, base).map((s) => s.text)], base);
+}
+
+/** "Dessin à faire : …" before the steps of a drawing, "Fin du dessin." after the last one (in the same piece: the picture follows the pieces). */
+function announced(steps, base) {
+  const say = SAID[base], last = steps.length - 1;
+  return steps.map((text, k) => `${k ? '' : `${say.toDraw}${base === 'fr' ? ' : ' : ': '}`}${text}${k && k === last ? ` ${say.endDrawing}` : ''}`);
 }
 
 /** What a ```plantuml block is read as: what it is, then each step to draw it. Null for any other text. */
@@ -4810,7 +4851,7 @@ function umlSpeech(md, lang, how) {
   // "1..*" is written as it is: the signs are said, not what they mean
   const signs = (t) => t.replace(/`(\w+|\*)\.\.(\w+|\*)`/g, (_, a, b) => `${a} ${base === 'fr' ? 'point point' : 'dot dot'} ${b === '*' ? star : b}`).replace(/`\*`/g, star);
   const star = base === 'fr' ? 'étoile' : 'star';
-  return [umlIntro(model, base), ...umlSteps(model, base, { ...how, spoken: true }).map((s) => signs(s.text))];
+  return announced([umlIntro(model, base), ...umlSteps(model, base, { ...how, spoken: true }).map((s) => signs(s.text))], base);
 }
 
 /** True when the text still contains something a speech engine would read badly. */

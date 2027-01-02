@@ -319,7 +319,7 @@ test('networks: addresses, prefixes and ranges, with or without $', () => {
   says('$172.16.37.200$ et $/26$, $192.168.1.0/26$', 'reseau', '172 point 16 point 37 point 200 et slash 26', '192 point 168 point 1 point 0 slash 26');
   says('192.168.1.65-192.168.1.126 puis .0, .64, .128', 'reseau', 'point 65 à 192 point', 'point 0, point 64, point 128');
   says('Gain $10^{20/10}$ et $10^{20}/10$', 'reseau', '20 sur 10', '10 puissance 20, divisé par 10');
-  says('| N° | Sens |\n|---|---|\n| 1 | A → B |', 'reseau', 'Tableau de 2 colonnes: numéro; Sens', 'numéro 1: A vers B');
+  says('| N° | Sens |\n|---|---|\n| 1 | A → B |', 'reseau', 'Tableau de 2 colonnes et une ligne: numéro; Sens', 'numéro 1: A vers B');
   assert.match(heard('| N° | Way |\n|---|---|\n| 1 | A → B |', 'en', 'reseau'), /number; Way\. \/ number 1: A to B/);
 });
 

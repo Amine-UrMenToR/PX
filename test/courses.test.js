@@ -276,3 +276,20 @@ test('probability: the sheet’s own notation, the words turned into the right s
   const check = buildCheck({ draft: '$P(A) = 0{,}5$', course: 'proba' });
   assert.match(JSON.stringify(check), /From the words to the signs/);
 });
+
+test('Java: the collections, one by one, with what they refuse and what they cost', () => {
+  const { system } = buildPrompt({ mode: 'solve', lang: 'fr', course: 'java' });
+  for (const word of ['LinkedList', 'HashSet', 'LinkedHashSet', 'TreeSet', 'HashMap', 'equals', 'hashCode', 'Comparable', 'Comparator', 'Iterator', 'ConcurrentModificationException', 'NoSuchElementException', 'retainAll']) assert.ok(system.includes(word), word);
+});
+
+test('Excel: the order of the arguments, a search, statistics, the path of the menus, a macro', () => {
+  const { system } = buildPrompt({ mode: 'solve', lang: 'fr', course: 'excel' });
+  for (const word of ['SOMME.SI.ENS(plage à additionner;', 'SOMME.SI(plage du critère;', 'RECHERCHEV(', 'INDEX(', 'RECHERCHEX(', 'LOI.STUDENT.INVERSE.BILATERALE(', 'TEST.STUDENT(', 'Données › Validation des données', '.xlsm']) assert.ok(system.includes(word), word);
+});
+
+test('a value read on a table or a graph of the sheet says so, in every course; one that is made does not', () => {
+  for (const course of ['', 'proba', 'ro', 'excel', 'reseau']) {
+    const { system } = buildPrompt({ mode: 'solve', lang: 'fr', course });
+    assert.match(system, /Lecture du tableau : …[^\n]*Lecture graphique : …[^\n]*Once per question, and never for a table or a graph that you make/, course);
+  }
+});

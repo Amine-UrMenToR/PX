@@ -1,11 +1,12 @@
 // Compilers and formal languages heard without seeing them. The same thing typed as plain text, in a
 // piece of code or as a formula is said with the same words, and no sign is lost.
+import { cellsOnly } from './frames.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/js/native-bridge.js';
 
 const said = (md, { lang = 'fr', course = 'compilation', dictation = false } = {}) =>
-  SnapSpeech.speakPieces(md, lang, dictation, 'mixed', false, undefined, course).map((p) => p.text.replace(/\s+/g, ' ').trim());
+  cellsOnly(SnapSpeech.speakPieces(md, lang, dictation, 'mixed', false, undefined, course).map((p) => p.text.replace(/\s+/g, ' ').trim()));
 const one = (md, o) => said(md, o).join(' ').replace(/^Lettres en majuscules\. |^Letters in capitals\. /, '');
 const written = (md, o = {}) => one(md, { ...o, dictation: true });
 /** Each case: what is written (one way, or several ways of writing the same thing), what is said. */

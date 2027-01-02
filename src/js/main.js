@@ -5,7 +5,7 @@
 import { translate, uiLanguage } from './i18n.js';
 import { detectLang, detectLangSure } from './lang-detect.js';
 import { SpeechChunker } from './chunker.js';
-import { toSpeakable, spokenParts, tableReader, topicsOf } from './speechmath.js';
+import { toSpeakable, spokenParts, answerReader, topicsOf } from './speechmath.js';
 import { renderMarkdown } from './markdown.js';
 import { wireCards, showStep, fullCard, stepForPiece } from './uml-view.js';
 import { prepareImage, blobToBase64 } from './image.js';
@@ -203,9 +203,8 @@ function toItems(md, lang, prefix) {
   const chunker = new SpeechChunker({ tables: true, prose: options.prose });
   const pieces = chunker.push(md).concat(chunker.flush());
   const items = [];
-  const row = tableReader();
-  for (const p of pieces) {
-    for (const { text, slow, pause, segments } of spokenParts(row(p, lang, options), lang, options)) {
+  for (const { md: p, parts } of answerReader()(pieces, lang, options)) {
+    for (const { text, slow, pause, segments } of parts) {
       items.push({ id: `${prefix}${items.length + 1}`, md: p, text, lang, slow, pause, ...(segments ? { segments } : {}) });
     }
   }
@@ -418,7 +417,7 @@ async function ask() {
   let switched = false;
   let held = [];
   let count = 0;
-  const row = tableReader();
+  const read = answerReader();
   const started = performance.now();
   S.answerLang = fixed || S.ui;
 
@@ -443,8 +442,8 @@ async function ask() {
       }
     }
     const options = spokenOptions(S.text);
-    for (const md of pieces) {
-      for (const { text, slow, pause, segments } of spokenParts(row(md, lang, options), lang, options)) {
+    for (const { md, parts } of read(pieces, lang, options, final)) {
+      for (const { text, slow, pause, segments } of parts) {
         const item = { id: `c${++count}`, md, text, lang, slow, pause, ...(segments ? { segments } : {}) };
         addSpoken(item);
         reader.push(item);

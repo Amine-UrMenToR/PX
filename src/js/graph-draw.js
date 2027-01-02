@@ -3,7 +3,7 @@
 // the step that says it (graphSteps), so that the picture follows the voice.
 
 import { mark, byLevel, lineEnds, columns, named } from './graph.js';
-import { near, number, plainMaths } from './graph-maths.js';
+import { exact, near, number, plainMaths } from './graph-maths.js';
 import { esc, r1, wrap, rect, segment, shape, element, ending, bounds, framed, measuring, widthOf } from './uml-draw.js';
 
 /* ───────────────────────── a name or a formula, as SVG text ───────────────────────── */
@@ -563,6 +563,20 @@ const DRAW = {
       const ends = clipLine({ a: m.goal.a, b: m.goal.b, c: m.goal.a * m.best.at[0].x + m.goal.b * m.best.at[0].y }, m);
       if (ends) s.line('goal', ends.map(pen), 'ln dash');
     }
+    const first = m.level && clipLine({ a: m.goal.a, b: m.goal.b, c: m.level.z - m.goal.c }, m);
+    if (first) {
+      // the first level line, and the side where the objective gets better
+      const [p, q] = first.map(pen), len = Math.hypot(q.x - p.x, q.y - p.y) || 1, toX = m.goal.way * m.goal.a / (m.x.to - m.x.from) * g.w, toY = -m.goal.way * m.goal.b / (m.y.to - m.y.from) * g.h;
+      let nx = (q.y - p.y) / len, ny = (p.x - q.x) / len;
+      if (nx * toX + ny * toY < 0) { nx = -nx; ny = -ny; }
+      s.line('level', [p, q], 'ln dots');
+      const x = (p.x + q.x) / 2, y = (p.y + q.y) / 2;
+      s.draw('level', arrow(x, y, x + nx * 26, y + ny * 26)); s.stroke({ x, y }, { x: x + nx * 26, y: y + ny * 26 });
+    }
+    if (m.path) m.path.slice(1).forEach((v, k) => {
+      const a = pen(m.vertices[m.path[k]]), b = pen(m.vertices[v]), t = 0.58, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+      s.line('path', [a, b], 'ln thick'); s.draw('path', arrow(a.x, a.y, x, y));
+    });
     const middle = m.vertices.length ? pen({ x: m.vertices.reduce((n, v) => n + v.x, 0) / m.vertices.length, y: m.vertices.reduce((n, v) => n + v.y, 0) / m.vertices.length }) : { x: 0, y: 0 };
     if (m.best) {
       const tops = m.best.at.map(pen);
@@ -570,20 +584,37 @@ const DRAW = {
       tops.forEach((p) => s.ring('best', p.x, p.y, 6.5));
     }
     m.vertices.forEach((v, k) => { const p = pen(v); s.dot(`v:${k}`, p.x, p.y, 3.2); });
+    // the coordinates are written beside the name: Q(6 ; 4); 8/3 on one line
+    const coord = (v) => { const f = /^(-?)\\[dt]?frac\{(\d+)\}\{(\d+)\}$/.exec(exact(v, s.lang).tex); return f ? `${f[1]}${f[2]}/${f[3]}` : number(v, s.lang).replace(',', '{,}'); };
+    const full = (v) => `${v.name}(${coord(v.x)}${s.lang === 'fr' ? ' ; ' : ', '}${coord(v.y)})`, same = (p, v) => Math.abs(p.x - v.x) < 0.006 + 1e-3 * Math.abs(v.x) && Math.abs(p.y - v.y) < 0.006 + 1e-3 * Math.abs(v.y);
     m.vertices.forEach((v, k) => {
       const p = pen(v), a = Math.atan2(p.y - middle.y, p.x - middle.x), turn = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2, -2, 2.5, -2.5, 3.1];
       if (v.name === 'O') { s.text(`v:${k}`, p.x + 9, p.y - 7, '$O$', { size: 12.5 }); return; }
-      s.name(`v:${k}`, `$${v.name}$`, () => [14, 19].flatMap((d) => turn.map((t) => ({ x: p.x + d * Math.cos(a + t), y: p.y + (d - 1) * Math.sin(a + t), cost: d / 4 + (ok(...back(p.x + d * Math.cos(a + t), p.y + (d - 1) * Math.sin(a + t))) ? 3 : 0) }))).filter((q) => q.x > 6 && q.y < g.h - 4), { size: 12.5, cls: 'lab b' });
+      // (a point of a line that is a vertex too: both names)
+      const twin = m.points.filter((o) => o.seen && same(o, v)).map((o) => `${o.name} = `).join('');
+      // (the name is centred on its place: its width moves it away from the point)
+      s.name(`v:${k}`, `$${twin}${full(v)}$`, (width) => [13, 18, 25].flatMap((d) => turn.map((t) => {
+        const c = Math.cos(a + t), x = p.x + c * (d - 5 + width / 2), y = p.y + (d - 1) * Math.sin(a + t);
+        return { x, y, cost: d / 4 + Math.abs(t) + [x - width / 2, x, x + width / 2].filter((u) => ok(...back(u, y))).length };
+      })).filter((q) => q.x - width / 2 > 3 && q.x + width / 2 < g.w + 40 && q.y < g.h - 4), { size: m.vertices.length > 6 ? 10.5 : 11.5, cls: 'lab b' });
+    });
+    m.points.forEach((o, k) => {
+      if (!o.seen) return;
+      const p = pen(o);
+      if (m.vertices.some((v) => same(o, v))) { s.dot(`a:${k}`, p.x, p.y, 3.2); return; }
+      s.ring(`a:${k}`, p.x, p.y, 2.8);
+      s.name(`a:${k}`, `$${o.name}$`, () => [12, 17].flatMap((d) => [-0.8, 0.8, -2.3, 2.3, -1.57, 1.57, 0, 3.14].map((t) => ({ x: p.x + d * Math.cos(t), y: p.y + d * Math.sin(t), cost: d / 4 + (ok(...back(p.x + d * Math.cos(t), p.y + d * Math.sin(t))) ? 3 : 0) }))).filter((q) => q.y < g.h - 6), { size: 12 });
     });
     const along = (ends, w) => {
       const [p, q] = ends.map(pen), all = [3.5, 9, 16].flatMap((off) => [0.08, 0.92, 0.18, 0.82, 0.28, 0.72, 0.4, 0.6, 0.5].flatMap((t) => beside(p, q, t, w, 11, off).map((c) => ({ ...c, cost: off })))), inside = all.filter((c) => c.x - w / 2 > 4 && c.x + w / 2 < g.w + 30 && c.y > -8 && c.y < g.h - 7);
       return inside.length ? inside : all;
     };
-    seen.forEach((ends, k) => { if (ends) s.name(`l:${k}`, m.limits[k].md, (w) => along(ends, w), { size: 11 }); });
+    seen.forEach((ends, k) => { const l = m.limits[k]; if (ends) s.name(`l:${k}`, l.name && wide(`${l.name} : ${l.md}`, 11) < 128 ? `${l.name} : ${l.md}` : l.name || l.md, (w) => along(ends, w), { size: 11 }); });
     if (m.best && m.best.points.length === 2) {
       const ends = clipLine({ a: m.goal.a, b: m.goal.b, c: m.goal.a * m.best.at[0].x + m.goal.b * m.best.at[0].y }, m), z = number(m.best.z, s.lang).replace(',', '{,}');
       if (ends) s.name('goal', `$${m.goal.name} ${near(m.best.z) ? '=' : '\\approx'} ${z}$`, (w) => along(ends, w), { size: 11.5 });
     }
+    if (first) s.name('level', `$${m.goal.name} = ${number(m.level.z, s.lang).replace(',', '{,}')}$`, (w) => along(first, w), { size: 11.5 });
   },
 
   network(s, m) { drawNetwork(s, m); },

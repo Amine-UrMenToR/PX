@@ -131,7 +131,7 @@ test('a density given by pieces: what holds elsewhere is drawn elsewhere only', 
 
 test('the graphical method: the corners are worked out, the best one is told', () => {
   const lp = 'type: lp\nmax: 3x_1 + 5x_2\nx_1 <= 4\n2x_2 <= 12\n3x_1 + 2x_2 <= 18\nx_1, x_2 >= 0', list = steps(lp);
-  assert.ok(list.includes('L\'optimum est le sommet $C$ : $x_1 = 2$, $x_2 = 6$, $Z = 36$.'), list.join('\n'));
+  assert.ok(list.includes('L\'optimum est le sommet $R$ : $x_1 = 2$, $x_2 = 6$, $Z = 36$.'), list.join('\n'));
   assert.match(list.join('\n'), /\$x_1 \\leq 4\$ : une droite verticale en 4 ; gardez la gauche\./);
   assert.match(said(lp, { course: 'ro' }).at(-1), /X indice 1 égale 2, X indice 2 égale 6, Z égale 36/);
   // no solution, or no greatest value: said, never made up
@@ -229,8 +229,28 @@ test('the corners of a region keep the names of the answer, and a wrong one is r
   // 40, 25 is not a corner, and 40, 20 is not in the list
   const wrong = graphIntro(draw(REGION + 'corners: O(0 ; 0), A(40 ; 0), B(40 ; 25), C(20 ; 60), D(0 ; 80)'), 'fr');
   assert.match(wrong, /le point \$B\$, de coordonnées 40 et 25, n'est pas un sommet de la région/);
-  assert.match(wrong, /il manque le sommet \$E\$, de coordonnées 40 et 20/);
+  assert.match(wrong, /il manque le sommet \$P\$, de coordonnées 40 et 20/);
   assert.match(graphIntro(draw(REGION + 'corners: B(40 ; 25)', 'en'), 'en'), /is not a vertex of the region/);
+});
+
+const METHOD = 'type: lp\nmax: z = 2x + 3y\n(D_1) : x + y <= 7\nx + 2y <= 10 (bois)\n(D_3) : x <= 6\nx, y >= 0\n' +
+  'points: A(0 ; 7), B(7 ; 0), C(0 ; 5), D(10 ; 0), E(6 ; 0)\ncorners: O(0 ; 0), P(6 ; 0), Q(6 ; 1), R(4 ; 3), S(0 ; 5)\nlevel: 6\npath: O, P, Q, R';
+test('the graphical method as it is written in class: named lines, their points, a level line, the path of the simplex', () => {
+  sound(METHOD);
+  const list = steps(METHOD), all = list.join('\n');
+  assert.match(all, /^\$\(D_1\)\$ : \$x \+ y \\leq 7\$, placez \$A\$, de coordonnées 0 et 7, et \$B\$, 7 et 0, puis tracez la droite ; gardez le côté de l'origine\.$/m);
+  assert.match(all, /^bois : \$x \+ 2y \\leq 10\$, placez \$C\$, de coordonnées 0 et 5/m);
+  assert.match(all, /^\$\(D_3\)\$ : \$x \\leq 6\$, placez \$E\$, de coordonnées 6 et 0, puis une droite verticale en 6 ; gardez la gauche\.$/m);
+  assert.match(all, /la droite de niveau \$z = 6\$, .*une flèche vers la droite et vers le haut : \$z\$ augmente de ce côté/);
+  assert.match(all, /de \$O\$ à \$P\$, puis de \$P\$ à \$Q\$, puis de \$Q\$ à \$R\$\. \$z\$ vaut 0, puis 12, puis 15, puis 17\./);
+  assert.match(list.at(-1), /^L'optimum est le sommet \$R\$ : \$x = 4\$, \$y = 3\$, \$z = 17\$/);
+  assert.match(steps(METHOD, 'en').join('\n'), /from \$O\$ to \$P\$, then from \$P\$ to \$Q\$/);
+  // the picture shows them: names and coordinates, dots, an arrow
+  const { svg } = drawChart(draw(METHOD), { lang: 'fr' });
+  for (const word of ['bois', '6 ; 1', '4 ; 3']) assert.ok(svg.includes(word), word);
+  // a point on no line, and a path that leaves the sides: said, not drawn as if it were right
+  assert.match(graphIntro(draw(METHOD.replace('E(6 ; 0)', 'E(8 ; 8)')), 'fr'), /le point \$E\$, de coordonnées 8 et 8, n'est sur aucune droite/);
+  assert.match(graphIntro(draw(METHOD.replace('path: O, P, Q, R', 'path: O, R')), 'fr'), /1 ligne n'a pas pu être lue/);
 });
 
 test('the DAG of an expression: operators, shared circles, the left operand on the left', () => {

@@ -48,7 +48,8 @@ const KEYS = {
   polygon: /^(?:frequency )?polygone?$/, median: /^mediane?$/, falling: /^(?:decreasing|falling|decroissante?s?)$/, mean: /^(?:mean(?: point)?|moyenne|point moyen)$/,
   regression: /^(?:regression|least squares|moindres carres)$/, line: /^(?:line|droite|asymptote)s?$/, point: /^points?$/, shade: /^(?:shade|shaded|hachures?|hachurer?|zone|surface|area)$/,
   letters: /^(?:letters?|lettres?)$/, given: /^(?:given|params?|parameters?|parametres?|avec|with)$/, products: /^(?:products?|produits?)$/, sets: /^(?:sets?|ensembles?)$/,
-  path: /^(?:path|chemin|bold|gras|critical path|chemin critique)$/, critical: /^(?:critical|critiques?|critical tasks|taches critiques)$/, one: /^(?:(?:one|single)(?: (?:row|line|bar))?|une (?:seule )?ligne|rows?|lignes?)$/,
+  level: /^(?:level(?: line)?|(?:droite de )?niveau)$/,
+  path: /^(?:(?:simplex )?path|chemin(?: du simplexe)?|bold|gras|critical path|chemin critique)$/, critical: /^(?:critical|critiques?|critical tasks|taches critiques)$/, one: /^(?:(?:one|single)(?: (?:row|line|bar))?|une (?:seule )?ligne|rows?|lignes?)$/,
   initial: /^(?:initial(?: states?)?|start(?: states?)?|etats? initia(?:l|ux)|initiale?|depart|debut)$/, final: /^(?:finals?(?: states?)?|accept(?:ing|s)?(?: states?)?|etats? (?:final|finaux|finals|acceptants?|accepteurs?|terminal|terminaux)|finaux|finales?|acceptants?|terminaux)$/,
   marks: /^(?:marks?|marques?)$/, corners: /^(?:corners?|vertices|vertex|sommets?)$/, max: /^(?:max(?:imi[sz]er?)?|maximum)$/, min: /^(?:min(?:imi[sz]er?)?|minimum)$/,
   window: /^(?:window|fenetre|(?:x )?range|interval(?:le)?)$/, bits: /^(?:bits?|message|(?:suite|sequence|bit sequence)(?: binaire)?)$/, inputs: /^(?:inputs?|entrees?)$/, outputs: /^(?:outputs?|sorties?)$/,
@@ -56,7 +57,7 @@ const KEYS = {
 const OPTIONS = {
   bars: ['x', 'y'], line: ['x', 'y'], histogram: ['x', 'y', 'polygon'], cumulative: ['x', 'y', 'median', 'falling'], cdf: ['x', 'y'],
   curve: ['x', 'y', 'shade', 'point', 'line', 'given', 'letters', 'window'], scatter: ['x', 'y', 'line', 'regression', 'mean'], tree: ['products'], pie: [], box: ['x'],
-  venn: ['sets', 'shade'], lp: ['x', 'y', 'max', 'min', 'corners'], network: ['path', 'marks'], automaton: ['initial', 'final', 'path'], gantt: ['x', 'critical', 'one'], timing: ['x', 'bits'], circuit: ['inputs', 'outputs'],
+  venn: ['sets', 'shade'], lp: ['x', 'y', 'max', 'min', 'corners', 'point', 'level', 'path'], network: ['path', 'marks'], automaton: ['initial', 'final', 'path'], gantt: ['x', 'critical', 'one'], timing: ['x', 'bits'], circuit: ['inputs', 'outputs'],
 };
 const yes = (s) => /^(?:yes|oui|true|vrai|1|on|both|les deux)$/.test(bare(s));
 
@@ -736,22 +737,33 @@ function setTest(source, find) {
   try { const r = any(); return at === tokens.length ? r : null; } catch { return null; }
 }
 
-/* lp: "max: 3x + 5y", then the constraints; "corners: O(0 ; 0), A(4 ; 0)" the names the answer gives to the vertices. */
+/* lp: "max: 3x + 5y", then the constraints, with or without a name ("Bois : x + 2y <= 14"); "corners: O(0 ; 0), P(4 ; 0)" the
+   names the answer gives to the vertices, "points: A(0 ; 7), B(14 ; 0)" the ones that give the lines, "level: 12" a first
+   line z = 12, "path: O -> P -> Q" the vertices the simplex goes through. */
+const LABEL = /^\s*\$?\s*(?:(\(\s*\p{L}[\p{L}\p{N}_{}'’]{0,9}\s*\))\s*\$?\s*[:.]?(?!\s*[-+−*/<>=≤≥\\])|(\p{L}[\p{L}\p{N}_{} '’.-]{0,34}?)\s*\$?\s*[:)])\s*/u;
+const BEHIND = /\s+[([]\s*([^()[\]<>=≤≥]*(?:\p{L}{3}|\p{Lu}_?\{?\d)[^()[\]<>=≤≥]*)[)\]]\s*\$?\s*$/u;
+/** The name of a constraint and the constraint: "(D_1) : x + y <= 4", "x + y <= 4 (bois)". */
+function labelled(line) {
+  const front = LABEL.exec(line), back = front ? null : BEHIND.exec(line), name = front ? front[1] || front[2] : back ? back[1] : '';
+  const rest = front ? line.slice(front[0].length) : back ? line.slice(0, back.index) : line, letter = /^\(?\s*(\p{L})_?\{?(\d+)\}?\s*\)?$/u.exec(name.trim());
+  return { rest: rest.trim(), name: letter ? `$(${letter[1]}_${letter[2].length > 1 ? `{${letter[2]}}` : letter[2]})$` : named(name.replace(/^\(\s*|\s*\)$/g, '').trim()) };
+}
 const CORNER = /\$?(\p{Lu}(?:_?\{?\d+\}?)?['′’]?)\$?\s*[:=]?\s*\(([^()<>=≤≥]*)\)/u;
 function readProgram(m, lines, lang) {
-  const all = [...(m.options.max || []).map((t) => ['max', t]), ...(m.options.min || []).map((t) => ['min', t])], constraints = [];
+  const all = [...(m.options.max || []).map((t) => ['max', t]), ...(m.options.min || []).map((t) => ['min', t])], constraints = [], labels = [];
   const fr = lang === 'fr';
-  m.corners = [];
-  const corners = (text) => { for (const [, name, at] of text.matchAll(new RegExp(CORNER.source, 'gu'))) { const p = numbersOf(at, lang) || [], q = p.length === 2 ? p : numbersOf(at.replace(/^([^,]*),([^,]*)$/, '$1 ; $2'), lang); if (q && q.length === 2) m.corners.push({ name: name.replace(/_(\d{2,})$/, '_{$1}'), x: q[0].v, y: q[1].v }); else m.skipped.push(`${name}(${at})`); } };
-  (m.options.corners || []).forEach(corners);
+  m.corners = []; m.points = [];
+  const corners = (text, into = m.corners) => { for (const [, name, at] of text.matchAll(new RegExp(CORNER.source, 'gu'))) { const p = numbersOf(at, lang) || [], q = p.length === 2 ? p : numbersOf(at.replace(/^([^,]*),([^,]*)$/, '$1 ; $2'), lang); if (q && q.length === 2) into.push({ name: name.replace(/_(\d{2,})$/, '_{$1}'), x: q[0].v, y: q[1].v }); else m.skipped.push(`${name}(${at})`); } };
+  (m.options.corners || []).forEach((t) => corners(t));
+  (m.options.point || []).forEach((t) => corners(t, m.points));
   const alone = new RegExp(`^\\s*(?:(?:[Ss]ommet|[Pp]oint|[Vv]ertex|[Cc]orner)\\s+)?${CORNER.source}\\s*[;.]?\\s*$`, 'u');
   for (const l of lines) {
     if (alone.test(l)) { corners(l); continue; }
     const goal = /^\s*(?:(max|min)[\p{L}]*\.?)\s*[:=]?\s*(.+)$/iu.exec(l.replace(/\$/g, ''));
-    if (goal && !/[<>≤≥]|\\[lg]eq?/.test(l)) all.push([goal[1].toLowerCase(), goal[2]]); else constraints.push(l.trim());
+    if (goal && !/[<>≤≥]|\\[lg]eq?/.test(l)) all.push([goal[1].toLowerCase(), goal[2]]); else { const c = labelled(l); constraints.push(c.rest); labels.push(c.name); }
   }
   const underscored = (t) => plainMaths(t.replace(/\$/g, '')).replace(/(\p{L})(\d+)(?!\w)/gu, '$1_$2');
-  const texts = [...all.map((a) => a[1].replace(/^\s*\w+\s*(?:\([^()]*\))?\s*=\s*/, '')), ...constraints.map((c) => c.replace(/^\s*\(?[A-Z]\w*\)?\s*[:)]\s*/, ''))].map(underscored);
+  const texts = [...all.map((a) => a[1].replace(/^\s*\w+\s*(?:\([^()]*\))?\s*=\s*/, '')), ...constraints].map(underscored);
   const names = [...new Set(texts.flatMap((t) => t.match(/\p{L}(?:_\w+)?/gu) || []))].sort();
   if (names.length < 1 || names.length > 2) return false;
   if (names.length === 1) names.push(names[0] === 'x' ? 'y' : names[0] === 'y' ? 'x' : names[0].replace(/1$/, '2'));
@@ -773,23 +785,33 @@ function readProgram(m, lines, lang) {
       let a = tidy(l.a - r.a), b = tidy(l.b - r.b), c = tidy(r.c - l.c), way = sign === '≤' ? 1 : sign === '≥' ? -1 : 0;
       if (!a && !b) return;
       if (c === 0 && way && ((a && !b && a * way < 0) || (b && !a && b * way < 0))) return;     // x ≥ 0: the axes themselves
-      m.limits.push({ md: `$${constraints[k].replace(/^\s*\(?[A-Z]\w*\)?\s*[:)]\s*/, '').replace(/\$/g, '').replace(/(\d),(?=\d)/g, '$1{,}').replace(/<=|≤/g, '\\leq ').replace(/>=|≥/g, '\\geq ').replace(/([a-z])(\d+)(?!\w)/g, '$1_$2').replace(/\s*\*\s*/g, '')}$`, a, b, c, way });
+      m.limits.push({ name: labels[k], md: `$${constraints[k].replace(/\$/g, '').replace(/(\d),(?=\d)/g, '$1{,}').replace(/<=|≤/g, '\\leq ').replace(/>=|≥/g, '\\geq ').replace(/([a-z])(\d+)(?!\w)/g, '$1_$2').replace(/\s*\*\s*/g, '')}$`, a, b, c, way });
     } catch { m.skipped.push(constraints[k]); }
   });
   if (!m.limits.length) return false;
   if (all.length) {
     try { const text = texts[0]; m.goal = { ...linear(text), way: all[0][0] === 'max' ? 1 : -1, md: all[0][1].replace(/\$/g, '').replace(/^\s*(\w+)\s*(?:\([^()]*\))?\s*=\s*/, '').replace(/([a-z])(\d+)(?!\w)/g, '$1_$2').replace(/\s*\*\s*/g, ''), name: (/^\s*\$?\s*(\w+)\s*(?:\([^()]*\))?\s*=/.exec(all[0][1]) || [, 'Z'])[1] }; } catch { m.skipped.push(all[0].join(': ')); }
   }
+  const first = m.options.level && numbersOf(m.options.level[0].replace(/\$/g, '').replace(/^[^=]*=/, '').trim(), lang);
+  m.level = first && first.length === 1 ? { z: first[0].v } : null;
   solve(m);
+  if (m.options.level && !m.level) m.skipped.push(`level: ${m.options.level[0]}`);
+  // the simplex goes from a vertex to the next one, along an edge
+  const way = (m.options.path || []).flatMap((t) => t.replace(/\$/g, '').split(/\s*(?:-+>|→|\\to(?![A-Za-z])|--?|–|[,;])\s*/)).map((t) => t.trim()).filter(Boolean).map((t) => m.vertices.findIndex((v) => v.name === t));
+  const edge = (a, b) => { const d = Math.abs(a - b); return d === 1 || d === m.vertices.length - 1; };
+  m.path = way.length > 1 && way.every((v, k) => v >= 0 && (!k || edge(way[k - 1], v))) ? way : null;
+  if (way.length && !m.path) m.skipped.push(`path: ${m.options.path.join(', ')}`);
   const place = (v) => `${fr ? 'de coordonnées' : 'with coordinates'} ${exact(v.x, lang).md} ${fr ? 'et' : 'and'} ${exact(v.y, lang).md}`;
   for (const c of m.lost) m.warnings.push(fr ? `Le point $${c.name}$, ${place(c)}, n'est pas un sommet de la région.` : `The point $${c.name}$, ${place(c)}, is not a vertex of the region.`);
   for (const v of m.missing) m.warnings.push(fr ? `Il manque le sommet $${v.name}$, ${place(v)}, dans la liste des sommets.` : `The vertex $${v.name}$, ${place(v)}, is missing from the list of vertices.`);
+  for (const p of m.points) if (!p.on) m.warnings.push(fr ? `Le point $${p.name}$, ${place(p)}, n'est sur aucune droite.` : `The point $${p.name}$, ${place(p)}, is on none of the lines.`);
   if (!m.x.label) m.x.label = `$${m.names[0]}$`;
   if (!m.y.label) m.y.label = `$${m.names[1]}$`;
 }
 /** The vertices of the region, the best one, and a window that shows them. */
 function solve(m) {
   const lines = [...m.limits, { a: 1, b: 0, c: 0, way: -1, axis: true }, { a: 0, b: 1, c: 0, way: -1, axis: true }];
+  const on = (l, p) => Math.abs(l.a * p.x + l.b * p.y - l.c) <= (Math.abs(l.a) + Math.abs(l.b)) * (0.006 + 1e-3 * Math.max(Math.abs(p.x), Math.abs(p.y)));
   const ok = (x, y) => lines.every((l) => { const d = l.a * x + l.b * y - l.c, e = 1e-7 * (1 + Math.abs(l.c)); return l.way ? d * l.way <= e : Math.abs(d) <= e; });
   const found = [];
   lines.forEach((l, i) => lines.slice(i + 1).forEach((k) => {
@@ -804,7 +826,7 @@ function solve(m) {
   const first = found.reduce((best, v, k) => (v.x + v.y < found[best].x + found[best].y - 1e-9 ? k : best), 0);
   m.vertices = [...found.slice(first), ...found.slice(0, first)];
   // each vertex has the name the answer gives to it (its numbers may be rounded there), or the next free letter
-  const given = [...m.corners], letters = [...'ABCDEFGHIJKLMN'].filter((c) => !given.some((g) => g.name === c)), off = (a, b) => Math.abs(a - b) / (0.006 + 1e-3 * Math.abs(b));
+  const given = [...m.corners], letters = [...'PQRSTUVWXYZABCDEFGHIJ'].filter((c) => !given.some((g) => g.name === c) && !m.points.some((g) => g.name === c)), off = (a, b) => Math.abs(a - b) / (0.006 + 1e-3 * Math.abs(b));
   m.missing = [];
   for (const v of m.vertices) {
     const far = (c) => Math.max(off(c.x, v.x), off(c.y, v.y)), [c] = given.filter((g) => far(g) <= 1).sort((a, b) => far(a) - far(b));
@@ -820,14 +842,19 @@ function solve(m) {
     const far = Math.max(0, ...m.vertices.map((v) => v[axis])), cuts = cut(side), near = cuts.filter((v) => !far || v <= far * 2.6);
     return Math.max(far * 1.12, ...near, near.length ? 0 : Math.min(...(cuts.length ? cuts : [1])), far ? 0 : 1);
   };
-  const w = size('a', 'x'), h = size('b', 'y');
+  let w = size('a', 'x'), h = size('b', 'y');
+  // (the points that give the lines are seen too, unless they are very far)
+  for (const p of m.points) p.on = m.limits.some((l) => on(l, p));
+  for (const p of m.points) if (p.on && p.x <= w * 2.6 && p.y <= h * 2.6) { w = Math.max(w, p.x * 1.02); h = Math.max(h, p.y * 1.02); }
   // without an end: something further out is still possible
   const far = 1e4 * Math.max(w, h);
   m.endless = !m.empty && Array.from({ length: 91 }, (_, k) => k * Math.PI / 180).some((t) => m.vertices.some((v) => ok(v.x + far * Math.cos(t), v.y + far * Math.sin(t))));
   Object.assign(m.x, graduate(0, w * (m.endless ? 1.25 : 1), { parts: 8 }));
   Object.assign(m.y, graduate(0, h * (m.endless ? 1.25 : 1), { parts: 8 }));
-  for (const l of m.limits) { l.points = twoPoints(l, m); }
-  if (!m.goal || m.empty) return;
+  for (const p of m.points) p.seen = p.on && p.x >= 0 && p.y >= 0 && p.x <= m.x.to * (1 + 1e-9) && p.y <= m.y.to * (1 + 1e-9);
+  for (const l of m.limits) { l.points = twoPoints(l, m); l.own = m.points.map((p, k) => k).filter((k) => m.points[k].seen && on(l, m.points[k])); }
+  if (!m.goal || m.empty) { m.level = null; return; }
+  if (m.level) { m.level.points = twoPoints({ a: m.goal.a, b: m.goal.b, c: tidy(m.level.z - m.goal.c) }, m); if (m.level.points.length < 2) m.level = null; }
   const z = (v) => tidy(m.goal.a * v.x + m.goal.b * v.y + m.goal.c), values = m.vertices.map(z), best = m.goal.way > 0 ? Math.max(...values) : Math.min(...values);
   // (better and better along an edge without an end: no optimum)
   const runs = m.endless && Array.from({ length: 91 }, (_, k) => k * Math.PI / 180).some((t) => m.vertices.some((v) => ok(v.x + far * Math.cos(t), v.y + far * Math.sin(t)) && (z({ x: v.x + far * Math.cos(t), y: v.y + far * Math.sin(t) }) - best) * m.goal.way > 1e-6 * far));
@@ -1314,17 +1341,32 @@ export function graphSteps(m, lang = 'fr') {
         const under = l.b ? l.b * l.way > 0 : l.a * l.way > 0;
         const side = !l.way ? (fr ? 'gardez la droite elle-même' : 'keep the line itself') : !l.b ? (fr ? `gardez la ${under ? 'gauche' : 'droite'}` : `keep the ${under ? 'left' : 'right'}`) : !l.a || zero ? (fr ? `gardez le ${under ? 'dessous' : 'dessus'}` : `keep the side ${under ? 'below' : 'above'}`)
           : (l.c * l.way > 0) ? (fr ? "gardez le côté de l'origine" : 'keep the side of the origin') : fr ? "gardez l'autre côté que l'origine" : 'keep the side away from the origin';
-        step(`l:${k}`, `${l.md} : ${line} ; ${side}.`, `${l.md}: ${line}; ${side}.`);
+        // (the points have a name: they are placed first, and the line goes through them)
+        const own = l.own.slice(0, 2).map((i) => m.points[i]), by = own.map((o, i) => `$${o.name}$${i ? ',' : fr ? ', de coordonnées' : ', with coordinates'} ${e(o.x).md} ${fr ? 'et' : 'and'} ${e(o.y).md}`);
+        const put = own.length > 1 ? (fr ? `placez ${by.join(', et ')}, puis tracez la droite` : `place ${by.join(', and ')}, then draw the line`) : own.length && (!l.a || !l.b) ? (fr ? `placez ${by[0]}, puis ${line}` : `place ${by[0]}, then ${line}`) : line;
+        const head = l.name ? `${l.name}${fr ? ' ' : ''}: ${l.md}` : l.md;
+        step([`l:${k}`, ...l.own.map((i) => `a:${i}`)], `${head}${l.name ? ',' : ' :'} ${put} ; ${side}.`, `${head}${l.name ? ',' : ':'} ${put}; ${side}.`);
       });
-      if (m.empty) { step([], "Aucun point ne vérifie toutes les contraintes : il n'y a pas de région réalisable.", 'No point meets all the constraints: there is no feasible region.'); return; }
-      step(['zone', ...m.vertices.map((_, k) => `v:${k}`)], `Hachurez la région réalisable${m.endless ? " (elle n'est pas bornée)" : ''}. ${m.vertices.length > 1 ? 'Ses sommets' : 'Son sommet'} : ${m.vertices.map((v, k) => `$${v.name}$${k ? '' : ', de coordonnées'}${k ? ',' : ''} ${e(v.x).md} et ${e(v.y).md}`).join(' ; ')}.`,
+      if (m.empty) { step([], "Aucun point ne vérifie toutes les contraintes : le domaine admissible est vide.", 'No point meets all the constraints: there is no feasible region.'); return; }
+      step(['zone', ...m.vertices.map((_, k) => `v:${k}`)], `Hachurez le domaine admissible${m.endless ? " (il n'est pas borné)" : ''}. ${m.vertices.length > 1 ? 'Ses sommets' : 'Son sommet'} : ${m.vertices.map((v, k) => `$${v.name}$${k ? '' : ', de coordonnées'}${k ? ',' : ''} ${e(v.x).md} et ${e(v.y).md}`).join(' ; ')}.`,
         `Shade the feasible region${m.endless ? ' (it has no end)' : ''}. Its ${m.vertices.length > 1 ? 'vertices' : 'vertex'}: ${m.vertices.map((v, k) => `$${v.name}$${k ? ',' : ', with coordinates'} ${e(v.x).md} and ${e(v.y).md}`).join('; ')}.`);
+      if (m.level) {
+        const [p, q] = m.level.points, dx = m.goal.a * m.goal.way, dy = m.goal.b * m.goal.way, up = m.goal.way > 0;
+        const to = [dx && (dx > 0 ? (fr ? 'la droite' : 'the right') : fr ? 'la gauche' : 'the left'), dy && (dy > 0 ? (fr ? 'le haut' : 'the top') : fr ? 'le bas' : 'the bottom')].filter(Boolean).join(fr ? ' et vers ' : ' and towards ');
+        step('level', `En petits points, la droite de niveau ${is(m.goal.name, m.level.z)}, par le point ${on(p)} et le point ${on(q)} ; une flèche vers ${to} : $${m.goal.name}$ ${up ? 'augmente' : 'diminue'} de ce côté.`,
+          `Dotted, the level line ${is(m.goal.name, m.level.z)}, through the point ${on(p)} and the point ${on(q)}; an arrow towards ${to}: $${m.goal.name}$ ${up ? 'grows' : 'falls'} on that side.`);
+      }
+      if (m.path) {
+        const z = (v) => m.goal && e(tidy(m.goal.a * v.x + m.goal.b * v.y + m.goal.c)).md, legs = m.path.slice(1).map((v, k) => [m.vertices[m.path[k]], m.vertices[v]]);
+        step('path', `Le chemin du simplexe, en gras, avec une flèche sur chaque côté : ${legs.map(([a, b]) => `de $${a.name}$ à $${b.name}$`).join(', puis ')}.${m.goal ? ` $${m.goal.name}$ vaut ${m.path.map((v) => z(m.vertices[v])).join(', puis ')}.` : ''}`,
+          `The path of the simplex, bold, with an arrow on each side: ${legs.map(([a, b]) => `from $${a.name}$ to $${b.name}$`).join(', then ')}.${m.goal ? ` $${m.goal.name}$ is ${m.path.map((v) => z(m.vertices[v])).join(', then ')}.` : ''}`);
+      }
       if (m.runs) step([], `$${m.goal.name}$ peut ${m.goal.way > 0 ? 'augmenter' : 'diminuer'} sans fin : il n'y a pas d'optimum.`, `$${m.goal.name}$ can ${m.goal.way > 0 ? 'grow' : 'fall'} without end: there is no optimum.`);
       if (m.best) {
         const { at: tops, z, points } = m.best, best = is(m.goal.name, z), value = `$${m.goal.name} = ${m.goal.md} ${e(z).sign} ${e(z).tex}$`;
         if (points.length === 2 && Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) > 1e-9) step('goal', `En pointillés, la droite ${value}, par le point ${on(points[0])} et le point ${on(points[1])}.`, `Dashed, the line ${value}, through the point ${on(points[0])} and the point ${on(points[1])}.`);
         const v = tops[0];
-        step('best', tops.length > 1 ? `Elle touche la région sur tout le segment $${tops.map((t) => t.name).join('')}$ : tous ses points sont optimaux, ${best}.` : `L'optimum est le sommet $${v.name}$ : ${at(v)}, ${best}.`,
+        step('best', tops.length > 1 ? `Elle touche le domaine sur tout le segment $${tops.map((t) => t.name).join('')}$ : tous ses points sont optimaux, ${best}.` : `L'optimum est le sommet $${v.name}$ : ${at(v)}, ${best}.`,
           tops.length > 1 ? `It touches the region along the whole segment $${tops.map((t) => t.name).join('')}$: all its points are optimal, ${best}.` : `The optimum is the vertex $${v.name}$: ${at(v)}, ${best}.`);
       }
     },
