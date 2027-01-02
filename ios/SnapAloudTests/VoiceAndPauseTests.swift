@@ -98,6 +98,8 @@ final class VoiceAndPauseTests: XCTestCase {
         speaker.speak(SpokenPiece(id: 1, markdown: "", text: "Un deux trois quatre cinq six sept huit neuf dix.", lang: "fr"))
         speaker.interrupt()
         XCTAssertTrue(speaker.isSpeaking && speaker.isPaused && speaker.heldByInterruption)
+        XCTAssertTrue(speaker.heldJustNow(), "Siri listens: a pause is asked")
+        XCTAssertFalse(speaker.heldJustNow(at: Date().addingTimeInterval(60)), "a video that never says it is over")
         speaker.stayPaused()
         XCTAssertTrue(speaker.isPaused, "it waits for the user")
         XCTAssertFalse(speaker.heldByInterruption)

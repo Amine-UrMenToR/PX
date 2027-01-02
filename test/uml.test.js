@@ -137,3 +137,9 @@ test('text of a photo never becomes HTML, and a broken block never breaks the pa
     }
   }
 });
+
+test('the same interface for two classes: two boxes', () => {
+  const m = parseUml('class\nclass Personne\nclass Voiture\nComparable<Personne> <|.. Personne\nComparable<Voiture> <|.. Voiture');
+  assert.deepEqual(m.nodes.map((n) => n.label), ['Personne', 'Voiture', 'Comparable<Personne>', 'Comparable<Voiture>']);
+  assert.deepEqual(m.edges.map((e) => `${e.from}-${e.to}`), ['0-2', '1-3']);
+});

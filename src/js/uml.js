@@ -172,9 +172,10 @@ function parseGraph(lines, type) {
     const label = clean(unquote(name)), key = same(id || label);
     // class Pile<T>, linked as Pile further on: one box
     const short = type === 'class' ? key.replace(/\s*<.*>$/, '') || key : key, other = byKey.get(short);
-    const known = byKey.get(key) || (other && (!kind || other.implied || same(other.label) === short) ? other : undefined);
+    // (Comparable<Personne> and Comparable<Voiture> stay two boxes)
+    const known = byKey.get(key) || (other && same(other.label) === short ? other : undefined);
     if (known) {
-      if (short !== key && !known.label.includes('<') && !id) known.label = label;
+      if (short !== key && !known.label.includes('<') && !id) { known.label = label; byKey.set(key, known); }
       if (inner && known.implied && known.group < 0) known.group = group();
       if (kind && known.implied) { known.kind = kind; known.implied = false; known.group = group(); }
       if (stereo) known.stereo = stereo;

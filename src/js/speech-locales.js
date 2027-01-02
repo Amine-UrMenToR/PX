@@ -201,7 +201,6 @@ const en = {
     greek: 'the Greek letter {g}',
     bb: 'double-struck {l}',
     barOne: 'not {x} ({x} with a bar over it)',
-    barMany: 'not, the quantity {x} (with a bar over all of it)',
   },
   fractions: { '1/2': 'one half', '1/3': 'one third', '2/3': 'two thirds', '1/4': 'one quarter', '3/4': 'three quarters' },
   ord(n) {
@@ -424,7 +423,6 @@ const fr = {
     greek: 'la lettre grecque {g}',
     bb: '{l} double barre',
     barOne: 'non {x} ({x} avec une barre au-dessus)',
-    barMany: 'non, entre parenthèses {x} (avec une barre au-dessus de tout)',
   },
   fractions: { '1/2': 'un demi', '1/3': 'un tiers', '2/3': 'deux tiers', '1/4': 'un quart', '3/4': 'trois quarts' },
   ord(n) {

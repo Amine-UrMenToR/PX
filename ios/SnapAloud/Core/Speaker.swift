@@ -48,6 +48,9 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     @Published private(set) var currentId: Int?
     /// Paused by a call or Siri, not by the person: the reading goes on by itself afterwards.
     private(set) var heldByInterruption = false
+    private var heldAt = Date.distantPast
+    /// Siri listens for a few seconds; a call, or a video iOS never says is over, holds longer.
+    static let siriListens: TimeInterval = 15
 
     /// Multiplies the normal speaking rate (0.7 … 1.5).
     var rate: Double = 1
@@ -412,6 +415,12 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         guard isSpeaking, !isPaused else { return }
         hold()
         heldByInterruption = true
+        heldAt = Date()
+    }
+
+    /// Siri (or a call) took the sound a moment ago, while something was being read.
+    func heldJustNow(at now: Date = Date()) -> Bool {
+        heldByInterruption && now.timeIntervalSince(heldAt) < Self.siriListens
     }
 
     /// The call is over but iOS doesn't want the sound to start by itself: it stays paused.

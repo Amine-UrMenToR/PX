@@ -128,6 +128,20 @@ try {
   await page.evaluate(() => window.SnapAnswer.mark(-1));
   assert.equal(await page.locator('.now').count(), 0);
 
+  // a quote with an empty line in it does not shift the marks that come after
+  const quoted = '> Premier rappel.\n>\n> Second rappel.\n\nTroisième phrase.\n\nQuatrième phrase.';
+  const quotedList = pieces(quoted);
+  await page.evaluate(([md, p]) => window.SnapAnswer.show(md, p, 'fr', false, -1), [quoted, quotedList]);
+  for (const p of quotedList) {
+    const now = await page.evaluate((id) => {
+      window.SnapAnswer.mark(id);
+      return [...document.querySelectorAll('.now')].map((el) => el.textContent.trim()).join('|');
+    }, p.id);
+    const word = (p.md.match(/Premier|Second|Troisième|Quatrième/) || [])[0];
+    if (!word) continue;
+    assert.ok(now.includes(word) && now.match(/Premier|Second|Troisième|Quatrième/g).length === 1, `${JSON.stringify(p.md)} marks ${JSON.stringify(now)}`);
+  }
+
   // 3. while it arrives, letter by letter: never a half-written formula on the screen
   for (let n = 1; n <= ANSWER.length; n += 3) {
     const part = ANSWER.slice(0, n);

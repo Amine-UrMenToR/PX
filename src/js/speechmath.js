@@ -1601,7 +1601,7 @@ const ASIDES = {};
 function asidesIn(base) {
   if (!ASIDES[base]) {
     const { shapes } = getLocale(base);
-    const all = [...Object.values(shapes.w), ...Object.values(shapes.ops), shapes.barOne, shapes.barMany].flatMap((s) => s.match(/\([^()]*\)/g) || []);
+    const all = [...Object.values(shapes.w), ...Object.values(shapes.ops), shapes.barOne].flatMap((s) => s.match(/\([^()]*\)/g) || []);
     const source = [...new Set(all)].sort((a, b) => b.length - a.length)
       .map((s) => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{x}', '[^()]{1,120}'));
     ASIDES[base] = new RegExp(source.join('|'), 'g');
@@ -2497,12 +2497,12 @@ class Speaker {
         // in Boolean algebra a bar is a negation: Ā → "non A", (A·B)‾ → "non, entre parenthèses A et B"
         if (this.logic && n.k === 'bar') {
           const inner = this.seq(n.body);
-          if (this.shapes) return (n.body.length > 1 ? this.L.shapes.barMany : this.L.shapes.barOne).replace(/\{x\}/g, inner);
-          if (this.literal) {
+          if (this.literal || this.shapes) {
             const one = n.body.length === 1 ? n.body[0] : null, twice = !!one && one.t === 'accent' && one.k === 'bar' && one.body.length > 1;
             if (twice) return this.unit(this.say('barTwice').replace('{x}', () => this.seq(one.body)));
             if (!one) return this.unit(this.say('bar').replace('{x}', () => inner));
           }
+          if (this.shapes) return this.L.shapes.barOne.replace(/\{x\}/g, () => inner);
           // (nested bars: where each one ends)
           const nested = (x) => !!x && ((x.t === 'accent' && x.k === 'bar' && x.body.length > 1) || (Array.isArray(x.body) && x.body.some(nested)));
           if (n.body.length > 1 && (this.writing || n.body.some(nested))) return `${this.w('not')} ${this.w('openParen')} ${inner} ${this.w('closeParen')},`;
@@ -2856,7 +2856,7 @@ class Speaker {
     if (n.sub && n.sub.length) {
       this.below = (this.below || 0) + 1;                                               // Q_{n+1}: a sum, in logic too
       const ranked = this.literal && n.sub.length === 1 ? this.orderInBrackets(n.sub) : null;              // x_{(5)}
-      const s = ranked ? this.say('inParens').replace('{x}', () => this.arg(ranked)) : this.indexWord(n.sub) || this.arg(n.sub, { inExp: true });
+      const s = ranked ? this.say('inParens').replace('{x}', () => this.arg(ranked)) : this.indexWord(n.sub) || `${this.smallIndex(base, n.sub)}${this.arg(n.sub, { inExp: true })}`;
       this.below--;
       const upright = ctx.upright || (base && (base.t === 'text' || base.t === 'word' || base.t === 'font'));
       // H₂O: "H 2 O"; prod₀, a word: "prod indice 0"
@@ -2867,6 +2867,12 @@ class Speaker {
     }
     if (n.sup && n.sup.length) b = this.sup(b, n.sup, base, mustBracket && !(n.sub && n.sub.length) ? { ...ctx, whole: true } : ctx);
     return b.trim();
+  }
+
+  /** M_e, S_a written down: under a capital, a small letter is announced (not i, j, k, m, n, t: nobody writes a capital there). */
+  smallIndex(base, sub) {
+    const capital = base && base.t === 'id' && /^[A-Z]$/.test(base.v), one = sub.length === 1 && sub[0].t === 'id' ? sub[0].v : '';
+    return this.writing && !this.plain && capital && /^[a-hl-su-z]$/.test(one) && !/[mn]/.test(one) ? `${this.say('small')} ` : '';
   }
 
   /** n, 3, 3 − k, n + p − 1: what can stand in a number of combinations. */
@@ -3399,18 +3405,33 @@ const BINARY_WORDS = /binaire|mantisse|IEEE ?-?754|virgule flottante|base (?:2|d
 
 const POINT_LINE = /(?:^|[^\p{L}])(?:points?|sommets?|couples?|coordonn[ée]es|vecteurs?|solutions?|origine|optimum|optimale?s?|vertices|vertex)(?![\p{L}])/iu;
 const MEASURE_LINE = /moyenne|probabilit|[ée]cart|fr[ée]quence|[ée]gale? [àa] \(/iu;
+// "la solution optimale est (4,3)", "les sommets sont A (0,0), (4,0) et (2,3)", "(x, y) = (4,3)", "atteinte en (4,3)"
+const POINT_BEFORE = /(?:^|[^\p{L}])(?:points?|sommets?|couples?|coordonn[ée]es|vecteurs?|solutions?|origine|optimum|optimale?s?|vertices|vertex)(?:\s+(?:optimale?s?|optimaux|r[ée]alisables?|admissibles?|extr[êe]mes?|directeurs?|normal|uniques?|critiques?|suivante?s?|de base|du|des|de|la|le|les|polygone|domaine|r[ée]gion|sommet|point|sont|est|donc|is|are|of|the|\p{Lu}\d?))*\s*[:=]?\s*(?:\p{Lu}\d?'?\s*[:=]?\s*)?$|\(\s*\p{L}\w?\s*[,;]\s*\p{L}\w?\s*\)\s*=\s*$|\p{L}\s*(?:\*|\^\*)\s*=\s*$|(?:^|\s)(?:en|at)\s*$/iu;
+const NEXT_POINT = /^\s*(?:[,;]|et|ou|puis|and|or|then|→|->)?\s*(?:\p{Lu}\d?'?\s*[:=]?\s*)?$/u;
+const UNIT_AFTER = /^\s*(?:[€$%°]|(?:mol|kg|g|mg|cm|mm|km|m|ms|s|h|min|L|mL|V|A|W|N|J|euros?|DA|dinars?)(?![\p{L}\p{N}]))/u;
 /** A(4,3) and "le point (4,3)" typed without dollars: two whole numbers, not the decimal 4,3. */
 function typedPoints(text, { proba, vertices }) {
   if (!/\(-?\d+\s*,\s*-?\d/.test(text)) return text;
   return text.split('\n').map((line) => {
     const points = POINT_LINE.test(line) && !MEASURE_LINE.test(line);
+    let end = -1;                                              // where the last point of a list ended
     return line.replace(/`[^`]*`|\$[^$]+\$|(^|[^\p{L}\p{N}_$\\'’.])([A-Z](?:_?\d|')?)?\((-?\d+(?:,-?\d+)+)\)(?![\p{L}\p{N}^_])/gu, (all, pre, name, list, at) => {
       if (list === undefined) return all;
       // C(5,2) = 10 counts something
       if (name && !vertices && (/^\s*[=*/+×·]/.test(line.slice(at + all.length)) || /[=*/+×·]\s*$/.test(line.slice(0, at + pre.length)))) return all;
-      const two = list.split(',').length === 2;
-      if (name) return two && (vertices || (!proba && !/^[BEFGNPU]/.test(name))) ? `${pre}$${name}(${list.replace(/,/g, ', ')})$` : all;
-      return points ? `${pre}(${list.replace(/,/g, ', ')})` : all;
+      const items = list.split(','), two = items.length === 2, from = at + pre.length, to = at + all.length;
+      if (name) {
+        const told = /(?:^|[^\p{L}])(?:point|sommet|vertex)s?\s*$/iu.test(line.slice(0, from));
+        if (!two || !(vertices || told || (!proba && !/^[BEFGNPU]/.test(name)))) return all;
+        end = to;
+        return `${pre}$${name}(${list.replace(/,/g, ', ')})$`;
+      }
+      // "environ 0,35 (0,3517)", "le prix (12,50)", "(0,5) mol/L": a decimal
+      const point = points && (!two || (!/^0\d|\d{4}/.test(items[1]) && !UNIT_AFTER.test(line.slice(to))
+        && (POINT_BEFORE.test(line.slice(0, from)) || (end >= 0 && NEXT_POINT.test(line.slice(end, from))))));
+      if (!point) return all;
+      end = to;
+      return `${pre}(${list.replace(/,/g, ', ')})`;
     });
   }).join('\n');
 }
@@ -3421,14 +3442,17 @@ function typedPoints(text, { proba, vertices }) {
  */
 function separatePoints(s, proba) {
   return s.replace(/\(\s*(-?\d+(?:\s*,\s*-?\d+)+)\s*(?=\\right|\))/g, (all, list, at, whole) => {
+    if (/\d,\d/.test(list) && /,\s/.test(list)) return all;             // (3, 2,5): a space after the comma that separates
     const items = list.split(/\s*,\s*/), before = whole.slice(0, at).replace(/\\left\s*$/, '').replace(/(?:\\[,;: ]|\s)+$/, ''), after = whole.slice(at + all.length).replace(/^(?:\\right\s*)?\)(?:\\[,;: ]|\s)*/, '');
     const law = /(?:^|[^A-Za-z\\])(?:\\(?:mathcal|mathscr|mathrm|mathbb)\s*)?\{?\s*[BNPEGU]\s*\}?$|\\(?:mathcal|mathscr)\s*(?:\{\s*[BNPEGU]\s*\}|[BNPEGU])$/.test(before);
     let several;
     if (items.length > 2) several = !law && !(items.length % 2 === 0 && items.every((x, k) => (k % 2 ? !/^(?:0|-.*)$/.test(x) : x === '0')));
     else {
       const name = /(?:^|[^A-Za-z\\{])([A-Z])(?:_\s*(?:\{[^{}]*\}|\w)|'+)?$/.exec(before);
-      several = /\\(?:sum|prod|Sigma|Pi)\s*[mMdD]$/.test(before) || (name ? !proba && !/[EFP]/.test(name[1]) && !(name[1] === 'B' && items[0] === '0')
-        : (!before || /(?:[=,;(]|\\\{|\\(?:to|in|rightarrow|longrightarrow))$/.test(before)) && (!after || /^(?:[,;)]|\\(?:to|rightarrow|longrightarrow|quad|qquad|text|in|notin|\}))/.test(after)));
+      // T(0,5) = 20: a value of T, not a point; = (-0,75): one number
+      const value = /^=\s*(?:\\(?:frac|dfrac)|-?\s*\d)/.test(after);
+      several = /\\(?:sum|prod|Sigma|Pi)\s*[mMdD]$/.test(before) || (name ? !proba && !/[EFPTUVQXY]/.test(name[1]) && !(name[1] === 'B' && items[0] === '0') && !(value && !/[ZW]/.test(name[1]))
+        : !(/^-?0$/.test(items[0]) && items[1].length > 1) && !/^-?\d{4}/.test(items[1]) && (!before || /(?:[=,;(]|\\\{|\\(?:to|in|rightarrow|longrightarrow))$/.test(before)) && (!after || /^(?:[,;)]|\\(?:to|rightarrow|longrightarrow|quad|qquad|text|in|notin|\}))/.test(after)));
     }
     return several ? `(${items.join(', ')}` : all;
   });
@@ -3443,7 +3467,9 @@ function separateItems(tex, L, words, proba = false) {
   let s = tex.replace(/(\^\s*(?:\{(?!\s*(?:[23*+]|-\s*1|\\\w+)\s*\})[^{}]*\}|[a-zA-Z14-9]))\s*\/(?!\/)/g, (_, up) => `${up} \\text{, ${L.code === 'fr' ? 'divisé par' : 'divided by'} } `);
   if (!L.decimalComma) return s;
   // 1,5.10^3: the point is a multiplication, decimals have a comma
-  s = s.replace(/(\d)\s*\.\s*(?=10\s*\^)/g, '$1 \\cdot ');
+  // (0.10^2 = 0.01 and 1000 \times 1.10^5 are decimals written with a point)
+  const pointed = /\d\.\d/.test(s.replace(/\d\s*\.\s*10\s*\^/g, ''));
+  s = s.replace(/(\\times\s*)?(\d+(?:\{?,\}?\d+)?)\s*\.\s*(?=10\s*\^)/g, (all, times = '', n) => (/,/.test(n) || !(n === '0' || (times && n === '1') || pointed) ? `${times}${n} \\cdot ` : all));
   // the normal law N(0,1), the uniform one U(2,6): two parameters
   s = s.replace(/((?:\\mathcal\s*(?:\{\s*[NU]\s*\}|[NU])|\\(?:sim|hookrightarrow)\s*[NU])\s*(?:\\left\s*)?\(\s*-?\d+)\s*,\s*(?=-?\d+\s*(?:\^\s*(?:2|\{\s*2\s*\})\s*)?(?:\\right\s*)?\))/g, '$1 ; ');
   if (!words) s = separatePoints(s, proba);

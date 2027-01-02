@@ -487,8 +487,10 @@ function describe(p, axis, lang) {
   // an end where the height has no limit (ln x and 1/x in 0): 1 up, -1 down, 0 elsewhere
   const open = (x, way) => {
     if (Number.isFinite(p.f(x))) return 0;
-    const y = p.f(x + way * eps), z = p.f(x + way * eps * 1000);
-    return Number.isFinite(y) && Number.isFinite(z) && Math.abs(y - z) < 1e-2 * (1 + Math.abs(z)) ? 0 : y > z ? 1 : -1;
+    // (nearer and nearer, it goes on growing, by as much or more each time: not x ln x, nor (1 - cos x)/x²)
+    const [u, v, y] = [1e-2, 1e-4, 1e-6].map((k) => p.f(x + way * (b - a) * k)), before = v - u, then = y - v;
+    return [u, v, y].every(Number.isFinite) && before * then > 0 && Math.abs(y) > Math.abs(v)
+      && Math.abs(then) > Math.abs(before) * 0.5 && Math.abs(then) > Math.abs(y) * 5e-3 ? Math.sign(then) : 0;
   };
   p.opens = Number.isFinite(p.a) && a === p.a ? open(a, 1) : 0; p.ends = Number.isFinite(p.b) && b === p.b ? open(b, -1) : 0;
   const close = (k) => (k === 0 && p.opens ? a + (b - a) * 1e-3 : k === n && p.ends ? b - (b - a) * 1e-3 : a + (b - a) * k / n);

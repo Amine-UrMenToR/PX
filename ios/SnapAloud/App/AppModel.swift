@@ -801,6 +801,7 @@ final class AppModel: ObservableObject {
                 if speaker.heldByInterruption {  // (a call has the sound: it won't go on by itself afterwards)
                     speaker.stayPaused()
                     headphones.paused(sentAlone: true)
+                    quietWhilePaused()
                     return
                 }
                 // (already paused because they went away: that stays so, and it goes on when they're back)
@@ -921,6 +922,7 @@ final class AppModel: ObservableObject {
             if canSpeak {
                 speaker.resume()
             } else {                             // the headphones went away meanwhile
+                speaker.stayPaused()
                 pausedByDisconnect = true
                 pauseUntilHeadphones()
             }
@@ -1040,7 +1042,8 @@ final class AppModel: ObservableObject {
     /// "Pause or resume", asked with Siri or a shortcut. Siri takes the sound to listen, which pauses the
     /// reading: it was being read, so it is a pause that is asked.
     func pauseOrResumeAsked() {
-        guard speaker.heldByInterruption else { togglePause(); return }
+        // (held for longer: a video that took the sound and never said it was over; then it is to go on)
+        guard speaker.heldJustNow() else { togglePause(); return }
         speaker.stayPaused()
         pausedByDisconnect = false
         quietWhilePaused()

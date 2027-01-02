@@ -106,7 +106,7 @@ const BLOCK_PREFIX = /^(\s*(?:(?:>|#{1,6}|[-*+]|\d{1,9}[.)])[ \t]+)*)([\s\S]*)$/
 export const isTableRow = (s) => /^\s*(?:>[ \t]*)*\|/.test(s);
 /** A list item or a quote that starts with a block of code: a mark between them would undo the block. Nor does a lone ">" get one. */
 export const CODE_IN_ITEM = /^\s*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]+)+```/;
-export const EMPTY_QUOTE = /^\s*(?:>[ \t]*)+$/;
+export const EMPTY_QUOTE = /^\s*(?:>\s*)+$/;
 
 /** The list keeps the numbers of its items when some are missing (1, 3, 4). */
 const marked = typeof Marked === 'function' ? new Marked({

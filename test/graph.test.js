@@ -323,4 +323,6 @@ test('named lines of a linear program, the sign ; on an arrow, a curve beside an
   const root = steps('type: curve\nf(x) = \\sqrt{x} : 0 < x < 4').join('\n');
   assert.match(root, /^En \$?0\$?, un point à la hauteur \$?0\$?\.$/m);
   assert.doesNotMatch(root, /sans fin/);
+  // a limit that exists, a function that isn't there: nothing without end
+  for (const f of ['sqrt(x)*ln(x) : 0 ; 3', '(1-cos(x))/x^2 : 0 ; 6', '(x-sin(x))/x^3 : 0 ; 1', 'sqrt(4-x^2) : -2 ; 3', 'sin(1/x) : 0 ; 1']) assert.doesNotMatch(steps(`type: curve\nf(x) = ${f}`).join('\n'), /sans fin/, f);
 });

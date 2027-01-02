@@ -372,6 +372,19 @@ test('points typed without dollars, a member of a set, powers of ten, bars insid
   assert.equal(said('Une moyenne de (3,5)', 'proba'), 'Une moyenne de (3,5).');
   assert.equal(said('E(0,5) et F(1,96)', 'proba'), 'grand E de 0,5 et grand F de 1,96.');
   assert.equal(said('C(5,2) = 10'), 'C(5,2) égale 10.');
+  assert.match(said('La solution vaut environ 0,35 (0,3517).'), /\(0 virgule 3 5 1 7\)/);
+  assert.equal(said('Solution : le prix (12,50) est correct.'), 'Solution: le prix (12,50) est correct.');
+  assert.equal(said('La solution (0,5) mol/L'), 'La solution (0,5) mol/L.');
+  assert.equal(said('Sommets : A (0,5), B (4,3)', 'ro'), 'Sommets: grand A (0, 5), grand B (4, 3).');
+  assert.equal(said('Solution : (x, y) = (4,3)', 'ro'), 'Solution: (x, y) égale (4, 3).');
+  assert.equal(said('$T(0,5) = 20$'), 'grand T de 0,5 égale 20.');
+  assert.equal(said('$(3, 2,5)$'), 'le couple 3, 2,5.');
+  assert.match(said('$y = (-0,75)$'), /moins 0,75/);
+  assert.equal(said('$0.10^2 = 0.01$'), '0,10 au carré égale 0,01.');
+  assert.equal(said('$5 \\times 2.10^3$'), '5 fois 2 fois 10 au cube.');
+  // a small letter under a capital, and where a long bar ends
+  assert.equal(said('$M_e = X_i$', 'proba'), 'grand M indice petit E égale grand X indice I.');
+  assert.equal(globalThis.SnapSpeech.speakPieces('$\\overline{A + B}$', 'fr', true, 'mixed', true, '', 'architecture')[0].text, 'barre sur grand A ou (signe plus) grand B, fin de la barre.');
   assert.equal(said('$1,5.10^{3}$'), '1,5 fois 10 au cube.');
   assert.equal(said('$| |x| - |y| |$'), 'la valeur absolue de la valeur absolue de X, moins la valeur absolue de Y, fin de la valeur absolue.');
   assert.match(said('$P(A | |X| > 2)$', 'proba'), /P de A sachant la valeur absolue de X supérieur à 2\.$/);
