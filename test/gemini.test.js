@@ -142,6 +142,19 @@ test('a blocked photo and an empty answer are reported', async () => {
   await assert.rejects(askGemini({ apiKey: 'K', system: 's', prompt: 'p', imageBase64: 'A', fetchImpl: empty }), (e) => e.kind === 'empty');
 });
 
+test('a stop of one model is not a refusal: the next one is asked', async () => {
+  const stop = (finishReason) => ({ stream: [sse({ candidates: [{ finishReason }] })] });
+  const ask = (fetchImpl) => askGemini({ apiKey: 'K', tier: 'smart', system: 's', prompt: 'p', imageBase64: 'A', fetchImpl });
+  for (const reason of ['RECITATION', 'LANGUAGE', 'OTHER']) {
+    const out = await ask(fakeFetch([stop(reason), { stream: [sse(chunk('ok')), sse({ candidates: [{ content: { parts: [] }, finishReason: 'STOP' }] })] }]));
+    assert.equal(out.text, 'ok', reason);
+    assert.equal(out.fellBack, true, reason);
+  }
+  const refused = fakeFetch([stop('SAFETY'), stop('SAFETY')]);
+  await assert.rejects(ask(refused), (e) => e.kind === 'blocked');
+  assert.equal(refused.calls.length, 1);
+});
+
 test('no retry once words have started arriving', async () => {
   const fetchImpl = fakeFetch([{ stream: [sse(chunk('Half an answer')), 'data: {"error":{"code":503,"status":"UNAVAILABLE","message":"overloaded"}}\n\n'] }]);
   await assert.rejects(askGemini({ apiKey: 'K', system: 's', prompt: 'p', imageBase64: 'A', fetchImpl }), (e) => e.kind === 'overloaded');

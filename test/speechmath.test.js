@@ -215,8 +215,8 @@ test('units are said in words, in the right number', () => {
 // Set theory and measure theory, as in a quiz solution and lecture notes (Quiz 1, Lectures 19-22).
 const QUIZ = [
   [String.raw`A \setminus B \subseteq C \iff \forall x\,[x \in A \setminus B \Rightarrow x \in C]`,
-    'A privé de B est inclus dans C si et seulement si pour tout X, X appartient à A privé de B implique X appartient à C',
-    'A minus B is a subset of C if and only if for all X, X is in A minus B implies X is in C'],
+    'A privé de B est inclus ou égal à C si et seulement si pour tout X, X appartient à A privé de B implique X appartient à C',
+    'A minus B is a subset of or equal to C if and only if for all X, X is in A minus B implies X is in C'],
   [String.raw`\iff \forall x\,[\neg(x \in A \wedge x \notin B) \vee x \in C]`,
     "si et seulement si pour tout X, non entre parenthèses X appartient à A et X n'appartient pas à B, ou X appartient à C",
     'if and only if for all X, not the quantity X is in A and X is not in B, or X is in C'],
@@ -227,8 +227,8 @@ const QUIZ = [
     'la somme sur I appartenant à N de epsilon sur 2 puissance I égale epsilon',
     'the sum over I in N of epsilon over 2 to the power of I equals epsilon'],
   [String.raw`A \subseteq \bigcup_{i \in \mathbb{N}} B_i`,
-    "A est inclus dans l'union sur I appartenant à N de B indice I",
-    'A is a subset of the union over I in N of B sub I'],
+    "A est inclus ou égal à l'union sur I appartenant à N de B indice I",
+    'A is a subset of or equal to the union over I in N of B sub I'],
   [String.raw`(a_1, b_1) \times \cdots \times (a_n, b_n)`,
     "l'intervalle ouvert de A indice 1 à B indice 1, croix et ainsi de suite croix l'intervalle ouvert de A indice N à B indice N",
     'the open interval from A sub 1 to B sub 1, cross and so on cross the open interval from A sub N to B sub N'],

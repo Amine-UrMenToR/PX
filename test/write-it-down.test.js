@@ -59,7 +59,7 @@ test('dictated commands: a space is said where two spelled things would run toge
 
 test('a crossed-out relation is said as a negation', () => {
   assert.equal(fr('A \\not\\subset B'), "A n'est pas inclus dans B.");
-  assert.equal(fr('A \\nsubseteq B'), "A n'est pas inclus dans B.");
+  assert.equal(fr('A \\nsubseteq B'), "A n'est pas inclus ou égal à B.");
   assert.equal(fr('A \\not\\supset B'), 'A ne contient pas B.');
   assert.equal(fr('p \\not\\Rightarrow q'), "P n'implique pas Q.");
   assert.equal(fr('a \\not\\equiv b \\pmod{n}'), "A n'est pas congru à B modulo N.");

@@ -221,8 +221,9 @@ async function readStream({ apiKey, model, thinkingLevel, system, prompt, imageB
   if (text && !finishReason && !blockReason) throw new GeminiError('overloaded', 'cut', { partial: text });
   if (!text) {
     if (blockReason) throw new GeminiError('blocked', blockReason);
-    if (finishReason === 'MAX_TOKENS') throw new GeminiError('empty', finishReason);
-    if (finishReason && finishReason !== 'STOP') throw new GeminiError('blocked', finishReason);
+    // a refusal is final; anything else (a text one model was copying too closely, for example) is worth asking the next one
+    if (['SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII'].includes(finishReason)) throw new GeminiError('blocked', finishReason);
+    if (finishReason && finishReason !== 'STOP') throw new GeminiError('empty', finishReason);
     throw new GeminiError('empty', 'empty');
   }
   return { text, finishReason, usage, model };

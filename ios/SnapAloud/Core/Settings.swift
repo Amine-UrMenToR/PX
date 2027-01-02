@@ -33,6 +33,21 @@ enum WritingPace: String, CaseIterable, Identifiable {
     }
 }
 
+/// How the words that nobody writes are said: what a sign looks like ("(signe C avec un trait dessous)") and the
+/// help of a dictation ("Fin du tableau.").
+enum AsidePace: String, CaseIterable, Identifiable {
+    case same, faster, fast, once
+    var id: String { rawValue }
+    /// Multiplies the chosen speed. Nil: said like the rest (a dictation is read at 60 % of it).
+    var factor: Double? {
+        switch self {
+        case .same: return nil
+        case .faster, .once: return 1.05
+        case .fast: return 1.3
+        }
+    }
+}
+
 /// Who says the words of code: in a French answer, "getElementById" or "echo" by an English voice
 /// and the signs by the French one (mixed), all by the answer's voice, or the code all in English
 /// (French comments and messages stay in French).
@@ -126,6 +141,8 @@ final class Settings: ObservableObject {
     /// (code line by line, with every sign, "new line", indentation and blank lines).
     @Published var dictation: Bool { didSet { defaults.set(dictation, forKey: "dictation") } }
     @Published var writingPace: WritingPace { didSet { defaults.set(writingPace.rawValue, forKey: "writingPace") } }
+    /// What a sign looks like, and the help of a dictation: not to be written, so said faster.
+    @Published var asidePace: AsidePace { didSet { defaults.set(asidePace.rawValue, forKey: "asidePace") } }
     @Published var repeatMode: RepeatMode { didSet { defaults.set(repeatMode.rawValue, forKey: "repeatMode") } }
     @Published var codeVoice: CodeVoice { didSet { defaults.set(codeVoice.rawValue, forKey: "codeVoice") } }
     /// Who says the English terms of a French answer (the French voice by default: smoother).
@@ -192,6 +209,7 @@ final class Settings: ObservableObject {
         glassesMode = bool("glassesMode", false)
         dictation = bool("dictation", false)
         writingPace = WritingPace(rawValue: defaults.string(forKey: "writingPace") ?? "") ?? .normal
+        asidePace = AsidePace(rawValue: defaults.string(forKey: "asidePace") ?? "") ?? .faster
         repeatMode = RepeatMode(rawValue: defaults.string(forKey: "repeatMode") ?? "") ?? .once
         codeVoice = CodeVoice(rawValue: defaults.string(forKey: "codeVoice") ?? "") ?? .mixed
         termVoice = TermVoice(rawValue: defaults.string(forKey: "termVoice") ?? "") ?? .answer
@@ -204,7 +222,7 @@ final class Settings: ObservableObject {
         volumeUp = action("volumeUp")
         wordStep = number("wordStep", 10, Self.wordStepRange)
         resumeOnReconnect = bool("resumeOnReconnect", true)
-        resumeMinutes = number("resumeMinutes", 15, Self.resumeRange)
+        resumeMinutes = number("resumeMinutes", 60, Self.resumeRange)
         L10n.language = L10n.uiLanguage(for: lang)
     }
 

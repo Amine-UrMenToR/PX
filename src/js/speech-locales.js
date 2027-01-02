@@ -14,8 +14,11 @@ const en = {
     cong: 'is congruent to', propto: 'is proportional to', ll: 'is much less than', gg: 'is much greater than',
     to: 'goes to', gets: 'becomes', leftrightarrow: 'corresponds to', implies: 'implies',
     impliedby: 'is implied by', iff: 'if and only if', mapsto: 'maps to', up: 'increases', down: 'decreases',
-    in: 'is in', notin: 'is not in', ni: 'contains', subset: 'is a subset of', subseteq: 'is a subset of',
-    supset: 'contains', supseteq: 'contains', cup: 'union', cap: 'intersection', setminus: 'minus',
+    in: 'is in', notin: 'is not in', ni: 'contains the element', subset: 'is a subset of', subseteq: 'is a subset of or equal to', subsetneq: 'is a strict subset of', supsetneq: 'strictly contains',
+    prec: 'precedes', succ: 'comes after', preceq: 'precedes or equals', succeq: 'comes after or equals', odot: 'circled dot', ominus: 'circled minus', uplus: 'disjoint union',
+    nand: 'nand', nor: 'nor', models: 'satisfies', bowtie: 'joined with', square: 'small square', check: 'check mark', cross: 'cross mark', permille: 'per thousand',
+    arrowUp: 'an arrow up', arrowDown: 'an arrow down', unknownSign: ', a rare sign, look at the screen,',
+    supset: 'contains', supseteq: 'contains or equals', cup: 'union', cap: 'intersection', setminus: 'minus',
     emptyset: 'the empty set', forall: 'for all', exists: 'there exists', nexists: 'there does not exist',
     not: 'not', and: 'and', or: 'or', wedge: 'and', vee: 'or', oplus: 'direct sum', otimes: 'tensor',
     infty: 'infinity', partial: 'partial', nabla: 'del', dots: 'and so on', therefore: 'therefore',
@@ -103,7 +106,8 @@ const en = {
   },
   /** "is a subset of" → "is not a subset of", "contains (a backwards C)" → "does not contain (a backwards C, crossed out)" */
   negate(s) {
-    return s.replace(/^is /, 'is not ').replace(/^contains/, 'does not contain').replace(/^implies/, 'does not imply')
+    return s.replace(/^is /, 'is not ').replace(/^contains or equals/, 'neither contains nor equals').replace(/^precedes/, 'does not precede').replace(/^comes/, 'does not come')
+      .replace(/^satisfies/, 'does not satisfy').replace(/^strictly contains/, 'does not strictly contain').replace(/^contains/, 'does not contain').replace(/^implies/, 'does not imply')
       .replace(/^(goes|tends) to/, 'does not go to').replace(/^if and only if/, 'is not equivalent to').replace(/\)$/, ', crossed out)');
   },
   // symbol: [after a number, after "per", feminine in French]
@@ -155,9 +159,10 @@ const en = {
   grammar: { to: 'gives', arrow: 'an arrow to the right', rule: 'rule', or: 'or', bar: 'a vertical bar', between: 'bar', derives: 'derives', derivesStar: 'derives star', derivesPlus: 'derives plus', doubleArrow: 'a double arrow to the right', by: 'with', towards: 'to', dollar: 'dollar', dollarShape: 'an S with a vertical bar', item: 'the item', itemWith: 'with', open: 'open parenthesis', close: 'close parenthesis', star: 'star', plus: 'to the plus', range: 'to', length: 'the length of', count: 'the number of', inWord: 'in', start: 'start state', final: 'final state', startFinal: 'start and final state', dot: 'dot', dotShape: 'a big dot', closure: 'epsilon-closure of', dashF: 'dash F', of: 'of', and: 'and', openSquare: 'open square bracket', closeSquare: 'close square bracket', accept: 'accept' },
   shapes: {
     w: {
-      in: 'is in (a rounded E sign)', notin: 'is not in (a rounded E crossed out)', ni: 'contains (a backwards rounded E)',
-      subset: 'is a subset of (a C-shaped sign)', subseteq: 'is a subset of (a C with a line under it)',
-      supset: 'contains (a backwards C)', supseteq: 'contains (a backwards C with a line under it)',
+      in: 'is in (a rounded E sign)', notin: 'is not in (a rounded E crossed out)', ni: 'contains the element (a backwards rounded E)',
+      subset: 'is a subset of (a C-shaped sign)', subseteq: 'is a subset of or equal to (a C with a line under it)',
+      subsetneq: 'is a strict subset of (a C with a crossed-out line under it)',
+      supset: 'contains (a backwards C)', supseteq: 'contains or equals (a backwards C with a line under it)',
       cup: 'union (a U sign)', cap: 'intersection (an upside-down U)', setminus: 'minus (a backslash)',
       emptyset: 'the empty set (a zero with a slash)', forall: 'for all (an upside-down A)',
       exists: 'there exists (a backwards E)', nexists: 'there is no (a backwards E crossed out)',
@@ -223,8 +228,12 @@ const fr = {
     cong: 'est congru à', propto: 'est proportionnel à', ll: 'est très inférieur à', gg: 'est très supérieur à',
     to: 'tend vers', gets: 'reçoit', leftrightarrow: 'correspond à', implies: 'implique',
     impliedby: 'est impliqué par', iff: 'si et seulement si', mapsto: 'a pour image', up: 'augmente', down: 'diminue',
-    in: 'appartient à', notin: "n'appartient pas à", ni: 'contient', subset: 'est inclus dans',
-    subseteq: 'est inclus dans', supset: 'contient', supseteq: 'contient', cup: 'union', cap: 'inter',
+    in: 'appartient à', notin: "n'appartient pas à", ni: "contient l'élément", subset: 'est inclus dans',
+    subseteq: 'est inclus ou égal à', subsetneq: 'est strictement inclus dans', supsetneq: 'contient strictement', supset: 'contient', supseteq: 'contient ou égale',
+    prec: 'précède', succ: 'succède à', preceq: 'précède ou égale', succeq: 'succède ou égale', odot: 'point cerclé', ominus: 'moins cerclé', uplus: 'union disjointe',
+    nand: 'nand', nor: 'nor', models: 'satisfait', bowtie: 'jointure', square: 'petit carré', check: 'coche', cross: 'croix', permille: 'pour mille',
+    arrowUp: 'flèche vers le haut', arrowDown: 'flèche vers le bas', unknownSign: ", un signe rare, regardez l'écran,",
+    cup: 'union', cap: 'inter',
     setminus: 'privé de', emptyset: "l'ensemble vide", forall: 'pour tout', exists: 'il existe',
     nexists: "il n'existe pas", not: 'non', and: 'et', or: 'ou', wedge: 'et', vee: 'ou', oplus: 'somme directe', otimes: 'produit tensoriel',
     infty: "l'infini", partial: 'd rond', nabla: 'nabla', dots: 'et ainsi de suite', therefore: 'donc',
@@ -313,7 +322,8 @@ const fr = {
   },
   /** "est inclus dans" → "n'est pas inclus dans", "contient (signe C à l'envers)" → "ne contient pas (signe C à l'envers, barré)" */
   negate(s) {
-    return s.replace(/^est /, "n'est pas ").replace(/^contient/, 'ne contient pas').replace(/^implique/, "n'implique pas")
+    return s.replace(/^est /, "n'est pas ").replace(/^contient ou égale/, "ne contient ni n'égale").replace(/^précède/, 'ne précède pas').replace(/^succède/, 'ne succède pas')
+      .replace(/^satisfait/, 'ne satisfait pas').replace(/^contient/, 'ne contient pas').replace(/^implique/, "n'implique pas")
       .replace(/^tend vers/, 'ne tend pas vers').replace(/^si et seulement si/, "n'est pas équivalent à").replace(/\)$/, ', barré)');
   },
   units: {
@@ -369,9 +379,10 @@ const fr = {
   shapes: {
     w: {
       in: 'appartient à (signe E arrondi)', notin: "n'appartient pas à (signe E arrondi barré)",
-      ni: "contient (signe E arrondi à l'envers)", subset: 'est inclus dans (signe en forme de C)',
-      subseteq: 'est inclus dans (signe C avec un trait dessous)', supset: "contient (signe C à l'envers)",
-      supseteq: "contient (signe C à l'envers avec un trait dessous)", cup: 'union (signe U)',
+      ni: "contient l'élément (signe E arrondi à l'envers)", subset: 'est inclus dans (signe en forme de C)',
+      subseteq: 'est inclus ou égal à (signe C avec un trait dessous)',
+      subsetneq: 'est strictement inclus dans (signe C avec un trait barré dessous)', supset: "contient (signe C à l'envers)",
+      supseteq: "contient ou égale (signe C à l'envers avec un trait dessous)", cup: 'union (signe U)',
       cap: "inter (signe U à l'envers)", setminus: 'privé de (une barre oblique inversée)',
       emptyset: "l'ensemble vide (un zéro barré)", forall: "pour tout (signe A à l'envers)",
       exists: "il existe (signe E à l'envers)", nexists: "il n'existe pas (signe E à l'envers barré)",

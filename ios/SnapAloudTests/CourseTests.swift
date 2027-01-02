@@ -256,4 +256,13 @@ final class CodeToolTests: XCTestCase {
         }
         XCTAssertEqual(StubGemini.asked.count, 1)
     }
+
+    /// One model stops because its text was too close to a known one: the next model is asked.
+    func testAnotherModelIsAskedWhenOneStopsByItself() async throws {
+        let stopped = #"data: {"candidates":[{"finishReason":"RECITATION"}]}"# + "\n\n"
+        let client = GeminiClient(session: StubGemini.session([(200, stopped), (200, answer)]))
+        let result = try await ask(client, compute: false)
+        XCTAssertFalse(result.text.isEmpty)
+        XCTAssertEqual(StubGemini.models, GeminiTier.smart.prefix(2).map(\.model))
+    }
 }

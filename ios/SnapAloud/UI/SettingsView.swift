@@ -123,6 +123,14 @@ struct SettingsView: View {
                             Text(L10n.t("paceFast")).tag(WritingPace.fast)
                         }
                     }
+                    if settings.dictation || settings.simpleSymbols {
+                        Picker(L10n.t("asidePace"), selection: $settings.asidePace) {
+                            Text(L10n.t("asideSame")).tag(AsidePace.same)
+                            Text(L10n.t("asideFaster")).tag(AsidePace.faster)
+                            Text(L10n.t("asideFast")).tag(AsidePace.fast)
+                            Text(L10n.t("asideOnce")).tag(AsidePace.once)
+                        }
+                    }
                     Picker(L10n.t("codeVoice"), selection: $settings.codeVoice) {
                         Text(L10n.t("codeVoiceMixed")).tag(CodeVoice.mixed)
                         Text(L10n.t("codeVoiceAnswer")).tag(CodeVoice.answer)
@@ -170,6 +178,7 @@ struct SettingsView: View {
             .onDisappear { if keyDraft != model.apiKey { model.saveKey(keyDraft) } }   // swiped down
             .onChange(of: settings.rate) { _, _ in model.applyVoiceSettings() }
             .onChange(of: settings.writingPace) { _, _ in model.applyVoiceSettings() }
+            .onChange(of: settings.asidePace) { _, _ in model.applyVoiceSettings() }
             .onChange(of: settings.voiceFr) { _, _ in model.applyVoiceSettings() }
             .onChange(of: settings.voiceEn) { _, _ in model.applyVoiceSettings() }
         }
@@ -178,7 +187,7 @@ struct SettingsView: View {
     /// The voice section's notes, then how to get a natural voice (or that one is there).
     /// (one joined list: a chain of + is too slow for the compiler to type-check)
     private var voiceFooter: String {
-        var notes = ["wordPauseHint", "allowSpeakerHint", "simpleSymbolsHint", "dictationHint", "codeVoiceHint", "termVoiceHint", "repeatHint"]
+        var notes = ["wordPauseHint", "allowSpeakerHint", "simpleSymbolsHint", "dictationHint", "asideHint", "codeVoiceHint", "termVoiceHint", "repeatHint"]
             .map { L10n.t($0) }
         notes.append(model.basicVoiceLangs.isEmpty ? L10n.t("voiceTip") : VoiceHelp.notice(for: model.basicVoiceLangs))
         return notes.joined(separator: "\n\n")

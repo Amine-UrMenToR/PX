@@ -53,6 +53,8 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     var rate: Double = 1
     /// Multiplies the dictation pauses (time to write): slower or faster writers.
     var writingFactor: Double = 1
+    /// How the words that nobody writes are said (what a sign looks like, "Fin du tableau.").
+    var asidePace = AsidePace.faster
     /// Seconds of silence after each word, to write it down or think; 0: normal reading. (The
     /// speaking rate is something else: how fast the words themselves are said.)
     private(set) var wordPause: TimeInterval = 0
@@ -82,6 +84,10 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         let delay: TimeInterval
         /// A dictation group: after a pause it is said again whole, to be written down.
         let slow: Bool
+        /// The words nobody writes, how fast they are said, and whether once is enough.
+        let asides: [String]
+        let asideRate: Float
+        let asidesOnce: Bool
     }
 
     private let synthesizer = AVSpeechSynthesizer()
@@ -114,7 +120,10 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         let base = Double(AVSpeechUtteranceDefaultSpeechRate)
         // Dictation: 60 % of the chosen speed, then the time to write the group down.
         let speed = rate * (piece.slow ? 0.6 : 1)
-        let rateValue = min(max(base * speed, Double(AVSpeechUtteranceMinimumSpeechRate)), Double(AVSpeechUtteranceMaximumSpeechRate))
+        let within = { (r: Double) in min(max(r, Double(AVSpeechUtteranceMinimumSpeechRate)), Double(AVSpeechUtteranceMaximumSpeechRate)) }
+        let rateValue = within(base * speed)
+        let asideRate = asidePace.factor.map { max(rateValue, within(base * rate * $0)) } ?? rateValue
+        let onlyAside = piece.asides.contains(piece.text)
         let starting = !isSpeaking
         var free = true
         if starting {
@@ -130,10 +139,10 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             chosen[part.lang] = partVoice
             let last = k == parts.count - 1
             var delay: TimeInterval = 0
-            if last { delay = piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor) : piece.isHeading ? 0.45 : 0.08 }
+            if last { delay = piece.slow ? Self.writingDelay(pause: piece.pause, factor: writingFactor, atLeast: onlyAside ? 0.3 : 0.9) : piece.isHeading ? 0.45 : 0.08 }
             let lead: TimeInterval = k == 0 && piece.isHeading && !script.isEmpty ? 0.6 : 0
             script.append(Line(pieceId: piece.id, text: part.text, voice: partVoice, rate: Float(rateValue), lead: lead, delay: delay,
-                               slow: piece.slow))
+                               slow: piece.slow, asides: piece.asides, asideRate: Float(asideRate), asidesOnce: asidePace == .once))
             // (paused, or about to start again after a jump: every line from the position is
             // queued when the reading goes on, this one included)
             if !restartScheduled && !held { enqueue(line: script.count - 1, from: 0) }
@@ -145,13 +154,17 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private func enqueue(line index: Int, from offset: Int) {
         let line = script[index]
         let french = line.voice?.language.lowercased().hasPrefix("fr") ?? false
-        let chunks = Self.chunks(of: line.text, from: offset, wordByWord: wordPause > 0, french: french)
+        var chunks = Self.chunks(of: line.text, from: offset, wordByWord: wordPause > 0, french: french, asides: line.asides)
+        if line.asidesOnce {
+            let needed = chunks.filter { chunk in chunk.aside.map { !wasSaid($0, before: chunk.offset, line: index) } ?? true }
+            if !needed.isEmpty { chunks = needed }
+        }
         for (k, chunk) in chunks.enumerated() {
             let utterance = NumberedUtterance(string: Self.sayable(chunk.text, french: french))
             lastNumber += 1
             utterance.number = lastNumber
             utterance.voice = line.voice
-            utterance.rate = chunk.number ? max(line.rate * 0.85, AVSpeechUtteranceMinimumSpeechRate) : line.rate
+            utterance.rate = chunk.aside != nil ? line.asideRate : chunk.number ? max(line.rate * 0.85, AVSpeechUtteranceMinimumSpeechRate) : line.rate
             if k == 0 && chunk.offset == 0 { utterance.preUtteranceDelay = line.lead }
             // (the time to write a dictation group is never cut short)
             let gap = chunk.number && wordPause == 0 && k < chunks.count - 1 ? (line.slow ? 0.55 : 0.35) : Self.gap(after: chunk.text, pause: wordPause)
@@ -160,6 +173,14 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             pending += 1
             synthesizer.speak(utterance)
         }
+    }
+
+    /// What this sign looks like was said already in this reading. (A whole line of help, "Fin du tableau.", is always said.)
+    private func wasSaid(_ aside: String, before offset: Int, line index: Int) -> Bool {
+        let text = script[index].text
+        if aside == text { return false }
+        return script[..<index].contains { $0.text.contains(aside) }
+            || (text as NSString).range(of: aside, options: .literal, range: NSRange(location: 0, length: min(offset, text.utf16.count))).location != NSNotFound
     }
 
     /// French words with the same sound without their accent.
@@ -201,6 +222,50 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         var text: String
         /// A part of a long number ("123 millions, 456 mille, 789"): said slower, with a silence after it.
         var number = false
+        /// Words that nobody writes: the description they are (or belong to).
+        var aside: String?
+    }
+
+    /// The same, with the words nobody writes ("(signe C avec un trait dessous)") on their own, whole even when there is a
+    /// pause between words: they are said at their own speed.
+    nonisolated static func chunks(of text: String, from offset: Int, wordByWord: Bool, french: Bool, asides: [String]) -> [Chunk] {
+        let found = ranges(of: asides, in: text)
+        guard !found.isEmpty else { return chunks(of: text, from: offset, wordByWord: wordByWord, french: french) }
+        let units = Array(text.utf16)
+        var out: [Chunk] = []
+        var i = min(max(0, offset), units.count)
+        func plain(upTo end: Int) {
+            while i < end && isSpace(units[i]) { i += 1 }
+            guard i < end else { return }
+            out += chunks(of: String(decoding: units[..<end], as: UTF16.self), from: i, wordByWord: wordByWord, french: french)
+            i = end
+        }
+        for (range, aside) in found where range.upperBound > i {
+            plain(upTo: range.lowerBound)
+            out.append(Chunk(offset: i, text: String(decoding: units[i..<range.upperBound], as: UTF16.self), aside: aside))
+            i = range.upperBound
+        }
+        plain(upTo: units.count)
+        return out.isEmpty ? chunks(of: text, from: offset, wordByWord: wordByWord, french: french) : out
+    }
+
+    /// Where the asides are in a text (UTF-16), in order, each with the punctuation stuck to its end.
+    nonisolated private static func ranges(of asides: [String], in text: String) -> [(range: Range<Int>, aside: String)] {
+        let whole = text as NSString
+        var found: [(range: Range<Int>, aside: String)] = []
+        for aside in asides.sorted(by: { $0.utf16.count > $1.utf16.count }) where !aside.isEmpty {
+            var from = 0
+            while from < whole.length {
+                let hit = whole.range(of: aside, options: .literal, range: NSRange(location: from, length: whole.length - from))
+                guard hit.location != NSNotFound else { break }
+                var end = hit.location + hit.length
+                from = end
+                while end < whole.length, ",;:.!?…".utf16.contains(whole.character(at: end)) { end += 1 }
+                let range = hit.location..<end
+                if !found.contains(where: { $0.range.overlaps(range) }) { found.append((range, aside)) }
+            }
+        }
+        return found.sorted { $0.range.lowerBound < $1.range.lowerBound }
     }
 
     /// What to say of `text` from `offset`: the rest of it, or its words one by one. Always at least
@@ -322,10 +387,13 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     func stayPaused() { heldByInterruption = false }
 
     /// Goes on with a paused reading from the word where it stopped; a dictation group from its
-    /// start, to be written down again.
-    func resume() {
+    /// start, to be written down again. `back`: a few words earlier, when the last ones may not have been heard.
+    func resume(back words: Int = 0) {
         guard isPaused else { return }
         var from = position
+        if words > 0, from.line < script.count, let earlier = Self.step([script[from.line].text], from: Position(line: 0, offset: from.offset), words: -words) {
+            from.offset = earlier.offset         // (never before the start of its sentence)
+        }
         if from.line < script.count && script[from.line].slow { from.offset = 0 }
         restart(at: from)
     }
@@ -443,9 +511,9 @@ final class Speaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     /// Seconds of silence after a dictation piece: its writing time scaled by the writing pace,
-    /// never under 0.9 s (time to start typing a code line) nor over 30 s.
-    nonisolated static func writingDelay(pause: Double, factor: Double) -> TimeInterval {
-        min(30, max(0.9, pause * factor))
+    /// never under 0.9 s (time to start typing a code line) nor over 30 s. Less after words that nobody writes.
+    nonisolated static func writingDelay(pause: Double, factor: Double, atLeast: Double = 0.9) -> TimeInterval {
+        min(30, max(atLeast, pause * factor))
     }
 
     // MARK: voices

@@ -13,13 +13,17 @@ import { buildPrompt, buildCheck, readCheck, buildDecision } from './prompt.js';
 const VOICES = new Set(['answer', 'mixed', 'english']);
 /** Who says the English terms of a French answer: 'answer' (its voice), 'english', or unset (as code). */
 const termVoiceOf = (v) => (v === 'answer' || v === 'english' ? v : undefined);
-function piece(md, { text, slow, pause, segments }) {
-  return segments ? { md, text, slow, pause, segments } : { md, text, slow, pause };
+function piece(md, { text, slow, pause, segments, asides }) {
+  const said = { md, text, slow, pause };
+  if (segments) said.segments = segments;
+  if (asides) said.asides = asides;
+  return said;
 }
 
 /**
- * Splits a complete answer into spoken pieces: [{md, text, slow, pause, segments?}] (pause: seconds
- * to write, in dictation; segments: [{text, lang}] when code words are said by another voice).
+ * Splits a complete answer into spoken pieces: [{md, text, slow, pause, segments?, asides?}] (pause: seconds
+ * to write, in dictation; segments: [{text, lang}] when code words are said by another voice; asides: the
+ * words of the text that nobody writes, like what a sign looks like).
  */
 function speakPieces(markdown, lang, dictation = false, codeVoice = 'answer', shapes = false, termVoice, course = '') {
   const voices = VOICES.has(codeVoice) ? codeVoice : 'answer';

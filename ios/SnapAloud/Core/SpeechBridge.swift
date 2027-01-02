@@ -20,13 +20,15 @@ struct SpokenPiece: Identifiable, Equatable {
     /// When code words are said by another voice: `text` in turn by each voice, with no pause
     /// between them. Empty: all of `text` in the voice of `lang`.
     var segments: [VoiceSegment] = []
+    /// The words of `text` that nobody writes: "(signe C avec un trait dessous)", or all of "Fin du tableau.".
+    var asides: [String] = []
 
     /// The name of a question or an exercise ("### Exercice 2, question 1 a)").
     var isHeading: Bool { markdown.range(of: "^#{1,6} ", options: .regularExpression) != nil }
 
     /// The same words at the normal pace, without the writing pause (the second reading, to check).
     var atNormalPace: SpokenPiece {
-        SpokenPiece(id: id, markdown: markdown, text: text, lang: lang, slow: false, pause: 0, segments: segments)
+        SpokenPiece(id: id, markdown: markdown, text: text, lang: lang, slow: false, pause: 0, segments: segments, asides: asides)
     }
 }
 
@@ -46,7 +48,7 @@ struct Course: Identifiable, Hashable {
 typealias AIPrompt = (system: String, user: String, lang: String, compute: Bool, check: Bool)
 
 /// One spoken part of the answer, as the JavaScript engine hands it over.
-typealias SpeechPart = (markdown: String, text: String, slow: Bool, pause: Double, segments: [VoiceSegment])
+typealias SpeechPart = (markdown: String, text: String, slow: Bool, pause: Double, segments: [VoiceSegment], asides: [String])
 
 /// Runs the web app's tested LaTeX-to-speech code (Resources/snapspeech.js) in JavaScriptCore,
 /// so maths is spoken exactly the same way in the iPhone app. Use from the main actor only.
@@ -193,7 +195,8 @@ final class SpeechStream {
                 return VoiceSegment(text: words, lang: (s["lang"] as? String) == "fr" ? "fr" : "en")
             }
             return (markdown: dict["md"] as? String ?? text, text: text, slow: (dict["slow"] as? Bool) ?? false,
-                    pause: (dict["pause"] as? NSNumber)?.doubleValue ?? 0, segments: segments)
+                    pause: (dict["pause"] as? NSNumber)?.doubleValue ?? 0, segments: segments,
+                    asides: dict["asides"] as? [String] ?? [])
         }
     }
 }

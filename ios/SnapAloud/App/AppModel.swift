@@ -99,6 +99,10 @@ final class AppModel: ObservableObject {
     /// The reading was paused because the headphones went away (not by a press): it resumes
     /// when they're back (Settings › resume when headphones reconnect).
     private var pausedByDisconnect = false
+    /// Whether headphones went away, and what that means for the sound (see HeadphoneWatch).
+    private var headphones = HeadphoneWatch()
+    /// They are back: the reading goes on in a moment, once they can be heard.
+    private var returning: Task<Void, Never>?
     /// "Read again at the end": repeats still to do, what to repeat (nil = the current answer).
     private var repeatsLeft = 0
     private var repeatList: [SpokenPiece]?
@@ -139,8 +143,9 @@ final class AppModel: ObservableObject {
         // Turning "Also speak through the iPhone speaker" off takes effect at once, even mid-answer.
         // (@Published sends before the value is stored, hence the hop.)
         settings.$allowSpeaker.removeDuplicates().dropFirst().sink { [weak self] allowed in
-            guard !allowed else { return }
-            Task { @MainActor in self?.speakerNoLongerAllowed() }
+            Task { @MainActor in
+                if allowed { self?.headphones.askedToPlay() } else { self?.speakerNoLongerAllowed() }
+            }
         }.store(in: &bag)
         // The pause between words, from the main page or Settings: a moment after the last change
         // (holding + changes it many times), so the reading starts again from its word only once.
@@ -226,6 +231,7 @@ final class AppModel: ObservableObject {
     func applyVoiceSettings() {
         speaker.rate = settings.rate
         speaker.writingFactor = settings.writingPace.factor
+        speaker.asidePace = settings.asidePace
         speaker.preferredVoices = ["fr": settings.voiceFr, "en": settings.voiceEn]
     }
 
@@ -454,7 +460,7 @@ final class AppModel: ObservableObject {
             return
         }
         if fromButton && photos.map(\.key) == answeredKeys && !pieces.isEmpty && !busy {
-            replay()
+            replay(asked: false)
             return
         }
         let cue: String? = fromButton
@@ -695,7 +701,7 @@ final class AppModel: ObservableObject {
     private func say(_ piece: SpeechPart, lang: String, aloud: Bool = true) {
         nextPieceID += 1
         let spoken = SpokenPiece(id: nextPieceID, markdown: piece.markdown, text: piece.text, lang: lang, slow: piece.slow,
-                                 pause: piece.pause, segments: piece.segments)
+                                 pause: piece.pause, segments: piece.segments, asides: piece.asides)
         pieces.append(spoken)
         if aloud { speak([spoken]) }
     }
@@ -713,6 +719,9 @@ final class AppModel: ObservableObject {
     /// ("toggle"), next and previous can be changed: a lone "play" or "pause" comes from AirPods
     /// put in or taken out, or from the lock screen, and always just plays or pauses.
     func handlePresses(_ count: Int, kind: RemoteControl.Kind = .toggle) {
+        // (earbuds that just went away: their last touch must not start the sound on the iPhone)
+        audio.refreshRoute()
+        if !audio.isPrivateOutput && headphones.pressIsTheLoss() { return }
         let action = kind == .toggle || count > 1 ? settings.pressAction(count) : .usual
         switch action {
         case .back: goBack()
@@ -739,14 +748,23 @@ final class AppModel: ObservableObject {
         if count <= 1 {
             switch kind {
             case .pause:
-                if speaker.isSpeaking && !speaker.isPaused { togglePause() }
-                pausedByDisconnect = false       // taken out: put back in sends "play"
+                // (already paused because they went away: that stays so, and it goes on when they're back)
+                if speaker.isSpeaking && !speaker.isPaused {
+                    togglePause()
+                    headphones.paused(sentAlone: true)
+                }
                 return
             case .play:
+                // (put back in: the reading goes on in a moment, when they can be heard)
+                if returning != nil && pausedByDisconnect && settings.resumeOnReconnect { return }
                 if speaker.isPaused { togglePause(); return }
                 if speaker.isSpeaking { return }
             case .toggle:
-                if speaker.isSpeaking || speaker.isPaused { togglePause(); return }
+                if speaker.isSpeaking || speaker.isPaused {
+                    togglePause()
+                    if speaker.isPaused { headphones.paused(sentAlone: false) }
+                    return
+                }
             }
             // still writing the answer, or waiting for headphones: nothing to start yet
             if job != nil || busy || !pendingSpeech.isEmpty { return }
@@ -793,10 +811,11 @@ final class AppModel: ObservableObject {
     // MARK: speaking only through headphones, earbuds or glasses
 
     /// True when audio would go to headphones, earbuds, glasses or another Bluetooth/wired
-    /// device — or when the person allowed the iPhone speaker in Settings.
+    /// device — or when the person allowed the iPhone speaker in Settings (not by itself after
+    /// headphones went away: then only once they press play).
     var canSpeak: Bool {
         audio.refreshRoute()
-        return audio.isPrivateOutput || settings.allowSpeaker
+        return headphones.mayPlay(isPrivate: audio.isPrivateOutput, speakerAllowed: settings.allowSpeaker)
     }
 
     /// Speaks now if allowed; otherwise keeps the pieces until headphones are connected.
@@ -820,7 +839,7 @@ final class AppModel: ObservableObject {
         } else {
             if pendingSince == nil { pendingSince = Date() }
             pendingSpeech.append(contentsOf: list)
-            headphoneNote = L10n.t("needHeadphones")
+            headphoneNote = waitingNote("needHeadphones")
             holdForHeadphones()
         }
     }
@@ -851,21 +870,43 @@ final class AppModel: ObservableObject {
     }
 
     private func privateOutputChanged(_ isPrivate: Bool) {
+        returning?.cancel()
+        returning = nil
         if isPrivate {
-            // Headphones or glasses are back: the reading they interrupted goes on from the word
-            // where it stopped, then what came in meanwhile (if it's recent).
-            if pausedByDisconnect && settings.resumeOnReconnect && speaker.isPaused { speaker.resume() }
-            pausedByDisconnect = false
-            let waiting = pendingSpeech
-            let fresh = pendingIsFresh
-            pendingSpeech = []
-            pendingSince = nil
-            headphoneNote = ""
-            if fresh && !waiting.isEmpty { speak(waiting) } else { releaseHold() }
-        } else if speaker.isSpeaking || speaker.isPaused {
-            // Disconnected mid-answer: pause at once, even when the iPhone speaker is allowed.
-            pauseUntilHeadphones()
+            headphones.cameBack()
+            returning = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(HeadphoneWatch.settle * 1_000_000_000))
+                guard let self, !Task.isCancelled else { return }
+                self.returning = nil
+                self.audio.refreshRoute()
+                if self.audio.isPrivateOutput { self.headphonesAreBack() }   // (gone again: that is reported too)
+            }
+        } else {
+            // Disconnected: pause at once, even when the iPhone speaker is allowed.
+            if speaker.isPaused && !speaker.heldByInterruption && headphones.pauseWasTheLoss() { pausedByDisconnect = true }
+            headphones.wentAway()
+            if speaker.isSpeaking || speaker.isPaused { pauseUntilHeadphones() }
         }
+    }
+
+    /// Headphones or glasses are back: the reading they interrupted goes on from a few words before
+    /// the place where it stopped, then what came in meanwhile (if it's recent).
+    private func headphonesAreBack() {
+        if pausedByDisconnect && settings.resumeOnReconnect && speaker.isPaused && !speaker.heldByInterruption {
+            speaker.resume(back: HeadphoneWatch.wordsBack)
+        }
+        pausedByDisconnect = false
+        let waiting = pendingSpeech
+        let fresh = pendingIsFresh
+        pendingSpeech = []
+        pendingSince = nil
+        headphoneNote = ""
+        if fresh && !waiting.isEmpty { speak(waiting) } else { releaseHold() }
+    }
+
+    /// Why nothing is heard, and how to hear it on the iPhone when its speaker is allowed.
+    private func waitingNote(_ key: String) -> String {
+        L10n.t(key) + (settings.allowSpeaker ? " " + L10n.t("playHere") : "")
     }
 
     /// Pauses the reading (mid-word) until headphones are back; a reading already paused by a press
@@ -875,7 +916,7 @@ final class AppModel: ObservableObject {
             speaker.pauseNow()
             pausedByDisconnect = true
         }
-        if pausedByDisconnect { headphoneNote = L10n.t("pausedNoHeadphones") }
+        if pausedByDisconnect { headphoneNote = waitingNote("pausedNoHeadphones") }
         holdForHeadphones()
     }
 
@@ -921,6 +962,7 @@ final class AppModel: ObservableObject {
     /// Play/pause on screen. With only the iPhone speaker there (and not allowed), resuming waits
     /// for headphones instead.
     func togglePause() {
+        if speaker.isPaused { headphones.askedToPlay() }
         if speaker.isPaused && !canSpeak {
             pausedByDisconnect = true
             pauseUntilHeadphones()
@@ -945,6 +987,7 @@ final class AppModel: ObservableObject {
     /// Goes back a few words (Settings › go back by) and reads on from there; pressed again, further
     /// back. With nothing being read, reads the end of the last answer again.
     func goBack() {
+        headphones.askedToPlay()
         guard canSpeak else {
             if speaker.isPaused { pausedByDisconnect = true; pauseUntilHeadphones() }
             return
@@ -957,6 +1000,7 @@ final class AppModel: ObservableObject {
 
     /// Skips ahead a few words.
     func skipAhead() {
+        headphones.askedToPlay()
         guard canSpeak, speaker.isSpeaking else { return }
         pausedByDisconnect = false
         speaker.jump(words: settings.wordStep)
@@ -977,7 +1021,9 @@ final class AppModel: ObservableObject {
         if working { status = L10n.t("stopped") }
     }
 
-    func replay(_ list: [SpokenPiece]? = nil) {
+    /// `asked`: with the button on screen; otherwise, after headphones went away, it waits for them.
+    func replay(_ list: [SpokenPiece]? = nil, asked: Bool = true) {
+        if asked { headphones.askedToPlay() }
         speaker.stop()
         pausedByDisconnect = false
         pendingSpeech = []
@@ -1024,6 +1070,7 @@ final class AppModel: ObservableObject {
 
     /// Reads a short sentence in the given language (the voice test in Settings).
     func testVoice(lang: String) {
+        headphones.askedToPlay()
         guard let bridge else { return }
         let saved = L10n.language
         L10n.language = lang
@@ -1038,6 +1085,7 @@ final class AppModel: ObservableObject {
 
     /// Reads a line of code the way "Voice for code" is set (the sample in Settings), in the app's language.
     func testCodeVoice() {
+        headphones.askedToPlay()
         guard let bridge else { return }
         let lang = L10n.language == "fr" ? "fr" : "en"
         let sample = "```javascript\ndocument.getElementById(\"titre\").style.color = \"red\"; // le titre en rouge\n```"
@@ -1046,7 +1094,7 @@ final class AppModel: ObservableObject {
         guard canSpeak else { headphoneNote = L10n.t("needHeadphones"); return }
         for part in bridge.pieces(of: sample, lang: lang, codeVoice: settings.codeVoice.rawValue) {
             nextPieceID += 1
-            speaker.speak(SpokenPiece(id: nextPieceID, markdown: part.markdown, text: part.text, lang: lang, segments: part.segments))
+            speaker.speak(SpokenPiece(id: nextPieceID, markdown: part.markdown, text: part.text, lang: lang, segments: part.segments, asides: part.asides))
         }
     }
 

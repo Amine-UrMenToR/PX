@@ -321,9 +321,9 @@ final class GeminiClient {
         return classify(status: (error["code"] as? Int) ?? 500, body: jsonString(["error": error]))
     }
 
-    /// Why an answer can stop without a word: these are refusals. The others (a calculation that went
-    /// wrong, for example) are worth asking again.
-    private static let refusals: Set<String> = ["SAFETY", "RECITATION", "LANGUAGE", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]
+    /// Why an answer can stop without a word: these are refusals, final for every model. The others (a
+    /// calculation that went wrong, a text one model was copying too closely) are worth asking again.
+    private static let refusals: Set<String> = ["SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]
 
     func streamOnce(apiKey: String, tier: GeminiTier, lean: Bool, compute: Bool = false, ultra: Bool = false,
                     system: String, prompt: String, imagesBase64: [String],
@@ -434,7 +434,7 @@ final class GeminiClient {
         if text.isEmpty {
             if let b = block { throw GeminiError(kind: .blocked, message: b) }
             if finish == "MAX_TOKENS" { throw GeminiError(kind: .empty, message: "MAX_TOKENS") }   // all spent thinking
-            if let f = finish, f != "STOP" { throw GeminiError(kind: compute && !Self.refusals.contains(f) ? .empty : .blocked, message: f) }
+            if let f = finish, f != "STOP" { throw GeminiError(kind: Self.refusals.contains(f) ? .blocked : .empty, message: f) }
             throw GeminiError(kind: .empty, message: "empty")
         }
         return GeminiResult(text: text, finishReason: finish, model: tier.model, fellBack: false, weak: tier.weak)

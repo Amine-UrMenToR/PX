@@ -172,7 +172,7 @@ test('simple symbols: each maths sign is also said by what it looks like, to be 
   const fr = (tex) => toSpeakable(tex, 'fr', { shapes: true });
   assert.equal(fr('$\\forall x \\in A, \\exists y \\notin B$'),
     "pour tout (signe A à l'envers) X appartenant à (signe E arrondi) A, il existe (signe E à l'envers) Y n'appartenant pas à (signe E arrondi barré) B.");
-  assert.equal(fr('$A \\cup B \\subseteq C$'), 'A union (signe U) B est inclus dans (signe C avec un trait dessous) C.');
+  assert.equal(fr('$A \\cup B \\subseteq C$'), 'A union (signe U) B est inclus ou égal à (signe C avec un trait dessous) C.');
   assert.equal(fr('$A \\cap B = \\emptyset$'), "A inter (signe U à l'envers) B égale l'ensemble vide (un zéro barré).");
   assert.equal(fr('$P \\Rightarrow Q$'), 'P implique (double flèche vers la droite) Q.');
   assert.equal(fr('$x \\leq 3$'), 'X est inférieur ou égal à (signe inférieur avec un trait dessous) 3.');

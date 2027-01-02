@@ -50,8 +50,8 @@ const SYM_CS = {
   Leftarrow: 'impliedby', impliedby: 'impliedby', Longleftarrow: 'impliedby',
   Leftrightarrow: 'iff', iff: 'iff', Longleftrightarrow: 'iff', mapsto: 'mapsto', longmapsto: 'mapsto',
   uparrow: 'up', nearrow: 'up', downarrow: 'down', searrow: 'down',
-  in: 'in', notin: 'notin', ni: 'ni', subset: 'subset', subseteq: 'subseteq', subsetneq: 'subset',
-  supset: 'supset', supseteq: 'supseteq', supsetneq: 'supset', cup: 'cup', cap: 'cap',
+  in: 'in', notin: 'notin', ni: 'ni', subset: 'subset', subseteq: 'subseteq', subsetneq: 'subsetneq', varsubsetneq: 'subsetneq',
+  supset: 'supset', supseteq: 'supseteq', supsetneq: 'supsetneq', varsupsetneq: 'supsetneq', cup: 'cup', cap: 'cap',
   setminus: 'setminus', smallsetminus: 'setminus', emptyset: 'emptyset', varnothing: 'emptyset',
   forall: 'forall', exists: 'exists', nexists: 'nexists', neg: 'not', lnot: 'not',
   land: 'wedge', wedge: 'wedge', lor: 'vee', vee: 'vee', oplus: 'oplus', otimes: 'otimes',
@@ -63,6 +63,9 @@ const SYM_CS = {
   nsubseteq: 'n.subseteq', nsupseteq: 'n.supseteq', nless: 'n.lt', ngtr: 'n.gt', nleq: 'n.le', ngeq: 'n.ge', nsim: 'n.sim', ncong: 'n.cong',
   nparallel: 'n.parallel', nRightarrow: 'n.implies', nLeftarrow: 'n.impliedby', nLeftrightarrow: 'n.iff',
   dagger: 'dagger', colon: 'colon', bmod: 'mod', mod: 'mod',
+  prec: 'prec', succ: 'succ', preceq: 'preceq', succeq: 'succeq', preccurlyeq: 'preceq', succcurlyeq: 'succeq',
+  complement: 'complement', odot: 'odot', ominus: 'ominus', uplus: 'uplus', veebar: 'xor', barwedge: 'nand', models: 'models', vDash: 'models', bowtie: 'bowtie',
+  square: 'square', Box: 'square', blacksquare: 'square', checkmark: 'check',
 };
 
 // single characters → symbol key
@@ -80,6 +83,28 @@ const SYM_CH = {
   '∞': 'infty', '∂': 'partial', '∇': 'nabla', '…': 'dots', '⋯': 'dots', '∴': 'therefore', '∵': 'because',
   '∠': 'angle', '△': 'triangle', '∥': 'parallel', '⊥': 'perp', '⊢': 'vdash', '∣': 'mid', '∤': 'ndivides', 'ℏ': 'hbar', 'ℓ': 'ell',
   '∘': 'circ', '†': 'dagger', '⊤': 'transposeMark',
+  // the same signs under other characters, and those seldom written: none may be left out
+  '⟷': 'leftrightarrow', '⟸': 'impliedby', '⟼': 'mapsto', '➔': 'to', '➜': 'to', '➝': 'to', '➞': 'to', '⇄': 'equilibrium', '⇆': 'equilibrium',
+  '⇋': 'equilibrium', '↪': 'hook', '∕': 'over', '⁄': 'over', '—': 'minus', '‑': 'minus', '‐': 'minus', '∗': 'times', '⁎': 'times', '⋆': 'star',
+  '•': 'cdot', '∊': 'in', '∍': 'ni', '∌': 'n.ni', '⊄': 'n.subset', '⊅': 'n.supset', '⊈': 'n.subseteq', '⊉': 'n.supseteq', '⊊': 'subsetneq',
+  '⊋': 'supsetneq', '≢': 'n.equiv', '≉': 'n.approx', '≄': 'n.approx', '≁': 'n.sim', '≇': 'n.cong', '≮': 'n.lt', '≯': 'n.gt', '≰': 'n.le',
+  '≱': 'n.ge', '≦': 'le', '≧': 'ge', '∦': 'n.parallel', '⇏': 'n.implies', '⇍': 'n.impliedby', '⇎': 'n.iff', '↛': 'n.to', '≔': 'assign',
+  '≜': 'equals', '≝': 'equals', '≐': 'equals', '∽': 'sim', '∶': 'colon', '⋮': 'dots', '⋱': 'dots', '⋰': 'dots', '‥': 'dots', '‰': 'permille',
+  '≺': 'prec', '≻': 'succ', '≼': 'preceq', '≽': 'succeq', '⊙': 'odot', '⊖': 'ominus', '⊎': 'uplus', '⊻': 'xor', '⊼': 'nand', '⊽': 'nor',
+  '⊨': 'models', '⋈': 'bowtie', '□': 'square', '■': 'square', '∎': 'square', '✕': 'times', '✖': 'times', '✓': 'check', '✔': 'check', '✗': 'cross', '✘': 'cross',
+};
+// … in a sentence: not the marks of a list, a dash, a hyphen (an arrow up is not "augmente" there)
+const PLAIN_SIGNS = new RegExp(`[${Object.keys(SYM_CH).filter((c) => c > '\u00BE' && !/[–—‑‐·⋅∙…⋮⋱⋰‥•□■∎†⊤∗⁎⋆↑↓✓✔✗✘∶]/.test(c)).join('')}°]`, 'g');
+// a sign without words: said so, a formula with a hole would be written wrong
+const UNKNOWN_SIGN = /[\u2190-\u22FF\u27F0-\u27FF\u2A00-\u2AFF]/;
+// 𝔼, ℙ, 𝒫, ℱ: a letter in another style
+const STYLED = /[\u2102-\u2131\u{1D400}-\u{1D7FF}]/u;
+const styledLetter = (c) => {
+  const plain = STYLED.test(c) ? c.normalize('NFKC') : c, at = c.codePointAt(0);
+  if (plain === c || !/^[A-Za-z]$/.test(plain)) return null;
+  const script = /[ℬℰℱℋℐℒℳℛ]/.test(c) || (at >= 0x1D49C && at <= 0x1D503), double = /[ℂℍℕℙℚℝℤ]/.test(c) || (at >= 0x1D538 && at <= 0x1D56B);
+  const letter = { t: 'id', v: plain };
+  return script || double ? { t: 'font', k: script ? 'mathcal' : 'mathbb', body: [letter] } : letter;
 };
 
 const BIGOP_CS = {
@@ -87,7 +112,7 @@ const BIGOP_CS = {
   bigcup: 'bigcup', bigcap: 'bigcap', bigoplus: 'bigoplus', bigotimes: 'bigotimes', bigvee: 'bigvee', bigwedge: 'bigwedge',
   intop: 'int', smallint: 'int',
 };
-const BIGOP_CH = { '∑': 'sum', '∏': 'prod', '∫': 'int', '∬': 'iint', '∭': 'iiint', '∮': 'oint', '⋃': 'bigcup', '⋂': 'bigcap' };
+const BIGOP_CH = { '⋁': 'bigvee', '⋀': 'bigwedge', '∐': 'coprod', '∑': 'sum', '∏': 'prod', '∫': 'int', '∬': 'iint', '∭': 'iiint', '∮': 'oint', '⋃': 'bigcup', '⋂': 'bigcap' };
 
 const FN_CS = new Set(['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'arcsin', 'arccos', 'arctan', 'arccot', 'sinh', 'cosh',
   'tanh', 'coth', 'log', 'ln', 'lg', 'exp', 'det', 'gcd', 'lcm', 'max', 'min', 'sup', 'inf', 'lim', 'limsup', 'liminf',
@@ -139,7 +164,7 @@ const VULGAR = { '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/
 
 const NEGATED = { equals: 'ne', in: 'notin', exists: 'nexists', mid: 'ndivides', divides: 'ndivides' };
 // ⊄, ⊉, ≢, ⇏ …: 'n.subset' is said as the negation of 'subset' ("n'est pas inclus dans")
-for (const k of ['subset', 'subseteq', 'supset', 'supseteq', 'ni', 'lt', 'gt', 'le', 'ge', 'approx', 'equiv', 'sim', 'cong', 'propto',
+for (const k of ['subset', 'subseteq', 'supset', 'supseteq', 'subsetneq', 'supsetneq', 'prec', 'succ', 'models', 'ni', 'lt', 'gt', 'le', 'ge', 'approx', 'equiv', 'sim', 'cong', 'propto',
   'to', 'implies', 'impliedby', 'iff', 'parallel', 'perp']) NEGATED[k] = 'n.' + k;
 // symbols that behave like a noun or a postfix mark: a minus sign after one of these is a subtraction
 // the names of laws as a course shortens them: X ⇝ \text{Bin}(n ; p)
@@ -149,7 +174,8 @@ const LAW_NAMES = [[/^Bern?(?:oulli)?$/i, 'Bern'], [/^(?:Bin(?:om(?:iale?|ial)?)
 const NOUN_SYMS = new Set(['infty', 'emptyset', 'dots', 'degrees', 'percent', 'factorial', 'prime', 'hbar', 'ell', 'star', 'dagger']);
 const ADDITIVE = new Set(['plus', 'minus', 'pm', 'mp']);
 const RELATIONS = new Set(['equals', 'lt', 'gt', 'le', 'ge', 'ne', 'approx', 'equiv', 'sim', 'cong', 'propto', 'll', 'gg',
-  'to', 'gets', 'leftrightarrow', 'implies', 'impliedby', 'iff', 'mapsto', 'vdash', 'assign', 'towards', 'givesBit', 'in', 'notin', 'ni', 'subset', 'subseteq', 'supset', 'supseteq']);
+  'to', 'gets', 'leftrightarrow', 'implies', 'impliedby', 'iff', 'mapsto', 'vdash', 'assign', 'towards', 'givesBit', 'in', 'notin', 'ni', 'subset', 'subseteq', 'supset', 'supseteq',
+  'subsetneq', 'supsetneq', 'prec', 'succ', 'preceq', 'succeq', 'models', 'bowtie']);
 for (const k of [...RELATIONS]) if (NEGATED[k]) RELATIONS.add(NEGATED[k]);
 const QUANTIFIERS = new Set(['forall', 'exists', 'nexists', 'existsOne']);
 // \text{si } (x, y) \in D, \text{l'arc } (i, j): a word of the sentence, not the name of a function
@@ -283,7 +309,7 @@ function mathsOfCode(code, letters) {
     .replace(/\*(?=\s*(?:[=≤≥≠),]|$))/g, '^{*}').replace(/\p{LC}{2,}/gu, (w) => `\\text{${w}}`);
 }
 const LINK_TEXT = /^(?:si|sinon|et|ou|où|pour|avec|sans|sur|dans|donc|car|alors|puis|quand|lorsque|comme|par|est|sont|soit|soient|entre|sauf|tout|tous|toute|toutes|chaque|if|else|otherwise|and|or|where|for|with|without|on|in|so|since|then|when|as|by|is|are|let|between|except|all|each|every|le|la|les|un|une|des|du|de|au|aux|the|an|of|at|to|from|arcs?|arêtes?|couples?|paires?|points?|sommets?|coins?|cases?|cellules?|edges?|pairs?|vertex|vertices|corners?|cells?)$/i;
-const INTERVAL_NEIGHBOURS = new Set(['in', 'notin', 'cup', 'cap', 'subset', 'subseteq', 'setminus']);
+const INTERVAL_NEIGHBOURS = new Set(['in', 'notin', 'cup', 'cap', 'subset', 'subseteq', 'subsetneq', 'n.subset', 'n.subseteq', 'setminus']);
 const FUNC_LETTERS = new Set(['f', 'g', 'h', 'F', 'G', 'H', 'P', 'E', '\\phi', '\\psi']);
 // indices typed as letters that are words: x_{max}, P_{tot}
 const INDEX_WORDS = new Set(['max', 'min', 'tot', 'moy', 'obs', 'sup', 'inf', 'ref', 'init', 'abs', 'rel']);
@@ -702,7 +728,13 @@ class Parser {
     if (BIGOP_CH[c]) return { t: 'bigop', k: BIGOP_CH[c] };
     if (UNICODE_GREEK[c]) return { t: 'greek', k: UNICODE_GREEK[c], up: c !== c.toLowerCase() };
     if (VULGAR[c]) { const [a, b] = VULGAR[c].split('/'); return { t: 'frac', n: [{ t: 'num', v: a }], d: [{ t: 'num', v: b }] }; }
-    if (/\p{L}/u.test(c)) return { t: 'id', v: c };
+    if (c === '∛' || c === '∜') return { t: 'sqrt', idx: [{ t: 'num', v: c === '∛' ? '3' : '4' }], body: this.parseArg() };
+    if (c === '∆') return { t: 'greek', k: 'delta', up: true };
+    if (c === '℘') return { t: 'font', k: 'mathcal', body: [{ t: 'id', v: 'P' }] };
+    if (c === '∁') return sym('complement');
+    if (/\p{Sc}/u.test(c)) return c === '$' ? null : { t: 'text', v: c };                 // 120 €
+    if (/\p{L}/u.test(c)) return styledLetter(c) || { t: 'id', v: c };
+    if (UNKNOWN_SIGN.test(c) || (c > '\u00BF' && /[\p{Sm}\p{So}]/u.test(c))) return sym('unknownSign');
     return null;                                        // ~ & $ " and anything else: silent
   }
 
@@ -976,7 +1008,7 @@ export function topicsOf(text, course = '') {
     network = many(NETWORK_WORDS) + many(NETWORK_NAMES) > many(GRAMMAR_WORDS) + many(GRAMMAR_NAMES);
     grammar = !network;
   }
-  const proba = chances || (!course && PROBA_WORDS.test(String(text || '')));
+  const proba = chances || (!course && (PROBA_WORDS.test(String(text || '')) || TYPED_LAW.test(String(text || ''))));
   const vertices = course === 'ro' || (!course && !proba && !grammar && !network && VERTEX_WORDS.test(String(text || '')));
   const logic = course === 'architecture' ? true : chances ? false : network || course === 'reseau' ? STRONG_LOGIC.test(String(text || ''))
     : isLogicTopic(proba ? String(text).replace(/de morgan/gi, ' ') : text);
@@ -997,6 +1029,8 @@ export function topicsOf(text, course = '') {
 const VERTEX_WORDS = /(?:^|[^\p{L}])(?:plus (?:courts?|longs?) chemins?|(?:shortest|longest) paths?|dijkstra|bellman|ford[- ]fulkerson|kruskal|arbres? couvrants?|spanning trees?|flots? max(?:imum|imal|imaux)?|max(?:imum|imal)? flow|simplexe|simplex (?:method|algorithm|tableaux?)|(?:m[ée]thode|algorithme|tableaux?) (?:du )?simplex|chemins? critiques?|critical path)(?!\p{L})/iu;
 // P(A), P(A ∩ B), P(X = 2), but not the parity P(A, B, C) of a circuit
 const PROBA_SIGNS = /(?:^|[^A-Za-z\\])P\s*(?:\\left\s*)?\(\s*(?:\\(?:overline|bar)\s*(?:\{[^{}]*\}|[A-Z])|[A-Z](?:_(?:\{[^{}]*\}|\w))?)\s*(?:\\right\s*)?(?:\)|\\(?:cap|cup|mid|leq?|geq?)(?![A-Za-z])|[|=<>∩∪≤≥])/;
+/** "X ↪ B(10 ; 0,2)", "X ~ P(3)" typed without a formula: a variable and its law. */
+const TYPED_LAW = /(?:^|[^\p{L}\p{N}])[A-Z]\d? ?[~∼↪] ?(?:[BPGEUHN]|[ℬℰℋ𝒫𝒢𝒰𝒩𝓑𝓟𝓖𝓔𝓤𝓗𝓝]) ?\(/u;
 const PROBA_WORDS = /(?:^|[^\p{L}])(?:probabilit[ée]s?|probability|variables? al[ée]atoires?|random variables?|lois? (?:binomiale|de poisson|g[ée]om[ée]trique|exponentielle|uniforme|de bernoulli)|(?:binomial|poisson|geometric|exponential) distribution|tirages? (?:avec|sans) remise)(?!\p{L})/iu;
 const GRAMMAR_WORDS = new RegExp('(?:^|[^\\p{L}\\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:es?|on|a)' +
   '|analyses? (?:lexicales?|syntaxiques?|descendantes?|ascendantes?)|analyseurs? (?:lexica(?:l|ux)|syntaxiques?)|(?:lexical|syntax) analy[sz](?:is|ers?)' +
@@ -1560,6 +1594,21 @@ const GLUE = '\uE0D0';
 const ALL_CAPS = '\uE0D1', ALL_CAPS_FIRST = '\uE0D2';
 const CASE_WORD = /^(?:grand|petit|capital|small)$/i;
 /** How many words, for the length of a group: "grand X" is one. */
+/** Keeps the words that only show what a sign looks like ("(signe C avec un trait dessous)") in one: nobody writes them, so they don't count. */
+const ASIDE_GLUE = '\uE0D3';
+const ASIDES = {};
+/** Finds those words in a language: what the simple-symbols mode adds in parentheses after a sign's name. */
+function asidesIn(base) {
+  if (!ASIDES[base]) {
+    const { shapes } = getLocale(base);
+    const all = [...Object.values(shapes.w), ...Object.values(shapes.ops), shapes.barOne, shapes.barMany].flatMap((s) => s.match(/\([^()]*\)/g) || []);
+    const source = [...new Set(all)].sort((a, b) => b.length - a.length)
+      .map((s) => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{x}', '[^()]{1,120}'));
+    ASIDES[base] = new RegExp(source.join('|'), 'g');
+  }
+  return ASIDES[base];
+}
+
 const wordsIn = (s) => String(s).split(/[\s\uE0D0]+/).filter((w) => w && !CASE_WORD.test(w)).length;
 
 export function tidy(s) {
@@ -3358,7 +3407,7 @@ function lawLead(before) {
 }
 /** The same signs typed in other ways: [\![0, n]\!], \complement A, \#A, and B(10 ; 0,2) after "la loi". */
 function setSigns(tex, L, { proba = false, law = '' } = {}) {
-  let s = tex.replace(/\\(?:text|textrm|mathrm|mathit)\s*\{\s*log\s*\}(?=\s*_)/g, () => '\\log')
+  let s = tex.replace(/∁/g, '\\complement ').replace(/℃/g, '°C').replace(/\\(?:text|textrm|mathrm|mathit)\s*\{\s*log\s*\}(?=\s*_)/g, () => '\\log')
     .replace(/(?:\\left\s*)?\[\s*(?:\\!\s*)+(?:\\left\s*)?\[/g, '⟦').replace(/(?:\\right\s*)?\]\s*(?:\\!\s*)+(?:\\right\s*)?\]/g, '⟧')
     .replace(/(\^\s*\{?\s*)?\\complement(?![A-Za-z])\s*(?:_\s*(?:\{[^{}]*\}|\\[A-Za-z]+|\w))?\s*(?:\^\s*)?(\{[^{}]*\}|\([^()]*\)|\\(?:overline|bar)\s*\{[^{}]*\}|[A-Z](?![A-Za-z])(?:_\s*(?:\{[^{}]*\}|\w))?)/g,
       (all, above, set) => (above ? all : `${set[0] !== '{' ? set : /^\{\s*[A-Z]\s*\}$/.test(set) ? set.slice(1, -1).trim() : `(${set.slice(1, -1)})`}^{c}`));
@@ -3863,7 +3912,7 @@ function labelsAndClasses(text, proba) {
 }
 
 function replacePlainSymbols(line, sp, lang) {
-  let s = typedMinus(line, sp.w('minus'), sp.vertices);
+  let s = typedMinus(line.replace(/℃/g, '°C'), sp.w('minus'), sp.vertices);
   const word = (k) => ` ${sp.sw(k)} `;
   const power = (e) => {
     if (e === '2') return sp.tpl('squared', { b: '' }).trim();
@@ -3888,7 +3937,11 @@ function replacePlainSymbols(line, sp, lang) {
   s = s.replace(/[∑∏∫∬∭∮⋃⋂]/g, (c) => ` ${sp.tpl('opOf', { op: sp.op(BIGOP_CH[c]) })} `);
   s = s.replace(/(\d)\s*[·⋅∙]\s*(?=\d)/g, `$1 ${sp.w('times')} `).replace(/[·⋅∙]/g, ' ');
   s = s.replace(/∃\s*!/g, word('existsOne'));
-  s = s.replace(/[×÷±∓≤≥⩽⩾≠≈≃≡∼≅∝≪≫→⟶←⟵↔⇒⟹⇐⇔⟺↦∈∉∋⊂⊆⊃⊇∪∩∖∅∀∃∄¬∧∨⊕⊗∞∂∇∴∵∠△∥⊥⊢∣∤ℏℓ∘−°]/g, (c) => word(SYM_CH[c]));
+  s = s.replace(PLAIN_SIGNS, (c) => word(SYM_CH[c])).replace(/[∗⁎⋆]/g, word('star')).replace(/↑/g, word('arrowUp')).replace(/↓/g, word('arrowDown'))
+    .replace(/⌊([^⌊⌋\n]{1,60})⌋/g, (_, x) => ` ${sp.tpl('floor', { x })} `)
+    .replace(/⌈([^⌈⌉\n]{1,60})⌉/g, (_, x) => ` ${sp.tpl('ceil', { x })} `).replace(/[⋮⋱⋰⋯]/g, '…');
+  s = s.replace(/[\u2102-\u2131]|[\uD835][\uDC00-\uDFFF]/g, (c) => { const l = styledLetter(c); return l ? (l.v || l.body[0].v) : c; })
+    .replace(new RegExp(UNKNOWN_SIGN, 'g'), word('unknownSign'));
   if (!/^el\b/i.test(lang || '')) {
     s = s.replace(/(^|[^\u0370-\u03FF])([\u0391-\u03A9\u03B1-\u03C9ϕϵϑµ])(?![\u0370-\u03FF])/g,
       (m, pre, g) => (UNICODE_GREEK[g] ? `${pre} ${sp.greek(UNICODE_GREEK[g], g !== g.toLowerCase())} ` : m));
@@ -4372,6 +4425,9 @@ const TOGETHER = [
   [/ (vers|to) (?=\d(?:[\s\uE0D0]\d)+)/g, ` $1${GLUE}`],
   [/(^|[\s\uE0D0])(flèche|arrow) (vers|to) (?=\S)/g, `$1$2${GLUE}$3${GLUE}`],
   [/ (supérieur|inférieur) ou égal à (?=\S)/g, `${GLUE}$1${GLUE}ou${GLUE}égal${GLUE}à${GLUE}`],
+  [/ (n'est pas|est)( strictement)? inclus (dans|ou égal à) (?=\S)/g, (x) => x.replace(/ /g, GLUE)],
+  [/ (contient ou égale|contains or equals|contains the element|contient l'élément) (?=\S)/g, (x) => x.replace(/ /g, GLUE)],
+  [/ (is|is not)( strictly)? a subset of( or equal to)? (?=\S)/g, (x) => x.replace(/ /g, GLUE)],
   [/ (greater|less) than or equal to (?=\S)/g, `${GLUE}$1${GLUE}than${GLUE}or${GLUE}equal${GLUE}to${GLUE}`],
   [/ to the power of (?=\S)/g, `${GLUE}to${GLUE}the${GLUE}power${GLUE}of${GLUE}`],
   [/ (de|from) (\d+|[A-Z]) (à|to) (?=(?:\d+|[A-Z])(?![\p{L}\d]))/gu, ` $1${GLUE}$2${GLUE}$3${GLUE}`],
@@ -4438,7 +4494,10 @@ const LINK_WORD = /^(?:égale|fois|plus|moins|sur|et|ou|de|à|si|vers|donc|avec|
 
 export function dictationGroups(text, lang = 'en', max = 10) {
   const out = [];
-  const said = TOGETHER.reduce((s, [re, by]) => s.replace(re, by), String(text || ''));
+  const base = lang === 'fr' ? 'fr' : 'en';
+  const whole = String(text || '').replace(asidesIn(base), (x) => x.replace(/ /g, ASIDE_GLUE));
+  // (what a sign looks like stays with its name)
+  const said = TOGETHER.reduce((s, [re, by]) => s.replace(re, by), whole).replace(/ (?=\([^() ]*\uE0D3)/g, GLUE);
   for (const sentence of splitSpoken(said, 1)) {
     let cur = [], from = 0;                                                             // (where its last clause begins)
     const flush = () => { if (cur.length) out.push(cur.join(' ')); cur = []; from = 0; };
@@ -4469,7 +4528,7 @@ export function dictationGroups(text, lang = 'en', max = 10) {
     if (i + 1 < out.length) out.splice(i, 2, `${out[i]} ${out[i + 1]}`);
     else if (i) out.splice(i - 1, 2, `${out[i - 1]} ${out[i]}`);
   }
-  return out.map((group) => group.split(GLUE).join(' '));
+  return out.map((group) => group.split(GLUE).join(' ').split(ASIDE_GLUE).join(' '));
 }
 
 /**
@@ -4478,9 +4537,10 @@ export function dictationGroups(text, lang = 'en', max = 10) {
  * A plain word takes about 2 s more to write than to hear; a formula has about two spoken words
  * per written symbol ("est inclus dans" is ⊆), so far less per spoken word. `mathShare` (0 to 1)
  * is how much of the piece is formulas. One press on the earbuds pauses for more time.
+ * Words that only show what a sign looks like aren't written: no time for them.
  */
 export function writingPause(text, { code = false, mathShare = 0 } = {}) {
-  const words = String(text || '').split(/\s+/).filter(Boolean).length;
+  const words = String(text || '').replace(asidesIn('fr'), '').replace(asidesIn('en'), '').replace(/la lettre grecque |the Greek letter /g, '').split(/\s+/).filter(Boolean).length;
   if (code) return Math.min(10, Math.max(1.5, Math.round(words * 5) / 10));
   const perWord = 2 - 1.5 * Math.min(1, Math.max(0, mathShare));
   return Math.min(20, Math.max(1.5, Math.round(words * perWord * 10) / 10));
@@ -4746,17 +4806,32 @@ function readRows() {
   }
 }
 
+/** A part that tells how to write and isn't written itself ("Lettres en majuscules."): all of it is an aside. */
+const helper = (text, pause) => ({ text, slow: true, pause, asides: [text] });
+/** "Tableau à écrire : 3 colonnes, les titres et 2 lignes.": not written, but the lines of the table are drawn meanwhile. */
+const TABLE_SIZE = /^(?:Tableau à écrire|Table to write)\s?: (\d+) (?:colonnes?, les titres et|columns?, the headings and) (\d+|une?|one)[^.:]*[.:]?$/;
+/** Names in each part the words that nobody writes ("(signe C avec un trait dessous)"), so that they can be said faster. */
+function withAsides(parts, base) {
+  return parts.map((p) => {
+    if (p.asides) return p;
+    const table = TABLE_SIZE.exec(p.text);
+    if (table) return { ...p, asides: [p.text], pause: p.pause && Math.min(12, 3 + Number(table[1]) + (Number(table[2]) || 1)) };
+    const found = p.text.match(asidesIn(base));
+    return found ? { ...p, asides: [...new Set(found)] } : p;
+  });
+}
+
 export function spokenParts(md, lang, options = {}) {
   const line = String(md || '')[0];
   if (line === PARAGRAPH || line === NEW_LINE) {
     const said = SAID[String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'][line === PARAGRAPH ? 'paragraph' : 'newLine'];
     const parts = spokenParts(md.slice(1), lang, options);
-    return parts.length ? [{ text: said, slow: true, pause: 1 }, ...parts] : parts;
+    return parts.length ? [helper(said, 1), ...parts] : parts;
   }
   const mark = String(md || '')[0], plain = mark === ALL_CAPS || mark === ALL_CAPS_FIRST;
   const parts = partsOf(plain ? md.slice(1) : md, lang, { ...options, plain });
   const text = SAID[String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'].allCapsNote;
-  return mark === ALL_CAPS_FIRST && parts.length ? [{ text, slow: true, pause: 1.5 }, ...parts] : parts;
+  return mark === ALL_CAPS_FIRST && parts.length ? [helper(text, 0.5), ...parts] : parts;
 }
 
 function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, vertices, caps, plain, decimals, bits, prose, program, codeVoice = 'answer', shapes = false, termVoice } = {}) {
@@ -4773,6 +4848,8 @@ function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, 
       const parts = spokenParts(step, lang, { ...how, dictation: false, codeVoice, shapes, termVoice });
       const text = parts.map((p) => p.text).join(' ');
       const one = { text, slow: dictation, pause: dictation ? writingPause(text, {}) : 0 };
+      const asides = [...new Set(parts.flatMap((p) => p.asides || []))];
+      if (asides.length) one.asides = asides;
       if (parts.some((p) => p.segments)) one.segments = parts.flatMap((p) => p.segments || [{ text: p.text, lang: String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en' }]);
       return one;
     });
@@ -4796,11 +4873,11 @@ function partsOf(md, lang, { dictation = false, proba, logic, grammar, network, 
       })];
     });
   }
-  if (!/[]/.test(said)) return parts;
+  if (!/[]/.test(said)) return withAsides(parts, base);
   const voiced = voiceSegments(parts.map((p) => p.text), base);
-  return parts.map((p, k) => (voiced[k].segments
+  return withAsides(parts.map((p, k) => (voiced[k].segments
     ? { ...p, text: voiced[k].text, segments: voiced[k].segments }
-    : { ...p, text: voiced[k].text }));
+    : { ...p, text: voiced[k].text })), base);
 }
 
 const isRow = (md) => /^\s*\|/.test(md || '') && !!rowCells(md);
@@ -4820,7 +4897,7 @@ export function answerReader() {
     const last = out.filter((p) => p.parts.length).pop();
     if (size && last && rowCells(rows[0]).length > 1) {
       const text = SAID[String(lang || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'].endTable;
-      last.parts = [...last.parts, { text, slow: !!options.dictation, pause: options.dictation ? 1 : 0 }];
+      last.parts = [...last.parts, options.dictation ? helper(text, 0.5) : { text, slow: false, pause: 0 }];
     }
     return out;
   };

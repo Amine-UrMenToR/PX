@@ -38,11 +38,31 @@
       down: "decreases",
       in: "is in",
       notin: "is not in",
-      ni: "contains",
+      ni: "contains the element",
       subset: "is a subset of",
-      subseteq: "is a subset of",
+      subseteq: "is a subset of or equal to",
+      subsetneq: "is a strict subset of",
+      supsetneq: "strictly contains",
+      prec: "precedes",
+      succ: "comes after",
+      preceq: "precedes or equals",
+      succeq: "comes after or equals",
+      odot: "circled dot",
+      ominus: "circled minus",
+      uplus: "disjoint union",
+      nand: "nand",
+      nor: "nor",
+      models: "satisfies",
+      bowtie: "joined with",
+      square: "small square",
+      check: "check mark",
+      cross: "cross mark",
+      permille: "per thousand",
+      arrowUp: "an arrow up",
+      arrowDown: "an arrow down",
+      unknownSign: ", a rare sign, look at the screen,",
       supset: "contains",
-      supseteq: "contains",
+      supseteq: "contains or equals",
       cup: "union",
       cap: "intersection",
       setminus: "minus",
@@ -239,7 +259,7 @@
     },
     /** "is a subset of" → "is not a subset of", "contains (a backwards C)" → "does not contain (a backwards C, crossed out)" */
     negate(s) {
-      return s.replace(/^is /, "is not ").replace(/^contains/, "does not contain").replace(/^implies/, "does not imply").replace(/^(goes|tends) to/, "does not go to").replace(/^if and only if/, "is not equivalent to").replace(/\)$/, ", crossed out)");
+      return s.replace(/^is /, "is not ").replace(/^contains or equals/, "neither contains nor equals").replace(/^precedes/, "does not precede").replace(/^comes/, "does not come").replace(/^satisfies/, "does not satisfy").replace(/^strictly contains/, "does not strictly contain").replace(/^contains/, "does not contain").replace(/^implies/, "does not imply").replace(/^(goes|tends) to/, "does not go to").replace(/^if and only if/, "is not equivalent to").replace(/\)$/, ", crossed out)");
     },
     // symbol: [after a number, after "per", feminine in French]
     units: {
@@ -376,11 +396,12 @@
       w: {
         in: "is in (a rounded E sign)",
         notin: "is not in (a rounded E crossed out)",
-        ni: "contains (a backwards rounded E)",
+        ni: "contains the element (a backwards rounded E)",
         subset: "is a subset of (a C-shaped sign)",
-        subseteq: "is a subset of (a C with a line under it)",
+        subseteq: "is a subset of or equal to (a C with a line under it)",
+        subsetneq: "is a strict subset of (a C with a crossed-out line under it)",
         supset: "contains (a backwards C)",
-        supseteq: "contains (a backwards C with a line under it)",
+        supseteq: "contains or equals (a backwards C with a line under it)",
         cup: "union (a U sign)",
         cap: "intersection (an upside-down U)",
         setminus: "minus (a backslash)",
@@ -507,11 +528,31 @@
       down: "diminue",
       in: "appartient à",
       notin: "n'appartient pas à",
-      ni: "contient",
+      ni: "contient l'élément",
       subset: "est inclus dans",
-      subseteq: "est inclus dans",
+      subseteq: "est inclus ou égal à",
+      subsetneq: "est strictement inclus dans",
+      supsetneq: "contient strictement",
       supset: "contient",
-      supseteq: "contient",
+      supseteq: "contient ou égale",
+      prec: "précède",
+      succ: "succède à",
+      preceq: "précède ou égale",
+      succeq: "succède ou égale",
+      odot: "point cerclé",
+      ominus: "moins cerclé",
+      uplus: "union disjointe",
+      nand: "nand",
+      nor: "nor",
+      models: "satisfait",
+      bowtie: "jointure",
+      square: "petit carré",
+      check: "coche",
+      cross: "croix",
+      permille: "pour mille",
+      arrowUp: "flèche vers le haut",
+      arrowDown: "flèche vers le bas",
+      unknownSign: ", un signe rare, regardez l'écran,",
       cup: "union",
       cap: "inter",
       setminus: "privé de",
@@ -709,7 +750,7 @@
     },
     /** "est inclus dans" → "n'est pas inclus dans", "contient (signe C à l'envers)" → "ne contient pas (signe C à l'envers, barré)" */
     negate(s) {
-      return s.replace(/^est /, "n'est pas ").replace(/^contient/, "ne contient pas").replace(/^implique/, "n'implique pas").replace(/^tend vers/, "ne tend pas vers").replace(/^si et seulement si/, "n'est pas équivalent à").replace(/\)$/, ", barré)");
+      return s.replace(/^est /, "n'est pas ").replace(/^contient ou égale/, "ne contient ni n'égale").replace(/^précède/, "ne précède pas").replace(/^succède/, "ne succède pas").replace(/^satisfait/, "ne satisfait pas").replace(/^contient/, "ne contient pas").replace(/^implique/, "n'implique pas").replace(/^tend vers/, "ne tend pas vers").replace(/^si et seulement si/, "n'est pas équivalent à").replace(/\)$/, ", barré)");
     },
     units: {
       m: ["mètres", "mètre"],
@@ -855,11 +896,12 @@
       w: {
         in: "appartient à (signe E arrondi)",
         notin: "n'appartient pas à (signe E arrondi barré)",
-        ni: "contient (signe E arrondi à l'envers)",
+        ni: "contient l'élément (signe E arrondi à l'envers)",
         subset: "est inclus dans (signe en forme de C)",
-        subseteq: "est inclus dans (signe C avec un trait dessous)",
+        subseteq: "est inclus ou égal à (signe C avec un trait dessous)",
+        subsetneq: "est strictement inclus dans (signe C avec un trait barré dessous)",
         supset: "contient (signe C à l'envers)",
-        supseteq: "contient (signe C à l'envers avec un trait dessous)",
+        supseteq: "contient ou égale (signe C à l'envers avec un trait dessous)",
         cup: "union (signe U)",
         cap: "inter (signe U à l'envers)",
         setminus: "privé de (une barre oblique inversée)",
@@ -2244,10 +2286,10 @@
         "∉": "n'appartient pas à",
         "∋": "contient",
         "⊂": "est inclus dans",
-        "⊆": "est inclus dans",
+        "⊆": "est inclus ou égal à",
         "⊄": "n'est pas inclus dans",
         "⊃": "contient",
-        "⊇": "contient",
+        "⊇": "contient ou égale",
         "∅": "ensemble vide",
         "∀": "pour tout",
         "∃": "il existe",
@@ -2566,10 +2608,10 @@
         "∉": "is not in",
         "∋": "contains",
         "⊂": "is a subset of",
-        "⊆": "is a subset of",
+        "⊆": "is a subset of or equal to",
         "⊄": "is not a subset of",
         "⊃": "contains",
-        "⊇": "contains",
+        "⊇": "contains or equals",
         "∅": "empty set",
         "∀": "for all",
         "∃": "there exists",
@@ -9264,10 +9306,12 @@
     ni: "ni",
     subset: "subset",
     subseteq: "subseteq",
-    subsetneq: "subset",
+    subsetneq: "subsetneq",
+    varsubsetneq: "subsetneq",
     supset: "supset",
     supseteq: "supseteq",
-    supsetneq: "supset",
+    supsetneq: "supsetneq",
+    varsupsetneq: "supsetneq",
     cup: "cup",
     cap: "cap",
     setminus: "setminus",
@@ -9332,7 +9376,26 @@
     dagger: "dagger",
     colon: "colon",
     bmod: "mod",
-    mod: "mod"
+    mod: "mod",
+    prec: "prec",
+    succ: "succ",
+    preceq: "preceq",
+    succeq: "succeq",
+    preccurlyeq: "preceq",
+    succcurlyeq: "succeq",
+    complement: "complement",
+    odot: "odot",
+    ominus: "ominus",
+    uplus: "uplus",
+    veebar: "xor",
+    barwedge: "nand",
+    models: "models",
+    vDash: "models",
+    bowtie: "bowtie",
+    square: "square",
+    Box: "square",
+    blacksquare: "square",
+    checkmark: "check"
   };
   var SYM_CH = {
     "+": "plus",
@@ -9421,7 +9484,95 @@
     "ℓ": "ell",
     "∘": "circ",
     "†": "dagger",
-    "⊤": "transposeMark"
+    "⊤": "transposeMark",
+    // the same signs under other characters, and those seldom written: none may be left out
+    "⟷": "leftrightarrow",
+    "⟸": "impliedby",
+    "⟼": "mapsto",
+    "➔": "to",
+    "➜": "to",
+    "➝": "to",
+    "➞": "to",
+    "⇄": "equilibrium",
+    "⇆": "equilibrium",
+    "⇋": "equilibrium",
+    "↪": "hook",
+    "∕": "over",
+    "⁄": "over",
+    "—": "minus",
+    "‑": "minus",
+    "‐": "minus",
+    "∗": "times",
+    "⁎": "times",
+    "⋆": "star",
+    "•": "cdot",
+    "∊": "in",
+    "∍": "ni",
+    "∌": "n.ni",
+    "⊄": "n.subset",
+    "⊅": "n.supset",
+    "⊈": "n.subseteq",
+    "⊉": "n.supseteq",
+    "⊊": "subsetneq",
+    "⊋": "supsetneq",
+    "≢": "n.equiv",
+    "≉": "n.approx",
+    "≄": "n.approx",
+    "≁": "n.sim",
+    "≇": "n.cong",
+    "≮": "n.lt",
+    "≯": "n.gt",
+    "≰": "n.le",
+    "≱": "n.ge",
+    "≦": "le",
+    "≧": "ge",
+    "∦": "n.parallel",
+    "⇏": "n.implies",
+    "⇍": "n.impliedby",
+    "⇎": "n.iff",
+    "↛": "n.to",
+    "≔": "assign",
+    "≜": "equals",
+    "≝": "equals",
+    "≐": "equals",
+    "∽": "sim",
+    "∶": "colon",
+    "⋮": "dots",
+    "⋱": "dots",
+    "⋰": "dots",
+    "‥": "dots",
+    "‰": "permille",
+    "≺": "prec",
+    "≻": "succ",
+    "≼": "preceq",
+    "≽": "succeq",
+    "⊙": "odot",
+    "⊖": "ominus",
+    "⊎": "uplus",
+    "⊻": "xor",
+    "⊼": "nand",
+    "⊽": "nor",
+    "⊨": "models",
+    "⋈": "bowtie",
+    "□": "square",
+    "■": "square",
+    "∎": "square",
+    "✕": "times",
+    "✖": "times",
+    "✓": "check",
+    "✔": "check",
+    "✗": "cross",
+    "✘": "cross"
+  };
+  var PLAIN_SIGNS = new RegExp(`[${Object.keys(SYM_CH).filter((c) => c > "¾" && !/[–—‑‐·⋅∙…⋮⋱⋰‥•□■∎†⊤∗⁎⋆↑↓✓✔✗✘∶]/.test(c)).join("")}°]`, "g");
+  var UNKNOWN_SIGN = /[\u2190-\u22FF\u27F0-\u27FF\u2A00-\u2AFF]/;
+  var STYLED2 = /[\u2102-\u2131\u{1D400}-\u{1D7FF}]/u;
+  var styledLetter = (c) => {
+    const plain = STYLED2.test(c) ? c.normalize("NFKC") : c, at2 = c.codePointAt(0);
+    if (plain === c || !/^[A-Za-z]$/.test(plain)) return null;
+    const script = /[ℬℰℱℋℐℒℳℛ]/.test(c) || at2 >= 119964 && at2 <= 120067, double = /[ℂℍℕℙℚℝℤ]/.test(c) || at2 >= 120120 && at2 <= 120171;
+    const letter = { t: "id", v: plain };
+    return script || double ? { t: "font", k: script ? "mathcal" : "mathbb", body: [letter] } : letter;
   };
   var BIGOP_CS = {
     sum: "sum",
@@ -9440,7 +9591,7 @@
     intop: "int",
     smallint: "int"
   };
-  var BIGOP_CH = { "∑": "sum", "∏": "prod", "∫": "int", "∬": "iint", "∭": "iiint", "∮": "oint", "⋃": "bigcup", "⋂": "bigcap" };
+  var BIGOP_CH = { "⋁": "bigvee", "⋀": "bigwedge", "∐": "coprod", "∑": "sum", "∏": "prod", "∫": "int", "∬": "iint", "∭": "iiint", "∮": "oint", "⋃": "bigcup", "⋂": "bigcap" };
   var FN_CS = /* @__PURE__ */ new Set([
     "sin",
     "cos",
@@ -9638,6 +9789,11 @@
     "subseteq",
     "supset",
     "supseteq",
+    "subsetneq",
+    "supsetneq",
+    "prec",
+    "succ",
+    "models",
     "ni",
     "lt",
     "gt",
@@ -9699,7 +9855,15 @@
     "subset",
     "subseteq",
     "supset",
-    "supseteq"
+    "supseteq",
+    "subsetneq",
+    "supsetneq",
+    "prec",
+    "succ",
+    "preceq",
+    "succeq",
+    "models",
+    "bowtie"
   ]);
   for (const k of [...RELATIONS2]) if (NEGATED[k]) RELATIONS2.add(NEGATED[k]);
   var QUANTIFIERS = /* @__PURE__ */ new Set(["forall", "exists", "nexists", "existsOne"]);
@@ -9816,7 +9980,7 @@
     return s.replace(/[{}]/g, "\\$&").replace(/\^\\\{(.*?)\\\}|\^\(([^()]*)\)/g, (_, a, b) => `^{${a || b}}`).replace(/[⁰¹²³⁴-⁹⁺⁻ⁿⁱᵏᵐ]+/g, (x) => `^{${x.normalize("NFKD").replace(/\u2212/g, "-")}}`).replace(/\*(?=\s*(?:[=≤≥≠),]|$))/g, "^{*}").replace(new RegExp("\\p{LC}{2,}", "gu"), (w) => `\\text{${w}}`);
   }
   var LINK_TEXT = /^(?:si|sinon|et|ou|où|pour|avec|sans|sur|dans|donc|car|alors|puis|quand|lorsque|comme|par|est|sont|soit|soient|entre|sauf|tout|tous|toute|toutes|chaque|if|else|otherwise|and|or|where|for|with|without|on|in|so|since|then|when|as|by|is|are|let|between|except|all|each|every|le|la|les|un|une|des|du|de|au|aux|the|an|of|at|to|from|arcs?|arêtes?|couples?|paires?|points?|sommets?|coins?|cases?|cellules?|edges?|pairs?|vertex|vertices|corners?|cells?)$/i;
-  var INTERVAL_NEIGHBOURS = /* @__PURE__ */ new Set(["in", "notin", "cup", "cap", "subset", "subseteq", "setminus"]);
+  var INTERVAL_NEIGHBOURS = /* @__PURE__ */ new Set(["in", "notin", "cup", "cap", "subset", "subseteq", "subsetneq", "n.subset", "n.subseteq", "setminus"]);
   var FUNC_LETTERS = /* @__PURE__ */ new Set(["f", "g", "h", "F", "G", "H", "P", "E", "\\phi", "\\psi"]);
   var INDEX_WORDS = /* @__PURE__ */ new Set(["max", "min", "tot", "moy", "obs", "sup", "inf", "ref", "init", "abs", "rel"]);
   var ADJ_RELATIONS = /* @__PURE__ */ new Set(["lt", "gt", "le", "ge", "ne"]);
@@ -10294,7 +10458,13 @@
         const [a, b] = VULGAR[c].split("/");
         return { t: "frac", n: [{ t: "num", v: a }], d: [{ t: "num", v: b }] };
       }
-      if (new RegExp("\\p{L}", "u").test(c)) return { t: "id", v: c };
+      if (c === "∛" || c === "∜") return { t: "sqrt", idx: [{ t: "num", v: c === "∛" ? "3" : "4" }], body: this.parseArg() };
+      if (c === "∆") return { t: "greek", k: "delta", up: true };
+      if (c === "℘") return { t: "font", k: "mathcal", body: [{ t: "id", v: "P" }] };
+      if (c === "∁") return sym("complement");
+      if (new RegExp("\\p{Sc}", "u").test(c)) return c === "$" ? null : { t: "text", v: c };
+      if (new RegExp("\\p{L}", "u").test(c)) return styledLetter(c) || { t: "id", v: c };
+      if (UNKNOWN_SIGN.test(c) || c > "¿" && /[\p{Sm}\p{So}]/u.test(c)) return sym("unknownSign");
       return null;
     }
     parseCommand(tok, o) {
@@ -10520,7 +10690,7 @@
       network = many(NETWORK_WORDS) + many(NETWORK_NAMES) > many(GRAMMAR_WORDS) + many(GRAMMAR_NAMES);
       grammar = !network;
     }
-    const proba = chances || !course && PROBA_WORDS.test(String(text || ""));
+    const proba = chances || !course && (PROBA_WORDS.test(String(text || "")) || TYPED_LAW.test(String(text || "")));
     const vertices = course === "ro" || !course && !proba && !grammar && !network && VERTEX_WORDS.test(String(text || ""));
     const logic2 = course === "architecture" ? true : chances ? false : network || course === "reseau" ? STRONG_LOGIC.test(String(text || "")) : isLogicTopic(proba ? String(text).replace(/de morgan/gi, " ") : text);
     const caps = /* @__PURE__ */ new Set([...answerCaps(formulas, grammar ? twins(String(text)) : null, course === "architecture"), ...proba ? probaCaps(formulas) : []]);
@@ -10545,6 +10715,7 @@
   }
   var VERTEX_WORDS = new RegExp("(?:^|[^\\p{L}])(?:plus (?:courts?|longs?) chemins?|(?:shortest|longest) paths?|dijkstra|bellman|ford[- ]fulkerson|kruskal|arbres? couvrants?|spanning trees?|flots? max(?:imum|imal|imaux)?|max(?:imum|imal)? flow|simplexe|simplex (?:method|algorithm|tableaux?)|(?:m[ée]thode|algorithme|tableaux?) (?:du )?simplex|chemins? critiques?|critical path)(?!\\p{L})", "iu");
   var PROBA_SIGNS = /(?:^|[^A-Za-z\\])P\s*(?:\\left\s*)?\(\s*(?:\\(?:overline|bar)\s*(?:\{[^{}]*\}|[A-Z])|[A-Z](?:_(?:\{[^{}]*\}|\w))?)\s*(?:\\right\s*)?(?:\)|\\(?:cap|cup|mid|leq?|geq?)(?![A-Za-z])|[|=<>∩∪≤≥])/;
+  var TYPED_LAW = /(?:^|[^\p{L}\p{N}])[A-Z]\d? ?[~∼↪] ?(?:[BPGEUHN]|[ℬℰℋ𝒫𝒢𝒰𝒩𝓑𝓟𝓖𝓔𝓤𝓗𝓝]) ?\(/u;
   var PROBA_WORDS = new RegExp("(?:^|[^\\p{L}])(?:probabilit[ée]s?|probability|variables? al[ée]atoires?|random variables?|lois? (?:binomiale|de poisson|g[ée]om[ée]trique|exponentielle|uniforme|de bernoulli)|(?:binomial|poisson|geometric|exponential) distribution|tirages? (?:avec|sans) remise)(?!\\p{L})", "iu");
   var GRAMMAR_WORDS = new RegExp("(?:^|[^\\p{L}\\p{N}])(?:grammaires?|grammars?|non[- ]?termina(?:l|ux|ls)|automat(?:es?|on|a)|analyses? (?:lexicales?|syntaxiques?|descendantes?|ascendantes?)|analyseurs? (?:lexica(?:l|ux)|syntaxiques?)|(?:lexical|syntax) analy[sz](?:is|ers?)|pars(?:e|ing) (?:tables?|trees?)|langages? (?:réguliers?|rationnels?|reconnus?|engendrés?)|regular languages?|détermini[sz](?:ation|er)|determini[sz]ation)(?![\\p{L}\\p{N}])", "iu");
   var GRAMMAR_NAMES = /(?:^|[^\p{L}\p{N}])(?:(?:AFDC?|AFN|DFA|NFA|LALR|SLR)(?![\p{L}\p{N}])|LL\(\d\)|S?LR\(\d\)|(?:Premier|Suivant|First|Follow|FIRST|FOLLOW|PREMIER|SUIVANT)\()/u;
@@ -10988,6 +11159,17 @@
   var ALL_CAPS = "";
   var ALL_CAPS_FIRST = "";
   var CASE_WORD = /^(?:grand|petit|capital|small)$/i;
+  var ASIDE_GLUE = "";
+  var ASIDES = {};
+  function asidesIn(base) {
+    if (!ASIDES[base]) {
+      const { shapes } = getLocale(base);
+      const all = [...Object.values(shapes.w), ...Object.values(shapes.ops), shapes.barOne, shapes.barMany].flatMap((s) => s.match(/\([^()]*\)/g) || []);
+      const source = [...new Set(all)].sort((a, b) => b.length - a.length).map((s) => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace("{x}", "[^()]{1,120}"));
+      ASIDES[base] = new RegExp(source.join("|"), "g");
+    }
+    return ASIDES[base];
+  }
   var wordsIn = (s) => String(s).split(/[\s\uE0D0]+/).filter((w) => w && !CASE_WORD.test(w)).length;
   function tidy2(s) {
     return s.replace(/\s+/g, " ").replace(/\s+([,;.:!?،؛)])/g, "$1").replace(/\(\s+/g, "(").replace(/([,;،؛])(?:\s*[,;،؛])+/g, "$1").replace(/[,;،؛]\s*([.:!?])/g, "$1").replace(/([.:])\s*[,;،؛]/g, "$1").replace(/\.(?:\s*\.)+/g, ".").replace(/^[\s,;،؛]+/, "").replace(/[\s,;،؛]+$/, "").trim();
@@ -12579,7 +12761,7 @@
     return /(?:^|[^\p{L}])(?:est|is)$/iu.test(s) ? "is" : "";
   }
   function setSigns(tex2, L3, { proba = false, law = "" } = {}) {
-    let s = tex2.replace(/\\(?:text|textrm|mathrm|mathit)\s*\{\s*log\s*\}(?=\s*_)/g, () => "\\log").replace(/(?:\\left\s*)?\[\s*(?:\\!\s*)+(?:\\left\s*)?\[/g, "⟦").replace(/(?:\\right\s*)?\]\s*(?:\\!\s*)+(?:\\right\s*)?\]/g, "⟧").replace(
+    let s = tex2.replace(/∁/g, "\\complement ").replace(/℃/g, "°C").replace(/\\(?:text|textrm|mathrm|mathit)\s*\{\s*log\s*\}(?=\s*_)/g, () => "\\log").replace(/(?:\\left\s*)?\[\s*(?:\\!\s*)+(?:\\left\s*)?\[/g, "⟦").replace(/(?:\\right\s*)?\]\s*(?:\\!\s*)+(?:\\right\s*)?\]/g, "⟧").replace(
       /(\^\s*\{?\s*)?\\complement(?![A-Za-z])\s*(?:_\s*(?:\{[^{}]*\}|\\[A-Za-z]+|\w))?\s*(?:\^\s*)?(\{[^{}]*\}|\([^()]*\)|\\(?:overline|bar)\s*\{[^{}]*\}|[A-Z](?![A-Za-z])(?:_\s*(?:\{[^{}]*\}|\w))?)/g,
       (all, above, set) => above ? all : `${set[0] !== "{" ? set : /^\{\s*[A-Z]\s*\}$/.test(set) ? set.slice(1, -1).trim() : `(${set.slice(1, -1)})`}^{c}`
     );
@@ -13019,7 +13201,7 @@
     return text.split(MATHS_OR_CODE).map((part, k) => k % 2 ? part : part.replace(TYPED_CLASS, (all, pre, open, a, dash, b, close) => (open === "]" || close === "[" || dash !== ";" && (proba || /[ \u00a0][-–][ \u00a0]/.test(all))) && asNumber(a) < asNumber(b) ? `${pre}$${open}${a} ; ${b}${close}$` : all)).join("");
   }
   function replacePlainSymbols(line, sp, lang) {
-    let s = typedMinus(line, sp.w("minus"), sp.vertices);
+    let s = typedMinus(line.replace(/℃/g, "°C"), sp.w("minus"), sp.vertices);
     const word = (k) => ` ${sp.sw(k)} `;
     const power = (e) => {
       if (e === "2") return sp.tpl("squared", { b: "" }).trim();
@@ -13041,7 +13223,11 @@
     s = s.replace(/[∑∏∫∬∭∮⋃⋂]/g, (c) => ` ${sp.tpl("opOf", { op: sp.op(BIGOP_CH[c]) })} `);
     s = s.replace(/(\d)\s*[·⋅∙]\s*(?=\d)/g, `$1 ${sp.w("times")} `).replace(/[·⋅∙]/g, " ");
     s = s.replace(/∃\s*!/g, word("existsOne"));
-    s = s.replace(/[×÷±∓≤≥⩽⩾≠≈≃≡∼≅∝≪≫→⟶←⟵↔⇒⟹⇐⇔⟺↦∈∉∋⊂⊆⊃⊇∪∩∖∅∀∃∄¬∧∨⊕⊗∞∂∇∴∵∠△∥⊥⊢∣∤ℏℓ∘−°]/g, (c) => word(SYM_CH[c]));
+    s = s.replace(PLAIN_SIGNS, (c) => word(SYM_CH[c])).replace(/[∗⁎⋆]/g, word("star")).replace(/↑/g, word("arrowUp")).replace(/↓/g, word("arrowDown")).replace(/⌊([^⌊⌋\n]{1,60})⌋/g, (_, x) => ` ${sp.tpl("floor", { x })} `).replace(/⌈([^⌈⌉\n]{1,60})⌉/g, (_, x) => ` ${sp.tpl("ceil", { x })} `).replace(/[⋮⋱⋰⋯]/g, "…");
+    s = s.replace(/[\u2102-\u2131]|[\uD835][\uDC00-\uDFFF]/g, (c) => {
+      const l = styledLetter(c);
+      return l ? l.v || l.body[0].v : c;
+    }).replace(new RegExp(UNKNOWN_SIGN, "g"), word("unknownSign"));
     if (!/^el\b/i.test(lang || "")) {
       s = s.replace(
         /(^|[^\u0370-\u03FF])([\u0391-\u03A9\u03B1-\u03C9ϕϵϑµ])(?![\u0370-\u03FF])/g,
@@ -13509,6 +13695,9 @@ ${keep(said2, true)}
     [/ (vers|to) (?=\d(?:[\s\uE0D0]\d)+)/g, ` $1${GLUE}`],
     [/(^|[\s\uE0D0])(flèche|arrow) (vers|to) (?=\S)/g, `$1$2${GLUE}$3${GLUE}`],
     [/ (supérieur|inférieur) ou égal à (?=\S)/g, `${GLUE}$1${GLUE}ou${GLUE}égal${GLUE}à${GLUE}`],
+    [/ (n'est pas|est)( strictement)? inclus (dans|ou égal à) (?=\S)/g, (x) => x.replace(/ /g, GLUE)],
+    [/ (contient ou égale|contains or equals|contains the element|contient l'élément) (?=\S)/g, (x) => x.replace(/ /g, GLUE)],
+    [/ (is|is not)( strictly)? a subset of( or equal to)? (?=\S)/g, (x) => x.replace(/ /g, GLUE)],
     [/ (greater|less) than or equal to (?=\S)/g, `${GLUE}$1${GLUE}than${GLUE}or${GLUE}equal${GLUE}to${GLUE}`],
     [/ to the power of (?=\S)/g, `${GLUE}to${GLUE}the${GLUE}power${GLUE}of${GLUE}`],
     [/ (de|from) (\d+|[A-Z]) (à|to) (?=(?:\d+|[A-Z])(?![\p{L}\d]))/gu, ` $1${GLUE}$2${GLUE}$3${GLUE}`],
@@ -13572,7 +13761,9 @@ ${keep(said2, true)}
   var LINK_WORD = /^(?:égale|fois|plus|moins|sur|et|ou|de|à|si|vers|donc|avec|union|inter|equals|times|minus|over|and|or|of|to|if|so|with|for)$/i;
   function dictationGroups(text, lang = "en", max = 10) {
     const out = [];
-    const said2 = TOGETHER.reduce((s, [re, by]) => s.replace(re, by), String(text || ""));
+    const base = lang === "fr" ? "fr" : "en";
+    const whole2 = String(text || "").replace(asidesIn(base), (x) => x.replace(/ /g, ASIDE_GLUE));
+    const said2 = TOGETHER.reduce((s, [re, by]) => s.replace(re, by), whole2).replace(/ (?=\([^() ]*\uE0D3)/g, GLUE);
     for (const sentence of splitSpoken(said2, 1)) {
       let cur = [], from = 0;
       const flush = () => {
@@ -13607,10 +13798,10 @@ ${keep(said2, true)}
       if (i + 1 < out.length) out.splice(i, 2, `${out[i]} ${out[i + 1]}`);
       else if (i) out.splice(i - 1, 2, `${out[i - 1]} ${out[i]}`);
     }
-    return out.map((group) => group.split(GLUE).join(" "));
+    return out.map((group) => group.split(GLUE).join(" ").split(ASIDE_GLUE).join(" "));
   }
   function writingPause(text, { code = false, mathShare = 0 } = {}) {
-    const words = String(text || "").split(/\s+/).filter(Boolean).length;
+    const words = String(text || "").replace(asidesIn("fr"), "").replace(asidesIn("en"), "").replace(/la lettre grecque |the Greek letter /g, "").split(/\s+/).filter(Boolean).length;
     if (code) return Math.min(10, Math.max(1.5, Math.round(words * 5) / 10));
     const perWord = 2 - 1.5 * Math.min(1, Math.max(0, mathShare));
     return Math.min(20, Math.max(1.5, Math.round(words * perWord * 10) / 10));
@@ -13862,17 +14053,28 @@ ${keep(said2, true)}
       return cells.map((c, k) => bitColumns[k && 1] && /^[01]{2,4}$/.test(c) ? c.split("").join(" ") : /^[A-Z]{2}$/.test(c) && letters.has(c[0]) && letters.has(c[1]) ? `$${c[0]}\\ ${c[1]}$` : list3.test(c) && c.length > 1 && !c.includes("-") ? c.replace(/[A-Z]/g, "$$$&$$") : c);
     }
   }
+  var helper = (text, pause) => ({ text, slow: true, pause, asides: [text] });
+  var TABLE_SIZE = /^(?:Tableau à écrire|Table to write)\s?: (\d+) (?:colonnes?, les titres et|columns?, the headings and) (\d+|une?|one)[^.:]*[.:]?$/;
+  function withAsides(parts2, base) {
+    return parts2.map((p) => {
+      if (p.asides) return p;
+      const table = TABLE_SIZE.exec(p.text);
+      if (table) return { ...p, asides: [p.text], pause: p.pause && Math.min(12, 3 + Number(table[1]) + (Number(table[2]) || 1)) };
+      const found = p.text.match(asidesIn(base));
+      return found ? { ...p, asides: [...new Set(found)] } : p;
+    });
+  }
   function spokenParts(md, lang, options = {}) {
     const line = String(md || "")[0];
     if (line === PARAGRAPH || line === NEW_LINE2) {
       const said2 = SAID[String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en"][line === PARAGRAPH ? "paragraph" : "newLine"];
       const parts3 = spokenParts(md.slice(1), lang, options);
-      return parts3.length ? [{ text: said2, slow: true, pause: 1 }, ...parts3] : parts3;
+      return parts3.length ? [helper(said2, 1), ...parts3] : parts3;
     }
     const mark2 = String(md || "")[0], plain = mark2 === ALL_CAPS || mark2 === ALL_CAPS_FIRST;
     const parts2 = partsOf(plain ? md.slice(1) : md, lang, { ...options, plain });
     const text = SAID[String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en"].allCapsNote;
-    return mark2 === ALL_CAPS_FIRST && parts2.length ? [{ text, slow: true, pause: 1.5 }, ...parts2] : parts2;
+    return mark2 === ALL_CAPS_FIRST && parts2.length ? [helper(text, 0.5), ...parts2] : parts2;
   }
   function partsOf(md, lang, { dictation = false, proba, logic: logic2, grammar, network, vertices, caps, plain, decimals, bits, prose, program, codeVoice = "answer", shapes = false, termVoice } = {}) {
     const data = graphSource(md), graph = data != null && graphSpeech(data, lang);
@@ -13885,6 +14087,8 @@ ${keep(said2, true)}
         const parts3 = spokenParts(step, lang, { ...how, dictation: false, codeVoice, shapes, termVoice });
         const text = parts3.map((p) => p.text).join(" ");
         const one = { text, slow: dictation, pause: dictation ? writingPause(text, {}) : 0 };
+        const asides = [...new Set(parts3.flatMap((p) => p.asides || []))];
+        if (asides.length) one.asides = asides;
         if (parts3.some((p) => p.segments)) one.segments = parts3.flatMap((p) => p.segments || [{ text: p.text, lang: String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en" }]);
         return one;
       });
@@ -13908,9 +14112,9 @@ ${keep(said2, true)}
         })];
       });
     }
-    if (!/[]/.test(said2)) return parts2;
+    if (!/[]/.test(said2)) return withAsides(parts2, base);
     const voiced = voiceSegments(parts2.map((p) => p.text), base);
-    return parts2.map((p, k) => voiced[k].segments ? { ...p, text: voiced[k].text, segments: voiced[k].segments } : { ...p, text: voiced[k].text });
+    return withAsides(parts2.map((p, k) => voiced[k].segments ? { ...p, text: voiced[k].text, segments: voiced[k].segments } : { ...p, text: voiced[k].text }), base);
   }
   var isRow = (md) => /^\s*\|/.test(md || "") && !!rowCells(md);
   function answerReader() {
@@ -13925,7 +14129,7 @@ ${keep(said2, true)}
       const last = out.filter((p) => p.parts.length).pop();
       if (size && last && rowCells(rows[0]).length > 1) {
         const text = SAID[String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en"].endTable;
-        last.parts = [...last.parts, { text, slow: !!options.dictation, pause: options.dictation ? 1 : 0 }];
+        last.parts = [...last.parts, options.dictation ? helper(text, 0.5) : { text, slow: false, pause: 0 }];
       }
       return out;
     };
@@ -14712,8 +14916,11 @@ For each remark, read that part of the sheet again and redo the question from th
   // src/js/native-bridge.js
   var VOICES = /* @__PURE__ */ new Set(["answer", "mixed", "english"]);
   var termVoiceOf = (v) => v === "answer" || v === "english" ? v : void 0;
-  function piece2(md, { text, slow, pause, segments }) {
-    return segments ? { md, text, slow, pause, segments } : { md, text, slow, pause };
+  function piece2(md, { text, slow, pause, segments, asides }) {
+    const said2 = { md, text, slow, pause };
+    if (segments) said2.segments = segments;
+    if (asides) said2.asides = asides;
+    return said2;
   }
   function speakPieces(markdown, lang, dictation = false, codeVoice = "answer", shapes = false, termVoice, course = "") {
     const voices = VOICES.has(codeVoice) ? codeVoice : "answer";

@@ -343,3 +343,21 @@ test('an answer that arrives a few letters at a time is read like the whole one'
     assert.equal(tidy(pieces.map((p) => p.text).join(' ')), one(text, { course, dictation }), `${step}: ${text}`);
   }
 });
+
+test('a rare sign is said, typed or in a formula, and never skipped', () => {
+  check([
+    [['$K ⊄ L$', '$K \\not\\subset L$'], "grand K n'est pas inclus dans grand L."],
+    [['$K ⊆ L$', '$K \\subseteq L$'], 'grand K est inclus ou égal à grand L.'],
+    [['$K ⊊ L$', '$K \\subsetneq L$'], 'grand K est strictement inclus dans grand L.'],
+    [['$K ⊇ L$', '$K \\supseteq L$'], 'grand K contient ou égale grand L.'],
+    [['$K ⇏ L$', '$K \\not\\Rightarrow L$'], "grand K n'implique pas grand L."],
+    [['$K^\\complement$', '$∁K$', '$K^c$'], 'le complémentaire de grand K.'],
+    [['$K ≺ L$', '$K \\prec L$'], 'grand K précède grand L.'],
+    ['$7 ∤ 30$', '7 ne divise pas 30.'],
+    ['$25\\,℃$', '25 degrés Celsius.'],
+    ['$30\\,€$', '30 €.'],
+    ['$K ⍟ L$', "grand K, un signe rare, regardez l'écran, grand L."],
+  ], { course: 'proba', dictation: true });
+  check([['On a K ⊄ L et 3 ≢ 4.', "On a K n'est pas inclus dans L et 3 n'est pas équivalent à 4."], ['⌈x⌉ = 3', 'la partie entière supérieure de x égale 3.']], { course: 'proba' });
+  check([['$K \\subseteq L$', 'capital K is a subset of or equal to capital L.'], ['$K ⊄ L$', 'capital K is not a subset of capital L.'], ['$K ⊋ L$', 'capital K strictly contains capital L.']], { course: 'proba', lang: 'en', dictation: true });
+});

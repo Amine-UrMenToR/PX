@@ -18,6 +18,7 @@ export const LOOK_ALIKES = [
   ['\\sqrt{x+1}', '\\sqrt{x} + 1'], ['x^{n+1}', 'x^n + 1'], ['x_{n+1}', 'x_n + 1'], ['x^2', 'x_2'], ['\\frac{a+b}{c}', 'a + \\frac{b}{c}'],
   ['\\frac{a}{b+c}', '\\frac{a}{b} + c'], ['\\frac{\\sqrt{a}}{b}', '\\sqrt{\\frac{a}{b}}'], ['|x+1|', '|x| + 1'], ['f(x+1)', 'f(x) + 1'], ['(-x)^2', '-x^2'],
   ['(a, b)', '\\{a, b\\}'], [']a, b[', '[a, b]'], ['x^{(n)}', 'x^n'], ['\\Delta', '\\delta'], ['\\exists x', '\\exists! x'],
+  ['A \\subset B', 'A \\subseteq B'], ['A \\subset B', 'A \\not\\subset B'],
 ];
 
 /** Small letter, capital (when it isn't a Latin one). */
@@ -78,7 +79,7 @@ export const SECTIONS = [
   {
     title: 'Sets', fr: 'Ensembles',
     rows: [
-      'x \\in A', 'x \\notin A', 'A \\subset B', 'A \\subseteq B', 'A \\not\\subset B', 'A \\supset B', 'A \\cup B', 'A \\cap B', 'A \\setminus B',
+      'x \\in A', 'x \\notin A', 'A \\subset B', 'A \\subseteq B', 'A \\not\\subset B', 'A \\subsetneq B', 'A \\supset B', 'A \\cup B', 'A \\cap B', 'A \\setminus B',
       'A \\times B', '\\emptyset', '\\mathcal{P}(E)', '\\operatorname{card}(A)', '\\mathbb{N}', '\\mathbb{Z}', '\\mathbb{Q}', '\\mathbb{R}', '\\mathbb{C}',
       '\\mathbb{R}^*', '\\mathbb{R}_+', '\\mathbb{R}^n', '\\{x \\in \\mathbb{R} \\mid x > 0\\}',
     ],

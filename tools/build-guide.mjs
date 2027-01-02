@@ -164,7 +164,8 @@ ${essentials()}
 <h3>Settings that help when you write</h3>
 <dl>
 <dt>Dictation</dt><dd>Reads slowly in short groups and waits while you write. It says where each bracket, root, exponent and fraction ends, and every sign and capital in code.</dd>
-<dt>Simple symbols</dt><dd>Also says what a sign looks like: “appartient à (signe E arrondi)”. The tables show the words it adds, or the new sentence when it changes.</dd>
+<dt>Simple symbols</dt><dd>Also says what a sign looks like: “appartient à (signe E arrondi)”. The tables show the words it adds, or the new sentence when it changes. Don’t write the words in brackets: they only describe the sign.</dd>
+<dt>Words not to write</dt><dd>The speed of those descriptions and of the help in a dictation (“Fin du tableau”, “End of the table”): like the rest, faster, much faster, or described the first time only. You get no time to copy them, because nobody writes them.</dd>
 <dt>Pause between words</dt><dd>Silence after each word, in milliseconds: 500 is half a second, 0 is normal reading.</dd>
 <dt>Speed</dt><dd>How fast the words themselves are said.</dd>
 </dl>
